@@ -50,15 +50,16 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../AGENTS
   - `Input::flattened` declares a schema field that `#[serde(flatten)]` puts under its parent. `check` drops its step from each garde path before placing and printing, because serde gives no sign of the flattening at run time.
   - `input::Tagged` is ctl-input's own `Tagged<T>`, so a field keeps its YAML tag beside its value, such as `!override`. A tag inside a value serde buffers, such as an untagged enum or a flattened field, is not passed on.
 - Served files (`served` feature): render a template that declares its own target through `{%- set -%}` exports, check the declarations once, and write the file with its mode.
-- Shell completion (`completion` feature): the `completion <SHELL>` verb as a flattenable `CompletionCommand`, and the registration script for bash, zsh, and fish.
+- Shell completion (`completion` feature): the `completion <SHELL>` verb as a flattenable `CompletionCommand`, and the registration script for bash, zsh, fish, PowerShell, and elvish.
   - `App::completion` answers `COMPLETE=<shell>` before parsing; the feature enables `app` for it.
-  - `Shell` lives in its own `shell` feature, which later shell verbs share.
+  - `Shell` lives in its own `shell` feature. Each verb declares the shells it takes: `completion` takes every `Shell`, and `init` takes `InitShell`.
+  - PowerShell is the value `powershell` with the alias `pwsh`, which mise passes; the same alias answers `COMPLETE=pwsh`.
   - `clap_complete` is pinned exactly because its dynamic engine is unstable.
     A bump is a reviewed change that reruns the script tests.
   - The zsh script carries three lines so it completes on the first TAB from `fpath` ([research](../docs/research/shell-completion.md), section 6).
     Drop them when a pinned `clap_complete` writes its own.
   - `Script` and its `shell::view` live in `shell` behind `view`, shared by both shell verbs.
-- Shell integration (`shell-init` feature): the `init <SHELL>` verb as a flattenable `InitCommand`, and the bash, zsh, and fish script a `Hook` writes.
+- Shell integration (`shell-init` feature): the `init <SHELL>` verb as a flattenable `InitCommand`, and the bash, zsh, and fish script a `Hook` writes for an `InitShell`. PowerShell and elvish have no hook.
   - The hook runs `<bin> <subcommand>` once, before the first prompt, when its variable is non-empty and the binary is on `PATH`, then removes itself.
   - ctl-core writes all shell syntax.
     `Hook::new` refuses any part that is not a plain word, and the script calls the binary by name, never by path ([research](../docs/research/shell-init.md)).
@@ -404,9 +405,10 @@ CI sets `INSTA_UPDATE=no` in `mise.ci.toml`, so it never writes a snapshot.
 Review a change locally with `cargo insta review` (`cargo-insta` is in `mise.dev.toml`).
 A test that writes a temporary file uses `fixture`, not its own temporary directory.
 
-A rendered shell script also passes its shell's check through `ctl-core/tests/support/shells.rs`: `bash -n` and `shellcheck --enable=all`, `zsh -n`, `fish -n`.
+A rendered shell script also passes its shell's check through `ctl-core/tests/support/shells.rs`: `bash -n` and `shellcheck --enable=all`, `zsh -n`, `fish -n`, PowerShell's own parser through `pwsh`, and `elvish` evaluating the script in a stub `edit:` namespace, because `elvish -compileonly` does not know `edit:` outside an interactive session.
+The PowerShell check sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, so it needs no ICU library.
 
-- zsh, fish, and shellcheck are pinned in `mise.test.toml`, the `test` profile, and locked in `mise.test.lock`.
+- zsh, fish, PowerShell, elvish, and shellcheck are pinned in `mise.test.toml`, the `test` profile, and locked in `mise.test.lock`.
 - `.miserc.toml` loads it locally after `dev`.
   CI loads it only in the Build and test job (`MISE_ENV=ci,test`, through the shared workflow's `test-profiles` input), so no other job fetches them.
 - Their install directories are on the tests' `PATH`, which mr-boxington's command wrapper keeps; only mise's shims are taken off it.

@@ -124,7 +124,8 @@ locks.
 ## 5. Recommendation
 
 1. A `shell-init` feature with a flattenable `init <SHELL>` verb, sharing
-   the `Shell` type and the script view the `completion` feature uses.
+   the script view the `completion` feature uses, and an `InitShell` type
+   that converts into the `Shell` its `Script` names.
 2. A hook the CLI declares once, `<bin> <subcommand>` guarded by a variable,
    validated as plain words, from which ctl-core writes all shell syntax.
 3. The binary called by name, the hook removed before it runs, the install

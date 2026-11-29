@@ -118,7 +118,8 @@ impl Hook {
         })
     }
 
-    /// The script that installs this hook in `shell`.
+    /// The script that installs this hook in `shell`, whose `Script::shell` is
+    /// the matching [`Shell`].
     ///
     /// bash runs it from `PROMPT_COMMAND`, as a string or, from bash 5.1, an
     /// array. zsh runs it from `precmd_functions`, and fish on the
@@ -126,13 +127,16 @@ impl Hook {
     /// a prompt command after it still reads the status of the user's last
     /// command.
     #[must_use]
-    pub fn script(&self, shell: Shell) -> Script {
+    pub fn script(&self, shell: InitShell) -> Script {
         let text = match shell {
-            Shell::Bash => self.bash(),
-            Shell::Zsh => self.zsh(),
-            Shell::Fish => self.fish(),
+            InitShell::Bash => self.bash(),
+            InitShell::Zsh => self.zsh(),
+            InitShell::Fish => self.fish(),
         };
-        Script { shell, text }
+        Script {
+            shell: shell.into(),
+            text,
+        }
     }
 
     /// The shell function that runs the hook: the binary's name with `-`
@@ -273,6 +277,35 @@ impl fmt::Display for HookError {
 
 impl Error for HookError {}
 
+/// A shell the `init` verb takes: the [`Shell`] variants that have a hook.
+///
+/// PowerShell and elvish have no hook, so `init pwsh` is Clap's invalid-value
+/// error and no run-time check sees it. The set is closed, and the enum is
+/// deliberately not `#[non_exhaustive]`: a caller matches on every variant, so
+/// the compiler shows each place a new hook needs a script. Adding a shell is
+/// therefore a breaking release.
+///
+/// The command-line value is the lowercase name: `bash`, `zsh`, or `fish`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum)]
+pub enum InitShell {
+    /// Bash.
+    Bash,
+    /// Zsh.
+    Zsh,
+    /// Fish.
+    Fish,
+}
+
+impl From<InitShell> for Shell {
+    fn from(shell: InitShell) -> Self {
+        match shell {
+            InitShell::Bash => Self::Bash,
+            InitShell::Zsh => Self::Zsh,
+            InitShell::Fish => Self::Fish,
+        }
+    }
+}
+
 /// The `init` verb, flattened into a CLI's subcommands with
 /// `#[command(flatten)]`, so its name, help, and argument read the same in
 /// every CLI built on ctl-core.
@@ -301,5 +334,5 @@ impl InitCommand {
 pub struct InitArgs {
     /// Shell to hook into: bash, zsh, or fish.
     #[arg(value_enum)]
-    pub shell: Shell,
+    pub shell: InitShell,
 }

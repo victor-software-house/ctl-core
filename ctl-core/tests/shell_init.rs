@@ -21,7 +21,7 @@ use ctl_core::fixture::{Root, Suite};
 use ctl_core::help;
 use ctl_core::prelude::*;
 use ctl_core::shell::Shell;
-use ctl_core::shell_init::{Hook, HookError, InitCommand};
+use ctl_core::shell_init::{Hook, HookError, InitCommand, InitShell};
 use pty_process::blocking::Command;
 use terminal::{PROMPT, Terminal};
 
@@ -56,10 +56,13 @@ fn a_shell_parses_from_its_name() {
     let toy = Toy::try_parse_from([BIN, "init", "fish"]).unwrap();
     let Cmd::Init(command) = toy.command;
     let InitCommand::Init(args) = &command;
-    assert_eq!(args.shell, Shell::Fish);
-    assert_eq!(command.script(&hook()), hook().script(Shell::Fish));
-    let error = Toy::try_parse_from([BIN, "init", "elvish"]).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert_eq!(args.shell, InitShell::Fish);
+    assert_eq!(command.script(&hook()), hook().script(InitShell::Fish));
+    assert_eq!(command.script(&hook()).shell, Shell::Fish);
+    for value in ["powershell", "pwsh", "elvish"] {
+        let error = Toy::try_parse_from([BIN, "init", value]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{value}");
+    }
 }
 
 #[test]
@@ -90,25 +93,25 @@ fn a_part_the_shell_would_need_quoted_is_an_error() {
 }
 
 /// Snapshot the script for `shell`, then check that the shell reads it.
-fn assert_script(shell: Shell, name: &str) {
+fn assert_script(shell: InitShell, name: &str) {
     let text = hook().script(shell).text;
     insta::assert_snapshot!(name, text);
-    shells::check(shell, &text, &[]);
+    shells::check(shell.into(), &text, &[]);
 }
 
 #[test]
 fn bash_runs_the_hook_from_prompt_command() {
-    assert_script(Shell::Bash, "bash");
+    assert_script(InitShell::Bash, "bash");
 }
 
 #[test]
 fn zsh_runs_the_hook_from_precmd_functions() {
-    assert_script(Shell::Zsh, "zsh");
+    assert_script(InitShell::Zsh, "zsh");
 }
 
 #[test]
 fn fish_runs_the_hook_on_the_prompt_event() {
-    assert_script(Shell::Fish, "fish");
+    assert_script(InitShell::Fish, "fish");
 }
 
 /// What a hook test sets up around the shell.
@@ -175,7 +178,7 @@ impl PromptCommand {
 ///
 /// The fake binary logs its arguments and exits 7, so a hook that leaked
 /// the binary's status would show `[7]` in the first prompt.
-fn run(shell: Shell, setup: Setup, prompt_command: PromptCommand) -> (String, String) {
+fn run(shell: InitShell, setup: Setup, prompt_command: PromptCommand) -> (String, String) {
     let suite = Suite::new("shell-init");
     let root = suite.scenario("hook");
     let bin = root.path().join("bin");
@@ -213,13 +216,13 @@ fn run(shell: Shell, setup: Setup, prompt_command: PromptCommand) -> (String, St
 
 /// The shell function the startup file defines before it loads the script:
 /// one named like the binary for [`Setup::FunctionOnly`], and none otherwise.
-fn startup_function(shell: Shell, setup: Setup) -> String {
+fn startup_function(shell: InitShell, setup: Setup) -> String {
     match (setup, shell) {
         (Setup::Ready | Setup::NoVariable | Setup::NoBinary, _) => String::new(),
-        (Setup::FunctionOnly, Shell::Bash | Shell::Zsh) => {
+        (Setup::FunctionOnly, InitShell::Bash | InitShell::Zsh) => {
             format!(r#"{BIN}() {{ echo function >> "$TOY_LOG"; }}"#)
         }
-        (Setup::FunctionOnly, Shell::Fish) => {
+        (Setup::FunctionOnly, InitShell::Fish) => {
             format!("function {BIN}; echo function >> $TOY_LOG; end")
         }
     }
@@ -235,7 +238,7 @@ fn startup_function(shell: Shell, setup: Setup) -> String {
 /// empty, which removes the fake binary's directory. `NOSYSBASHRC` makes that
 /// file return at once, and bash builds that read no system rc file ignore it.
 fn shell_command(
-    shell: Shell,
+    shell: InitShell,
     root: &Root<'_>,
     function: &str,
     prompt_command: PromptCommand,
@@ -243,7 +246,7 @@ fn shell_command(
     let script = root.file("init", hook().script(shell).text);
     let script = script.display();
     match shell {
-        Shell::Bash => {
+        InitShell::Bash => {
             let initial = prompt_command.initial();
             let rewrite = prompt_command.rewrite();
             let rc = root.file(
@@ -265,7 +268,7 @@ fn shell_command(
                 .arg(rc)
                 .arg("-i")
         }
-        Shell::Zsh => {
+        InitShell::Zsh => {
             root.file(
                 ".zshrc",
                 indoc::formatdoc! {"
@@ -281,7 +284,7 @@ fn shell_command(
                 .arg("-i")
                 .env("ZDOTDIR", root.path())
         }
-        Shell::Fish => Command::new("fish")
+        InitShell::Fish => Command::new("fish")
             .env_clear()
             .arg("--no-config")
             .arg("-i")
@@ -309,7 +312,7 @@ fn fake_binary(root: &Root<'_>) {
 }
 
 /// The hook ran once, and the first prompt still showed status 0.
-fn assert_ran_once(shell: Shell, prompt_command: PromptCommand) {
+fn assert_ran_once(shell: InitShell, prompt_command: PromptCommand) {
     let (log, output) = run(shell, Setup::Ready, prompt_command);
     assert_eq!(log, "pick\n", "{output}");
     assert!(output.contains(&format!("[0] {PROMPT}")), "{output}");
@@ -317,7 +320,7 @@ fn assert_ran_once(shell: Shell, prompt_command: PromptCommand) {
 }
 
 /// The hook ran nothing and printed no error.
-fn assert_skipped(shell: Shell, setup: Setup) {
+fn assert_skipped(shell: InitShell, setup: Setup) {
     let (log, output) = run(shell, setup, PromptCommand::String);
     assert_eq!(log, "", "{output}");
     assert!(!output.contains("not found"), "{output}");
@@ -326,46 +329,46 @@ fn assert_skipped(shell: Shell, setup: Setup) {
 
 #[test]
 fn bash_runs_the_hook_once_from_a_string() {
-    assert_ran_once(Shell::Bash, PromptCommand::String);
+    assert_ran_once(InitShell::Bash, PromptCommand::String);
 }
 
 #[test]
 fn bash_runs_the_hook_once_from_an_array() {
-    assert_ran_once(Shell::Bash, PromptCommand::Array);
+    assert_ran_once(InitShell::Bash, PromptCommand::Array);
 }
 
 #[test]
 fn bash_runs_the_hook_once_after_bash_preexec_rewrites_the_prompt_command() {
-    assert_ran_once(Shell::Bash, PromptCommand::Preexec);
+    assert_ran_once(InitShell::Bash, PromptCommand::Preexec);
 }
 
 #[test]
 fn zsh_runs_the_hook_once() {
-    assert_ran_once(Shell::Zsh, PromptCommand::String);
+    assert_ran_once(InitShell::Zsh, PromptCommand::String);
 }
 
 #[test]
 fn fish_runs_the_hook_once() {
-    assert_ran_once(Shell::Fish, PromptCommand::String);
+    assert_ran_once(InitShell::Fish, PromptCommand::String);
 }
 
 #[test]
 fn no_shell_runs_the_hook_without_its_variable() {
-    for shell in [Shell::Bash, Shell::Zsh, Shell::Fish] {
+    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
         assert_skipped(shell, Setup::NoVariable);
     }
 }
 
 #[test]
 fn no_shell_runs_the_hook_without_the_binary() {
-    for shell in [Shell::Bash, Shell::Zsh, Shell::Fish] {
+    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
         assert_skipped(shell, Setup::NoBinary);
     }
 }
 
 #[test]
 fn no_shell_takes_a_function_for_the_binary() {
-    for shell in [Shell::Bash, Shell::Zsh, Shell::Fish] {
+    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
         assert_skipped(shell, Setup::FunctionOnly);
     }
 }
