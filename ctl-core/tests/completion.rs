@@ -305,6 +305,23 @@ fn the_environment_names_powershell_as_pwsh() {
 }
 
 #[test]
+fn the_environment_prints_candidates_for_pwsh() {
+    let Some(output) = in_child(
+        "the_environment_prints_candidates_for_pwsh",
+        &[(completion::VAR, "pwsh")],
+    ) else {
+        assert_eq!(run(&["--", "toy", "st"]), ExitCode::SUCCESS);
+        return;
+    };
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.lines().any(|line| line.starts_with("status")),
+        "{stdout}"
+    );
+}
+
+#[test]
 fn the_environment_prints_candidates() {
     let Some(output) = in_child(
         "the_environment_prints_candidates",
