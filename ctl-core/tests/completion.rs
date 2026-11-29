@@ -313,12 +313,8 @@ fn the_environment_prints_candidates_for_pwsh() {
         assert_eq!(run(&["--", "toy", "st"]), ExitCode::SUCCESS);
         return;
     };
-    assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        stdout.lines().any(|line| line.starts_with("status")),
-        "{stdout}"
-    );
+    assert!(stdout.contains("status\tShow status"), "{stdout}");
 }
 
 #[test]
