@@ -70,6 +70,24 @@ checksum = "sha256:f43b18fac9436fbd6c34e7d37cbf9db5c689beb90488d54326032ceb59e89
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda"
 checksum = "sha256:d6782b430e6dce4fe8c7ac118cd988d5a193eb4a7f60741edfaede58016b6110"
 
+[[tools."conda:elvish"]]
+version = "0.21.0"
+backend = "conda:elvish"
+specifiers = ["0.21.0"]
+
+[tools."conda:elvish".options]
+channel = "conda-forge"
+
+[tools."conda:elvish"."platforms.linux-x64"]
+checksum = "sha256:2d27c6876fe22284e1da628fc84009a2ead0541b591f9218015bf28b80a3bc60"
+url = "https://conda.anaconda.org/conda-forge/linux-64/elvish-0.21.0-hfc2019e_0.conda"
+conda_deps = []
+
+[tools."conda:elvish"."platforms.macos-arm64"]
+checksum = "sha256:13efc4fd105c1d50a7402ffc66a5814bc8a5d1382d285d1cd6a5a35bb711cba4"
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/elvish-0.21.0-h820172f_0.conda"
+conda_deps = []
+
 [[tools."conda:fish"]]
 version = "4.9.3"
 backend = "conda:fish"
@@ -222,6 +240,23 @@ checksum = "sha256:c3f373c7eac668aacb390b9c802cf4b5e2ad1a11b0b0c0aea6b04ca0cfa0c
 url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_darwin_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 repository_ids = { repository = "1404951382" }
+
+[[tools.powershell]]
+version = "7.7.0"
+backend = "aqua:PowerShell/PowerShell"
+specifiers = ["7.7.0"]
+
+[tools.powershell."platforms.linux-x64"]
+checksum = "sha256:c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb"
+checksum_source = "mise-versions"
+url = "https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/PowerShell/PowerShell/releases/assets/732755786"
+
+[tools.powershell."platforms.macos-arm64"]
+checksum = "sha256:76449f078f30193fce9cdf6610b77fda14f4224cafcbdf230245ec0dab9ef10d"
+checksum_source = "mise-versions"
+url = "https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-osx-arm64.tar.gz"
+url_api = "https://api.github.com/repos/PowerShell/PowerShell/releases/assets/732756119"
 
 [[tools.python]]
 version = "3.15.2"
