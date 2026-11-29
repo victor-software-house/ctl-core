@@ -121,7 +121,8 @@ input-json = ["dep:ctl-input", "ctl-input/json"]
 ## and one call per file.
 fixture = ["dep:tempfile"]
 
-## The shells a CLI writes scripts for (`Shell`): bash, zsh, and fish.
+## The shells a CLI writes scripts for (`Shell`): bash, zsh, fish, PowerShell,
+## and elvish.
 shell = ["cli"]
 
 ## The `completion <SHELL>` verb and the `COMPLETE` request it registers

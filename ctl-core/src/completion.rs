@@ -51,6 +51,8 @@
 //! | bash | `~/.bashrc` | `source <(toy completion bash)` |
 //! | zsh | `~/.zshrc`, after `compinit` | `source <(toy completion zsh)` |
 //! | fish | `~/.config/fish/config.fish` | `toy completion fish \| source` |
+//! | PowerShell | `$PROFILE` | `toy completion powershell \| Out-String \| Invoke-Expression` |
+//! | elvish | `~/.config/elvish/rc.elv` | `eval (toy completion elvish \| slurp)` |
 //!
 //! A Homebrew formula installs the same script at every install and upgrade
 //! with `generate_completions_from_executable(bin/"toy", "completion")`, or
@@ -67,7 +69,7 @@ use std::process::ExitCode;
 
 use clap::{Command, ValueEnum};
 use clap_complete::CompleteEnv;
-use clap_complete::env::{Bash, EnvCompleter, Fish, Shells, Zsh};
+use clap_complete::env::{Bash, Elvish, EnvCompleter, Fish, Powershell, Shells, Zsh};
 
 use crate::shell::{Script, Shell};
 use crate::{formatdoc, parser, view};
@@ -82,7 +84,7 @@ use crate::{formatdoc, parser, view};
 pub const VAR: &str = "COMPLETE";
 
 /// The shells a TAB-time request may name: those [`Shell`] holds.
-const SHELLS: Shells<'static> = Shells(&[&Bash, &Zsh, &Fish]);
+const SHELLS: Shells<'static> = Shells(&[&Bash, &Zsh, &Fish, &Powershell, &Elvish]);
 
 impl Shell {
     /// The registration script for `bin`, which the shell finds on `PATH`
@@ -103,7 +105,7 @@ impl Shell {
         let mut text = String::from_utf8(buffer)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         match self {
-            Self::Bash | Self::Fish => {}
+            Self::Bash | Self::Fish | Self::PowerShell | Self::Elvish => {}
             Self::Zsh => text.push_str(&zsh_autoload(bin)),
         }
         Ok(Script { shell: self, text })
@@ -114,6 +116,8 @@ impl Shell {
             Self::Bash => &Bash,
             Self::Zsh => &Zsh,
             Self::Fish => &Fish,
+            Self::PowerShell => &Powershell,
+            Self::Elvish => &Elvish,
         }
     }
 }
@@ -165,7 +169,7 @@ impl CompletionCommand {
 #[derive(Debug, Clone, PartialEq, Eq, clap::Args)]
 #[non_exhaustive]
 pub struct CompletionArgs {
-    /// Shell to load completion into: bash, zsh, or fish.
+    /// Shell to load completion into: bash, zsh, fish, powershell, or elvish.
     #[arg(value_enum)]
     pub shell: Shell,
 }

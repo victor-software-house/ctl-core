@@ -250,6 +250,7 @@ queue:
       - Found 2026-11-09 during the forkctl adoption of ctl-core 0.7.0.
       - 2026-11-11, clap_complete 4.6 Shells::builtins() lists Bash, Elvish, Fish, Powershell, and Zsh only, and clap_complete_nushell writes static scripts, so Nushell run-time candidates come from usage::complete with shell nu (forkctl src/main.rs line 279).
       - 2026-11-11, deny.toml line 31 bans usage-lib and check:tree rejects it (archived size-cuts change), so ctl-core writes the Nushell registration itself, as it writes the Usage KDL; lifting that ban is a separate decision with its clap-defaults size cost.
+      - 2026-11-28, PowerShell and elvish ship through CTC-068. Nushell, run-time usage entries, and forkctl's own copy stay here.
 
   - id: CTC-052
     title: Let the usage spec leave hidden commands out
@@ -381,6 +382,21 @@ queue:
     plan: openspec/changes/json-input/proposal.md
     notes:
       - 2026-11-26, the operator chose an own reader after comparing serde_json and the crates that report positions, and an opt-in input-json feature (operator, 2026-11-26).
+
+  - id: CTC-068
+    title: Complete PowerShell and elvish in the completion verb
+    scope: "ctl-core: completion, shell"
+    outcome: >-
+      Every ctl CLI prints completion for PowerShell and elvish, beside bash, zsh,
+      and fish.
+    blocked_by: []
+    acceptance:
+      - completion <SHELL> prints the clap_complete registration for powershell (also pwsh) and elvish, each a reviewed snapshot that passes its shell's syntax check.
+      - init <SHELL> still takes only bash, zsh, and fish, and init pwsh fails with Clap's invalid-value error.
+      - mise.test.toml pins PowerShell and elvish, and a test fails when either is missing.
+    plan: openspec/changes/completion-powershell-elvish/proposal.md
+    notes:
+      - Nushell, run-time usage entries, and forkctl's own copy stay with CTC-051.
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker

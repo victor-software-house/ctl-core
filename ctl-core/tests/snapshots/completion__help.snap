@@ -7,9 +7,10 @@ Usage: completion <SHELL>
 Print the script that loads shell completion for this command
 
 Arguments
-┌──┬─────────────────┬──┬───────────────────────────────────────────────────┐
-│  ┆ [bash|zsh|fish] ┆  ┆ Shell to load completion into: bash, zsh, or fish │
-└──┴─────────────────┴──┴───────────────────────────────────────────────────┘
+┌──┬───────────────────────────────────┬──┬─────────────────────────────────────────────────┐
+│  ┆ [bash|zsh|fish|powershell|elvish] ┆  ┆ Shell to load completion into: bash, zsh, fish, │
+│  ┆                                   ┆  ┆ powershell, or elvish                           │
+└──┴───────────────────────────────────┴──┴─────────────────────────────────────────────────┘
 
 Help
 ┌────┬────────┬──┬─────────────────────────────────────┐

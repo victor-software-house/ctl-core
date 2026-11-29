@@ -27,7 +27,7 @@ The renderer chooses style, wrapping, width, and colour, through the [`ctl-text`
 - A handler returns a `CommandError` to give a failure its own exit code and a `kind` value, such as `not_found`, that the JSON envelope carries.
 - A reader that closes stdout early, such as `head -1`, leaves the exit code as the command set it.
   `App::broken_pipe(BrokenPipe::Fail)` turns every closed pipe into a failure.
-- `<bin> completion <SHELL>` and `<bin> init <SHELL>` for bash, zsh, and fish, behind the `completion` and `shell-init` features.
+- `<bin> completion <SHELL>` for bash, zsh, fish, PowerShell, and elvish, and `<bin> init <SHELL>` for bash, zsh, and fish, behind the `completion` and `shell-init` features.
 - A loader for declared YAML, JSON or TOML input that validates once and reports every problem with its file and line, behind `input-yaml`, `input-json` and `input-toml`.
   The loader is the [`ctl-input`](https://crates.io/crates/ctl-input) crate, re-exported as `ctl_core::input`.
   Validation with garde is behind `validate`, and `input` is `input-yaml` with `validate`.

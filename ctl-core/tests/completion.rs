@@ -136,7 +136,22 @@ fn a_shell_parses_from_its_name() {
             ..
         }))
     ));
-    let error = Toy::try_parse_from(["toy", "completion", "elvish"]).unwrap_err();
+    for (value, shell) in [
+        ("powershell", Shell::PowerShell),
+        ("pwsh", Shell::PowerShell),
+        ("elvish", Shell::Elvish),
+    ] {
+        let toy = Toy::try_parse_from(["toy", "completion", value]).unwrap();
+        assert!(
+            matches!(
+                toy.command,
+                Cmd::Completion(CompletionCommand::Completion(CompletionArgs { shell: found, .. }))
+                    if found == shell
+            ),
+            "{value}"
+        );
+    }
+    let error = Toy::try_parse_from(["toy", "completion", "nu"]).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }
 
@@ -180,6 +195,16 @@ fn fish_registers_one_line_that_calls_the_binary_by_name() {
 }
 
 #[test]
+fn powershell_registers_a_native_completer_that_calls_the_binary_by_name() {
+    assert_script("powershell", Shell::PowerShell, "toy", &[]);
+}
+
+#[test]
+fn elvish_registers_an_argument_completer_that_calls_the_binary_by_name() {
+    assert_script("elvish", Shell::Elvish, "toy", &[]);
+}
+
+#[test]
 fn the_view_prints_the_script_as_it_is() {
     let script = Shell::Zsh.script("toy").unwrap();
     let pretty = shell::view(Some(FormatName::PRETTY))
@@ -205,6 +230,15 @@ fn the_view_prints_the_script_as_it_is() {
     let value: serde_json::Value = serde_json::from_str(json.text()).unwrap();
     assert_eq!(value["shell"], "zsh");
     assert_eq!(value["text"], script.text);
+
+    for (shell, name) in [(Shell::PowerShell, "powershell"), (Shell::Elvish, "elvish")] {
+        let script = shell.script("toy").unwrap();
+        let json = shell::view(Some(FormatName::JSON))
+            .capture(&script)
+            .unwrap();
+        let value: serde_json::Value = serde_json::from_str(json.text()).unwrap();
+        assert_eq!(value["shell"], name);
+    }
 }
 
 #[test]
@@ -255,6 +289,35 @@ fn the_environment_prints_the_registration() {
 }
 
 #[test]
+fn the_environment_names_powershell_as_pwsh() {
+    let Some(output) = in_child(
+        "the_environment_names_powershell_as_pwsh",
+        &[(completion::VAR, "pwsh")],
+    ) else {
+        assert_eq!(run(&[]), ExitCode::SUCCESS);
+        return;
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(&script(Shell::PowerShell, "toy")),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn the_environment_prints_candidates_for_pwsh() {
+    let Some(output) = in_child(
+        "the_environment_prints_candidates_for_pwsh",
+        &[(completion::VAR, "pwsh")],
+    ) else {
+        assert_eq!(run(&["--", "toy", "st"]), ExitCode::SUCCESS);
+        return;
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("status\tShow status"), "{stdout}");
+}
+
+#[test]
 fn the_environment_prints_candidates() {
     let Some(output) = in_child(
         "the_environment_prints_candidates",
@@ -285,14 +348,14 @@ fn a_disabled_request_runs_the_command() {
 fn an_unsupported_shell_is_an_error() {
     let Some(output) = in_child(
         "an_unsupported_shell_is_an_error",
-        &[(completion::VAR, "elvish")],
+        &[(completion::VAR, "nu")],
     ) else {
         assert_ne!(run(&[]), ExitCode::SUCCESS);
         return;
     };
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("expected one of bash, zsh, fish"),
+        stderr.contains("expected one of bash, zsh, fish, powershell, elvish"),
         "{stderr}"
     );
 }

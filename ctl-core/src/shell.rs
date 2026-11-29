@@ -23,20 +23,26 @@ use crate::format::FormatName;
 #[cfg(feature = "view")]
 use crate::view::{Present, View};
 
-/// A shell a CLI prints a script for: the set Homebrew installs
-/// completion for by default.
+/// A shell a CLI prints a script for: bash, zsh, fish, PowerShell, and elvish.
 ///
-/// Every verb that takes a `Shell` supports every variant. A shell joins the
-/// set only when each of those verbs has a tested form for it.
+/// Each verb declares the shells it takes. `completion` takes every variant.
+/// `init` takes `InitShell`, the subset that has a hook, so a shell joins
+/// `init` only when its hook has a tested form.
 ///
 /// The set is closed, and the enum is deliberately not `#[non_exhaustive]`.
 /// A caller matches on every variant, so the compiler shows each place a
 /// new shell needs a script. Adding a shell is therefore a breaking release.
 ///
-/// The command-line value is the lowercase name: `bash`, `zsh`, or `fish`.
+/// The command-line value is the lowercase name: `bash`, `zsh`, `fish`,
+/// `powershell`, or `elvish`. PowerShell also answers to `pwsh`, the name
+/// its cross-platform builds start as and the one mise passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum)]
 #[cfg_attr(feature = "json", derive(serde::Serialize))]
 #[cfg_attr(feature = "json", serde(rename_all = "lowercase"))]
+#[expect(
+    clippy::enum_variant_names,
+    reason = "PowerShell is the shell's own name, and the command-line value is `powershell`"
+)]
 pub enum Shell {
     /// Bash.
     Bash,
@@ -44,6 +50,11 @@ pub enum Shell {
     Zsh,
     /// Fish.
     Fish,
+    /// PowerShell, also written `pwsh`.
+    #[value(name = "powershell", alias = "pwsh")]
+    PowerShell,
+    /// Elvish.
+    Elvish,
 }
 
 /// One script for one shell, the result of a shell verb such as
