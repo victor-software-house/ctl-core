@@ -169,6 +169,7 @@ queue:
     plan: openspec/changes/input-schema/proposal.md
     notes:
       - 2026-11-30, the schema comes from ctl-core so every ctl CLI gets it, and rawr embeds it in its Rex actions (operator, 2026-11-30).
+      - 2026-11-30, review of stack 358 added exclusive arguments to the conflicts marker and named the conditional, default and override rules the schema leaves out.
 
   - id: CTC-069
     title: Configure how a table shares its width

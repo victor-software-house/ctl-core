@@ -12,6 +12,11 @@ It SHALL return `None` for a path that names no subcommand.
 - **THEN** the properties are `title`, `priority` and `file`, `required` is `["title"]`, and `debug`, `help`, `input`, `input-format` and `format` are absent
 - **AND** `title` records `x-ctl-flag` `--title`, and `file` records `x-ctl-positional` 0
 
+#### Scenario: An exclusive argument
+
+- **WHEN** `toy add` also declares `--list` with `exclusive(true)`
+- **THEN** `x-ctl-conflicts` pairs `list` with every other key of `add`
+
 #### Scenario: Arguments a document cannot fill
 
 - **WHEN** `toy add` also declares a short-only `-q`, a `SetFalse` flag `--no-cache`, and the root declares a global `--trace`
