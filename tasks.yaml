@@ -131,6 +131,19 @@ queue:
       - 2026-11-24, wrap, then stack is the default rule for every table (operator, 2026-11-24).
       - 2026-11-25, PR 324 merged column floors and stacking by fit, and every task of the table-fit change is done; the row stays queued until the maintainer releases the candidate.
 
+  - id: CTC-070
+    title: Give each command's input document a JSON Schema
+    scope: ctl-core/src/app/document
+    outcome: >-
+      A CLI gets the JSON Schema of any command's input document from ctl-core, built
+      by the rule that reads the document, with types, choices, help and defaults.
+    blocked_by: []
+    acceptance:
+      - Every task in the input-schema change is checked off with evidence.
+    plan: openspec/changes/input-schema/proposal.md
+    notes:
+      - 2026-11-30, the schema comes from ctl-core so every ctl CLI gets it, and rawr embeds it in its Rex actions (operator, 2026-11-30).
+
   - id: CTC-069
     title: Configure how a table shares its width
     scope: ctl-layout, ctl-core render
