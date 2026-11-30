@@ -42,7 +42,8 @@ Otherwise the value parser's type decides: `bool` is `boolean`, and `f32` and `f
 
 An integer type is `integer`, with `minimum` and `maximum` from its range up to 32 bits, such as 0 and 255 for `u8`.
 A 64-bit type, `usize` and `isize` keep only `minimum` 0 when unsigned, so the schema is the same on every target.
-A ranged value parser, such as `value_parser!(i64).range(1..=10)`, gives its own range instead.
+
+A ranged value parser, such as `value_parser!(i64).range(1..=10)`, keeps its type's range, since Clap does not expose the bounds; Clap still refuses a value outside them.
 
 Any other type is `string`.
 A value parser of the CLI's own, such as one that accepts only a UUID, is `string`.
