@@ -4,6 +4,7 @@ use anstyle::Style;
 
 use crate::cells::{prefix_len, text_width};
 use crate::line::{Line, Piece};
+use crate::link::Link;
 
 /// The text an [`Overflow::Ellipsis`] cut ends with. One cell wide.
 pub const ELLIPSIS: &str = "…";
@@ -52,8 +53,8 @@ impl Line {
     ///
     /// The text is cut at a cluster boundary. A wide cluster that straddles
     /// the cut is replaced by a space, so a cut line is never narrower than
-    /// `width`. The padding and the ellipsis take the style of the text they
-    /// replace. A width of 0 gives an empty line.
+    /// `width`. The padding and the ellipsis take the style and the link of
+    /// the text they replace. A width of 0 gives an empty line.
     #[must_use]
     pub fn truncate(&self, width: u16) -> Self {
         if self.width() <= width {
@@ -65,8 +66,10 @@ impl Line {
         let mut cut = Self::new();
         let mut used: u16 = 0;
         let mut style = Style::new();
+        let mut link: Option<&Link> = None;
         for span in self.spans() {
             style = span.style();
+            link = span.link();
             let span_width = span.width();
             if used.saturating_add(span_width) <= budget {
                 cut.push(span.clone());
@@ -75,12 +78,12 @@ impl Line {
                 let room = budget.saturating_sub(used);
                 let kept = &span.text()[..prefix_len(span.text(), room)];
                 let gap = usize::from(room.saturating_sub(text_width(kept)));
-                cut.append(kept, style);
-                cut.append(&" ".repeat(gap), style);
+                cut.append(kept, style, link);
+                cut.append(&" ".repeat(gap), style, link);
                 break;
             }
         }
-        cut.append(ELLIPSIS, style);
+        cut.append(ELLIPSIS, style, link);
         cut
     }
 

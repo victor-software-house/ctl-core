@@ -7,6 +7,9 @@ The repository's root [`AGENTS.md`](../AGENTS.md) holds the workspace rules, and
 ## What it owns
 
 - `Span`, `Line`, and `Text`, and `overlay` for combining two `anstyle::Style` values.
+- `Link`, the validated target of a hyperlink, with `LinkError` and `MAX_LINK_LEN`.
+  A `Span` carries an optional link, and so does each piece of a `Text`.
+  The crate validates a link and never writes it: the OSC 8 sequence belongs to `ctl-term`.
 - Cell widths per extended grapheme cluster: `text_width`, `cluster_width`, `prefix_len`, and `UNICODE_VERSIONS`.
 - Wrapping and truncation: `Overflow`, `Line::fit`, and `Line::truncate`.
 - The `Renderable` protocol with `Context` and `Measurement`.
@@ -47,6 +50,7 @@ All tests live in `tests/it/`, one target built from `main.rs`:
 | File | Covers |
 |:--|:--|
 | `styled_text.rs` | Spans, lines, text, wrapping, and truncation examples. |
+| `link.rs` | Link validation, `file://` links, and a link through wrapping and truncation. |
 | `protocol.rs` | The `Renderable` protocol and `Measurement`. |
 | `properties.rs` | `proptest` properties over random text and widths. |
 | `unicode_version.rs` | The pinned Unicode versions. |
@@ -86,4 +90,3 @@ These sections of [`design.md`](../openspec/changes/archive/2026-11-10-terminal-
   Tests](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#17-tests)
 
 Where the code and `design.md` differ, the code is current.
-For example, `Span` carries no link.

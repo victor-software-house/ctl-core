@@ -6,13 +6,15 @@ use anstyle::Style;
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete, UnicodeSegmentation};
 
 use crate::cells::{cluster_width, is_space};
+use crate::link::Link;
 use crate::span::Span;
 
-/// One grapheme cluster with the style of its span.
+/// One grapheme cluster with the style and link of its span.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Piece<'a> {
     pub(crate) text: &'a str,
     pub(crate) style: Style,
+    pub(crate) link: Option<&'a Link>,
     pub(crate) width: u16,
     pub(crate) space: bool,
 }
@@ -38,13 +40,13 @@ impl Line {
 
     /// Adds `span` at the end of the line.
     ///
-    /// A span in the style of the line's last span joins it. So two lines
-    /// with the same text and styles are equal, however their spans were
-    /// pushed.
+    /// A span in the style and link of the line's last span joins it. So two
+    /// lines with the same text, styles, and links are equal, however their
+    /// spans were pushed.
     ///
     /// The start of `span` can continue the line's last grapheme cluster, as
     /// a combining mark or the rest of a ZWJ emoji sequence does. Those
-    /// characters join the previous span and take its style, because a
+    /// characters join the previous span and take its style and link, because a
     /// terminal cannot style part of a cluster.
     ///
     /// So no cluster crosses a span boundary, and every width counts the
@@ -55,7 +57,9 @@ impl Line {
             return;
         }
         match self.spans.last_mut() {
-            Some(last) if last.style == span.style => last.text.push_str(&span.text),
+            Some(last) if last.style == span.style && last.link == span.link => {
+                last.text.push_str(&span.text);
+            }
             Some(_) | None => self.push_new(span),
         }
     }
@@ -99,17 +103,20 @@ impl Line {
         }
     }
 
-    /// Adds `text` in `style`, joining the last span when it has the same
-    /// style. `text` must already be safe.
-    pub(crate) fn append(&mut self, text: &str, style: Style) {
+    /// Adds `text` in `style` pointing to `link`, joining the last span when
+    /// it has the same style and link. `text` must already be safe.
+    pub(crate) fn append(&mut self, text: &str, style: Style, link: Option<&Link>) {
         if text.is_empty() {
             return;
         }
         match self.spans.last_mut() {
-            Some(last) if last.style == style => last.text.push_str(text),
+            Some(last) if last.style == style && last.link.as_ref() == link => {
+                last.text.push_str(text);
+            }
             Some(_) | None => self.push_new(Span {
                 text: text.to_owned(),
                 style,
+                link: link.cloned(),
             }),
         }
     }
@@ -122,7 +129,7 @@ impl Line {
 
     /// Moves the start of the last span into the span before it when that
     /// start continues the earlier span's last cluster. The cluster keeps the
-    /// style it started in.
+    /// style and link it started in.
     fn keep_clusters_whole(&mut self) {
         let [.., before, last] = self.spans.as_mut_slice() else {
             return;
@@ -144,6 +151,7 @@ impl Line {
                 span.text.graphemes(true).map(|cluster| Piece {
                     text: cluster,
                     style: span.style,
+                    link: span.link.as_ref(),
                     width: cluster_width(cluster),
                     space: is_space(cluster),
                 })
@@ -154,7 +162,7 @@ impl Line {
     pub(crate) fn from_pieces(pieces: &[Piece<'_>]) -> Self {
         let mut line = Self::new();
         for piece in pieces {
-            line.append(piece.text, piece.style);
+            line.append(piece.text, piece.style, piece.link);
         }
         line
     }

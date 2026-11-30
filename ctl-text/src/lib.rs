@@ -11,6 +11,11 @@
 //! lines to a terminal adds the styling after layout, so nothing here strips
 //! or repairs one.
 //!
+//! A span can point to a [`Link`], a validated `http`, `https`, or `file` URL.
+//! The link is no text and adds no width, and wrapping or cutting a span keeps
+//! it on every fragment. The encoder in `ctl-term` writes it as an OSC 8
+//! hyperlink where the terminal shows one.
+//!
 //! The main types are [`Text`] for content and [`Overflow`] for what to do with
 //! a line that is too wide. [`Renderable`], [`Context`], and [`Measurement`]
 //! let a widget measure itself and draw at a width. The functions
@@ -107,6 +112,7 @@
 
 mod cells;
 mod line;
+mod link;
 mod protocol;
 mod sanitize;
 mod span;
@@ -124,6 +130,7 @@ pub use cells::{
     text_width,
 };
 pub use line::Line;
+pub use link::{Link, LinkError, MAX_LINK_LEN};
 pub use protocol::{BoxChars, Context, Measurement, Renderable};
 pub use span::Span;
 pub use style::overlay;

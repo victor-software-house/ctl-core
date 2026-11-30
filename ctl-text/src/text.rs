@@ -5,6 +5,7 @@ use std::num::NonZeroU16;
 use anstyle::Style;
 
 use crate::line::Line;
+use crate::link::Link;
 use crate::protocol::{Context, Measurement, Renderable};
 use crate::sanitize::{Breaks, clean, expand_tabs};
 use crate::span::Span;
@@ -14,6 +15,7 @@ use crate::wrap::Overflow;
 struct Segment {
     text: String,
     style: Style,
+    link: Option<Link>,
 }
 
 /// Styled text of any length: a paragraph, a table cell, a title.
@@ -28,9 +30,12 @@ struct Segment {
 /// line. A tab expands to the next tab stop of the [`Context`] it is rendered
 /// in, counted from the start of its line.
 ///
-/// Two texts are equal when their content, styles, and [`Overflow`] are.
-/// Empty pieces are dropped and neighbours in one style are joined, however
-/// the text was pushed.
+/// A piece of text can point to a [`Link`]. Every line the piece wraps onto
+/// keeps it, and it adds no width.
+///
+/// Two texts are equal when their content, styles, links, and [`Overflow`]
+/// are. Empty pieces are dropped and neighbours in one style and link are
+/// joined, however the text was pushed.
 ///
 /// `Text` is [`Renderable`]: [`Overflow`] decides how it fits a width.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
@@ -60,25 +65,36 @@ impl Text {
         created
     }
 
+    /// `text` in `style` that points to `link`.
+    #[must_use]
+    pub fn linked(text: impl AsRef<str>, style: Style, link: Link) -> Self {
+        let mut created = Self::new();
+        created.push_linked(text, style, link);
+        created
+    }
+
     /// Adds `text` in `style` after what is already there. A newline in
     /// `text` starts a new line.
     pub fn push(&mut self, text: impl AsRef<str>, style: Style) {
-        self.push_str(text.as_ref(), style);
+        self.push_segment(clean(text.as_ref(), Breaks::Newline), style, None);
     }
 
-    fn push_str(&mut self, text: &str, style: Style) {
-        self.push_segment(clean(text, Breaks::Newline), style);
+    /// Adds `text` in `style` that points to `link`, after what is already
+    /// there. A newline in `text` starts a new line, and every line of the text
+    /// keeps the link.
+    pub fn push_linked(&mut self, text: impl AsRef<str>, style: Style, link: Link) {
+        self.push_segment(clean(text.as_ref(), Breaks::Newline), style, Some(link));
     }
 
     /// Adds `text`, which is already clean, unless it is empty; joins the last
-    /// segment when it has the same style.
-    fn push_segment(&mut self, text: String, style: Style) {
+    /// segment when it has the same style and link.
+    fn push_segment(&mut self, text: String, style: Style, link: Option<Link>) {
         if text.is_empty() {
             return;
         }
         match self.segments.last_mut() {
-            Some(last) if last.style == style => last.text.push_str(&text),
-            Some(_) | None => self.segments.push(Segment { text, style }),
+            Some(last) if last.style == style && last.link == link => last.text.push_str(&text),
+            Some(_) | None => self.segments.push(Segment { text, style, link }),
         }
     }
 
@@ -104,7 +120,7 @@ impl Text {
                 } else {
                     Line::new()
                 };
-                append_expanded(&mut line, part, segment.style, tab_width);
+                append_expanded(&mut line, part, segment, tab_width);
                 lines.push(line);
             }
         }
@@ -127,12 +143,13 @@ impl Text {
 /// line's own width. That text can continue the line's last cluster, as a
 /// variation selector after a heart does. It then widens the line before the
 /// tab is measured.
-fn append_expanded(line: &mut Line, part: &str, style: Style, tab_width: NonZeroU16) {
+fn append_expanded(line: &mut Line, part: &str, segment: &Segment, tab_width: NonZeroU16) {
     let (head, tabbed) = part.split_at(part.find('\t').unwrap_or(part.len()));
-    line.append(head, style);
+    line.append(head, segment.style, segment.link.as_ref());
     if !tabbed.is_empty() {
         let column = usize::from(line.width());
-        line.append(&expand_tabs(tabbed, column, tab_width), style);
+        let expanded = expand_tabs(tabbed, column, tab_width);
+        line.append(&expanded, segment.style, segment.link.as_ref());
     }
 }
 
@@ -151,7 +168,7 @@ impl From<String> for Text {
 impl From<Span> for Text {
     fn from(span: Span) -> Self {
         let mut text = Self::new();
-        text.push_segment(span.text, span.style);
+        text.push_segment(span.text, span.style, span.link);
         text
     }
 }

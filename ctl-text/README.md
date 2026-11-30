@@ -13,6 +13,8 @@ Whatever writes the lines to a terminal adds the styling after layout.
 ## What it provides
 
 - `Span`, `Line`, and `Text`, and `overlay` for combining two styles.
+- `Link`, a validated `http`, `https`, or `file` URL that a span can point to, and `Link::file` for a local path.
+  A link adds no width, and wrapping keeps it on every fragment of its span.
 - `text_width`, `cluster_width`, and `prefix_len`, which count cells per extended grapheme cluster.
 - `Overflow`, the policy for a line wider than its width.
   It keeps words whole, folds inside a word, or ends with an ellipsis.
