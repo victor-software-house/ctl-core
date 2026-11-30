@@ -11,7 +11,8 @@ The input document turns each key into argument tokens that Clap parses with the
 
 `input_schema` lists the keys by the rule reading a document applies, so a key the schema names is a key the document accepts, and no other:
 
-1. `usable` accepts the argument: hidden arguments, help, version, `--input`, `--input-format` and ctl-core's output flags are out.
+1. `usable` accepts the argument.
+   Hidden arguments, help, version, `--input`, `--input-format`, ctl-core's output flags and the format registry's shorthands, such as `--json`, are out.
 2. `named` finds it: an option or flag is keyed by its long name, such as `dry-run`, never its Clap id `dry_run`, and a positional by its id.
    An argument with only a short name is out.
 3. `encode` accepts its action: `SetTrue`, `Count`, `Set` or `Append`; a `SetFalse` flag is out.
@@ -20,7 +21,8 @@ The input document turns each key into argument tokens that Clap parses with the
 `input_schema` calls the reader's own `usable` and `named`, so the two cannot drift; the scenarios guard the action and positional rules.
 
 The command's own arguments and the globals visible at its level count.
-Each property also records how the command line sets it: `x-ctl-flag` with the flag, such as `--dry-run`, or `x-ctl-positional` with its index.
+Each property also records how the command line sets it: `x-ctl-flag` with the flag, such as `--dry-run`, or `x-ctl-positional` with its rank.
+The rank is 0-based among the positionals, Clap's index minus 1, as the reader ranks them.
 A caller can then show the same argument both ways.
 
 Alternative: derive it from `surface::Surface`.
@@ -56,7 +58,8 @@ It lost: the CLI would declare each argument twice.
 
 ### 4. The result
 
-`input_schema(command: &Command, path: &[&str]) -> Option<serde_json::Value>` builds a clone of `command` before walking to `path`, so globals reach each level as the parse sees them.
+`App::input_schema(&self, path: &[&str]) -> Option<serde_json::Value>` is a method, so it sees the format registry's shorthands as the reader does.
+It builds the command the parse reads before walking to `path`, so globals reach each level as the parse sees them.
 It returns `None` when `path` names no subcommand, including Clap's generated `help` subcommand.
 
 `build()` runs Clap's debug assertions, so a malformed command panics in a debug build, as the parse does.
@@ -68,7 +71,8 @@ It lost for now: no consumer asked for it, and it would add a flag to every help
 
 ## Risks
 
-1. A rule that Clap holds beyond one argument, such as `conflicts_with` or a group, is listed as `x-ctl-conflicts`, a list of key pairs.
+1. `conflicts_with` and exclusive groups are listed as `x-ctl-conflicts`, a list of key pairs, and a required group as `x-ctl-one-of`, a list of key sets.
+   A group that allows several members adds nothing.
    JSON Schema does not enforce it, and Clap still refuses a document that breaks it.
 
 [input-document]: ../input-document/design.md
