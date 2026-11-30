@@ -131,6 +131,19 @@ queue:
       - 2026-11-24, wrap, then stack is the default rule for every table (operator, 2026-11-24).
       - 2026-11-25, PR 324 merged column floors and stacking by fit, and every task of the table-fit change is done; the row stays queued until the maintainer releases the candidate.
 
+  - id: CTC-072
+    title: Measure a runtime type descriptor against serde and schemars
+    scope: ctl-core result types
+    outcome: >-
+      ctl-core knows, from measured size and build time, whether one derive that
+      describes a result type at run time should replace serde and schemars there.
+    blocked_by: []
+    acceptance:
+      - Every task in the type-descriptor change is checked off with evidence.
+    plan: openspec/changes/type-descriptor/proposal.md
+    notes:
+      - 2026-11-30, plan the descriptor derive as a measured spike first (operator, 2026-11-30).
+
   - id: CTC-071
     title: Read an enum variant named by a key in its own mapping
     scope: ctl-input/src/de
