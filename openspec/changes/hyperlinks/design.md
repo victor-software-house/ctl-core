@@ -51,7 +51,8 @@ A combining mark that continues the last cluster of the span before it joins tha
 Then `FORCE_HYPERLINK` set, non-empty, and not `0` or `false` turns links on, and `0` or `false` turns them off.
 Otherwise an allow-list decides: `TERM_PROGRAM` of `iTerm.app`, `WezTerm`, `vscode`, `ghostty`, or `rex`; `TERM` of `xterm-kitty`, `xterm-ghostty`, or `xterm-rex`; `VTE_VERSION` of 5000 or more; or `WT_SESSION` set.
 The crate docs name the source of each entry.
-The `rex`, `xterm-rex`, and `xterm-ghostty` entries are the maintainer's choice (operator, 2026-11-30).
+Rex's [settings reference][rex] describes its OSC 8 links, which covers `rex` and `xterm-rex`.
+Ghostty's [OSC 8 page][ghostty] covers `ghostty` and `xterm-ghostty`.
 
 Alternatives:
 
@@ -94,4 +95,6 @@ It lost because render cannot fail, and a silent drop of a bad link is banned.
 3. [A terminal on the list lacks links in an old version] → `FORCE_HYPERLINK=0`.
 
 [engine]: ../archive/2026-11-10-terminal-render-engine/design.md
+[rex]: https://www.superlogical.com/rex/docs/reference/mac-settings#links
+[ghostty]: https://ghostty.org/docs/vt/osc/8
 [osc8]: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda/5965d6de1b609d8be0ff57b5ad9d4fe172500cf7

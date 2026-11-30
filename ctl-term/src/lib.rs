@@ -98,10 +98,11 @@
 //! | `WT_SESSION` | set and non-empty | Windows Terminal |
 //!
 //! The variable names come from [`supports-hyperlinks`][supports] 3.2.0, and
-//! the versions from the adoption list. The `rex` and `xterm-rex` values, and
-//! `xterm-ghostty`, are not in either source: they are the maintainer's choice
-//! (operator, 2026-11-30). `tmux` and `screen` swallow OSC 8 unless set up
-//! for it, and neither is on the list.
+//! the versions from the adoption list. The `rex` and `xterm-rex` values name
+//! Rex, whose [settings reference][rex] describes its OSC 8 links under
+//! Settings > Terminal > Links. The `ghostty` and `xterm-ghostty` values name
+//! Ghostty, whose [OSC 8 page][ghostty] describes them. `tmux` and `screen`
+//! swallow OSC 8 unless set up for it, and neither is on the list.
 //!
 //! The encoder writes `ESC ] 8 ; ; URL ESC \` before a linked span and
 //! `ESC ] 8 ; ; ESC \` after it, and closes an open link at the end of every
@@ -111,6 +112,8 @@
 //! [adoption]: https://github.com/Alhadis/OSC8-Adoption/blob/fc83301fa58fd68b922d7b294cbc89f6195f4dc4/README.md
 //! [osc8]: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda/5965d6de1b609d8be0ff57b5ad9d4fe172500cf7
 //! [supports]: https://docs.rs/crate/supports-hyperlinks/3.2.0/source/src/lib.rs
+//! [rex]: https://www.superlogical.com/rex/docs/reference/mac-settings#links
+//! [ghostty]: https://ghostty.org/docs/vt/osc/8
 //!
 //! ## Width
 //!
