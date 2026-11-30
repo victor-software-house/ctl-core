@@ -22,7 +22,7 @@ use ctl_layout::{
     Table as TableWidget,
 };
 pub use ctl_layout::{Frame, RecordStyle, RowSeparation};
-use ctl_term::{ColorDepth, Encoder};
+use ctl_term::{ColorDepth, Encoder, Hyperlinks};
 use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 use ctl_text::{
     Context, Line, Measurement, Overflow, Renderable, Span as StyledSpan, Style, Text as StyledText,
@@ -615,8 +615,11 @@ impl Renderer {
             .or(self.options.fallback_width)
             .map_or_else(Context::unbounded, Context::new);
         let lines = self.widget(document).render(&context);
-        let depth = (self.options.color == ColorMode::Always).then_some(ColorDepth::TrueColor);
-        Encoder::new(depth).encode(&lines)
+        let always = self.options.color == ColorMode::Always;
+        let depth = always.then_some(ColorDepth::TrueColor);
+        Encoder::new(depth)
+            .hyperlinks(Hyperlinks::from(always))
+            .encode(&lines)
     }
 
     /// The document as one widget, with every role resolved through the
@@ -812,7 +815,11 @@ impl Renderer {
                 (Role::Plain, Some(default)) => default,
                 (role, _) => role,
             };
-            target.push(span.value(), theme.role_style(role));
+            let style = theme.role_style(role);
+            match span.link() {
+                Some(link) => target.push_linked(span.value(), style, link.clone()),
+                None => target.push(span.value(), style),
+            }
         }
     }
 }
@@ -871,6 +878,11 @@ impl Document {
     /// them, at full colour depth. [`ColorMode::Auto`] has no stream to look
     /// at here and writes none. A [`View`] and help write to a stream, so they
     /// decide width and colour for it instead.
+    ///
+    /// The links of linked spans follow the colour: [`ColorMode::Always`]
+    /// writes each as an OSC 8 hyperlink, because the string has no terminal
+    /// to ask, and every other mode writes none. A [`View`] and help write
+    /// them only where ctl-term's `Terminal::hyperlinks` is on.
     #[cfg_attr(feature = "view", doc = "", doc = "[`View`]: crate::View")]
     #[cfg_attr(
         not(feature = "view"),

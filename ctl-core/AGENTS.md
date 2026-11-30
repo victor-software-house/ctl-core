@@ -89,7 +89,7 @@ Use clap `overrides_with` both ways and `warn_opposites` so the last flag wins w
 - A public item is a promise to every consumer.
   Keep a helper `pub(crate)` until a consumer needs it.
 - Every public item has a doc that adds something beyond its name, and every fallible public function documents `# Errors`.
-- No engine widget type appears in `Document`'s API; a consumer reaches the engine crates through `ctl_core::{text, layout, term}`.
+- The only engine types in `Document`'s API are ctl-text's `Link` and `LinkError`, which `ctl_core::document` re-exports; no widget type appears. A consumer reaches the engine crates through `ctl_core::{text, layout, term}`.
 - A setter on a builder type takes the name of its setting (`RenderOptions::width`, `View::quiet`, `Theme::style`), never a `with_` prefix.
   A reader of the same setting gets another name, such as `Theme::role_style`, or no method at all.
   A method that reads the environment starts with `resolved_`, so a caller sees which methods are not pure.

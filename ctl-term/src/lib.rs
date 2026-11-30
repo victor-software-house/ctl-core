@@ -67,6 +67,54 @@
 //! A 24-bit colour on a 16-colour terminal prints as the nearest named
 //! colour, and an underline colour is dropped at 16 colours.
 //!
+//! ## Hyperlinks
+//!
+//! A span that points to a [`Link`](ctl_text::Link) is written as an OSC 8
+//! hyperlink, but only where the stream shows one. [`Terminal::hyperlinks`]
+//! decides per stream, and these rules apply in order:
+//!
+//! 1. Colour off: no links. A pipe with no colour, or `--color never`, never
+//!    carries an OSC 8 sequence, so captured output stays clean.
+//! 2. `FORCE_HYPERLINK` set, non-empty, and not `0` or `false`: links.
+//! 3. `FORCE_HYPERLINK` `0` or `false`: no links.
+//! 4. Otherwise links when the terminal is on the allow-list below.
+//!
+//! The allow-list lists terminals that show OSC 8 links, from
+//! [the adoption list][adoption] and [the specification][osc8], and names each
+//! by the variable it sets. A terminal that is not on it shows links through
+//! `FORCE_HYPERLINK=1`.
+//!
+//! | Variable | Value | Terminal |
+//! |:--|:--|:--|
+//! | `TERM_PROGRAM` | `iTerm.app` | iTerm2 3.1 and later |
+//! | `TERM_PROGRAM` | `WezTerm` | `WezTerm` |
+//! | `TERM_PROGRAM` | `vscode` | the terminal of VS Code 1.72 and later |
+//! | `TERM_PROGRAM` | `ghostty` | Ghostty |
+//! | `TERM_PROGRAM` | `rex` | Rex |
+//! | `TERM` | `xterm-kitty` | kitty 0.19 and later |
+//! | `TERM` | `xterm-ghostty` | Ghostty |
+//! | `TERM` | `xterm-rex` | Rex |
+//! | `VTE_VERSION` | 5000 or more | VTE 0.50 and later, which GNOME Terminal uses |
+//! | `WT_SESSION` | set and non-empty | Windows Terminal |
+//!
+//! The variable names come from [`supports-hyperlinks`][supports] 3.2.0, and
+//! the versions from the adoption list. The `rex` and `xterm-rex` values name
+//! Rex, whose [settings reference][rex] describes its OSC 8 links under
+//! Settings > Terminal > Links. The `ghostty` and `xterm-ghostty` values name
+//! Ghostty, whose [OSC 8 page][ghostty] describes them. `tmux` and `screen`
+//! swallow OSC 8 unless set up for it, and neither is on the list.
+//!
+//! The encoder writes `ESC ] 8 ; ; URL ESC \` before a linked span and
+//! `ESC ] 8 ; ; ESC \` after it, and closes an open link at the end of every
+//! line. The URL holds only printable ASCII, as the specification asks, and a
+//! link is at most 2083 bytes, the limit of VTE and iTerm2.
+//!
+//! [adoption]: https://github.com/Alhadis/OSC8-Adoption/blob/fc83301fa58fd68b922d7b294cbc89f6195f4dc4/README.md
+//! [osc8]: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda/5965d6de1b609d8be0ff57b5ad9d4fe172500cf7
+//! [supports]: https://docs.rs/crate/supports-hyperlinks/3.2.0/source/src/lib.rs
+//! [rex]: https://www.superlogical.com/rex/docs/reference/mac-settings#links
+//! [ghostty]: https://ghostty.org/docs/vt/osc/8
+//!
 //! ## Width
 //!
 //! Widths count terminal cells: a column is one terminal cell. A width takes
@@ -111,6 +159,7 @@
 mod color;
 mod console;
 mod encode;
+mod hyperlink;
 mod palette;
 mod stream;
 mod terminal;
@@ -120,6 +169,7 @@ pub use console::{Console, Error};
 #[doc(no_inline)]
 pub use ctl_text;
 pub use encode::{Encoder, RESET};
+pub use hyperlink::Hyperlinks;
 pub use palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 pub use stream::{Probe, Stream};
 pub use terminal::{

@@ -8,7 +8,11 @@
 //! The types hold no borders, widths, colours, or streams. The renderer lays
 //! a document out and a `Theme` turns each role into a style, so one document
 //! renders the same way in every CLI. Enable the `document` feature to build
-//! documents without any rendering engine.
+//! documents without any layout or terminal engine.
+//!
+//! A span can also point to a [`Link`]. The pretty output writes it as a
+//! hyperlink where the terminal shows one, and every other format prints the
+//! text alone.
 //!
 //! ```
 //! use ctl_core::document::{Document, Fields, Notice, NoticeLevel, Table};
@@ -24,6 +28,10 @@
 //!     .notice(Notice::new(NoticeLevel::Warning, "one row is stale"));
 //! assert_eq!(document.blocks().len(), 4);
 //! ```
+
+use std::path::Path;
+
+pub use ctl_text::{Link, LinkError};
 
 /// An ordered list of blocks that make up a command's human output.
 ///
@@ -222,8 +230,42 @@ impl Text {
         self.spans.push(Span {
             role,
             value: value.into(),
+            link: None,
         });
         self
+    }
+
+    /// Append a span holding `value` in `role` that points to `link`.
+    ///
+    /// The pretty output writes the link as a hyperlink where the stream shows
+    /// one, and wraps the text as usual: every line of the span keeps the
+    /// link, and it adds no width. Every other output format prints `value`
+    /// alone.
+    #[must_use]
+    pub fn link(mut self, role: Role, value: impl Into<String>, link: Link) -> Self {
+        self.spans.push(Span {
+            role,
+            value: value.into(),
+            link: Some(link),
+        });
+        self
+    }
+
+    /// Append a span holding `value` in `role` that points to the file or
+    /// folder at `path`, as [`Link::file`] builds the link.
+    ///
+    /// # Errors
+    ///
+    /// [`LinkError::RelativePath`] when `path` is not absolute, and
+    /// [`LinkError::TooLong`] when its link would be over
+    /// [`MAX_LINK_LEN`](ctl_text::MAX_LINK_LEN) bytes.
+    pub fn file_link(
+        self,
+        role: Role,
+        value: impl Into<String>,
+        path: impl AsRef<Path>,
+    ) -> Result<Self, LinkError> {
+        Ok(self.link(role, value, Link::file(path)?))
     }
 
     /// Append `value` in [`Role::Plain`]. A chain of `then` and role methods
@@ -307,6 +349,7 @@ impl From<String> for Text {
 pub struct Span {
     role: Role,
     value: String,
+    link: Option<Link>,
 }
 
 impl Span {
@@ -320,6 +363,12 @@ impl Span {
     #[must_use]
     pub fn value(&self) -> &str {
         &self.value
+    }
+
+    /// The link the span points to, if any.
+    #[must_use]
+    pub const fn link(&self) -> Option<&Link> {
+        self.link.as_ref()
     }
 }
 

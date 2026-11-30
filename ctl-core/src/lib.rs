@@ -120,7 +120,7 @@
 //!   sequence.
 //! - `ctl-term`: whether to write colour and how wide to lay out, decided for
 //!   the stream being written. Its `Encoder` is the one place an escape
-//!   sequence is written.
+//!   sequence is written, hyperlinks included.
 //!
 //! A [`Theme`] maps each [`Role`] to a style on the way from the document to
 //! the widgets. [`document::Text`] holds roles and [`text::Text`] holds
@@ -129,8 +129,9 @@
 //! ## Cargo features
 //!
 //! Features are additive. Unused ones do not compile `clap`, `schemars`, or
-//! the rendering crates. `document` builds documents with no engine.
-//! `render` adds `ctl-text`, `ctl-layout`, and `ctl-term`'s encoder, and
+//! the rendering crates. `document` builds documents with no layout or
+//! terminal engine; it takes `ctl-text` for the `Link` a span can point to.
+//! `render` adds `ctl-layout` and `ctl-term`'s encoder, and
 //! renders to a `String` without reading any terminal. `help` and `view` turn
 //! on `ctl-term`'s `detect` feature, which reads the stream's width and
 //! decides colour for it.

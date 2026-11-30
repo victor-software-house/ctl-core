@@ -4,6 +4,7 @@
 use std::env;
 
 use crate::color::{ColorDepth, ColorMode};
+use crate::hyperlink;
 use crate::stream::Probe;
 #[cfg(feature = "detect")]
 use crate::stream::Stream;
@@ -125,10 +126,16 @@ impl Default for DetectOptions {
 ///
 /// The Colour section of the [crate docs](crate) states the order and the depth
 /// rules.
+///
+/// # Hyperlinks
+///
+/// The Hyperlinks section of the [crate docs](crate) states which streams show
+/// links.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Terminal {
     pub(crate) attached: bool,
     pub(crate) color: Option<ColorDepth>,
+    pub(crate) hyperlinks: bool,
     pub(crate) width: Option<u16>,
 }
 
@@ -176,6 +183,7 @@ impl Terminal {
         Self {
             attached: probe.is_terminal(),
             color,
+            hyperlinks: hyperlink::shown(color.is_some(), &lookup),
             width: detect_width(probe, options, &lookup),
         }
     }
@@ -206,6 +214,16 @@ impl Terminal {
         self.color
     }
 
+    /// Whether the stream shows hyperlinks, so the encoder writes the links of
+    /// linked spans.
+    ///
+    /// It is `false` whenever [`color`](Self::color) is `None`, so captured
+    /// output never holds an OSC 8 sequence.
+    #[must_use]
+    pub fn hyperlinks(self) -> bool {
+        self.hyperlinks
+    }
+
     /// The width to lay out to, in cells and at least 1. It is `None` when
     /// the stream gives none, `COLUMNS` holds no number from 1 to 65535, and
     /// the fallback is off.
@@ -223,10 +241,10 @@ fn process_env(name: &str) -> Option<String> {
 }
 
 /// An environment lookup that treats an empty value as unset.
-struct Lookup<'a>(&'a dyn Fn(&str) -> Option<String>);
+pub(crate) struct Lookup<'a>(&'a dyn Fn(&str) -> Option<String>);
 
 impl Lookup<'_> {
-    fn get(&self, name: &str) -> Option<String> {
+    pub(crate) fn get(&self, name: &str) -> Option<String> {
         (self.0)(name).filter(|value| !value.is_empty())
     }
 

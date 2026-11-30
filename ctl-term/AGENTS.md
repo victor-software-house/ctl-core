@@ -8,6 +8,8 @@ This file holds what applies to this crate alone.
 
 - `Terminal`: what is known about one stream, decided once from a probe, a colour mode, and an environment lookup.
 - `ColorMode`, `ColorDepth`, and the nearest-colour conversion between depths.
+- Hyperlinks: `Terminal::hyperlinks`, decided per stream where colour is on, from `FORCE_HYPERLINK` and the terminal allow-list in `hyperlink.rs`, and `Hyperlinks`, the encoder's switch.
+  The crate documents the source of each allow-list entry, and the list is a complete set of the entries its sources name.
 - `DetectOptions`: the width rules and every default they apply, and the `DEFAULT_*` constants other crates use instead of copying the numbers.
 - `Encoder`: the only place an escape sequence is written.
   It needs no terminal, so ctl-core's string rendering calls it with a depth it chose.
@@ -49,6 +51,7 @@ This file holds what applies to this crate alone.
 ## Tests
 
 - `tests/it/detection.rs`: tables over every variable that decides colour, depth, and width, each alone and in conflicting pairs.
+- `tests/it/hyperlinks.rs`: the hyperlink decision for each variable and stream, and the encoder's OSC 8 output with links on and off.
 - `tests/it/scenarios.rs`: the `terminal-output` spec scenarios this crate owns, each through a `Console`.
 - `tests/it/encoding.rs`, `palette.rs`, and `properties.rs`: the encoder, the colour conversion, and proptest properties of escape output.
 - `tests/closed_pipe.rs`: a real child process writing to a pipe that the test reads one line from and then closes.

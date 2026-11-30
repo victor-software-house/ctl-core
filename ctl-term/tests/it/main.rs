@@ -5,6 +5,7 @@
 mod common;
 mod detection;
 mod encoding;
+mod hyperlinks;
 mod palette;
 mod properties;
 mod scenarios;
