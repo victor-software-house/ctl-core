@@ -73,9 +73,12 @@ It lost for now: no consumer asked for it, and it would add a flag to every help
 ## Risks
 
 1. Clap's rules across arguments become two markers, which JSON Schema does not enforce; Clap still refuses a document that breaks them.
-   - `x-ctl-conflicts` lists `conflicts_with` and exclusive groups as key pairs.
+   - `x-ctl-conflicts` lists `conflicts_with` and exclusive groups as key pairs, and pairs each `exclusive(true)` argument with every other key at its level.
    - `x-ctl-one-of` lists each required group as a key set, meaning at least one of its keys is present; exclusivity comes only from `x-ctl-conflicts`.
    - A group that allows several members adds no conflict, and still adds its set when it is required.
-2. `requires` and `required_unless_present` are not represented; Clap refuses a document that breaks them.
+2. Clap's conditional rules are not represented, and Clap refuses a document that breaks them: `requires`, `requires_if` and `requires_ifs`, the `required_if_*` family, and the `required_unless_present*` family.
+3. `default_value_if` and `default_value_ifs` change a default by another argument's value, so a property's `default` is only the unconditional one.
+4. `overrides_with` is not represented, and Clap does not refuse it: given both keys, the parse keeps the last and drops the other without an error.
+   A caller sends only one of them.
 
 [input-document]: ../input-document/design.md

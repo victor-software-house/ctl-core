@@ -22,6 +22,21 @@ It SHALL return `None` for a path that names no subcommand.
 - **WHEN** the test calls `app.input_schema(&["nope"])`
 - **THEN** it returns `None`
 
+### Requirement: The schema lists the conflicts and required groups between keys
+
+The schema SHALL list each `conflicts_with` pair, each pair from an exclusive group, and each `exclusive(true)` argument paired with every other key at its level as `x-ctl-conflicts`.
+It SHALL list each required group as a key set in `x-ctl-one-of`, meaning at least one of its keys is present.
+
+#### Scenario: An exclusive argument
+
+- **WHEN** `toy add` also declares `--list` with `exclusive(true)`
+- **THEN** `x-ctl-conflicts` pairs `list` with every other key of `add`
+
+#### Scenario: A required group
+
+- **WHEN** `toy add` declares a required group of `--file` and `--url` that allows both
+- **THEN** `x-ctl-one-of` holds the set `file`, `url`, and `x-ctl-conflicts` does not pair them
+
 ### Requirement: Each key carries its type, choices, help and default
 
 Each property SHALL carry the type its argument's action and value parser give, `enum` for possible values, the help as `description`, and a single default as `default`.
