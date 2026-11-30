@@ -7,7 +7,7 @@ It SHALL read the other entries as that variant's fields, without serde's `Conte
 
 #### Scenario: A struct variant
 
-- **WHEN** `enum Source { Git { url: String, depth: u8 }, Path { dir: String } }` implements `VariantKey` with `KEY = "type"`, and a YAML document reads `source: {type: git, url: x, depth: '3'}` into `Keyed<Source>`
+- **WHEN** `#[serde(rename_all = "lowercase")] enum Source { Git { url: String, depth: u8 }, Path { dir: String } }` implements `VariantKey` with `KEY = "type"`, and a YAML document reads `source: {type: git, url: x, depth: '3'}` into `Keyed<Source>`
 - **THEN** the value is `Source::Git { url: "x", depth: 3 }`, with `depth` resolved by YAML's scalar rules
 
 #### Scenario: A unit variant
