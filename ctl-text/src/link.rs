@@ -131,6 +131,10 @@ impl Link {
     /// operating system stores, so a Unix name that is not UTF-8 encodes
     /// byte for byte.
     ///
+    /// The link is built from a Unix path, because the workspace supports
+    /// Unix only. A Windows form, with its drive letter and separators, comes
+    /// with Windows support.
+    ///
     /// # Errors
     ///
     /// [`LinkError::RelativePath`] when `path` is not absolute,
