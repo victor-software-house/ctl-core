@@ -406,12 +406,14 @@ impl Fields {
 /// floors, and stacks its rows as records when it cannot fit, as
 /// `RenderOptions::table_fit` and [`Self::stacking`] decide.
 ///
+/// Every cell wraps inside its column by default, so a long title stays
+/// whole.
+///
 /// ```
 /// use ctl_core::document::Table;
 ///
 /// let table = Table::new(["id", "title", "age"])
 ///     .id_column(0)
-///     .ellipsis_column(1)
 ///     .numeric_column(2)
 ///     .row(["A-1", "Ship the release", "3"]);
 /// assert_eq!(table.rows().len(), 1);
@@ -463,10 +465,12 @@ impl Table {
 
     /// Mark column `index` (counted from 0) as text that may be cut short.
     ///
-    /// A cell too wide for its column keeps one line and ends in `…`. The
-    /// column gives up its width before a column of whole words does.
-    /// Use it for a title or a summary, never for a value a reader copies
-    /// out, such as a URL or a path. Call it once per column.
+    /// A cell too wide for its column keeps one line and ends in `…`, so
+    /// the reader loses the rest of it. The column gives up its width before
+    /// a column of whole words does. Leave columns unmarked, a title or a
+    /// summary included: every cell wraps by default and nothing is lost.
+    /// Never mark a value a reader copies out, such as a URL or a path. Call
+    /// it once per column.
     #[must_use]
     pub fn ellipsis_column(mut self, index: usize) -> Self {
         self.ellipsis_columns.push(index);

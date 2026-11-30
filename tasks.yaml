@@ -131,6 +131,20 @@ queue:
       - 2026-11-24, wrap, then stack is the default rule for every table (operator, 2026-11-24).
       - 2026-11-25, PR 324 merged column floors and stacking by fit, and every task of the table-fit change is done; the row stays queued until the maintainer releases the candidate.
 
+  - id: CTC-069
+    title: Configure how a table shares its width
+    scope: ctl-layout, ctl-core render
+    outcome: >-
+      A CLI or a user sets how a table divides its width between columns, such as a
+      wrapped cell's line limit, a column's share and how columns balance, in place
+      of fixed rules.
+    blocked_by: []
+    acceptance:
+      - Each setting has a public API and a setting a user can change without a rebuild, as the floor and the fit have.
+      - Wrapping stays the default, and no setting cuts a cell unless the CLI or the user asks for it.
+    notes:
+      - 2026-11-29, table layout such as the wrapped cell limit, column width distribution and balance should be configurable; the ellipsis mark stays opt-in and is not recommended (operator, 2026-11-29).
+
   - id: CTC-065
     title: "Open the input layer: formats any CLI adds or replaces"
     scope: src/input.rs, src/input/
