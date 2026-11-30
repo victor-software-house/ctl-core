@@ -12,7 +12,7 @@ Its renderer repeats ctl-core's key rules and knows only three types, with no de
 
 ## Changes
 
-1. With `input-document`, `ctl_core::input_schema` returns the JSON Schema of the input document of one command, chosen by its path below the root.
+1. With `input-document`, `App::input_schema` returns the JSON Schema of the input document of one command, chosen by its path below the root.
 2. The schema's properties are exactly the keys the document accepts, by the same rule that reads a document.
 3. Each property carries the type the argument's action and value parser give, its choices, its help as `description`, and its default.
 4. Arguments Clap requires are `required`, and no other key is allowed.

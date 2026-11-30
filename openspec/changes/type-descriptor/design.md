@@ -28,7 +28,9 @@ The findings record `.text` bytes, clean build time, and whether the rendered ou
 
 ### 3. The decision rule
 
-Adopt when the descriptor arm is no larger than today's at 10 types and smaller at 50, and both outputs match.
+Adopt when, at both the `app` and `schema` tiers, the descriptor arm's `.text` is no larger than today's at 10 types and smaller at 50.
+Both outputs must also match at 10 and 50 types.
+Clean build time is recorded and does not decide the outcome.
 Otherwise drop, and record why.
 
 Alternative: adopt facet now.

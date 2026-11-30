@@ -135,8 +135,8 @@ queue:
     title: Measure a runtime type descriptor against serde and schemars
     scope: ctl-core result types
     outcome: >-
-      ctl-core knows, from measured size and build time, whether one derive that
-      describes a result type at run time should replace serde and schemars there.
+      ctl-core knows, from measured size with build time recorded, whether one derive
+      that describes a result type at run time should replace serde and schemars there.
     blocked_by: []
     acceptance:
       - Every task in the type-descriptor change is checked off with evidence.

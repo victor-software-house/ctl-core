@@ -3,7 +3,7 @@
 ## 1. Reading
 
 - [ ] 1.1 Add `VariantKey` and `Keyed<T>` in `ctl-input/src/de/keyed.rs`, answered by the Deserializer in `de/node.rs`, and re-export them from ctl-input and `ctl_core::input`.
-  Verify: the scenarios of the first two requirements pass in CI for YAML, TOML and JSON.
+  Verify: the scenarios of the first two requirements pass in CI for YAML, and their equivalents with native integers pass for TOML and JSON.
 
 ## 2. Writing
 
