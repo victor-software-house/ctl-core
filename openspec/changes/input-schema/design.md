@@ -9,8 +9,17 @@ The input document turns each key into argument tokens that Clap parses with the
 
 ### 1. One rule for keys
 
-`input_schema` lists the keys through the same `usable` filter that reading a document uses, so a key the schema names is a key the document accepts, and no other.
-The command's own arguments and the globals visible at its level count; hidden arguments, help, version, `--input`, `--input-format` and ctl-core's output flags do not.
+`input_schema` lists the keys by the rule reading a document applies, so a key the schema names is a key the document accepts, and no other:
+
+1. `usable` accepts the argument: hidden arguments, help, version, `--input`, `--input-format` and ctl-core's output flags are out.
+2. `named` finds it: an option or flag is keyed by its long name, and a positional by its id.
+   An argument with only a short name is out.
+3. `encode` accepts its action: `SetTrue`, `Count`, `Set` or `Append`; a `SetFalse` flag is out.
+4. A positional is out when the command has a last or skippable positional, since `positional_refusal` refuses it from a document.
+
+The command's own arguments and the globals visible at its level count.
+Each property also records how the command line sets it: `x-ctl-flag` with the flag, such as `--dry-run`, or `x-ctl-positional` with its index.
+A caller can then show the same argument both ways.
 
 Alternative: derive it from `surface::Surface`.
 It lost: `SurfaceArgument` keeps no action, value parser or choices, and `surface-model` is another feature to turn on.
@@ -25,8 +34,14 @@ It lost: `SurfaceArgument` keeps no action, value parser or choices, and `surfac
 | One that appends or takes several values | `array` of the value's schema |
 
 A value's schema is `string` with `enum` when the argument has possible values.
-Otherwise the value parser's type decides: `bool` is `boolean`, a signed or unsigned integer type is `integer`, with `minimum` 0 when unsigned, `f32` and `f64` are `number`, and any other type is `string`.
-A value parser of the CLI's own, such as one that accepts only a UUID, is `string`: its rule stays in Clap, which refuses a bad value with its own message.
+Otherwise the value parser's type decides: `bool` is `boolean`, and `f32` and `f64` are `number`.
+
+An integer type is `integer`, with `minimum` and `maximum` from its range up to 32 bits, such as 0 and 255 for `u8`.
+A wider one keeps only `minimum` 0 when unsigned.
+
+Any other type is `string`.
+A value parser of the CLI's own, such as one that accepts only a UUID, is `string`.
+Its rule stays in Clap, which refuses a bad value with its own message.
 
 Alternative: ask each CLI for a schema per argument.
 It lost: the CLI would declare each argument twice.
@@ -38,7 +53,8 @@ It lost: the CLI would declare each argument twice.
 
 ### 4. The result
 
-`input_schema(command: &Command, path: &[&str]) -> Option<serde_json::Value>` returns `None` when `path` names no subcommand.
+`input_schema(command: &Command, path: &[&str]) -> Option<serde_json::Value>` builds a clone of `command` before walking to `path`, so globals reach each level as the parse sees them.
+It returns `None` when `path` names no subcommand.
 The schema is an object with `type` `object`, `properties`, `required` listing the arguments Clap requires, and `additionalProperties` `false`.
 It is plain data: a CLI writes it into a file, a Rex action or an MCP tool as it needs.
 
@@ -47,6 +63,7 @@ It lost for now: no consumer asked for it, and it would add a flag to every help
 
 ## Risks
 
-1. A rule that Clap holds beyond one argument, such as `conflicts_with` or a group, is not in the schema; Clap still refuses a document that breaks it.
+1. A rule that Clap holds beyond one argument, such as `conflicts_with` or a group, is listed as `x-ctl-conflicts`, a list of key pairs.
+   JSON Schema does not enforce it, and Clap still refuses a document that breaks it.
 
 [input-document]: ../input-document/design.md
