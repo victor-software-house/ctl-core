@@ -14,7 +14,7 @@ It SHALL return `None` for a path that names no subcommand.
 #### Scenario: Arguments a document cannot fill
 
 - **WHEN** `toy add` also declares a short-only `-q`, a `SetFalse` flag `--no-cache`, and the root declares a global `--verbose`
-- **THEN** `q` and `no-cache` are absent, and `verbose` is present at `add`
+- **THEN** `q` and `no-cache` are absent, and `verbose` is present at `add` and at the nested `remote add`
 
 #### Scenario: An unknown path
 

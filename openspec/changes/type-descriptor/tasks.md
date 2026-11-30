@@ -10,7 +10,7 @@
 ## 2. Measurement
 
 - [ ] 2.1 Measure both arms at 10 and 50 types, `app` and `schema` tiers, on a Linux x86-64 build host.
-  Verify: the numbers and commands are in `docs/research/type-descriptor.md`.
+  Verify: the numbers, the commands, and whether outputs matched at both sizes are in `docs/research/type-descriptor.md`.
 
 ## 3. Decision
 

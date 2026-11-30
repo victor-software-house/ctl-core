@@ -10,9 +10,14 @@ It SHALL read the other entries as that variant's fields, without serde's `Conte
 - **WHEN** `#[serde(rename_all = "lowercase")] enum Source { Git { url: String, depth: u8 }, Path { dir: String } }` implements `VariantKey` with `KEY = "type"`, and a YAML document reads `source: {type: git, url: x, depth: '3'}` into `Keyed<Source>`
 - **THEN** the value is `Source::Git { url: "x", depth: 3 }`, with `depth` resolved by YAML's scalar rules
 
+#### Scenario: The same variant in TOML and JSON
+
+- **WHEN** TOML reads `[source]` with `type = "git"`, `url = "x"` and `depth = 3`, and JSON reads `{"source": {"type": "git", "url": "x", "depth": 3}}`
+- **THEN** both values are `Source::Git { url: "x", depth: 3 }`
+
 #### Scenario: A unit variant
 
-- **WHEN** the enum has a unit variant `Empty` and the document reads `source: {type: empty}`
+- **WHEN** the same `Source` enum also has a unit variant `Empty`, and the document reads `source: {type: empty}`
 - **THEN** the value is `Source::Empty`
 
 ### Requirement: Each fault of a keyed enum sits on its own node

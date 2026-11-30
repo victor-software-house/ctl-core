@@ -12,10 +12,12 @@ The input document turns each key into argument tokens that Clap parses with the
 `input_schema` lists the keys by the rule reading a document applies, so a key the schema names is a key the document accepts, and no other:
 
 1. `usable` accepts the argument: hidden arguments, help, version, `--input`, `--input-format` and ctl-core's output flags are out.
-2. `named` finds it: an option or flag is keyed by its long name, and a positional by its id.
+2. `named` finds it: an option or flag is keyed by its long name, such as `dry-run`, never its Clap id `dry_run`, and a positional by its id.
    An argument with only a short name is out.
 3. `encode` accepts its action: `SetTrue`, `Count`, `Set` or `Append`; a `SetFalse` flag is out.
 4. A positional is out when the command has a last or skippable positional, since `positional_refusal` refuses it from a document.
+
+`input_schema` calls the reader's own `usable` and `named`, so the two cannot drift; the scenarios guard the action and positional rules.
 
 The command's own arguments and the globals visible at its level count.
 Each property also records how the command line sets it: `x-ctl-flag` with the flag, such as `--dry-run`, or `x-ctl-positional` with its index.
@@ -37,7 +39,8 @@ A value's schema is `string` with `enum` when the argument has possible values.
 Otherwise the value parser's type decides: `bool` is `boolean`, and `f32` and `f64` are `number`.
 
 An integer type is `integer`, with `minimum` and `maximum` from its range up to 32 bits, such as 0 and 255 for `u8`.
-A wider one keeps only `minimum` 0 when unsigned.
+A 64-bit type, `usize` and `isize` keep only `minimum` 0 when unsigned, so the schema is the same on every target.
+A ranged value parser, such as `value_parser!(i64).range(1..=10)`, gives its own range instead.
 
 Any other type is `string`.
 A value parser of the CLI's own, such as one that accepts only a UUID, is `string`.
@@ -54,7 +57,9 @@ It lost: the CLI would declare each argument twice.
 ### 4. The result
 
 `input_schema(command: &Command, path: &[&str]) -> Option<serde_json::Value>` builds a clone of `command` before walking to `path`, so globals reach each level as the parse sees them.
-It returns `None` when `path` names no subcommand.
+It returns `None` when `path` names no subcommand, including Clap's generated `help` subcommand.
+
+`build()` runs Clap's debug assertions, so a malformed command panics in a debug build, as the parse does.
 The schema is an object with `type` `object`, `properties`, `required` listing the arguments Clap requires, and `additionalProperties` `false`.
 It is plain data: a CLI writes it into a file, a Rex action or an MCP tool as it needs.
 
