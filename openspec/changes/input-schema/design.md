@@ -72,8 +72,10 @@ It lost for now: no consumer asked for it, and it would add a flag to every help
 
 ## Risks
 
-1. `conflicts_with` and exclusive groups are listed as `x-ctl-conflicts`, a list of key pairs, and a required group as `x-ctl-one-of`, a list of key sets.
-   A group that allows several members adds nothing.
-   JSON Schema does not enforce it, and Clap still refuses a document that breaks it.
+1. Clap's rules across arguments become two markers, which JSON Schema does not enforce; Clap still refuses a document that breaks them.
+   - `x-ctl-conflicts` lists `conflicts_with` and exclusive groups as key pairs.
+   - `x-ctl-one-of` lists each required group as a key set, meaning at least one of its keys is present; exclusivity comes only from `x-ctl-conflicts`.
+   - A group that allows several members adds no conflict, and still adds its set when it is required.
+2. `requires` and `required_unless_present` are not represented; Clap refuses a document that breaks them.
 
 [input-document]: ../input-document/design.md
