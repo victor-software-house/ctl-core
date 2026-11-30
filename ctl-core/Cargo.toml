@@ -31,8 +31,9 @@ app = ["cli", "view", "help", "dep:anyhow"]
 ## `help`, and `color` features stay the CLI's choice.
 cli = ["dep:clap"]
 
-## Semantic presentation documents without a terminal engine.
-document = []
+## Semantic presentation documents without a terminal engine. Adds
+## `ctl-text`, for the validated `Link` a span can point to.
+document = ["dep:ctl-text"]
 
 ## Serde models.
 json = ["dep:serde"]

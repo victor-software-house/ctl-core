@@ -142,6 +142,15 @@ A table with no rows draws its grid, since there is nothing to stack.
 `TableFit::Wrap` (`wrap`) keeps the grid at its floors instead, and lets it run past the width, framed or not.
 A table with `Table::stacked_below`, such as a help table, has no floor and keeps its own threshold and form.
 
+## Links
+
+A document span can point to a link: `Text::link(role, value, link)`, or `Text::file_link(role, value, path)` for an absolute path.
+A `Link` is an `http`, `https`, or `file` URL of printable ASCII, at most 2083 bytes, and it adds no width.
+Pretty output writes it as an OSC 8 hyperlink only where the stream writes colour, and then for `FORCE_HYPERLINK` or a terminal on the allow-list in the `ctl-term` docs.
+`FORCE_HYPERLINK=0` or `false` turns links off.
+`Document::render` writes links under `ColorMode::Always` only.
+JSON, TSV, CSV, and Markdown print the text and never the link.
+
 ## Output formats
 
 A format is a value that implements `format::Format`, and `FormatName` names it.
