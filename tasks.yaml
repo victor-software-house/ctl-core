@@ -451,6 +451,21 @@ queue:
     plan: openspec/changes/completion-powershell-elvish/proposal.md
     notes:
       - Nushell, run-time usage entries, and forkctl's own copy stay with CTC-051.
+
+  - id: CTC-073
+    title: "Link spans: clickable OSC 8 hyperlinks in the engine"
+    scope: ctl-text, ctl-term, ctl-core
+    outcome: >-
+      A CLI on ctl-core prints a path or URL as a link a terminal can click, and
+      every captured or structured output stays free of escapes.
+    blocked_by: []
+    acceptance:
+      - A span carries a validated http, https, or file link that wrapping and cutting keep and no width counts.
+      - A stream shows links only where colour is on, then for FORCE_HYPERLINK or the terminal allow-list, and the encoder is the only writer.
+      - A document span can carry a link that only pretty output with colour writes.
+    plan: openspec/changes/hyperlinks/proposal.md
+    notes:
+      - 2026-11-30, split out of CTC-035; panels, trees, and columns stay there (operator, 2026-11-30).
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -482,15 +497,15 @@ horizon:
       - 'Trigger: the standalone Bun-built binary misbehaves and upstream will not fix it.'
 
   - id: CTC-035
-    title: Panels, trees, columns and hyperlinks in the engine
+    title: Panels, trees and columns in the engine
     scope: ctl-layout/, ctl-term/
     outcome: >-
-      A CLI draws a panel, a tree, side-by-side columns and OSC 8 hyperlinks through
-      ctl-core, with a hyperlink allow-list and FORCE_HYPERLINK.
+      A CLI draws a panel, a tree and side-by-side columns through ctl-core.
     kind: deferred
     open: Starts after CTC-034 ships the engine.
     notes:
       - Phase 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md, decision 14.
+      - Hyperlinks moved to CTC-073 (operator, 2026-11-30).
 
   - id: CTC-037
     title: Render bundled Markdown in the terminal
