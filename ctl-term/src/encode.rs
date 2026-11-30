@@ -1,9 +1,10 @@
 //! The only place an escape sequence is written.
 
 use anstyle::Style;
-use ctl_text::Line;
+use ctl_text::{Line, Link};
 
 use crate::color::ColorDepth;
+use crate::hyperlink::{Hyperlinks, LINK_CLOSE, LINK_OPEN, STRING_TERMINATOR};
 
 /// The SGR sequence that clears every attribute.
 pub const RESET: &str = "\u{1b}[0m";
@@ -19,9 +20,14 @@ pub const RESET: &str = "\u{1b}[0m";
 /// - It writes a reset where a style ends. At the end of a line it writes one
 ///   only when a style is still open, so each line stands alone in `head`,
 ///   `less -R`, and a log.
+/// - With [`Hyperlinks::On`], it writes `ESC ] 8 ; ; URL ESC \` before a linked
+///   span and `ESC ] 8 ; ; ESC \` after it, and only where the link changes
+///   between spans. A link still open at the end of a line is closed there, so
+///   each line stands alone as it does for a style.
 ///
 /// An encoder with no depth writes the text of each line byte for byte, with
-/// no escape.
+/// no escape, links included. So does the default encoder for a link:
+/// [`Hyperlinks::Off`] writes none.
 ///
 /// It needs no terminal, because the depth is an argument. A program that
 /// renders to a string or to bytes builds one from a depth it chose.
@@ -41,13 +47,27 @@ pub const RESET: &str = "\u{1b}[0m";
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Encoder {
     depth: Option<ColorDepth>,
+    hyperlinks: Hyperlinks,
 }
 
 impl Encoder {
     /// An encoder that writes colour at `depth`, or none for `None`.
     #[must_use]
     pub const fn new(depth: Option<ColorDepth>) -> Self {
-        Self { depth }
+        Self {
+            depth,
+            hyperlinks: Hyperlinks::Off,
+        }
+    }
+
+    /// This encoder with `hyperlinks`, which are off for an encoder from
+    /// [`new`](Self::new).
+    ///
+    /// [`Hyperlinks::On`] has no effect on an encoder with no depth, which
+    /// writes no escape of any kind.
+    #[must_use]
+    pub const fn hyperlinks(self, hyperlinks: Hyperlinks) -> Self {
+        Self { hyperlinks, ..self }
     }
 
     /// `lines` as text, each line ended by a newline.
@@ -71,7 +91,15 @@ impl Encoder {
             return;
         };
         let mut current = Style::new();
+        let mut open: Option<&Link> = None;
         for span in line.spans().iter().filter(|span| !span.text().is_empty()) {
+            let target = match self.hyperlinks {
+                Hyperlinks::On => span.link(),
+                Hyperlinks::Off => None,
+            };
+            if target != open && open.is_some() {
+                out.push_str(LINK_CLOSE);
+            }
             let style = fit(depth, span.style());
             if style != current {
                 if !current.is_plain() {
@@ -82,7 +110,18 @@ impl Encoder {
                 }
                 current = style;
             }
+            if target != open {
+                if let Some(link) = target {
+                    out.push_str(LINK_OPEN);
+                    out.push_str(link.as_str());
+                    out.push_str(STRING_TERMINATOR);
+                }
+                open = target;
+            }
             out.push_str(span.text());
+        }
+        if open.is_some() {
+            out.push_str(LINK_CLOSE);
         }
         if !current.is_plain() {
             out.push_str(RESET);

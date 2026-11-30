@@ -9,6 +9,7 @@ use ctl_text::{Context, Renderable};
 #[cfg(feature = "detect")]
 use crate::color::ColorMode;
 use crate::encode::Encoder;
+use crate::hyperlink::Hyperlinks;
 use crate::stream::Stream;
 #[cfg(feature = "detect")]
 use crate::terminal::DetectOptions;
@@ -81,9 +82,10 @@ impl From<Error> for io::Error {
 ///
 /// A console renders a [`Renderable`] at the stream's width, encodes the lines
 /// with [`Encoder`], and writes them. With colour off it writes the plain text
-/// of the lines. A stream with no width, because the fallback is off, renders
-/// in an [unbounded](Context::unbounded) context, so a widget takes its
-/// natural width.
+/// of the lines. It writes the links of linked spans only where
+/// [`Terminal::hyperlinks`] is on. A stream with no width, because the fallback
+/// is off, renders in an [unbounded](Context::unbounded) context, so a widget
+/// takes its natural width.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Console {
     stream: Stream,
@@ -125,7 +127,9 @@ impl Console {
             .width()
             .map_or_else(Context::unbounded, Context::new);
         let lines = renderable.render(&context);
-        Encoder::new(self.terminal.color()).encode(&lines)
+        Encoder::new(self.terminal.color())
+            .hyperlinks(Hyperlinks::from(self.terminal.hyperlinks()))
+            .encode(&lines)
     }
 
     /// Writes `renderable` to `writer` as `print` would write it to the

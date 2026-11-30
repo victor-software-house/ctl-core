@@ -12,6 +12,8 @@ The crate works on the plain lines `ctl-text` produces, so layout never sees an 
   `ColorMode::Always` and `ColorMode::Never` skip the variables that decide whether to write colour, and the depth and width still follow theirs.
 - [`Encoder`](https://docs.rs/ctl-term/latest/ctl_term/struct.Encoder.html) is the one place an escape sequence is written.
   It converts every colour to the nearest one the depth can show.
+  With `Hyperlinks::On` it writes the link of a linked span as an OSC 8 hyperlink.
+  `Terminal::hyperlinks` is on only where colour is on, and then for `FORCE_HYPERLINK` or a terminal on the allow-list.
 - [`Console`](https://docs.rs/ctl-term/latest/ctl_term/struct.Console.html) renders any [`ctl-text`](https://docs.rs/ctl-text) widget at the stream's width and writes it.
   A reader that closes the pipe early, as `head` does, gives [`Error::BrokenPipe`](https://docs.rs/ctl-term/latest/ctl_term/enum.Error.html), so the caller can exit quietly.
 
