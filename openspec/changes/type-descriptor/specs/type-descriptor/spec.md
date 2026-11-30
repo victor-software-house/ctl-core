@@ -8,10 +8,10 @@ They SHALL end in a decision to adopt or drop, by the rule in the design.
 
 #### Scenario: The descriptor arm is smaller
 
-- **WHEN** the descriptor arm is no larger at 10 types, smaller at 50, and its outputs match
+- **WHEN** at both tiers the descriptor arm is no larger at 10 types and smaller at 50, and its outputs match at both sizes
 - **THEN** the findings record "adopt" and name the follow-up change
 
 #### Scenario: The descriptor arm is larger
 
-- **WHEN** the descriptor arm is larger at 50 types
+- **WHEN** at either tier the descriptor arm is larger at 10 types or not smaller at 50, or its rendered output or schema differs
 - **THEN** the findings record "drop" with the numbers, and ctl-core keeps serde and schemars
