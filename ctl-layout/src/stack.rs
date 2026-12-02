@@ -39,9 +39,8 @@ impl<'a> Stack<'a> {
 }
 
 impl fmt::Debug for Stack<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Stack")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Stack")
             .field("children", &self.children.len())
             .field("spacing", &self.spacing)
             .finish()

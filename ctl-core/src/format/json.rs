@@ -153,7 +153,7 @@ mod tests {
             ctl_term::Stream::Stderr,
             &RenderOptions::new(ColorMode::Never),
             layout,
-            true,
+            &JSON,
         );
         JSON.write_error(&ErrorBody::new("toy", "failed"), &mut sink)
             .unwrap();
@@ -171,7 +171,7 @@ mod tests {
             ctl_term::Stream::Stderr,
             &RenderOptions::new(ColorMode::Never),
             JsonLayout::Compact,
-            true,
+            &JSON,
         );
         JSON.write_error(&error, &mut sink).unwrap();
         let envelope = serde_json::to_string(&Envelope::<()>::err(error)).unwrap();

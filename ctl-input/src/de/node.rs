@@ -91,7 +91,7 @@ impl<'de> NodeDe<'de> {
     /// a missing field of this node sits.
     fn located<T>(self, read: impl FnOnce(Self) -> Result<T, Error>) -> Result<T, Error> {
         read(self).map_err(|error| {
-            let missing = matches!(error.fault(), Fault::MissingField { .. });
+            let missing = matches!(error.fault(), Fault::MissingField { field: _ });
             error.at(|| {
                 if missing {
                     self.place_of_missing()
@@ -186,7 +186,7 @@ impl<'de> NodeDe<'de> {
         if error.is_placed() {
             return error;
         }
-        let repeated = matches!(error.fault(), Fault::DuplicateKey { .. });
+        let repeated = matches!(error.fault(), Fault::DuplicateKey { key: _ });
         match access.last_key() {
             Some(key) if repeated => error.at(|| Place::of(key)),
             _ => error,

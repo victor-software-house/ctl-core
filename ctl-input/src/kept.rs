@@ -55,7 +55,15 @@ impl Held {
             Ok(_) => true,
             Err(refusal) => matches!(
                 refusal.fault(),
-                Fault::Limit { .. } | Fault::TooLarge { .. }
+                Fault::Limit {
+                    name: _,
+                    value: _,
+                    raise: _,
+                } | Fault::TooLarge {
+                    bytes: _,
+                    limit: _,
+                    raise: _,
+                }
             ),
         }
     }

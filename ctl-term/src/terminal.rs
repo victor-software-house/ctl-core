@@ -183,7 +183,7 @@ impl Terminal {
         Self {
             attached: probe.is_terminal(),
             color,
-            hyperlinks: hyperlink::shown(color.is_some(), &lookup),
+            hyperlinks: color.is_some() && hyperlink::shown(&lookup),
             width: detect_width(probe, options, &lookup),
         }
     }
@@ -305,14 +305,13 @@ fn detect_width(probe: Probe, options: DetectOptions, env: &Lookup<'_>) -> Optio
                 .ok()
                 .filter(|columns| *columns >= 1)
         });
-        match detected {
-            Some(columns) => Some(effective_width(
+        detected.map_or(options.fallback_width, |columns| {
+            Some(effective_width(
                 columns,
                 column_buffer(options, env),
                 options.minimum_width,
-            )),
-            None => options.fallback_width,
-        }
+            ))
+        })
     });
     columns.map(|columns| columns.max(1))
 }

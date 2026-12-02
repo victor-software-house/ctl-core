@@ -298,6 +298,7 @@ fn shell_command(
     }
 }
 
+#[expect(clippy::panic, reason = "test fixture helper panics on chmod failure")]
 fn fake_binary(root: &Root<'_>) {
     let path = root.file(
         format!("bin/{BIN}"),

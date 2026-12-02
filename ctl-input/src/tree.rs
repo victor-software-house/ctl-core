@@ -295,10 +295,11 @@ impl Tag {
 ///
 /// A leading byte order mark (U+FEFF) is no column, as the YAML parser counts.
 pub(crate) fn position(text: &str, offset: usize) -> (usize, usize) {
-    let (text, offset) = match text.strip_prefix('\u{feff}') {
-        Some(rest) => (rest, offset.saturating_sub('\u{feff}'.len_utf8())),
-        None => (text, offset),
-    };
+    let (text, offset) = text
+        .strip_prefix('\u{feff}')
+        .map_or((text, offset), |rest| {
+            (rest, offset.saturating_sub('\u{feff}'.len_utf8()))
+        });
     let before = String::from_utf8_lossy(&text.as_bytes()[..offset.min(text.len())]);
     let line = before.split('\n').count();
     let column = 1 + before

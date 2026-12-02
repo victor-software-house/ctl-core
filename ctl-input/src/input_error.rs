@@ -147,22 +147,22 @@ impl InputError {
 /// One problem per line: `name:line:column: field: message`, leaving out
 /// what is not known.
 impl fmt::Display for InputError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (index, problem) in self.problems.iter().enumerate() {
             if index > 0 {
-                writeln!(formatter)?;
+                writeln!(f)?;
             }
-            write!(formatter, "{}", self.name)?;
+            write!(f, "{}", self.name)?;
             if let Some(line) = problem.line {
-                write!(formatter, ":{line}")?;
+                write!(f, ":{line}")?;
                 if let Some(column) = problem.column {
-                    write!(formatter, ":{column}")?;
+                    write!(f, ":{column}")?;
                 }
             }
             if problem.field.is_empty() {
-                write!(formatter, ": {}", problem.message)?;
+                write!(f, ": {}", problem.message)?;
             } else {
-                write!(formatter, ": {}: {}", problem.field, problem.message)?;
+                write!(f, ": {}: {}", problem.field, problem.message)?;
             }
         }
         Ok(())

@@ -158,6 +158,12 @@ pub struct Captured {
     exit_code: u8,
 }
 
+#[derive(Copy, Clone, Eq, PartialEq)]
+enum FormatOrigin {
+    Named,
+    Defaulted,
+}
+
 impl Captured {
     /// The stream the text belongs on.
     #[must_use]
@@ -355,6 +361,10 @@ impl View {
     ///
     /// An [`io::ErrorKind::InvalidInput`] error when the requested name, or
     /// the default, is not registered.
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "public API kept stable until next minor"
+    )]
     pub fn resolve(mut self, formats: &Formats, terminal: bool) -> io::Result<Self> {
         self.choice = match self.choice {
             Choice::Named(_) | Choice::Defaulted(_) => self.choice,
@@ -366,7 +376,8 @@ impl View {
             ),
             Choice::Unset if self.script => Choice::Named(&PRETTY),
             Choice::Unset if self.stream => Choice::Defaulted(formats.stream_format()?),
-            Choice::Unset => Choice::Defaulted(formats.default_format(terminal)?),
+            Choice::Unset if terminal => Choice::Defaulted(formats.terminal_format()?),
+            Choice::Unset => Choice::Defaulted(formats.piped_format()?),
         };
         Ok(self)
     }
@@ -419,10 +430,10 @@ impl View {
 
     /// The format a settled view writes in, and whether it came from a
     /// default.
-    fn chosen(self) -> io::Result<(&'static dyn Format, bool)> {
+    fn chosen(self) -> io::Result<(&'static dyn Format, FormatOrigin)> {
         match self.choice {
-            Choice::Named(format) => Ok((format, false)),
-            Choice::Defaulted(format) => Ok((format, true)),
+            Choice::Named(format) => Ok((format, FormatOrigin::Named)),
+            Choice::Defaulted(format) => Ok((format, FormatOrigin::Defaulted)),
             Choice::Requested(_) | Choice::Unset => {
                 Err(io::Error::other("the view's format is not resolved"))
             }
@@ -512,6 +523,10 @@ impl View {
     /// the setting only decides which default format it resolves an unset view
     /// to.
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "public API kept stable until next minor"
+    )]
     pub const fn stream(mut self, stream: bool) -> Self {
         self.stream = stream;
         self
@@ -520,6 +535,10 @@ impl View {
     /// Suppress a successful result when `quiet` is true, unless the format is
     /// a machine format that was named. Errors are still written.
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "public API kept stable until next minor"
+    )]
     pub const fn quiet(mut self, quiet: bool) -> Self {
         self.quiet = quiet;
         self
@@ -565,10 +584,10 @@ impl View {
     }
 
     /// Whether this view writes nothing for a successful result of a
-    /// `format` that was `defaulted` or named: `--quiet` hides `pretty` and
+    /// `format` that was defaulted or named: `--quiet` hides `pretty` and
     /// a default, and never a machine format that was named.
-    fn hides(self, format: &dyn Format, defaulted: bool) -> bool {
-        self.quiet && !self.script && (defaulted || !format.machine())
+    fn hides(self, format: &dyn Format, origin: FormatOrigin) -> bool {
+        self.quiet && !self.script && (origin == FormatOrigin::Defaulted || !format.machine())
     }
 
     /// Lay out pretty output to exactly `width` terminal cells, skipping
@@ -632,7 +651,7 @@ impl View {
             stream,
             &self.options,
             self.resolved_json_layout().settled(),
-            format.machine(),
+            format,
         )
     }
 
@@ -763,9 +782,8 @@ impl Eq for View {}
 /// Names the format and the kind of choice that holds it: a registered format
 /// has no `Debug`.
 impl fmt::Debug for View {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("View")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("View")
             .field("format", &self.choice.name())
             .field("choice", &self.choice.kind())
             .field("quiet", &self.quiet)

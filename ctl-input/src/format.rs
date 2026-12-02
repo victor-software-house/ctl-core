@@ -183,8 +183,8 @@ impl Mismatch {
 }
 
 impl fmt::Display for Mismatch {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self.wanted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.wanted {
             Wanted::Any => "expected a value",
             Wanted::Bool => "expected true or false",
             Wanted::Int => "expected an integer",
@@ -243,8 +243,8 @@ impl Refusal {
 /// The wording [`set_messages`](crate::set_messages) installed, or the English
 /// default.
 impl fmt::Display for Refusal {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&messages().message(&self.fault))
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&messages().message(&self.fault))
     }
 }
 
@@ -371,8 +371,8 @@ impl Raise {
 }
 
 impl fmt::Display for Fault {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&EnglishMessages.message(self))
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&EnglishMessages.message(self))
     }
 }
 

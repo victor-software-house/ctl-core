@@ -19,10 +19,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{iter, process};
 
 use anyhow::anyhow;
-use ctl_core::app::CommandError;
-use ctl_core::format::{Format, FormatName, Formats, JSON, Output, Sink};
+use ctl_core::format::{JSON, Output, Sink};
 use ctl_core::prelude::*;
-use ctl_core::view::{JsonLayout, Records, Reply};
+use ctl_core::view::{Records, Reply};
 use serde::ser::Error as _;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -194,16 +193,16 @@ impl Present for Event {
 
     fn outcome(&self) -> Outcome {
         match self {
-            Self::Refused { .. } => Outcome::Error,
-            Self::Header { .. }
-            | Self::Tick { .. }
-            | Self::Broken { .. }
-            | Self::Note { .. }
-            | Self::Detail { .. }
-            | Self::Plain { .. }
+            Self::Refused { n: _ } => Outcome::Error,
+            Self::Header { total: _ }
+            | Self::Tick { n: _ }
+            | Self::Broken { n: _ }
+            | Self::Note { text: _ }
+            | Self::Detail { n: _ }
+            | Self::Plain { n: _ }
             | Self::Empty
-            | Self::Pair { .. }
-            | Self::Wide { .. }
+            | Self::Pair { n: _ }
+            | Self::Wide { n: _ }
             | Self::Aside
             | Self::Title
             | Self::Hollow
@@ -213,16 +212,16 @@ impl Present for Event {
 
     fn exit_code(&self) -> u8 {
         match self {
-            Self::Refused { .. } => 5,
-            Self::Header { .. }
-            | Self::Tick { .. }
-            | Self::Broken { .. }
-            | Self::Note { .. }
-            | Self::Detail { .. }
-            | Self::Plain { .. }
+            Self::Refused { n: _ } => 5,
+            Self::Header { total: _ }
+            | Self::Tick { n: _ }
+            | Self::Broken { n: _ }
+            | Self::Note { text: _ }
+            | Self::Detail { n: _ }
+            | Self::Plain { n: _ }
             | Self::Empty
-            | Self::Pair { .. }
-            | Self::Wide { .. }
+            | Self::Pair { n: _ }
+            | Self::Wide { n: _ }
             | Self::Aside
             | Self::Title
             | Self::Hollow
@@ -281,7 +280,7 @@ fn third_fails() -> anyhow::Error {
 
 fn wait_for_line() {
     let mut line = String::new();
-    io::stdin().lock().read_line(&mut line).ok();
+    let _ = io::stdin().lock().read_line(&mut line);
 }
 
 /// The records of one table, with `between` after the first of them.
@@ -409,6 +408,7 @@ fn run(args: &[&str]) -> ExitCode {
 }
 
 /// The lines of `text`, each parsed as one JSON value.
+#[expect(clippy::panic, reason = "test helper panics on invalid JSON output")]
 fn json_lines(text: &str) -> Vec<Value> {
     text.lines()
         .map(|line| serde_json::from_str(line).unwrap_or_else(|error| panic!("{line}: {error}")))
@@ -445,7 +445,10 @@ fn lockstep_lines(
     }
     let ended = live.finish();
     assert!(ended.status.success(), "{}", ended.stderr);
-    assert_eq!(ended.stderr, "");
+    assert_eq!(
+        ended.stderr, "",
+        "expected empty stderr from lockstep child"
+    );
     lines
 }
 
@@ -487,8 +490,8 @@ fn pretty_writes_each_record_before_the_next_is_produced() {
         &[],
         [5, 6],
     );
-    let blank: Vec<_> = lines.iter().filter(|line| line.is_empty()).collect();
-    assert_eq!(blank.len(), 3, "{lines:?}");
+    let blank = lines.iter().filter(|line| line.is_empty()).count();
+    assert_eq!(blank, 3, "{lines:?}");
     assert_eq!(lines.len(), 23, "{lines:?}");
 }
 
@@ -554,6 +557,7 @@ fn failed_envelope(output: &process::Output) {
 }
 
 /// [`failed_envelope`] for the text of stderr.
+#[expect(clippy::panic, reason = "test helper panics on non-JSON stderr")]
 fn failed_stderr(stderr: &str) {
     let envelope: Value =
         serde_json::from_str(stderr).unwrap_or_else(|error| panic!("{stderr}: {error}"));
@@ -754,6 +758,7 @@ fn there_is_no_jsonl_format() {
 }
 
 /// The records of `mode`, for a test that shows them without `App`.
+#[expect(clippy::panic, reason = "test fixture helper panics on invalid mode")]
 fn records(mode: &str) -> Records<'static> {
     events(mode).unwrap_or_else(|error| panic!("{error}"))
 }
@@ -761,7 +766,11 @@ fn records(mode: &str) -> Records<'static> {
 /// The stdout of a child that wrote the records of `test` as one run.
 fn written(test: &str, args: &[&str], vars: &[(&str, &str)]) -> Option<String> {
     let Some(output) = child::in_child(CHILD, test, vars) else {
-        assert_eq!(child::case(|| run(args)), ExitCode::SUCCESS);
+        assert_eq!(
+            child::case(|| run(args)),
+            ExitCode::SUCCESS,
+            "{test} child exited non-zero"
+        );
         return None;
     };
     Some(child::case_stdout(&output))
@@ -1051,12 +1060,27 @@ fn streamed(test: &str, mode: &str, format: &str) -> Option<String> {
     )
 }
 
+#[derive(Copy, Clone)]
+enum StreamMode {
+    Streamed,
+    Collected,
+}
+
+impl StreamMode {
+    const fn env_value(self) -> &'static str {
+        match self {
+            Self::Streamed => "true",
+            Self::Collected => "false",
+        }
+    }
+}
+
 /// The stdout of `toy status` in `format`, streamed or collected.
-fn status(test: &str, format: &str, stream: bool) -> Option<String> {
+fn status(test: &str, format: &str, mode: StreamMode) -> Option<String> {
     written(
         test,
         &["status"],
-        &[("TOY_FORMAT", format), ("TOY_STREAM", &stream.to_string())],
+        &[("TOY_FORMAT", format), ("TOY_STREAM", mode.env_value())],
     )
 }
 
@@ -1072,10 +1096,10 @@ fn a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed() {
         ),
     ];
     for (format, text) in expected {
-        let Some(streamed) = status(test, format, true) else {
+        let Some(streamed) = status(test, format, StreamMode::Streamed) else {
             return;
         };
-        let Some(collected) = status(test, format, false) else {
+        let Some(collected) = status(test, format, StreamMode::Collected) else {
             return;
         };
         assert_eq!(collected, text, "{format}");

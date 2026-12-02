@@ -376,8 +376,8 @@ impl Action {
 
     fn takes_value(self) -> bool {
         match self {
-            Self::Value { .. } => true,
-            Self::Switch { .. } | Self::Count | Self::Builtin(_) => false,
+            Self::Value { collects: _ } => true,
+            Self::Switch { negates: _ } | Self::Count | Self::Builtin(_) => false,
         }
     }
 
@@ -385,7 +385,7 @@ impl Action {
         match self {
             Self::Value { collects } => collects,
             Self::Count => true,
-            Self::Switch { .. } | Self::Builtin(_) => false,
+            Self::Switch { negates: _ } | Self::Builtin(_) => false,
         }
     }
 }
@@ -682,7 +682,9 @@ impl ArgValue {
             bounds,
             delimiter: delimiter.filter(char::is_ascii),
             negative_numbers: negative_numbers(command, arg),
-            terminator: terminator(arg, repeats),
+            terminator: repeats
+                .then(|| arg.get_value_terminator().map(ToString::to_string))
+                .flatten(),
             dash: Dash::Optional,
         }
     }
@@ -707,7 +709,9 @@ impl ArgValue {
             bounds,
             delimiter: delimiter.filter(char::is_ascii),
             negative_numbers: negative_numbers(command, arg),
-            terminator: terminator(arg, repeats),
+            terminator: repeats
+                .then(|| arg.get_value_terminator().map(ToString::to_string))
+                .flatten(),
             dash,
         }
     }
@@ -885,13 +889,6 @@ fn bounds(arg: &Arg, names: usize) -> Option<Bounds> {
 
 fn negative_numbers(command: &Command, arg: &Arg) -> bool {
     arg.is_allow_negative_numbers_set() || command.is_allow_negative_numbers_set()
-}
-
-/// The value terminator, which only a repeating value has.
-fn terminator(arg: &Arg, repeats: bool) -> Option<String> {
-    arg.get_value_terminator()
-        .filter(|_| repeats)
-        .map(ToString::to_string)
 }
 
 /// The value names the spec can write: all of them for a fixed count with

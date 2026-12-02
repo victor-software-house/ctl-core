@@ -1,6 +1,7 @@
 use std::cell::OnceCell;
 use std::{fmt, io};
 
+use super::Format;
 use crate::color::ColorMode;
 use crate::document::Document;
 use crate::render::RenderOptions;
@@ -57,9 +58,8 @@ impl<'a> Output<'a> {
 
 /// Names the outcome only: the result and its document have no `Debug`.
 impl fmt::Debug for Output<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Output")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Output")
             .field("outcome", &self.outcome)
             .finish_non_exhaustive()
     }
@@ -84,15 +84,16 @@ pub struct Sink<'a> {
 }
 
 impl<'a> Sink<'a> {
-    /// A sink for `stream` over `writer`. `machine` takes the colour away.
+    /// A sink for `stream` over `writer`. A machine `format` takes the colour
+    /// away.
     pub(crate) fn new(
         writer: &'a mut dyn io::Write,
         stream: ctl_term::Stream,
         options: &RenderOptions,
         json_layout: JsonLayout,
-        machine: bool,
+        format: &dyn Format,
     ) -> Self {
-        let options = if machine {
+        let options = if format.machine() {
             options.color(ColorMode::Never)
         } else {
             *options
@@ -127,8 +128,8 @@ impl<'a> Sink<'a> {
 }
 
 impl io::Write for Sink<'_> {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.writer.write(bytes)
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.writer.write(buf)
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -138,9 +139,8 @@ impl io::Write for Sink<'_> {
 
 /// Names the stream: the writer has no `Debug`.
 impl fmt::Debug for Sink<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Sink")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sink")
             .field("stream", &self.stream)
             .field("json_layout", &self.json_layout)
             .finish_non_exhaustive()

@@ -49,21 +49,20 @@ pub enum LinkError {
 }
 
 impl fmt::Display for LinkError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Scheme => formatter.write_str("link is not an http, https, or file URL"),
+            Self::Scheme => f.write_str("link is not an http, https, or file URL"),
             Self::Unsafe(character) => {
-                write!(formatter, "link holds the unsafe character {character:?}")
+                write!(f, "link holds the unsafe character {character:?}")
             }
-            Self::Unencoded(character) => write!(
-                formatter,
-                "link holds {character:?}, which must be percent-encoded"
-            ),
+            Self::Unencoded(character) => {
+                write!(f, "link holds {character:?}, which must be percent-encoded")
+            }
             Self::TooLong { length } => write!(
-                formatter,
+                f,
                 "link is {length} bytes, over the {MAX_LINK_LEN} byte limit"
             ),
-            Self::RelativePath => formatter.write_str("file link needs an absolute path"),
+            Self::RelativePath => f.write_str("file link needs an absolute path"),
         }
     }
 }
@@ -165,8 +164,8 @@ impl Link {
 }
 
 impl fmt::Display for Link {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.url)
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.url)
     }
 }
 

@@ -153,9 +153,8 @@ pub struct App<C> {
 
 /// Names the binary only: the hooks are closures, which have no `Debug`.
 impl<C> fmt::Debug for App<C> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("App")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("App")
             .field("bin", &self.bin)
             .finish_non_exhaustive()
     }
@@ -546,7 +545,7 @@ where
         if let Some(task) = &self.mounted_as
             && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
         {
-            let mut command = command.clone();
+            let mut command = command;
             command.set_bin_name(&spec_bin);
             let spec = (self.render_usage)(command, &spec_bin);
             return self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS);

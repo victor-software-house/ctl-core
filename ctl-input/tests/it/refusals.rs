@@ -81,7 +81,10 @@ fn a_syntax_error_is_a_syntax_fault_with_a_span() {
     ];
     for text in texts {
         let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
-        assert!(matches!(refusal.fault(), Fault::Syntax { .. }), "{text:?}");
+        assert!(
+            matches!(refusal.fault(), Fault::Syntax { detail: _ }),
+            "{text:?}"
+        );
         let span = refusal
             .span()
             .unwrap_or_else(|| panic!("no span for {text:?}"));
@@ -98,7 +101,7 @@ fn a_syntax_error_is_a_syntax_fault_with_a_span() {
     let refusal = strict(&YAML, second, &Limits::NONE).unwrap_err();
     assert_eq!(refusal.span(), Some(9..9));
     let refusal = strict(&TOML, "a = \n", &Limits::NONE).unwrap_err();
-    assert!(matches!(refusal.fault(), Fault::Syntax { .. }));
+    assert!(matches!(refusal.fault(), Fault::Syntax { detail: _ }));
     assert!(refusal.span().is_some());
 }
 
@@ -230,7 +233,7 @@ fn the_per_anchor_replay_limit_names_its_own_field() {
         refusal.fault(),
         &limit("max_alias_expansions_per_anchor", "1")
     );
-    assert!(strict(&YAML, text, &Limits::NONE).is_ok());
+    strict(&YAML, text, &Limits::NONE).unwrap();
 }
 
 #[test]
@@ -238,7 +241,7 @@ fn an_alias_inside_its_own_anchor_is_refused() {
     let text = "a: &a [*a]\n";
     let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
     assert!(
-        matches!(refusal.fault(), Fault::Syntax { .. }),
+        matches!(refusal.fault(), Fault::Syntax { detail: _ }),
         "{refusal:?}"
     );
 }

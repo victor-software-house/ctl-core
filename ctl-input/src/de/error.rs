@@ -41,16 +41,16 @@ impl Place {
     /// Where a fault of `node` sits: its own bytes, or the alias that
     /// replayed it, with the bytes it is defined at.
     pub(super) fn of(node: &Node) -> Self {
-        match node.used_at() {
-            Some(alias) => Self {
-                span: alias,
-                defined_at: Some(node.span()),
-            },
-            None => Self {
+        node.used_at().map_or_else(
+            || Self {
                 span: node.span(),
                 defined_at: None,
             },
-        }
+            |alias| Self {
+                span: alias,
+                defined_at: Some(node.span()),
+            },
+        )
     }
 }
 
@@ -105,31 +105,31 @@ impl Error {
 }
 
 impl fmt::Display for Error {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&messages().message(&self.fault))
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&messages().message(&self.fault))
     }
 }
 
 impl error::Error for Error {}
 
 impl de::Error for Error {
-    fn custom<T: fmt::Display>(message: T) -> Self {
-        Self::invalid(message.to_string())
+    fn custom<T: fmt::Display>(msg: T) -> Self {
+        Self::invalid(msg.to_string())
     }
 
-    fn invalid_type(unexpected: Unexpected<'_>, expected: &dyn Expected) -> Self {
+    fn invalid_type(unexp: Unexpected<'_>, exp: &dyn Expected) -> Self {
         Self::new(Fault::ExpectedKind {
-            expected: expected.to_string(),
-            found: unexpected.to_string(),
+            expected: exp.to_string(),
+            found: unexp.to_string(),
         })
     }
 
-    fn invalid_value(unexpected: Unexpected<'_>, expected: &dyn Expected) -> Self {
-        Self::invalid(format!("expected {expected}, found {unexpected}"))
+    fn invalid_value(unexp: Unexpected<'_>, exp: &dyn Expected) -> Self {
+        Self::invalid(format!("expected {exp}, found {unexp}"))
     }
 
-    fn invalid_length(length: usize, expected: &dyn Expected) -> Self {
-        Self::invalid(format!("expected {expected}, found {length} items"))
+    fn invalid_length(len: usize, exp: &dyn Expected) -> Self {
+        Self::invalid(format!("expected {exp}, found {len} items"))
     }
 
     fn unknown_field(field: &str, expected: &'static [&'static str]) -> Self {

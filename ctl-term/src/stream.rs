@@ -79,7 +79,7 @@ impl Probe {
     /// Whether the stream is a terminal, whether or not it reports a width.
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Terminal { .. })
+        matches!(self, Self::Terminal { columns: _ })
     }
 
     /// The terminal's width in cells, when it is a terminal that reports one.

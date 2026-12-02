@@ -179,9 +179,9 @@ fn json_set(matches: &ArgMatches) -> bool {
 /// different formats.
 fn resolved_format(
     format: Option<FormatName>,
-    json: bool,
     matches: &ArgMatches,
 ) -> Result<Option<FormatName>, clap::Error> {
+    let json = json_set(matches);
     let Some(format) = format else {
         return Ok(json.then_some(FormatName::JSON));
     };
@@ -275,7 +275,7 @@ struct OutputFlags {
 impl OutputFlags {
     fn resolve(self, matches: &ArgMatches) -> Result<OutputArgs, clap::Error> {
         Ok(OutputArgs {
-            format: resolved_format(self.format, json_set(matches), matches)?,
+            format: resolved_format(self.format, matches)?,
             color: self.color,
             no_color: self.no_color,
             quiet: self.quiet,
@@ -324,7 +324,7 @@ struct FormatFlags {
 impl FormatFlags {
     fn resolve(self, matches: &ArgMatches) -> Result<FormatArgs, clap::Error> {
         Ok(FormatArgs {
-            format: resolved_format(self.format, json_set(matches), matches)?,
+            format: resolved_format(self.format, matches)?,
             quiet: self.quiet,
             stream: self.stream,
         })
@@ -368,7 +368,7 @@ struct FormatLongFlags {
 impl FormatLongFlags {
     fn resolve(self, matches: &ArgMatches) -> Result<FormatLong, clap::Error> {
         Ok(FormatLong {
-            format: resolved_format(self.format, json_set(matches), matches)?,
+            format: resolved_format(self.format, matches)?,
             quiet: self.quiet,
             stream: self.stream,
         })

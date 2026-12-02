@@ -85,16 +85,16 @@ impl FieldPath {
 /// The path as garde prints a field: keys joined by `.`, indexes in brackets,
 /// and nothing for the root.
 impl fmt::Display for FieldPath {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (position, step) in self.0.iter().enumerate() {
             match step {
                 Step::Key(key) => {
                     if position > 0 {
-                        formatter.write_str(".")?;
+                        f.write_str(".")?;
                     }
-                    formatter.write_str(key)?;
+                    f.write_str(key)?;
                 }
-                Step::Index(index) => write!(formatter, "[{index}]")?,
+                Step::Index(index) => write!(f, "[{index}]")?,
             }
         }
         Ok(())

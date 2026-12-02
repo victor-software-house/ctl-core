@@ -134,10 +134,10 @@ fn entry(key: &Node, value: &Node, format: &dyn Format) -> Option<Entry> {
     if key.used_at().is_some() || key.span().is_empty() {
         return None;
     }
-    let (range, written) = match value.used_at() {
-        Some(alias) => (alias, Written::Alias),
-        None => (value.span(), written_as(value)),
-    };
+    let (range, written) = value.used_at().map_or_else(
+        || (value.span(), written_as(value)),
+        |alias| (alias, Written::Alias),
+    );
     Some(Entry {
         key: name.value().to_owned(),
         value: range,

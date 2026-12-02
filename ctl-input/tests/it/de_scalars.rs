@@ -240,7 +240,7 @@ fn a_char_field_takes_one_character() {
     }
     assert_eq!(typed::<Letter>(&YAML, "a: x\n").unwrap(), Letter { a: 'x' });
     let refusal = refused::<Letter>(&YAML, "a: xy\n");
-    assert!(matches!(refusal.fault(), Fault::InvalidValue { .. }));
+    assert!(matches!(refusal.fault(), Fault::InvalidValue { detail: _ }));
 }
 
 #[test]
@@ -270,8 +270,8 @@ impl<'de> Deserialize<'de> for Bytes {
                 formatter.write_str("bytes")
             }
 
-            fn visit_bytes<E: de::Error>(self, bytes: &[u8]) -> Result<Bytes, E> {
-                Ok(Bytes(bytes.to_vec()))
+            fn visit_bytes<E: de::Error>(self, v: &[u8]) -> Result<Bytes, E> {
+                Ok(Bytes(v.to_vec()))
             }
         }
         deserializer.deserialize_bytes(Reader)

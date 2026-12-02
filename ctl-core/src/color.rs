@@ -137,6 +137,6 @@ mod tests {
         for line in doc.lines() {
             assert!(line.parse::<ColorMode>().is_ok(), "{line}");
         }
-        assert!("rainbow".parse::<ColorMode>().is_err());
+        "rainbow".parse::<ColorMode>().unwrap_err();
     }
 }

@@ -4,7 +4,6 @@
 )]
 
 use clap::{CommandFactory, FromArgMatches, Parser};
-use ctl_core::flags::{DryRunArgs, OutputArgs};
 use ctl_core::parser::apply_defaults;
 use ctl_core::prelude::*;
 

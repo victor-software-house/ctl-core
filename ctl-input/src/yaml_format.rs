@@ -62,7 +62,7 @@ impl Format for Yaml {
         let rules = rules();
         let at = Location::UNKNOWN;
         let mismatch = |error: Error| {
-            let detail = if let Error::NonFiniteFloat { value, .. } = &error {
+            let detail = if let Error::NonFiniteFloat { value, location: _ } = &error {
                 printable(&format!("non-finite float `{value}` is not allowed"))
             } else {
                 plain(&DefaultMessageFormatter.with_localizer(&Unplaced), &error)
@@ -85,13 +85,15 @@ impl Format for Yaml {
                 .boolean(&spelled, at)
                 .map(Resolved::Bool)
                 .map_err(mismatch),
-            Wanted::Int => match rules.signed::<i128>(&spelled, at) {
-                Ok(value) => Ok(Resolved::Int(value)),
-                Err(_) => rules
-                    .unsigned::<u128>(&spelled, at)
-                    .map(Resolved::Uint)
-                    .map_err(mismatch),
-            },
+            Wanted::Int => rules.signed::<i128>(&spelled, at).map_or_else(
+                |_| {
+                    rules
+                        .unsigned::<u128>(&spelled, at)
+                        .map(Resolved::Uint)
+                        .map_err(mismatch)
+                },
+                |value| Ok(Resolved::Int(value)),
+            ),
             Wanted::Float => rules
                 .float64(&spelled, at)
                 .map(Resolved::Float)
@@ -184,12 +186,22 @@ fn convert(text: &str, node: &located::Node) -> Node {
         located::Node::Scalar(ScalarNode {
             value,
             style: written,
+            locations: _,
+            tag: _,
             ..
         }) => Node::scalar(span, Scalar::new(value.as_str(), style(*written))),
-        located::Node::Sequence(SequenceNode { items, .. }) => {
-            Node::sequence(span, items.iter().map(|item| convert(text, item)).collect())
-        }
-        located::Node::Mapping(MappingNode { entries, .. }) => Node::mapping(
+        located::Node::Sequence(SequenceNode {
+            items,
+            locations: _,
+            tag: _,
+            ..
+        }) => Node::sequence(span, items.iter().map(|item| convert(text, item)).collect()),
+        located::Node::Mapping(MappingNode {
+            entries,
+            locations: _,
+            tag: _,
+            ..
+        }) => Node::mapping(
             span,
             entries
                 .iter()
@@ -211,9 +223,18 @@ fn convert(text: &str, node: &located::Node) -> Node {
 /// The refusal for `error`, by its variant. An alias error sits at the alias
 /// and names where its value is defined, from the error the aliased value
 /// raised, found under any alias reached through another alias.
+#[expect(
+    clippy::rest_pattern_accessible_field,
+    reason = "serde-saphyr Error::AliasError::msg is deprecated and cannot be named without triggering deprecated"
+)]
 fn refusal(text: &str, limits: &Limits, error: &Error) -> Refusal {
     let mut error = error;
-    while let Error::WithSnippet { error: inner, .. } = error {
+    while let Error::WithSnippet {
+        error: inner,
+        regions: _,
+        crop_radius: _,
+    } = error
+    {
         error = inner;
     }
     let Error::AliasError {
@@ -229,7 +250,17 @@ fn refusal(text: &str, limits: &Limits, error: &Error) -> Refusal {
         return Refusal::new(fault(text, limits, error), span, None);
     };
     let mut failing = inner.as_ref();
-    while let Error::AliasError { error, .. } | Error::WithSnippet { error, .. } = failing {
+    while let Error::AliasError {
+        error,
+        locations: _,
+        ..
+    }
+    | Error::WithSnippet {
+        error,
+        regions: _,
+        crop_radius: _,
+    } = failing
+    {
         failing = error;
     }
     let defined = failing
@@ -259,8 +290,11 @@ fn fault(text: &str, limits: &Limits, error: &Error) -> Fault {
                     .to_owned()
             }),
         },
-        Error::MergeKeyNotAllowed { .. } => Fault::MergeKey,
-        Error::MultipleDocuments { .. } => Fault::Syntax {
+        Error::MergeKeyNotAllowed { location: _ } => Fault::MergeKey,
+        Error::MultipleDocuments {
+            hint: _,
+            location: _,
+        } => Fault::Syntax {
             detail: "the text holds more than one YAML document".to_owned(),
         },
         _ => Exceeded::of(
@@ -314,9 +348,21 @@ fn options(limits: &Limits, reading: Reading) -> Options {
 /// line ([vsh-serde-saphyr 0.0.1][plain]).
 ///
 /// [plain]: https://docs.rs/crate/vsh-serde-saphyr/0.0.2/source/src/de/error.rs#1970
+#[expect(
+    clippy::rest_pattern_accessible_field,
+    reason = "serde-saphyr Error::AliasError::msg is deprecated and cannot be named without triggering deprecated"
+)]
 fn plain(formatter: &dyn MessageFormatter, mut error: &Error) -> String {
-    while let Error::AliasError { error: inner, .. } | Error::WithSnippet { error: inner, .. } =
-        error
+    while let Error::AliasError {
+        error: inner,
+        locations: _,
+        ..
+    }
+    | Error::WithSnippet {
+        error: inner,
+        regions: _,
+        crop_radius: _,
+    } = error
     {
         error = inner;
     }

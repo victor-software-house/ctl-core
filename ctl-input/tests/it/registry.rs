@@ -107,8 +107,15 @@ fn refusal(formats: &Formats, path: &str) -> String {
     let Err(error) = formats.of(Path::new(path)) else {
         panic!("{path} was accepted");
     };
-    assert_eq!(error.problems.len(), 1);
-    assert_eq!(error.problems[0].line, None);
+    assert_eq!(
+        error.problems.len(),
+        1,
+        "expected one problem for {path}: {error}"
+    );
+    assert_eq!(
+        error.problems[0].line, None,
+        "expected no line for {path}: {error}"
+    );
     error.problems[0].message.clone()
 }
 
@@ -275,5 +282,5 @@ fn a_format_outside_the_crate_refuses_with_a_span() {
         .unwrap_err();
     assert_eq!(refusal.span(), Some(4..10));
     assert_eq!(refusal.defined_at(), None);
-    assert!(matches!(refusal.fault(), Fault::Syntax { .. }));
+    assert!(matches!(refusal.fault(), Fault::Syntax { detail: _ }));
 }

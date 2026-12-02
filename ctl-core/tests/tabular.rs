@@ -16,7 +16,7 @@ use std::iter;
 
 use anyhow::anyhow;
 use clap::{Parser, Subcommand};
-use ctl_core::format::{CSV, Format, FormatName, Formats, MARKDOWN, TSV};
+use ctl_core::format::{CSV, MARKDOWN, TSV};
 use ctl_core::prelude::*;
 use ctl_core::unsafe_chars::is_unsafe;
 use serde::Serialize;
@@ -129,7 +129,11 @@ fn written(format: &'static dyn Format, document: Document) -> String {
     let captured = View::new(format, ColorMode::Always)
         .capture(&case(document))
         .unwrap();
-    assert_eq!(captured.stream(), Destination::Stdout);
+    assert_eq!(
+        captured.stream(),
+        Destination::Stdout,
+        "expected stdout stream"
+    );
     captured.text().to_owned()
 }
 

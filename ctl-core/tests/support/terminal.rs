@@ -5,6 +5,10 @@
 //! of the lines typed ahead of its first prompt, so a hook test needs a
 //! terminal. The test sets a prompt that ends in [`PROMPT`], and the helper
 //! waits for it before each line, up to [`WAIT`].
+#![expect(
+    clippy::panic,
+    reason = "interactive pty test helper panics on spawn or I/O failure"
+)]
 
 use std::io::{Read as _, Write as _};
 use std::process::Child;

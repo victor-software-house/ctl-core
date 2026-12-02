@@ -103,8 +103,8 @@ fn a_parse_after_a_listing_reads_a_strict_tree() {
 fn a_refused_strict_read_does_not_stop_placing() {
     static FORMAT: Counting = Counting::new();
     let input = Input::new_with_format("a.count", "a: 1\na: 2\n", &FORMAT);
-    assert!(input.parse::<IgnoredAny>().is_err());
-    assert!(input.parse::<IgnoredAny>().is_err());
+    input.parse::<IgnoredAny>().unwrap_err();
+    input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(FORMAT.reads(), 1);
     assert_eq!(input.place(&first()).map(|at| at.line), Some(1));
     assert_eq!(FORMAT.reads(), 2);
@@ -114,7 +114,7 @@ fn a_refused_strict_read_does_not_stop_placing() {
 fn a_limit_refusal_serves_the_listing_that_follows() {
     static FORMAT: Counting = Counting::new();
     let input = Input::new_with_format("a.count", NESTED, &FORMAT).limits(tight());
-    assert!(input.parse::<IgnoredAny>().is_err());
+    input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(input.place(&first()), None);
     assert_eq!(FORMAT.reads(), 1);
 }
@@ -129,8 +129,8 @@ fn a_text_over_the_size_limit_reads_no_tree() {
     let input = Input::new_with_format("a.count", "a: 1\nb: 2\n", &FORMAT).limits(limits);
     assert_eq!(input.place(&first()), None);
     assert_eq!(input.place_key(&first()), None);
-    assert!(input.parse::<IgnoredAny>().is_err());
-    assert!(input.top_level().is_err());
+    input.parse::<IgnoredAny>().unwrap_err();
+    input.top_level().unwrap_err();
     assert_eq!(FORMAT.reads(), 0);
 }
 

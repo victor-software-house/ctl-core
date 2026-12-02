@@ -179,6 +179,10 @@ fn a_table_beats_the_options_on_how_it_fits() {
     assert_eq!(restacked, stacked);
 }
 
+#[expect(
+    clippy::panic,
+    reason = "child test helper panics on stdout write failure"
+)]
 fn written(document: &str) {
     io::stdout()
         .write_all(document.as_bytes())

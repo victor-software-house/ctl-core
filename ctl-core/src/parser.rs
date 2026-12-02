@@ -156,10 +156,9 @@ fn names_help(declared: &Command, matches: &ArgMatches) -> bool {
     let Some((name, selected)) = matches.subcommand() else {
         return false;
     };
-    match declared.find_subcommand(name) {
-        Some(next) => names_help(next, selected),
-        None => name == "help",
-    }
+    declared
+        .find_subcommand(name)
+        .map_or_else(|| name == "help", |next| names_help(next, selected))
 }
 
 /// Whether the command's Clap grammar rejects a bare invocation with help.
@@ -216,24 +215,39 @@ pub(crate) fn is_generated_help(command: &Command) -> bool {
             .is_some_and(|about| about.to_string() == HELP_ABOUT)
 }
 
+#[derive(Copy, Clone, Eq, PartialEq)]
+enum HelpDetail {
+    Short,
+    Long,
+}
+
 /// `command` with ctl-core's `-h/--help` flag and `help` subcommand, at every
 /// level Clap would add them, worded as Clap words them.
 ///
 /// A command that already has a `help` argument or subcommand, or turned
 /// either off, keeps what it has, so a second call changes nothing.
 pub(crate) fn with_help(command: Command) -> Command {
-    with_help_below(command, false)
+    with_help_below(command, HelpDetail::Short)
 }
 
 /// [`with_help`] for a command whose ancestors pass down a global argument
-/// with long help when `inherited_long` is true. Clap copies such an
+/// with long help when `inherited` is [`HelpDetail::Long`]. Clap copies such an
 /// argument into each descendant, where it counts toward long help.
-fn with_help_below(mut command: Command, inherited_long: bool) -> Command {
-    let long = inherited_long || has_long_help(&command);
-    let passed_down = inherited_long
+fn with_help_below(mut command: Command, inherited: HelpDetail) -> Command {
+    let detail = if inherited == HelpDetail::Long || has_long_help(&command) {
+        HelpDetail::Long
+    } else {
+        HelpDetail::Short
+    };
+    let passed_down = if inherited == HelpDetail::Long
         || command
             .get_arguments()
-            .any(|arg| arg.is_global_set() && shows_long_help(arg));
+            .any(|arg| arg.is_global_set() && shows_long_help(arg))
+    {
+        HelpDetail::Long
+    } else {
+        HelpDetail::Short
+    };
     let help_subcommand = (command.has_subcommands()
         && !command.is_disable_help_subcommand_set()
         && command.find_subcommand("help").is_none())
@@ -241,7 +255,7 @@ fn with_help_below(mut command: Command, inherited_long: bool) -> Command {
     if !command.is_disable_help_flag_set()
         && command.get_arguments().all(|arg| arg.get_id() != "help")
     {
-        command = command.disable_help_flag(true).arg(help_flag(long));
+        command = command.disable_help_flag(true).arg(help_flag(detail));
     }
     command = command.mut_subcommands(|subcommand| with_help_below(subcommand, passed_down));
     match help_subcommand {
@@ -251,16 +265,16 @@ fn with_help_below(mut command: Command, inherited_long: bool) -> Command {
 }
 
 /// The `-h/--help` flag, with the text Clap gives its own.
-fn help_flag(long: bool) -> Arg {
+fn help_flag(detail: HelpDetail) -> Arg {
     let flag = Arg::new("help")
         .short('h')
         .long("help")
         .action(ArgAction::Help);
-    if long {
-        flag.help("Print help (see more with '--help')")
-            .long_help("Print help (see a summary with '-h')")
-    } else {
-        flag.help("Print help")
+    match detail {
+        HelpDetail::Long => flag
+            .help("Print help (see more with '--help')")
+            .long_help("Print help (see a summary with '-h')"),
+        HelpDetail::Short => flag.help("Print help"),
     }
 }
 

@@ -61,7 +61,7 @@ fn run(args: &[&str]) -> ExitCode {
         .view(|cli| cli.output.view())
         .run_from(iter::once("toy").chain(args.iter().copied()), |cli| {
             Ok(match cli.command {
-                Cmd::Show { id } | Cmd::Copy { from: id, .. } => Shown { id },
+                Cmd::Show { id } | Cmd::Copy { from: id, to: _ } => Shown { id },
             })
         })
 }

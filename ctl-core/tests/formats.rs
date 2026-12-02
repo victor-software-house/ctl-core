@@ -13,9 +13,7 @@ use std::io::{self, Write as _};
 use std::iter;
 
 use clap::{CommandFactory, Parser, Subcommand};
-use ctl_core::format::{
-    CSV, Format, FormatName, Formats, JSON, MARKDOWN, Output, PRETTY, Sink, TSV,
-};
+use ctl_core::format::{CSV, JSON, MARKDOWN, Output, PRETTY, Sink, TSV};
 use ctl_core::prelude::*;
 use serde::Serialize;
 

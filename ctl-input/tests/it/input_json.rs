@@ -24,8 +24,8 @@ fn one(error: &InputError) -> (Option<usize>, Option<usize>, &str) {
     let Problem {
         line,
         column,
+        field: _,
         message,
-        ..
     } = &error.problems[0];
     (*line, *column, message)
 }
@@ -224,7 +224,7 @@ fn a_wide_text_reads_under_a_raised_limit() {
         max_depth: Some(9),
         ..Limits::NONE
     };
-    assert!(json(&nine).limits(limits).parse::<IgnoredAny>().is_ok());
+    json(&nine).limits(limits).parse::<IgnoredAny>().unwrap();
 }
 
 #[test]

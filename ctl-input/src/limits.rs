@@ -304,9 +304,9 @@ pub struct Loosened {
 
 #[cfg(feature = "yaml")]
 impl fmt::Display for Loosened {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
-            formatter,
+            f,
             "{REPO_FILE} raises {} to {}, above the default {}",
             self.field, self.value, self.default
         )
