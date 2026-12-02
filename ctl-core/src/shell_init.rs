@@ -6,10 +6,9 @@
 //! that shell. The CLI declares the command once as a [`Hook`], and ctl-core
 //! writes every line of shell syntax from it.
 //!
-//! The hook runs only when its variable is set to a non-empty value and the
+//! The hook runs only when every declared environment guard passes and the
 //! binary is on `PATH`. A startup file that loads the script therefore stays
-//! safe on a machine without the CLI, or outside the context the variable
-//! marks.
+//! safe on a machine without the CLI, or outside the context the guards mark.
 //! Loading the script twice installs the hook once.
 //!
 //! A CLI flattens [`InitCommand`] into its subcommands, routes the verb to
@@ -69,25 +68,31 @@ use std::fmt;
 use crate::formatdoc;
 use crate::shell::{Script, Shell};
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum EnvGuard {
+    Set(String),
+    Equals { variable: String, expected: String },
+    Unset(String),
+}
+
 /// A command of the CLI that the shell runs once, in the foreground, before
 /// its first prompt.
 ///
-/// It runs as `<bin> <subcommand>`, and only when the environment variable
-/// `variable` is set to a non-empty value and `bin` is on `PATH`. Each shell
-/// removes the hook before running the command, so a later prompt never runs
-/// it again.
+/// It runs as `command <bin> <args...>`, and only when every declared
+/// environment guard passes and `bin` is on `PATH`. Each shell removes the
+/// hook before running the command, so a later prompt never runs it again.
 ///
 /// In bash, another tool, such as bash-preexec, can rewrite `PROMPT_COMMAND`
 /// so that the removal misses. So bash's hook also sets a variable it checks
 /// first.
 ///
-/// Every part is one word the shell reads without quoting, which
-/// [`Hook::new`] checks once.
+/// Every part is one plain word the shell reads without quoting, validated on
+/// construction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hook {
     bin: String,
-    subcommand: String,
-    variable: String,
+    args: Vec<String>,
+    guards: Vec<EnvGuard>,
 }
 
 impl Hook {
@@ -113,9 +118,105 @@ impl Hook {
         }
         Ok(Self {
             bin: bin.to_owned(),
-            subcommand: subcommand.to_owned(),
-            variable: variable.to_owned(),
+            args: vec![subcommand.to_owned()],
+            guards: vec![EnvGuard::Set(variable.to_owned())],
         })
+    }
+
+    /// Declare a hook for `bin` with plain command-line arguments (including
+    /// flags such as `--startup`) and no initial environment guards.
+    ///
+    /// Chain [`Hook::require_set`], [`Hook::require_equals`], and
+    /// [`Hook::require_unset`] to guard when the hook runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HookError::Bin`] if `bin` is not a plain command word.
+    /// Returns [`HookError::Arg`] if any argument is not a plain word of
+    /// letters, digits, `-`, and `_` containing at least one letter or digit.
+    pub fn command<I, S>(bin: &str, args: I) -> Result<Self, HookError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        if !is_command_word(bin) {
+            return Err(HookError::Bin(bin.to_owned()));
+        }
+        let mut checked = Vec::new();
+        for arg in args {
+            let text = arg.as_ref();
+            if !is_arg_word(text) {
+                return Err(HookError::Arg(text.to_owned()));
+            }
+            checked.push(text.to_owned());
+        }
+        Ok(Self {
+            bin: bin.to_owned(),
+            args: checked,
+            guards: Vec::new(),
+        })
+    }
+
+    /// Append one plain command-line argument (such as a flag or subcommand).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HookError::Arg`] if `arg` is not a plain argument word.
+    pub fn arg(mut self, arg: &str) -> Result<Self, HookError> {
+        if !is_arg_word(arg) {
+            return Err(HookError::Arg(arg.to_owned()));
+        }
+        self.args.push(arg.to_owned());
+        Ok(self)
+    }
+
+    /// Require `variable` to be set to a non-empty value before running.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HookError::Variable`] if `variable` is not a valid shell
+    /// variable name.
+    pub fn require_set(mut self, variable: &str) -> Result<Self, HookError> {
+        if !is_variable_name(variable) {
+            return Err(HookError::Variable(variable.to_owned()));
+        }
+        self.guards.push(EnvGuard::Set(variable.to_owned()));
+        Ok(self)
+    }
+
+    /// Require `variable` to equal `expected` before running.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HookError::Variable`] if `variable` is not a valid shell name.
+    /// Returns [`HookError::Expected`] if `expected` is not letters, digits,
+    /// `-`, `_`, and `.` starting with a letter or digit.
+    pub fn require_equals(mut self, variable: &str, expected: &str) -> Result<Self, HookError> {
+        if !is_variable_name(variable) {
+            return Err(HookError::Variable(variable.to_owned()));
+        }
+        if !is_expected_word(expected) {
+            return Err(HookError::Expected(expected.to_owned()));
+        }
+        self.guards.push(EnvGuard::Equals {
+            variable: variable.to_owned(),
+            expected: expected.to_owned(),
+        });
+        Ok(self)
+    }
+
+    /// Require `variable` to be unset or empty before running.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HookError::Variable`] if `variable` is not a valid shell
+    /// variable name.
+    pub fn require_unset(mut self, variable: &str) -> Result<Self, HookError> {
+        if !is_variable_name(variable) {
+            return Err(HookError::Variable(variable.to_owned()));
+        }
+        self.guards.push(EnvGuard::Unset(variable.to_owned()));
+        Ok(self)
     }
 
     /// The script that installs this hook in `shell`, whose `Script::shell` is
@@ -139,19 +240,53 @@ impl Hook {
         }
     }
 
-    /// The shell function that runs the hook: the binary's name with `-`
-    /// written `_`, so it is also a valid name for a bash variable.
     fn function(&self) -> String {
         format!("__{}_first_prompt", self.bin.replace('-', "_"))
     }
 
+    fn invocation(&self) -> String {
+        if self.args.is_empty() {
+            format!("command {}", self.bin)
+        } else {
+            format!("command {} {}", self.bin, self.args.join(" "))
+        }
+    }
+
+    fn bash_zsh_condition(&self, bin_check: &str) -> String {
+        let mut parts = Vec::with_capacity(self.guards.len() + 1);
+        for guard in &self.guards {
+            match guard {
+                EnvGuard::Set(var) => parts.push(format!("[[ -n ${{{var}-}} ]]")),
+                EnvGuard::Equals { variable, expected } => {
+                    parts.push(format!("[[ ${{{variable}-}} == {expected} ]]"));
+                }
+                EnvGuard::Unset(var) => parts.push(format!("[[ -z ${{{var}-}} ]]")),
+            }
+        }
+        parts.push(bin_check.to_owned());
+        parts.join(" && ")
+    }
+
+    fn fish_condition(&self) -> String {
+        let mut parts = Vec::with_capacity(self.guards.len() + 1);
+        for guard in &self.guards {
+            match guard {
+                EnvGuard::Set(var) => parts.push(format!(r#"test -n "${var}""#)),
+                EnvGuard::Equals { variable, expected } => {
+                    parts.push(format!(r#"test "${variable}" = {expected}"#));
+                }
+                EnvGuard::Unset(var) => parts.push(format!(r#"test -z "${var}""#)),
+            }
+        }
+        parts.push(format!("command -q {}", self.bin));
+        parts.join("; and ")
+    }
+
     fn bash(&self) -> String {
-        let Self {
-            bin,
-            subcommand,
-            variable,
-        } = self;
+        let bin = &self.bin;
         let function = self.function();
+        let condition = self.bash_zsh_condition(&format!("type -P {bin} >/dev/null"));
+        let invocation = self.invocation();
         formatdoc! {r#"
             # Load in ~/.bashrc: eval "$({bin} init bash)"
             {function}() {{
@@ -170,8 +305,8 @@ impl Hook {
                 else
                     printf -v PROMPT_COMMAND %s "${{PROMPT_COMMAND//{function};/}}"
                 fi
-                if [[ -n ${{{variable}-}} ]] && type -P {bin} >/dev/null; then
-                    command {bin} {subcommand}
+                if {condition}; then
+                    {invocation}
                 fi
                 return "${{status}}"
             }}
@@ -188,18 +323,16 @@ impl Hook {
     }
 
     fn zsh(&self) -> String {
-        let Self {
-            bin,
-            subcommand,
-            variable,
-        } = self;
+        let bin = &self.bin;
         let function = self.function();
+        let condition = self.bash_zsh_condition(&format!("whence -p {bin} >/dev/null"));
+        let invocation = self.invocation();
         formatdoc! {r#"
             # Load in ~/.zshrc: eval "$({bin} init zsh)"
             {function}() {{
                 precmd_functions=(${{precmd_functions:#{function}}})
-                if [[ -n ${{{variable}-}} ]] && whence -p {bin} >/dev/null; then
-                    command {bin} {subcommand}
+                if {condition}; then
+                    {invocation}
                 fi
             }}
             if (( ! ${{precmd_functions[(I){function}]:-0}} )); then
@@ -209,21 +342,19 @@ impl Hook {
     }
 
     fn fish(&self) -> String {
-        let Self {
-            bin,
-            subcommand,
-            variable,
-        } = self;
+        let bin = &self.bin;
         let function = self.function();
-        formatdoc! {r#"
+        let condition = self.fish_condition();
+        let invocation = self.invocation();
+        formatdoc! {r"
             # Load in ~/.config/fish/config.fish: {bin} init fish | source
             function {function} --on-event fish_prompt
                 functions --erase {function}
-                if test -n "${variable}"; and command -q {bin}
-                    command {bin} {subcommand}
+                if {condition}
+                    {invocation}
                 end
             end
-            "#}
+            "}
     }
 }
 
@@ -236,11 +367,30 @@ fn is_command_word(word: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+fn is_arg_word(word: &str) -> bool {
+    word.chars()
+        .next()
+        .is_some_and(|first| first.is_ascii_alphanumeric() || first == '-')
+        && word.chars().any(|c| c.is_ascii_alphanumeric())
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 fn is_variable_name(name: &str) -> bool {
     name.chars()
         .next()
         .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn is_expected_word(word: &str) -> bool {
+    word.chars()
+        .next()
+        .is_some_and(|first| first.is_ascii_alphanumeric())
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
 }
 
 /// A [`Hook`] part that is not a word the shell reads without quoting.
@@ -251,9 +401,14 @@ pub enum HookError {
     Bin(String),
     /// The subcommand is not a plain word. Holds the rejected value.
     Subcommand(String),
+    /// An argument word is not a plain word. Holds the rejected value.
+    Arg(String),
     /// The environment variable name is not a plain word. Holds the rejected
     /// value.
     Variable(String),
+    /// The expected environment value is not a plain word. Holds the rejected
+    /// value.
+    Expected(String),
 }
 
 impl fmt::Display for HookError {
@@ -267,9 +422,17 @@ impl fmt::Display for HookError {
                 f,
                 "subcommand `{subcommand}` must be letters, digits, `-`, and `_`, starting with a letter or digit"
             ),
+            Self::Arg(arg) => write!(
+                f,
+                "argument `{arg}` must be letters, digits, `-`, and `_`, starting with a letter, digit, or `-`, and containing a letter or digit"
+            ),
             Self::Variable(variable) => write!(
                 f,
                 "variable `{variable}` must be letters, digits, and `_`, not starting with a digit"
+            ),
+            Self::Expected(expected) => write!(
+                f,
+                "expected value `{expected}` must be letters, digits, `-`, `_`, and `.`, starting with a letter or digit"
             ),
         }
     }

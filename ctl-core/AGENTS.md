@@ -60,9 +60,9 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../AGENTS
     Drop them when a pinned `clap_complete` writes its own.
   - `Script` and its `shell::view` live in `shell` behind `view`, shared by both shell verbs.
 - Shell integration (`shell-init` feature): the `init <SHELL>` verb as a flattenable `InitCommand`, and the bash, zsh, and fish script a `Hook` writes for an `InitShell`. PowerShell and elvish have no hook.
-  - The hook runs `<bin> <subcommand>` once, before the first prompt, when its variable is non-empty and the binary is on `PATH`, then removes itself.
+  - The hook runs `command <bin> <args...>` once, before the first prompt, when every declared environment guard (`require_set`, `require_equals`, `require_unset`) passes and the binary is on `PATH`, then removes itself.
   - ctl-core writes all shell syntax.
-    `Hook::new` refuses any part that is not a plain word, and the script calls the binary by name, never by path ([research](../docs/research/shell-init.md)).
+    `Hook::new`, `Hook::command`, and the guard builders refuse any part that is not a plain word, and the script calls the binary by name, never by path ([research](../docs/research/shell-init.md)).
 - Fixture trees (`fixture` feature): a temporary directory per test suite and per scenario, and one call per fixture file, for consumers' integration tests.
 
 Domain verbs and result types stay in each CLI.

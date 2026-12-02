@@ -51,6 +51,21 @@ fn hook() -> Hook {
     Hook::new(BIN, "pick", VARIABLE).unwrap()
 }
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper: a failure here is the calling test failing"
+)]
+fn guarded_hook() -> Hook {
+    Hook::command(BIN, ["--startup"])
+        .unwrap()
+        .require_equals("TOY_TERM", "rex")
+        .unwrap()
+        .require_set(VARIABLE)
+        .unwrap()
+        .require_unset("TOY_IDE")
+        .unwrap()
+}
+
 #[test]
 fn a_shell_parses_from_its_name() {
     let toy = Toy::try_parse_from([BIN, "init", "fish"]).unwrap();
@@ -94,7 +109,11 @@ fn a_part_the_shell_would_need_quoted_is_an_error() {
 
 /// Snapshot the script for `shell`, then check that the shell reads it.
 fn assert_script(shell: InitShell, name: &str) {
-    let text = hook().script(shell).text;
+    assert_hook_script(&hook(), shell, name);
+}
+
+fn assert_hook_script(target: &Hook, shell: InitShell, name: &str) {
+    let text = target.script(shell).text;
     insta::assert_snapshot!(name, text);
     shells::check(shell.into(), &text, &[]);
 }
@@ -371,5 +390,177 @@ fn no_shell_runs_the_hook_without_the_binary() {
 fn no_shell_takes_a_function_for_the_binary() {
     for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
         assert_skipped(shell, Setup::FunctionOnly);
+    }
+}
+
+#[test]
+fn command_and_guard_builders_validate_plain_words() {
+    assert_eq!(
+        Hook::command("toy cli", ["--startup"]),
+        Err(HookError::Bin("toy cli".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--startup;id"]),
+        Err(HookError::Arg("--startup;id".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--"]),
+        Err(HookError::Arg("--".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--startup"]).unwrap().arg("bad arg"),
+        Err(HookError::Arg("bad arg".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--startup"])
+            .unwrap()
+            .require_set("1BAD"),
+        Err(HookError::Variable("1BAD".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--startup"])
+            .unwrap()
+            .require_equals("TOY_TERM", "rex*"),
+        Err(HookError::Expected("rex*".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--startup"])
+            .unwrap()
+            .require_equals("TOY_TERM", "-rex"),
+        Err(HookError::Expected("-rex".to_owned()))
+    );
+    assert_eq!(
+        Hook::command(BIN, ["--startup"])
+            .unwrap()
+            .require_unset("BAD-VAR"),
+        Err(HookError::Variable("BAD-VAR".to_owned()))
+    );
+    let plain = Hook::command(BIN, Vec::<&str>::new()).unwrap();
+    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
+        let script = plain.script(shell).text;
+        assert!(script.contains(&format!("command {BIN}\n")), "{script}");
+        shells::check(shell.into(), &script, &[]);
+    }
+    let multi = Hook::command(BIN, ["resume"])
+        .unwrap()
+        .arg("--startup")
+        .unwrap();
+    assert!(
+        multi
+            .script(InitShell::Zsh)
+            .text
+            .contains(&format!("command {BIN} resume --startup\n"))
+    );
+}
+
+#[test]
+fn guarded_bash_script_matches_snapshot_and_shellcheck() {
+    assert_hook_script(&guarded_hook(), InitShell::Bash, "guarded_bash");
+}
+
+#[test]
+fn guarded_zsh_script_matches_snapshot_and_syntax() {
+    assert_hook_script(&guarded_hook(), InitShell::Zsh, "guarded_zsh");
+}
+
+#[test]
+fn guarded_fish_script_matches_snapshot_and_syntax() {
+    assert_hook_script(&guarded_hook(), InitShell::Fish, "guarded_fish");
+}
+
+fn run_guarded(shell: InitShell, envs: &[(&str, &str)]) -> (String, String) {
+    let suite = Suite::new("shell-init-guarded");
+    let root = suite.scenario("hook");
+    let bin = root.path().join("bin");
+    fake_binary(&root);
+    let script = root.file("init", guarded_hook().script(shell).text);
+    let script = script.display();
+    let mut command = match shell {
+        InitShell::Bash => {
+            let rc = root.file(
+                "bashrc",
+                indoc::formatdoc! {"
+                    PROMPT_COMMAND='seen=$?'
+                    PS1='[${{seen-}}] {PROMPT}'
+                    source '{script}'
+                    source '{script}'
+                    "},
+            );
+            Command::new("bash")
+                .env_clear()
+                .env("NOSYSBASHRC", "1")
+                .arg("--noprofile")
+                .arg("--rcfile")
+                .arg(rc)
+                .arg("-i")
+        }
+        InitShell::Zsh => {
+            root.file(
+                ".zshrc",
+                indoc::formatdoc! {"
+                    PROMPT='[%?] {PROMPT}'
+                    source '{script}'
+                    source '{script}'
+                    "},
+            );
+            Command::new("zsh")
+                .env_clear()
+                .arg("-d")
+                .arg("-i")
+                .env("ZDOTDIR", root.path())
+        }
+        InitShell::Fish => Command::new("fish")
+            .env_clear()
+            .arg("--no-config")
+            .arg("-i")
+            .arg("--init-command")
+            .arg(indoc::formatdoc! {"
+                function fish_prompt; printf '[%s] {PROMPT}' $status; end
+                source '{script}'
+                source '{script}'"})
+            .env("fish_features", "no-query-term"),
+    };
+    let path = env::var("PATH").unwrap_or_default();
+    let log = root.path().join("log");
+    command = command
+        .env("PATH", format!("{}:{path}", bin.display()))
+        .env("HOME", root.path())
+        .env("TERM", "xterm")
+        .env("TOY_LOG", &log);
+    for (key, value) in envs {
+        command = command.env(key, value);
+    }
+    let mut terminal = Terminal::start(command);
+    terminal.type_line("true one");
+    terminal.type_line("true two");
+    let output = terminal.exit();
+    (fs::read_to_string(log).unwrap_or_default(), output)
+}
+
+#[test]
+fn guarded_hook_runs_only_when_every_env_guard_passes() {
+    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
+        let (log, output) = run_guarded(shell, &[("TOY_TERM", "rex"), (VARIABLE, "block-1")]);
+        assert_eq!(log, "--startup\n", "{shell:?}: {output}");
+        assert!(
+            output.contains(&format!("[0] {PROMPT}")),
+            "{shell:?}: {output}"
+        );
+
+        for rejected in [
+            &[("TOY_TERM", "vscode"), (VARIABLE, "block-1")][..],
+            &[(VARIABLE, "block-1")][..],
+            &[
+                ("TOY_TERM", "rex"),
+                (VARIABLE, "block-1"),
+                ("TOY_IDE", "ide"),
+            ][..],
+            &[("TOY_TERM", "rex")][..],
+        ] {
+            let (log, output) = run_guarded(shell, rejected);
+            assert_eq!(log, "", "{shell:?} {rejected:?}: {output}");
+            assert!(!output.contains("not found"), "{shell:?}: {output}");
+            assert!(!output.contains("Unknown command"), "{shell:?}: {output}");
+        }
     }
 }
