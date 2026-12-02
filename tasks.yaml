@@ -466,6 +466,17 @@ queue:
     plan: openspec/changes/hyperlinks/proposal.md
     notes:
       - 2026-11-30, split out of CTC-035; panels, trees, and columns stay there (operator, 2026-11-30).
+
+  - id: CTC-074
+    title: Support flags and multiple environment guards in shell_init::Hook
+    scope: "ctl-core: shell_init"
+    outcome: >-
+      Hook can invoke flag or multi-word arguments and guard execution on set,
+      equals, and unset environment checks across bash, zsh, and fish.
+    blocked_by: []
+    acceptance:
+      - Hook::command, Hook::arg, Hook::require_set, Hook::require_equals, and Hook::require_unset pass snapshot, shellcheck, and pseudo-terminal tests across bash, zsh, and fish while Hook::new stays unchanged.
+    plan: openspec/changes/shell-init-guards/proposal.md
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
