@@ -45,7 +45,11 @@ impl Exceeded {
         alias: &AliasLimits,
         raise: Raise,
     ) -> Option<Self> {
-        if let Error::Budget { breach, .. } = error {
+        if let Error::Budget {
+            breach,
+            location: _,
+        } = error
+        {
             Self::breach(breach, budget, raise)
         } else {
             Self::alias_limit(error, alias, raise)
@@ -58,6 +62,10 @@ impl Exceeded {
     #[expect(
         clippy::wildcard_enum_match_arm,
         reason = "Error is non_exhaustive and only these three variants name an alias replay limit"
+    )]
+    #[expect(
+        clippy::rest_pattern_accessible_field,
+        reason = "serde-saphyr error variants are matched by kind only; their detail fields are unused"
     )]
     pub(super) fn alias_limit(error: &Error, alias: &AliasLimits, raise: Raise) -> Option<Self> {
         let (field, limit) = match error {
@@ -93,6 +101,10 @@ impl Exceeded {
     #[expect(
         clippy::wildcard_enum_match_arm,
         reason = "BudgetBreach is non_exhaustive: a variant added later keeps serde-saphyr's wording"
+    )]
+    #[expect(
+        clippy::rest_pattern_accessible_field,
+        reason = "BudgetBreach variants are matched by kind only; observed counts are unused"
     )]
     pub(super) fn breach(breach: &BudgetBreach, budget: &Budget, raise: Raise) -> Option<Self> {
         let (field, limit) = match breach {
@@ -152,7 +164,7 @@ impl Exceeded {
 }
 
 impl fmt::Display for Exceeded {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&EnglishMessages.message(&self.fault()))
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&EnglishMessages.message(&self.fault()))
     }
 }

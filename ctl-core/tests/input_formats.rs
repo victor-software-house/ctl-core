@@ -19,7 +19,6 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -269,7 +268,7 @@ fn an_empty_registry_refuses_every_extension_and_new_with_format_still_reads() {
         assert_eq!(error.problems[0].line, None);
     }
     let input = Input::new_with_format("app.toml", "name = 'a'\n", &TOML);
-    assert!(input.parse::<IgnoredAny>().is_ok());
+    input.parse::<IgnoredAny>().unwrap();
 }
 
 #[derive(Parser)]
@@ -344,7 +343,7 @@ fn the_process_default_decides_what_open_reads() {
     );
 
     set_default_formats(Formats::builtin());
-    assert!(Input::open(&toml).is_ok());
+    Input::open(&toml).unwrap();
     assert!(Input::open(&kv).is_err(), "the built-ins have no kv");
 
     let (code, refused) = opened_by_a_handler(App::<Toy>::new("toy"), &kv);

@@ -71,7 +71,7 @@ fn refuses_a_space_and_non_ascii_text() {
 fn the_length_cap_is_inclusive() {
     let prefix = "https://example.test/";
     let at_cap = format!("{prefix}{}", "a".repeat(MAX_LINK_LEN - prefix.len()));
-    assert!(Link::new(&at_cap).is_ok());
+    Link::new(&at_cap).unwrap();
     let over = format!("{at_cap}a");
     assert_eq!(
         Link::new(over),
@@ -115,7 +115,10 @@ fn a_file_link_needs_an_absolute_path() {
 #[test]
 fn a_file_link_over_the_cap_is_refused() {
     let path = format!("/{}", "\u{e9}".repeat(MAX_LINK_LEN));
-    assert!(matches!(Link::file(path), Err(LinkError::TooLong { .. })));
+    assert!(matches!(
+        Link::file(path),
+        Err(LinkError::TooLong { length: _ })
+    ));
 }
 
 #[test]
@@ -126,11 +129,12 @@ fn the_root_is_a_file_link() {
     );
 }
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "test fixture helper uses a valid static URL"
+)]
 fn release() -> Link {
-    match Link::new("https://example.test/releases/tag/pkg@1.2.3") {
-        Ok(link) => link,
-        Err(error) => panic!("{error}"),
-    }
+    Link::new("https://example.test/releases/tag/pkg@1.2.3").unwrap()
 }
 
 fn blue() -> Style {
@@ -262,7 +266,7 @@ fn spans_of_one_style_join_only_when_their_links_are_equal() {
     let other = Link::new("https://example.test/other").unwrap();
     let mut line = Line::new();
     line.push(Span::linked("a", Style::new(), anchor.clone()));
-    line.push(Span::linked("b", Style::new(), anchor.clone()));
+    line.push(Span::linked("b", Style::new(), anchor));
     assert_eq!(line.spans().len(), 1);
     line.push(Span::linked("c", Style::new(), other));
     line.push(Span::new("d", Style::new()));

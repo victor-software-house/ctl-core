@@ -38,6 +38,10 @@ fn updating() -> bool {
 /// Returns `None` when they match, or when [`UPDATE`] is set and the file was
 /// written. Otherwise returns one report: the file is missing, or a line
 /// diff of what is stored against what rendered.
+#[expect(
+    clippy::panic,
+    reason = "parity test harness panics on fixture I/O errors"
+)]
 pub(crate) fn check(name: &str, actual: &str) -> Option<String> {
     let path = directory().join(name);
     let stored = match fs::read_to_string(&path) {
@@ -55,13 +59,15 @@ pub(crate) fn check(name: &str, actual: &str) -> Option<String> {
             .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
         return None;
     }
-    Some(match stored {
-        None => format!("{name}: no engine file; write it with {UPDATE}=1"),
-        Some(stored) => format!(
-            "{name}: differs from its engine file\n{}",
-            diff(&stored, actual)
-        ),
-    })
+    Some(stored.map_or_else(
+        || format!("{name}: no engine file; write it with {UPDATE}=1"),
+        |stored| {
+            format!(
+                "{name}: differs from its engine file\n{}",
+                diff(&stored, actual)
+            )
+        },
+    ))
 }
 
 /// One report per engine file with no baseline of the same name, so every
@@ -70,6 +76,10 @@ pub(crate) fn check(name: &str, actual: &str) -> Option<String> {
 /// A missing directory holds no engine file, so it reports nothing: the
 /// first `PARITY_UPDATE=1` run creates it while this test may already be
 /// running, and a case with no engine file fails its own comparison.
+#[expect(
+    clippy::panic,
+    reason = "parity test harness panics on fixture I/O errors"
+)]
 pub(crate) fn without_baseline() -> Vec<String> {
     let Ok(entries) = fs::read_dir(directory()) else {
         return Vec::new();

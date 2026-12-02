@@ -89,13 +89,12 @@ impl Reader<'_> {
             match self.step(want, token)? {
                 Step::Want(next) => want = next,
                 Step::Done(root) => {
-                    return match self.scanner.trailing() {
-                        Some(span) => Err(syntax(Failure {
+                    return self.scanner.trailing().map_or(Ok(root), |span| {
+                        Err(syntax(Failure {
                             span,
                             detail: "text after the value".to_owned(),
-                        })),
-                        None => Ok(root),
-                    };
+                        }))
+                    });
                 }
             }
         }
@@ -206,7 +205,7 @@ impl Reader<'_> {
     fn key(&mut self, span: Range<usize>, scalar: Scalar) -> Result<(), Refusal> {
         let Some(Frame {
             open: Open::Object(object),
-            ..
+            start: _,
         }) = self.stack.last_mut()
         else {
             return Err(syntax(Failure {

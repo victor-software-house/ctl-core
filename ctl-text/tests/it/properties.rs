@@ -170,7 +170,7 @@ proptest! {
     fn spans_count_clusters_as_the_joined_text_does(parts in parts_without_tabs()) {
         let line = joined_line(&parts);
         let joined: String = parts.iter().map(|(fragment, _)| spanned(fragment)).collect();
-        prop_assert_eq!(line.to_string(), joined.clone());
+        prop_assert_eq!(line.to_string(), joined.as_str());
         prop_assert_eq!(line.width(), text_width(&joined));
         let per_span: Vec<&str> = line
             .spans()

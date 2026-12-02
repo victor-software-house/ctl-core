@@ -116,8 +116,8 @@ pub struct Records<'a> {
 
 /// Names the type only: a record and its iterator have no `Debug`.
 impl fmt::Debug for Records<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("Records").finish_non_exhaustive()
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Records").finish_non_exhaustive()
     }
 }
 
@@ -148,10 +148,9 @@ const UNTYPED: &str = "a record of `Records` must serialize as a map with a stri
 /// reports that error.
 #[cfg(debug_assertions)]
 fn typed(record: Box<dyn Record + '_>) -> Box<dyn Record + '_> {
-    let typed = match serde_json::to_value(record.data()) {
-        Ok(value) => matches!(value.get("type"), Some(serde_json::Value::String(_))),
-        Err(_) => true,
-    };
+    let typed = serde_json::to_value(record.data()).map_or(true, |value| {
+        matches!(value.get("type"), Some(serde_json::Value::String(_)))
+    });
     assert!(typed, "{UNTYPED}");
     record
 }
@@ -195,9 +194,8 @@ impl<'a> Reply<'a> {
 
 /// Names the kind of reply only: a record and its iterator have no `Debug`.
 impl fmt::Debug for Reply<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("Reply")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Reply")
             .field(&match self.0 {
                 Inner::Value(_) => "value",
                 Inner::Records(_) => "records",
@@ -326,9 +324,9 @@ fn drain(records: Records<'_>) -> Option<anyhow::Error> {
 struct Pending(Rc<RefCell<Vec<u8>>>);
 
 impl Write for Pending {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.borrow_mut().extend_from_slice(bytes);
-        Ok(bytes.len())
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.borrow_mut().extend_from_slice(buf);
+        Ok(buf.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -473,10 +471,8 @@ impl View {
     /// after the iterator failed returns the iterator's error, so the failure
     /// is never hidden.
     pub fn show_records(self, records: Records<'_>) -> anyhow::Result<ExitCode> {
-        match self.run_records(records)? {
-            None => Ok(ExitCode::SUCCESS),
-            Some(error) => Err(error),
-        }
+        self.run_records(records)?
+            .map_or(Ok(ExitCode::SUCCESS), Err)
     }
 
     /// [`Self::show_records`] before it turns the error of the iterator into

@@ -150,16 +150,26 @@ impl Formats {
         ))
     }
 
-    /// The default format for a run whose stdout is, or is not, a terminal.
+    /// The default format for a run whose stdout is a terminal.
     ///
     /// # Errors
     ///
     /// An [`io::ErrorKind::InvalidInput`] error when the default names a format
     /// that is not registered.
-    pub(crate) fn default_format(&self, terminal: bool) -> io::Result<&'static dyn Format> {
-        let name = if terminal { self.terminal } else { self.piped };
-        self.get(name)
-            .ok_or_else(|| unregistered("the default format", name))
+    pub(crate) fn terminal_format(&self) -> io::Result<&'static dyn Format> {
+        self.get(self.terminal)
+            .ok_or_else(|| unregistered("the default format", self.terminal))
+    }
+
+    /// The default format for a run whose stdout is piped or redirected.
+    ///
+    /// # Errors
+    ///
+    /// An [`io::ErrorKind::InvalidInput`] error when the default names a format
+    /// that is not registered.
+    pub(crate) fn piped_format(&self) -> io::Result<&'static dyn Format> {
+        self.get(self.piped)
+            .ok_or_else(|| unregistered("the default format", self.piped))
     }
 
     /// The default format for a run under `--stream`.
@@ -280,9 +290,8 @@ pub(crate) fn unregistered(what: &str, name: FormatName) -> io::Error {
 
 /// Names the registered formats and both defaults: a format has no `Debug`.
 impl fmt::Debug for Formats {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Formats")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Formats")
             .field(
                 "names",
                 &self

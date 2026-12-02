@@ -38,18 +38,29 @@ mod unix {
         "COLORTERM",
     ];
 
+    #[derive(Copy, Clone, Eq, PartialEq)]
+    enum ExpectedColor {
+        On,
+        Off,
+    }
+
     pub(super) fn run() -> ExitCode {
         match env::var_os(EXPECTATION).as_deref().and_then(OsStr::to_str) {
-            Some("on") => child(true),
-            Some("off") => child(false),
+            Some("on") => child(ExpectedColor::On),
+            Some("off") => child(ExpectedColor::Off),
             _ => parent(),
         }
     }
 
-    fn child(expect_color: bool) -> ExitCode {
+    fn child(expected: ExpectedColor) -> ExitCode {
         let terminal =
             Terminal::from_process(Stream::Stdout, ColorMode::Auto, DetectOptions::new());
-        if terminal.color().is_some() == expect_color {
+        let actual = if terminal.color().is_some() {
+            ExpectedColor::On
+        } else {
+            ExpectedColor::Off
+        };
+        if actual == expected {
             ExitCode::SUCCESS
         } else {
             ExitCode::FAILURE
@@ -88,7 +99,7 @@ mod unix {
         match run_child("on", None).and_then(|()| run_child("off", Some(invalid))) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
-                writeln!(io::stderr(), "non_utf8_no_color: {message}").ok();
+                let _ = writeln!(io::stderr(), "non_utf8_no_color: {message}");
                 ExitCode::FAILURE
             }
         }

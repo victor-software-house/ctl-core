@@ -63,7 +63,7 @@ fn a_path_outside_the_root_is_refused() {
     let root = suite.scenario("escape");
     let outside = suite.root().path().join("outside.md");
 
-    assert!(catch_unwind(|| root.file("../outside.md", "x")).is_err());
-    assert!(catch_unwind(|| root.file(&outside, "x")).is_err());
+    catch_unwind(|| root.file("../outside.md", "x")).unwrap_err();
+    catch_unwind(|| root.file(&outside, "x")).unwrap_err();
     assert!(!outside.exists());
 }

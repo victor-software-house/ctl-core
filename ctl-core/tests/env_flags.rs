@@ -16,7 +16,7 @@ use std::{env, iter};
 
 use clap::error::ErrorKind;
 use clap::{CommandFactory, FromArgMatches, Parser};
-use ctl_core::flags::{DryRunArgs, OutputArgs, env_under_flags};
+use ctl_core::flags::env_under_flags;
 #[cfg(feature = "help")]
 use ctl_core::help;
 use ctl_core::parser::apply_defaults;
@@ -134,6 +134,11 @@ fn in_child(test: &str, vars: &[(&str, &str)]) -> bool {
     false
 }
 
+#[expect(
+    clippy::panic,
+    clippy::rest_pattern_accessible_field,
+    reason = "test extractor inspects one Cmd::Prepare field group at a time"
+)]
 fn config(toy: &Toy) -> (&str, bool) {
     match &toy.command {
         Cmd::Prepare { config, dry, .. } => (config.as_str(), dry.dry_run),
@@ -288,6 +293,11 @@ fn an_empty_variable_is_unset_and_false_is_false() {
     assert_eq!(config(&parse(&["prepare"])), (".ctl/ver.yaml", false));
 }
 
+#[expect(
+    clippy::panic,
+    clippy::rest_pattern_accessible_field,
+    reason = "test extractor inspects one Cmd::Prepare field group at a time"
+)]
 fn pr(toy: &Toy) -> (bool, bool) {
     match &toy.command {
         Cmd::Prepare { pr, no_pr, .. } => (*pr, *no_pr),
@@ -321,6 +331,11 @@ fn the_positive_side_on_the_command_line_beats_the_variable() {
     assert_eq!(pr(&parse(&["prepare", "--pr", "--no-pr"])), (false, true));
 }
 
+#[expect(
+    clippy::panic,
+    clippy::rest_pattern_accessible_field,
+    reason = "test extractor inspects one Cmd::Prepare field group at a time"
+)]
 fn range(toy: &Toy) -> (Option<&str>, Option<&str>) {
     match &toy.command {
         Cmd::Prepare { after, before, .. } => (after.as_deref(), before.as_deref()),
@@ -365,6 +380,11 @@ fn two_conflicting_variables_are_refused_by_name() {
     );
 }
 
+#[expect(
+    clippy::panic,
+    clippy::rest_pattern_accessible_field,
+    reason = "test extractor inspects one Cmd::Prepare field group at a time"
+)]
 fn lock(toy: &Toy) -> (bool, bool) {
     match &toy.command {
         Cmd::Prepare { frozen, check, .. } => (*frozen, *check),
@@ -432,6 +452,11 @@ fn help_names_each_variable() {
     assert!(text.contains("[env: ENVTOY_DRY_RUN]"), "{text}");
 }
 
+#[expect(
+    clippy::panic,
+    clippy::rest_pattern_accessible_field,
+    reason = "test extractor inspects one Cmd::Prepare field group at a time"
+)]
 fn bump(toy: &Toy) -> (bool, bool) {
     match &toy.command {
         Cmd::Prepare { bump, .. } => (bump.major, bump.minor),

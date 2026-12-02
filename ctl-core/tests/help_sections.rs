@@ -90,10 +90,18 @@ fn snapshots() -> insta::Settings {
 /// natural width.
 fn help(test: &str, args: &[&str], width: Option<u16>) -> Option<String> {
     let Some(output) = child::in_child(CHILD, test, &[]) else {
-        assert_eq!(child::case(|| run(args, width)), ExitCode::SUCCESS);
+        assert_eq!(
+            child::case(|| run(args, width)),
+            ExitCode::SUCCESS,
+            "{test} child exited non-zero"
+        );
         return None;
     };
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "",
+        "{test} wrote to stderr"
+    );
     Some(child::case_stdout(&output))
 }
 

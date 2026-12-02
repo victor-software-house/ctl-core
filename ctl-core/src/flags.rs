@@ -48,6 +48,10 @@ use crate::color::ColorMode;
 /// The colour mode in force: [`ColorMode::Never`] when `no_color` is set,
 /// otherwise `color`.
 #[must_use]
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "public API kept stable until next minor"
+)]
 pub fn resolve_color(color: ColorMode, no_color: bool) -> ColorMode {
     if no_color { ColorMode::Never } else { color }
 }
@@ -59,6 +63,10 @@ pub fn resolve_color(color: ColorMode, no_color: bool) -> ColorMode {
 /// The call names that rule at the call site, so a reader does not look for
 /// a missing check of `--no-x`.
 #[must_use]
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "public API kept stable until next minor"
+)]
 pub fn switch(on: bool) -> bool {
     on
 }

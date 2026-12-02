@@ -1,4 +1,8 @@
 //! The located tree, the format trait and the registry, through the public API.
+#![expect(
+    clippy::panic,
+    reason = "integration test helpers panic on unexpected test inputs or states"
+)]
 
 mod common;
 mod de_faults;

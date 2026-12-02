@@ -213,7 +213,7 @@ fn a_value_the_visitor_counts_wrongly_is_an_invalid_value_at_its_sequence() {
     }
     let text = "pair: [1]\n";
     let refusal = refused::<Pair>(&YAML, text);
-    assert!(matches!(refusal.fault(), Fault::InvalidValue { .. }));
+    assert!(matches!(refusal.fault(), Fault::InvalidValue { detail: _ }));
     assert_eq!(at(text, &refusal), "[1]");
     assert_eq!(
         typed::<Server>(&YAML, "host: h\nport: 1\n").unwrap().port,

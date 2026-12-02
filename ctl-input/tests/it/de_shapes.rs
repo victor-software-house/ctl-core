@@ -158,7 +158,13 @@ fn a_variant_the_enum_lacks_is_an_unknown_variant_at_its_name() {
     let text = "shape: {Round: 1}\n";
     let refusal = refused::<Drawing>(&YAML, text);
     assert_eq!(at(text, &refusal), "Round");
-    assert!(matches!(refusal.fault(), Fault::UnknownVariant { .. }));
+    assert!(matches!(
+        refusal.fault(),
+        Fault::UnknownVariant {
+            variant: _,
+            expected: _,
+        }
+    ));
 }
 
 #[test]

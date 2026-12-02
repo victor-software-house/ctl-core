@@ -153,7 +153,7 @@ fn the_reader_refuses_loose_booleans_duplicate_keys_and_merge_keys() {
         flag: yes
     "},
     );
-    assert!(loose.parse::<Flags>().is_err());
+    loose.parse::<Flags>().unwrap_err();
     let duplicate = Input::new(
         "b.yaml",
         indoc! {"
@@ -172,7 +172,7 @@ fn the_reader_refuses_loose_booleans_duplicate_keys_and_merge_keys() {
           <<: *base
     "},
     );
-    assert!(merged.parse::<BTreeMap<String, Flags>>().is_err());
+    merged.parse::<BTreeMap<String, Flags>>().unwrap_err();
 }
 
 #[test]
@@ -436,7 +436,7 @@ fn glob_label(glob: &str) -> FieldPath {
 fn a_problem_under_a_key_that_holds_dots_stars_and_slashes_lands_on_that_key() {
     let error = Input::new("globs.yaml", GLOBS).load::<Globs>().unwrap_err();
     let message = "cannot be empty — it names the label";
-    let mut problems = error.problems.clone();
+    let mut problems = error.problems;
     problems.sort_by_key(|problem| problem.line);
     assert_eq!(
         problems,
@@ -949,7 +949,7 @@ fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses() {
         ]
     );
     for input in [&duplicate, &merge] {
-        assert!(input.parse::<IgnoredAny>().is_err());
+        input.parse::<IgnoredAny>().unwrap_err();
     }
 }
 

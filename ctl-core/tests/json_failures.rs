@@ -101,7 +101,9 @@ fn run(args: &[&str]) -> ExitCode {
         .run_from(
             iter::once("toy").chain(args.iter().copied()),
             |cli| match cli.command {
-                Cmd::Show { id } | Cmd::Copy { from: id, .. } => Ok(Report { id, failed: false }),
+                Cmd::Show { id } | Cmd::Copy { from: id, to: _ } => {
+                    Ok(Report { id, failed: false })
+                }
                 Cmd::Fail => Err(anyhow!("the row is locked")),
                 Cmd::Read => Err(anyhow!("no such file")).context("reading config"),
                 #[cfg(feature = "input")]
@@ -142,7 +144,11 @@ const CHILD: &str = "CTL_CORE_JSON_FAILURES_CHILD";
     reason = "a test helper: a failure here is the calling test failing"
 )]
 fn stderr_json(output: &Output) -> Value {
-    assert_eq!(child::case_stdout(output), "");
+    assert_eq!(
+        child::case_stdout(output),
+        "",
+        "expected empty stdout on error"
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!stderr.contains('\u{1b}'), "{stderr}");
     serde_json::from_str(&stderr).expect("stderr holds one JSON document")

@@ -25,10 +25,9 @@ mod unix {
     use std::env;
     use std::io::{self, BufRead, BufReader, Write};
     use std::path::PathBuf;
-    use std::process::{Child, Command, ExitCode, Stdio};
+    use std::process::{Child, Command, Stdio};
 
     use anyhow::anyhow;
-    use ctl_core::format::{FormatName, Formats};
     use ctl_core::prelude::*;
     use serde::Serialize;
 
@@ -142,7 +141,7 @@ mod unix {
         match checked {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
-                writeln!(io::stderr(), "closed_pipe: {message}").ok();
+                let _ = writeln!(io::stderr(), "closed_pipe: {message}");
                 ExitCode::FAILURE
             }
         }

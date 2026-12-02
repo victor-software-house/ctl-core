@@ -220,25 +220,25 @@ impl From<Span> for Line {
 }
 
 impl Extend<Span> for Line {
-    fn extend<I: IntoIterator<Item = Span>>(&mut self, spans: I) {
-        for span in spans {
+    fn extend<I: IntoIterator<Item = Span>>(&mut self, iter: I) {
+        for span in iter {
             self.push(span);
         }
     }
 }
 
 impl FromIterator<Span> for Line {
-    fn from_iter<I: IntoIterator<Item = Span>>(spans: I) -> Self {
+    fn from_iter<I: IntoIterator<Item = Span>>(iter: I) -> Self {
         let mut line = Self::new();
-        line.extend(spans);
+        line.extend(iter);
         line
     }
 }
 
 impl fmt::Display for Line {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.spans
             .iter()
-            .try_for_each(|span| formatter.write_str(&span.text))
+            .try_for_each(|span| f.write_str(&span.text))
     }
 }

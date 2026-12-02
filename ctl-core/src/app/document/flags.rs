@@ -42,7 +42,7 @@ impl TypedValueParser for FormatNames {
 
     fn parse_ref(
         &self,
-        command: &Command,
+        cmd: &Command,
         arg: Option<&Arg>,
         value: &OsStr,
     ) -> Result<String, clap::Error> {
@@ -50,7 +50,7 @@ impl TypedValueParser for FormatNames {
         if self.0.contains(&&*text) {
             return Ok(text.into_owned());
         }
-        let mut error = clap::Error::new(ErrorKind::InvalidValue).with_cmd(command);
+        let mut error = clap::Error::new(ErrorKind::InvalidValue).with_cmd(cmd);
         error.insert(
             ContextKind::InvalidArg,
             ContextValue::String(arg.map_or_else(|| "...".to_owned(), ToString::to_string)),

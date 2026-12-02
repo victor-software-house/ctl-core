@@ -373,7 +373,11 @@ mod toy {
                 spec
             })
             .run_from(["toy", "--usage-spec=toy"], |_| Ok(Done));
-        assert_eq!(code, ExitCode::SUCCESS);
+        assert_eq!(
+            code,
+            ExitCode::SUCCESS,
+            "mounted toy --usage-spec exited non-zero"
+        );
         printed.take()
     }
 

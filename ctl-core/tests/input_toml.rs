@@ -384,7 +384,7 @@ fn nesting_is_held_to_the_depth_limit_at_the_value_that_crosses_it() {
         max_depth: Some(5),
         ..Limits::NONE
     };
-    assert!(nested.limits(five).parse::<IgnoredAny>().is_ok());
+    nested.limits(five).parse::<IgnoredAny>().unwrap();
 }
 
 #[test]
@@ -411,7 +411,7 @@ fn an_array_of_tables_counts_as_two_levels() {
         max_depth: Some(3),
         ..Limits::NONE
     };
-    assert!(input.limits(three).parse::<IgnoredAny>().is_ok());
+    input.limits(three).parse::<IgnoredAny>().unwrap();
 }
 
 #[test]
@@ -447,7 +447,7 @@ fn the_node_limit_names_the_value_that_crosses_it() {
         max_nodes: Some(32),
         ..Limits::NONE
     };
-    assert!(wide.limits(roomy).parse::<IgnoredAny>().is_ok());
+    wide.limits(roomy).parse::<IgnoredAny>().unwrap();
 }
 
 #[test]
@@ -464,7 +464,7 @@ fn a_yaml_only_limit_has_no_effect_on_toml() {
         max_documents: Some(0),
         ..Limits::NONE
     });
-    assert!(input.parse::<IgnoredAny>().is_ok());
+    input.parse::<IgnoredAny>().unwrap();
 }
 
 #[test]
@@ -517,7 +517,7 @@ fn a_problem_under_a_key_that_holds_dots_stars_and_slashes_lands_on_that_key() {
         .load::<Globs>()
         .unwrap_err();
     let message = "cannot be empty — it names the label";
-    let mut problems = error.problems.clone();
+    let mut problems = error.problems;
     problems.sort_by_key(|problem| problem.line);
     assert_eq!(
         problems,
@@ -554,7 +554,7 @@ fn an_array_item_has_no_key() {
     let input = Input::new_with_format("items.toml", text, &TOML);
     let items = FieldPath::root().key("items");
     assert_eq!(pair(input.place_key(&items)), Some((1, 3)));
-    let second = items.clone().index(1);
+    let second = items.index(1);
     assert_eq!(input.place_key(&second), input.place(&second));
     assert_eq!(pair(input.place_key(&second.key("name"))), Some((4, 1)));
 }
@@ -696,5 +696,5 @@ fn a_toml_value_span_holds_its_quotes() {
 #[test]
 fn a_toml_text_that_does_not_parse_lists_nothing() {
     let input = Input::new_with_format("page.toml", "a = \n", &TOML);
-    assert!(input.top_level().is_err());
+    input.top_level().unwrap_err();
 }

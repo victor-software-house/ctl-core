@@ -302,7 +302,8 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
     );
     assert_eq!(
         loosened[1].to_string(),
-        ".ctl/input.yaml raises max_depth to 128, above the default 64"
+        ".ctl/input.yaml raises max_depth to 128, above the default 64",
+        "expected formatted loosened message"
     );
 
     let replay = suite.scenario("replay");

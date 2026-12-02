@@ -14,6 +14,10 @@ struct Case {
     on_terminal: bool,
 }
 
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "table-driven test case constructor"
+)]
 const fn case(name: &'static str, variables: Variables, on_pipe: bool, on_terminal: bool) -> Case {
     Case {
         name,

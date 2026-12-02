@@ -48,16 +48,13 @@ const TERMS: [&str; 3] = ["xterm-kitty", "xterm-ghostty", "xterm-rex"];
 /// variable writes as 5000.
 const FIRST_VTE_VERSION: u32 = 5000;
 
-/// The decision for one stream: links are on only where `color` is on, and then
-/// `FORCE_HYPERLINK` decides when it is set, and the allow-list otherwise.
-pub(crate) fn shown(color: bool, env: &Lookup<'_>) -> bool {
-    if !color {
-        return false;
-    }
-    match env.get("FORCE_HYPERLINK") {
-        Some(value) => value != "0" && value != "false",
-        None => allow_listed(env),
-    }
+/// Whether the environment asks for or supports OSC 8 links: `FORCE_HYPERLINK`
+/// decides when it is set, and the allow-list otherwise.
+pub(crate) fn shown(env: &Lookup<'_>) -> bool {
+    env.get("FORCE_HYPERLINK").map_or_else(
+        || allow_listed(env),
+        |value| value != "0" && value != "false",
+    )
 }
 
 fn allow_listed(env: &Lookup<'_>) -> bool {

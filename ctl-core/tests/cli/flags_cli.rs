@@ -1,7 +1,7 @@
 //! Flatten mixins: shorts, longs, `--preview`, `-c` ownership.
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
-use ctl_core::flags::{FormatArgs, FormatLong, switch};
+use ctl_core::flags::switch;
 use ctl_core::parser;
 use ctl_core::prelude::*;
 

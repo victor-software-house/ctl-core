@@ -34,9 +34,8 @@ impl<'a> Indent<'a> {
 }
 
 impl fmt::Debug for Indent<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Indent")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Indent")
             .field("columns", &self.columns)
             .finish_non_exhaustive()
     }

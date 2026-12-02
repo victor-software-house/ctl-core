@@ -65,9 +65,9 @@ impl<S: Renderable, T: Borrow<Table>> Renderable for Fallback<S, T> {
 
     fn render(&self, context: &Context) -> Vec<Line> {
         let table: &Table = self.table.borrow();
-        match table.fitting_layout(context) {
-            Some(layout) => table.draw(&layout, context),
-            None => self.stacked.render(context),
-        }
+        table.fitting_layout(context).map_or_else(
+            || self.stacked.render(context),
+            |layout| table.draw(&layout, context),
+        )
     }
 }

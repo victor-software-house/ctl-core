@@ -155,8 +155,8 @@ pub struct Input {
 /// A format has no `Debug`, so it shows by its name, and the kept tree is
 /// left out.
 impl fmt::Debug for Input {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut shown = formatter.debug_struct("Input");
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut shown = f.debug_struct("Input");
         shown
             .field("name", &self.name)
             .field("text", &self.text)
@@ -375,7 +375,12 @@ impl Input {
     /// worded by [`Messages`]. A refusal in a node an alias replayed also
     /// names where its value is defined, counted from the file.
     fn refused(&self, refusal: &Refusal, raise: Raise) -> InputError {
-        let fault = if let Fault::Limit { name, value, .. } = refusal.fault().clone() {
+        let fault = if let Fault::Limit {
+            name,
+            value,
+            raise: _,
+        } = refusal.fault().clone()
+        {
             Fault::Limit { name, value, raise }
         } else {
             refusal.fault().clone()

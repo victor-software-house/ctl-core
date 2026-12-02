@@ -7,6 +7,10 @@
 //! and in CI's Build and test job. A test that cannot start
 //! one fails and names the tool: a check that skips itself when a tool is
 //! missing would pass without checking anything.
+#![expect(
+    clippy::panic,
+    reason = "shell syntax check helper panics when test tool cannot spawn"
+)]
 
 use std::path::Path;
 use std::process::Command;

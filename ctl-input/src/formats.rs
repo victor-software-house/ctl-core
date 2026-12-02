@@ -187,9 +187,8 @@ impl Formats {
 
 /// Names the registered formats: a format has no `Debug`.
 impl fmt::Debug for Formats {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Formats")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Formats")
             .field("names", &self.names().collect::<Vec<_>>())
             .finish()
     }

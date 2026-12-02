@@ -246,10 +246,10 @@ fn is_identifier(text: &str) -> bool {
     let after_first = chars.as_str();
     let starts_bare = match first {
         '0'..='9' => false,
-        '-' | '+' => match after_first.strip_prefix('.') {
-            Some(after_dot) => !starts_with_digit(after_dot),
-            None => !starts_with_digit(after_first),
-        },
+        '-' | '+' => after_first.strip_prefix('.').map_or_else(
+            || !starts_with_digit(after_first),
+            |after_dot| !starts_with_digit(after_dot),
+        ),
         '.' => !starts_with_digit(after_first),
         _ => true,
     };

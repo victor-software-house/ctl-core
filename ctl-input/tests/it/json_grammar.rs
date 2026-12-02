@@ -267,12 +267,12 @@ fn nesting_past_max_depth_is_refused_at_the_array_that_opens_it() {
     let refusal = JSON.read(&nine, &limits, Reading::Strict).unwrap_err();
     assert_eq!(refusal.span(), Some(8..9));
     assert!(
-        matches!(refusal.fault(), Fault::Limit { name: "max_depth", value, .. } if value == "8"),
+        matches!(refusal.fault(), Fault::Limit { name: "max_depth", value, raise: _ } if value == "8"),
         "{:?}",
         refusal.fault()
     );
     let eight = format!("{}{}", "[".repeat(8), "]".repeat(8));
-    assert!(JSON.read(&eight, &limits, Reading::Strict).is_ok());
+    JSON.read(&eight, &limits, Reading::Strict).unwrap();
 }
 
 #[test]
@@ -281,7 +281,7 @@ fn the_root_container_is_the_first_level_and_an_object_counts_as_one() {
         max_depth: Some(2),
         ..Limits::NONE
     };
-    assert!(JSON.read("{\"a\": []}", &limits, Reading::Strict).is_ok());
+    JSON.read("{\"a\": []}", &limits, Reading::Strict).unwrap();
     let refusal = JSON
         .read("{\"a\": [{}]}", &limits, Reading::Strict)
         .unwrap_err();
@@ -290,7 +290,8 @@ fn the_root_container_is_the_first_level_and_an_object_counts_as_one() {
         refusal.fault(),
         Fault::Limit {
             name: "max_depth",
-            ..
+            value: _,
+            raise: _,
         }
     ));
 }
@@ -301,13 +302,13 @@ fn a_text_past_max_nodes_is_refused_at_the_node_that_goes_past_it() {
         max_nodes: Some(3),
         ..Limits::NONE
     };
-    assert!(JSON.read("[1, 2]", &limits, Reading::Strict).is_ok());
+    JSON.read("[1, 2]", &limits, Reading::Strict).unwrap();
     let refusal = JSON
         .read("[1, 2, 3]", &limits, Reading::Strict)
         .unwrap_err();
     assert_eq!(refusal.span(), Some(7..8));
     assert!(
-        matches!(refusal.fault(), Fault::Limit { name: "max_nodes", value, .. } if value == "3"),
+        matches!(refusal.fault(), Fault::Limit { name: "max_nodes", value, raise: _ } if value == "3"),
         "{:?}",
         refusal.fault()
     );
@@ -325,19 +326,27 @@ fn a_text_past_max_reader_input_bytes_is_refused_before_the_first_token() {
         max_reader_input_bytes: Some(4),
         ..Limits::NONE
     };
-    assert!(JSON.read("[1,2]", &Limits::NONE, Reading::Strict).is_ok());
+    JSON.read("[1,2]", &Limits::NONE, Reading::Strict).unwrap();
     let refusal = JSON.read("[1,2]", &limits, Reading::Strict).unwrap_err();
     assert_eq!(refusal.span(), None);
     assert!(matches!(
         refusal.fault(),
         Fault::Limit {
             name: "max_reader_input_bytes",
-            ..
+            value: _,
+            raise: _,
         }
     ));
     // The text breaks the grammar too, and the size is what the read names.
     let broken = JSON.read("[,,,,]", &limits, Reading::Strict).unwrap_err();
-    assert!(matches!(broken.fault(), Fault::Limit { .. }));
+    assert!(matches!(
+        broken.fault(),
+        Fault::Limit {
+            name: _,
+            value: _,
+            raise: _,
+        }
+    ));
 }
 
 #[test]
@@ -351,7 +360,8 @@ fn a_limit_the_text_hits_before_a_syntax_error_wins() {
         refusal.fault(),
         Fault::Limit {
             name: "max_depth",
-            ..
+            value: _,
+            raise: _,
         }
     ));
 }

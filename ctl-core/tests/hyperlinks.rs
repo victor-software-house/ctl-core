@@ -15,6 +15,10 @@ const URL: &str = "https://example.test/releases/tag/pkg@1.2.3";
 const OPEN: &str = "\u{1b}]8;;https://example.test/releases/tag/pkg@1.2.3\u{1b}\\";
 const CLOSE: &str = "\u{1b}]8;;\u{1b}\\";
 
+#[expect(
+    clippy::panic,
+    reason = "test fixture helper panics on invalid static URL"
+)]
 fn release() -> Link {
     match Link::new(URL) {
         Ok(link) => link,

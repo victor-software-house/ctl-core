@@ -6,6 +6,10 @@
 //! or close the pipe. The child cannot be an ordinary libtest case that
 //! returns: once the reader closed stdout, the harness would panic writing its
 //! result line. [`serve`] runs the case and ends the process itself.
+#![expect(
+    clippy::panic,
+    reason = "live child test harness panics on child I/O failure"
+)]
 
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
 use std::process::{self, Child, ChildStdin, ChildStdout, ExitCode, ExitStatus, Stdio};
@@ -82,7 +86,7 @@ pub(crate) fn spawn(variable: &str, test: &str, vars: &[(&str, &str)]) -> Option
     let stderr = thread::spawn(move || {
         let mut written = String::new();
         if let Some(mut pipe) = stderr {
-            pipe.read_to_string(&mut written).ok();
+            let _ = pipe.read_to_string(&mut written);
         }
         written
     });
@@ -101,8 +105,8 @@ pub(crate) fn spawn(variable: &str, test: &str, vars: &[(&str, &str)]) -> Option
 impl Live {
     /// Kill the child and wait for it, so a failing test leaves no process.
     fn kill(&mut self) {
-        self.child.kill().ok();
-        self.child.wait().ok();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 
     /// The next line the child wrote to stdout, without its line end.
@@ -192,6 +196,6 @@ pub(crate) fn serve(expected: ExitCode, run: impl FnOnce() -> ExitCode) -> ! {
         .and_then(|()| stdout.flush())
         .unwrap_or_else(|error| panic!("could not write the start marker: {error}"));
     drop(stdout);
-    assert_eq!(run(), expected);
+    assert_eq!(run(), expected, "live child exited with unexpected code");
     process::exit(0)
 }

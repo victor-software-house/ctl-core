@@ -16,6 +16,10 @@
 //! assert!(path.starts_with(root.path()));
 //! assert_eq!(root.read("notes/a.md"), "hello");
 //! ```
+#![expect(
+    clippy::panic,
+    reason = "test fixture helpers panic with the failing path on I/O setup errors"
+)]
 
 use std::fs;
 use std::marker::PhantomData;

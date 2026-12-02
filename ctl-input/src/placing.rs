@@ -131,10 +131,10 @@ impl Input {
             .iter()
             .map(|(path, error)| {
                 let steps = FieldPath::from(path);
-                let (field, steps) = match self.unflatten(&steps) {
-                    Some(kept) => (kept.to_string(), kept),
-                    None => (path.to_string(), steps),
-                };
+                let (field, steps) = self.unflatten(&steps).map_or_else(
+                    || (path.to_string(), steps),
+                    |kept| (kept.to_string(), kept),
+                );
                 (field, steps, error.message().to_owned())
             })
             .collect();

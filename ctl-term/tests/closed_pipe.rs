@@ -72,7 +72,7 @@ mod unix {
         match start_both() {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
-                writeln!(io::stderr(), "closed_pipe: {message}").ok();
+                let _ = writeln!(io::stderr(), "closed_pipe: {message}");
                 ExitCode::FAILURE
             }
         }
