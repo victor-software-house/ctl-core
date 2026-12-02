@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.154
+_commit: v0.0.164
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -36,6 +36,7 @@ linux_image: ubuntu-26.04
 max_width: 100
 merge_queue: true
 merge_queue_cancel_lower: true
+mise_experimental: true
 nightly_fmt: true
 pieces:
 - hooks
@@ -67,6 +68,11 @@ rust_version: 1.100.0
 test_profiles:
 - test
 tokio: false
+verify_tasks:
+- verify:lint
+- verify:test
+- verify:doc
+- verify:features
 verify_timeout: 8
 workflow_policy:
 - drafts
