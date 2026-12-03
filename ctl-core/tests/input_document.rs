@@ -302,12 +302,14 @@ fn flat(text: &str) -> String {
 #[track_caller]
 fn has(haystack: &str, needle: &str) {
     let flat = flat(haystack);
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     assert!(flat.contains(needle), "missing {needle:?} in:\n{haystack}");
 }
 
 #[track_caller]
 fn lacks(haystack: &str, needle: &str) {
     let flat = flat(haystack);
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     assert!(!flat.contains(needle), "found {needle:?} in:\n{haystack}");
 }
 
@@ -316,6 +318,7 @@ fn problems(stderr: &str, name: &str) -> usize {
     flat(stderr).matches(&format!("{name}:")).count()
 }
 
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
 const TASK: &str = "title: Fix the cache\npriority: 2\n";
 
 #[test]
@@ -413,8 +416,10 @@ fn stdin_is_read_with_a_format() {
 #[test]
 fn a_document_is_read_in_yaml_json_and_toml() {
     for (name, body) in [
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ("task.yaml", "title: x\npriority: 7\n"),
         ("task.json", "{\"title\": \"x\", \"priority\": 7}"),
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ("task.toml", "title = \"x\"\npriority = 7\n"),
     ] {
         ran!(
@@ -451,6 +456,7 @@ fn a_list() {
 fn dropped_by_default() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: x\npriority: 2\nlabel: a\npr: true\n")],
             &["add", "--input", "@task.yaml", "--no-pr"],
         )
@@ -463,6 +469,7 @@ fn dropped_by_default() {
 fn refused_when_the_cli_asks() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: x\npriority: 2\nlabel: a\npr: true\n")],
             &["add", "--input", "@task.yaml", "--no-pr"],
         )
@@ -516,6 +523,7 @@ fn a_key_loses_to_an_argument_it_conflicts_with() {
 fn two_keys_of_the_document_that_conflict_are_placed_on_the_key() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "before: b\nafter: a\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -553,6 +561,7 @@ fn both_give_positionals() {
 fn positionals_follow_their_index_order_whatever_the_key_order() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("copy.yaml", "to: b\nfrom: a\n")],
             &["copy", "--input", "@copy.yaml"],
         )
@@ -600,6 +609,7 @@ fn a_double_dash_on_the_command_line_refuses_a_positional_key() {
 fn an_unknown_key() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: x\ndue: friday\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -612,6 +622,7 @@ fn an_unknown_key() {
 fn two_unknown_keys_are_reported_together() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "due: friday\ntitle: x\nowner: me\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -625,6 +636,7 @@ fn two_unknown_keys_are_reported_together() {
 fn a_value_clap_refuses() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: x\nlabel: a\npriority: high\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -638,6 +650,7 @@ fn a_value_clap_refuses() {
 fn a_value_under_num_args_is_placed_on_its_key() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: x\npair: a\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -698,6 +711,7 @@ fn an_input_format_no_format_has_is_refused() {
 fn a_root_that_is_not_a_mapping_is_refused() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "- a\n- b\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -807,6 +821,7 @@ fn a_counted_flag_repeats() {
 fn a_count_of_256_is_refused_on_its_key() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: x\nverbose: 256\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -819,6 +834,7 @@ fn a_count_of_256_is_refused_on_its_key() {
 fn a_delimited_option_reads_a_sequence_and_an_appended_one_reads_each_item() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "tag: [a, b]\nlabel: solo\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -831,6 +847,7 @@ fn a_delimited_option_reads_a_sequence_and_an_appended_one_reads_each_item() {
 fn a_null_leaves_the_key_out() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "title: ~\npriority: null\n")],
             &["add", "--input", "@task.yaml"],
         )
@@ -915,6 +932,7 @@ fn a_parse_error_under_json_carries_no_escape_byte() {
 fn a_refused_document_under_json_has_a_problem_for_each_fault() {
     ran!(
         out = case(
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             &[("task.yaml", "due: friday\nsize: big\n")],
             &["add", "--input", "@task.yaml", "--format", "json"],
         )

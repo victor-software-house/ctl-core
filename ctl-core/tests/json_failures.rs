@@ -107,6 +107,7 @@ fn run(args: &[&str]) -> ExitCode {
                 Cmd::Fail => Err(anyhow!("the row is locked")),
                 Cmd::Read => Err(anyhow!("no such file")).context("reading config"),
                 #[cfg(feature = "input")]
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 Cmd::Load => Input::new("app.yaml", "name: \"\"\nlabels: []\n")
                     .load::<Config>()
                     .map(|_| Report {
@@ -115,6 +116,7 @@ fn run(args: &[&str]) -> ExitCode {
                     })
                     .map_err(anyhow::Error::from),
                 #[cfg(feature = "input")]
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 Cmd::LoadOne => Input::new("app.yaml", "name: x\nlabels: []\n")
                     .load::<Config>()
                     .map(|_| Report {
@@ -335,6 +337,7 @@ fn a_refused_input_in_pretty() {
     assert_eq!(child::case_stdout(&output), "");
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         "toy: app.yaml:2:9: labels: must declare at least one label\n\
          app.yaml:1:7: name: cannot be empty — it names the release\n"
     );

@@ -259,6 +259,7 @@ fn a_link_open_at_the_end_of_a_line_is_closed_there() {
     ];
     assert_eq!(
         encode(Hyperlinks::On, Some(ColorDepth::Ansi16), &lines),
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         format!("{OPEN}first{CLOSE}\n{OPEN}second{CLOSE}\n{ESC}[32mthird{ESC}[0m\n")
     );
 }
@@ -282,6 +283,7 @@ fn a_wrapped_linked_span_closes_its_link_on_every_line() {
     assert_eq!(lines.len(), 2);
     assert_eq!(
         encode(Hyperlinks::On, Some(ColorDepth::TrueColor), &lines),
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         format!("{OPEN}alpha beta{CLOSE}\n{OPEN}gamma delta{CLOSE}\n")
     );
 }

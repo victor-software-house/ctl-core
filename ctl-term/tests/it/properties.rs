@@ -1,8 +1,4 @@
 //! Properties of the encoder, over random lines, styles, and depths.
-#![expect(
-    clippy::disallowed_macros,
-    reason = "proptest! and prop_assert! expand to concat!, which the repository bans in its own code"
-)]
 
 use ctl_term::{ColorDepth, Encoder, RESET};
 use ctl_text::anstyle::{Ansi256Color, AnsiColor, Color, Effects, RgbColor, Style};

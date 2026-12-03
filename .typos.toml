@@ -11,6 +11,10 @@ extend-ignore-re = [
   "\\b[yni]_(array|incomplete|multidigit|number|object|single|string|structure)[A-Za-z0-9_.+-]*",
 ]
 
+[default.extend-words]
+# The Rust terminal UI crate, cited in the rendering research.
+ratatui = "ratatui"
+
 [files]
 # Folded narrow tables split words mid-word on purpose, and the parity
 # baselines store each ESC byte as the text `\u{1b}`, which typos reads as
@@ -23,7 +27,3 @@ extend-exclude = [
   # JSONTestSuite files are vendored as published, with their misspellings.
   "ctl-input/tests/fixtures/json-test-suite/**",
 ]
-
-[default.extend-words]
-# The Rust terminal UI crate, cited in the rendering research.
-ratatui = "ratatui"

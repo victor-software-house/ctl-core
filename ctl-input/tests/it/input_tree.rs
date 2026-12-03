@@ -61,6 +61,7 @@ fn first() -> FieldPath {
 #[test]
 fn a_second_placing_reuses_the_tree() {
     static FORMAT: Counting = Counting::new();
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let input = Input::new_with_format("a.count", "files:\n  'a.b':\n    label: ''\n", &FORMAT);
     let path = FieldPath::root().key("files").key("a.b").key("label");
     assert_eq!(FORMAT.reads(), 0);
@@ -92,6 +93,7 @@ fn a_parse_reads_the_tree_that_placing_reuses() {
 #[test]
 fn a_parse_after_a_listing_reads_a_strict_tree() {
     static FORMAT: Counting = Counting::new();
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let input = Input::new_with_format("a.count", "prefix: a\nprefix: b\n", &FORMAT);
     assert_eq!(input.top_level().unwrap().len(), 2);
     let error = input.parse::<IgnoredAny>().unwrap_err();
@@ -102,6 +104,7 @@ fn a_parse_after_a_listing_reads_a_strict_tree() {
 #[test]
 fn a_refused_strict_read_does_not_stop_placing() {
     static FORMAT: Counting = Counting::new();
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let input = Input::new_with_format("a.count", "a: 1\na: 2\n", &FORMAT);
     input.parse::<IgnoredAny>().unwrap_err();
     input.parse::<IgnoredAny>().unwrap_err();
@@ -126,6 +129,7 @@ fn a_text_over_the_size_limit_reads_no_tree() {
         max_reader_input_bytes: Some(4),
         ..Limits::NONE
     };
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let input = Input::new_with_format("a.count", "a: 1\nb: 2\n", &FORMAT).limits(limits);
     assert_eq!(input.place(&first()), None);
     assert_eq!(input.place_key(&first()), None);

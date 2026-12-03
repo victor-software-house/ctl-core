@@ -138,6 +138,9 @@ pub use text::Text;
 pub use wrap::{ELLIPSIS, Overflow};
 
 /// The README's examples, compiled and run as doctests.
-#[doc = include_str!("../README.md")]
+#[doc =
+    // ast-grep-ignore: include-parent-path -- TODO(CTC-075)
+    include_str!("../README.md")
+]
 #[cfg(doctest)]
 pub struct ReadmeDoctests;

@@ -1088,10 +1088,12 @@ fn status(test: &str, format: &str, mode: StreamMode) -> Option<String> {
 fn a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed() {
     let test = "a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed";
     let expected = [
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ("tsv", "k\tv\na\t1\n\nk\tv\nb\t2\n"),
         ("csv", "k,v\r\na,1\r\n\r\nk,v\r\nb,2\r\n"),
         (
             "markdown",
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             "# one\n\n| k | v |\n| --- | --- |\n| a | 1 |\n\n# two\n\n| k | v |\n| --- | --- |\n| b | 2 |\n",
         ),
     ];
@@ -1113,6 +1115,7 @@ fn two_adjacent_tables_of_one_header_in_a_record_are_not_merged() {
     let expected = [
         (
             "tsv",
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             "type\tn\nheader\t3\nfirst\t1\n\ntype\tn\nsecond\t1\n",
         ),
         (
@@ -1121,6 +1124,7 @@ fn two_adjacent_tables_of_one_header_in_a_record_are_not_merged() {
         ),
         (
             "markdown",
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             "| type | n |\n| --- | --- |\n| header | 3 |\n| first | 1 |\n\n| type | n |\n| --- | --- |\n| second | 1 |\n",
         ),
     ];
@@ -1135,6 +1139,7 @@ fn two_adjacent_tables_of_one_header_in_a_record_are_not_merged() {
 #[test]
 fn a_row_wider_than_the_header_starts_a_new_table_streamed_and_collected() {
     let test = "a_row_wider_than_the_header_starts_a_new_table_streamed_and_collected";
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let tsv = "type\tn\nheader\t3\n\ntype\tn\t\nwide\t1\textra\n";
     for format in ["tsv", "csv", "markdown"] {
         let vars = |stream: &'static str| [("TOY_FORMAT", format), ("TOY_STREAM", stream)];
@@ -1166,6 +1171,7 @@ fn a_block_the_dialect_leaves_out_does_not_end_a_tsv_table() {
     let Some(stdout) = streamed(test, "heading", "tsv") else {
         return;
     };
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     assert_eq!(stdout, "type\tn\nheader\t3\ntick\t1\ntick\t2\n");
 }
 
@@ -1177,10 +1183,12 @@ fn an_empty_heading_does_not_end_a_markdown_table() {
     };
     assert_eq!(
         stdout,
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n| tick | 2 |\n"
     );
 }
 
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
 const MARKDOWN_AFTER_HEADING: &str = "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n\n# aside\n\n| type | n |\n| --- | --- |\n| tick | 2 |\n";
 
 #[test]
@@ -1205,10 +1213,12 @@ fn a_markdown_section_title_ends_the_table() {
 fn an_empty_record_changes_nothing_in_a_tabular_stream() {
     let test = "an_empty_record_changes_nothing_in_a_tabular_stream";
     let expected = [
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ("tsv", "type\tn\nheader\t3\ntick\t1\ntick\t2\n"),
         ("csv", "type,n\r\nheader,3\r\ntick,1\r\ntick,2\r\n"),
         (
             "markdown",
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n| tick | 2 |\n",
         ),
     ];
@@ -1222,10 +1232,13 @@ fn an_empty_record_changes_nothing_in_a_tabular_stream() {
 
 /// What `pretty` writes for each record of the toy's table.
 const PRETTY_HEADER: &str =
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     "┌────────┬───┐\n│ type   ┆ n │\n╞════════╪═══╡\n│ header ┆ 3 │\n└────────┴───┘\n";
 const PRETTY_TICK_ONE: &str =
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     "┌──────┬───┐\n│ type ┆ n │\n╞══════╪═══╡\n│ tick ┆ 1 │\n└──────┴───┘\n";
 const PRETTY_TICK_TWO: &str =
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     "┌──────┬───┐\n│ type ┆ n │\n╞══════╪═══╡\n│ tick ┆ 2 │\n└──────┴───┘\n";
 
 #[test]
@@ -1234,6 +1247,7 @@ fn pretty_writes_no_blank_line_for_an_empty_header_record() {
     let Some(stdout) = streamed(test, "empty-header", "pretty") else {
         return;
     };
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     assert_eq!(stdout, format!("{PRETTY_TICK_ONE}\n{PRETTY_TICK_TWO}"));
 }
 
@@ -1245,6 +1259,7 @@ fn pretty_writes_one_blank_line_for_an_empty_record_between_two_ticks() {
     };
     assert_eq!(
         stdout,
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         format!("{PRETTY_HEADER}\n{PRETTY_TICK_ONE}\n{PRETTY_TICK_TWO}")
     );
 }

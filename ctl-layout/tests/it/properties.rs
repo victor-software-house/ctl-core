@@ -1,9 +1,5 @@
 //! Properties of every widget, over random content with wide, combining,
 //! emoji, and control characters, and widths from 0 to 200.
-#![expect(
-    clippy::disallowed_macros,
-    reason = "proptest! and prop_assert! expand to concat!, which the repository bans in its own code"
-)]
 
 use ctl_layout::{
     Breakpoint, Column, Definitions, Frame, Indent, Record, RecordStyle, RowSeparation, Rule,

@@ -180,6 +180,7 @@ mod tests {
 
     #[test]
     fn error_envelopes_follow_the_json_layout() {
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         assert!(error_text(JsonLayout::Pretty).contains("\n  "));
         let compact = error_text(JsonLayout::Compact);
         assert_eq!(compact.lines().count(), 1, "{compact}");

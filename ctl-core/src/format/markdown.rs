@@ -177,6 +177,7 @@ impl Dialect for Markdown {
         while let Some(character) = characters.next() {
             match character {
                 '\r' if characters.peek() == Some(&'\n') => {}
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 '\n' | '\r' => out.push_str("\n> "),
                 other => out.push(other),
             }
@@ -188,6 +189,7 @@ impl Dialect for Markdown {
         if let Some(title) = title.and_then(tabular::inline) {
             out.push_str("**");
             out.push_all(title);
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             out.push_str("**\n\n");
         }
         out.push_str("---\n");

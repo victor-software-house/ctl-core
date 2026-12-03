@@ -134,6 +134,7 @@ fn a_float_too_large_is_one_problem_for_the_field() {
 
 #[test]
 fn an_escaped_duplicate_key_is_refused_on_the_second_key() {
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "{\"name\": \"a\",\n\"\\u006eame\": \"b\"}";
     let error = json(text).parse::<BTreeMap<String, String>>().unwrap_err();
     assert_eq!(one(&error), (Some(2), Some(1), "duplicate key `name`"));
@@ -141,6 +142,7 @@ fn an_escaped_duplicate_key_is_refused_on_the_second_key() {
 
 #[test]
 fn a_listing_keeps_both_entries_of_a_duplicate_key() {
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "{\"name\": \"a\",\n\"\\u006eame\": \"b\"}";
     let input = json(text);
     let entries = input.top_level().unwrap();
@@ -188,6 +190,7 @@ fn a_listing_tells_a_string_from_a_number_a_literal_and_a_collection() {
 
 #[test]
 fn a_field_is_placed_on_its_value_and_its_key() {
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let input = json("{\n  \"server\": {\n    \"port\": 1\n  }\n}");
     let path = FieldPath::root().key("server").key("port");
     let value = input.place(&path).map(|at| (at.line, at.column));

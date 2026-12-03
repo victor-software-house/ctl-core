@@ -24,20 +24,29 @@ use kdl::{KdlDocument, KdlNode, KdlValue};
 const HOSTILE: &[(&str, &str)] = &[
     ("quote", "say \"hi\""),
     ("backslash", "a\\b\\\\c"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("newline", "one\ntwo"),
     ("tab", "a\tb"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("tab-multi", "a\tb\nc"),
     ("unicode", "café \u{65e5}\u{672c} e\u{301}"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("triple-hash", "x\n\"\"\"#\ny"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("quad-hash", "x\n\"\"\"\"#\ny"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("triple-two-hash", "x\n\"\"\"##\ny"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("ws-only-line", "a\n   \nb"),
     ("trailing-nl", "a\n"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("leading-nl", "\na"),
     ("line-sep", "a\u{2028}b"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("line-sep-multi", "a\u{2028}b\nc"),
     ("para-sep", "a\u{2029}b"),
     ("bidi", "a\u{200e}b\u{202e}c\u{2066}d"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("bidi-multi", "a\u{202e}b\nc"),
     ("bom", "a\u{feff}b"),
     ("esc", "a\u{1b}[1mb"),
@@ -45,6 +54,7 @@ const HOSTILE: &[(&str, &str)] = &[
         "osc-link",
         "\u{1b}]8;;https://example.com\u{1b}\\link\u{1b}]8;;\u{1b}\\",
     ),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("csi-newline", "a\u{1b}[1\nb"),
     ("cr", "a\rb"),
     ("del", "a\u{7f}b"),
@@ -70,6 +80,7 @@ const HOSTILE: &[(&str, &str)] = &[
 const STRIPPED_HELP: &[(&str, &str)] = &[
     ("esc", "ab"),
     ("osc-link", "link"),
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     ("csi-newline", "a\nb"),
     ("del", "ab"),
 ];
@@ -135,6 +146,7 @@ fn every() -> Command {
         .version("1.2.3")
         .long_version("1.2.3 (abc)")
         .about("Every attribute.")
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         .long_about("Every attribute.\n\nA second paragraph.")
         .before_help("before")
         .before_long_help("before long")
@@ -169,6 +181,7 @@ fn every_flags(command: Command) -> Command {
                 .action(ArgAction::Count)
                 .global(true)
                 .help("More output")
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 .long_help("More output.\nRepeat it."),
         )
         .arg(
@@ -535,6 +548,7 @@ fn flag(document: &KdlDocument) -> Option<&KdlNode> {
 fn every_spec_parses_with_no_forbidden_literal() {
     for (label, spec) in corpus() {
         if let Err(error) = KdlDocument::parse_v2(&spec) {
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             panic!("{label}: the spec does not parse as KDL v2: {error:?}\n{spec}");
         }
         assert!(

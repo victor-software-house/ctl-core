@@ -175,13 +175,16 @@ mod tests {
 
     #[test]
     fn strips_every_unsafe_character_and_keeps_the_rest() {
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         let text = "a\u{1b}[2J b\u{202e}c\u{2028}d\u{7f}\tx\ny";
         assert_eq!(strip_unsafe(text, Keep::Nothing), "a[2J bcdxy");
     }
 
     #[test]
     fn keeps_newline_and_tab_when_asked() {
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         let text = "a\u{1b}b\tc\nd\u{2029}e";
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         assert_eq!(strip_unsafe(text, Keep::NewlineAndTab), "ab\tc\nde");
     }
 

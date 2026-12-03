@@ -154,6 +154,7 @@ fn toml_integers_read_in_every_radix_and_a_float_field_takes_an_integer() {
         wide: f64,
         narrow: f32,
     }
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "hex = 0xff\noctal = 0o17\nwide = 3\nnarrow = 1.5\n";
     assert_eq!(
         typed::<Numbers>(&TOML, text).unwrap(),
@@ -164,6 +165,7 @@ fn toml_integers_read_in_every_radix_and_a_float_field_takes_an_integer() {
             narrow: 1.5,
         }
     );
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let refusal = refused::<Numbers>(&TOML, "hex = 1\noctal = 1\nwide = \"3\"\nnarrow = 1\n");
     assert_eq!(refusal.fault(), &invalid("expected a float"));
 }
@@ -176,6 +178,7 @@ fn floats_read_as_f32_and_f64_and_infinity_is_a_float_but_not_a_typeless_value()
         b: f32,
         c: f64,
     }
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let floats = typed::<Floats>(&YAML, "a: 2\nb: 1.5\nc: .inf\n").unwrap();
     assert_eq!(
         floats,
@@ -318,10 +321,12 @@ fn an_option_is_none_for_a_null_and_some_for_any_other_node() {
         all(None, None, None)
     );
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         typed::<Maybe>(&YAML, "a: 1\nb: [2]\nc: '~'\n").unwrap(),
         all(Some(1), Some(vec![2]), Some("~".to_owned()))
     );
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         typed::<Maybe>(&TOML, "a = 1\nb = [2]\n").unwrap(),
         all(Some(1), Some(vec![2]), None)
     );
@@ -365,8 +370,10 @@ e = true
 
 #[test]
 fn a_map_key_is_read_by_the_same_rules_as_a_value() {
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let ports = typed::<BTreeMap<u16, String>>(&YAML, "80: http\n443: https\n").unwrap();
     assert_eq!(ports.get(&443).map(String::as_str), Some("https"));
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let names = typed::<BTreeMap<String, u8>>(&YAML, "1: 2\n'x y': 3\n").unwrap();
     assert_eq!(names.keys().collect::<Vec<_>>(), ["1", "x y"]);
 }
