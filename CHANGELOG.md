@@ -1,5 +1,12 @@
 # Changelog
 
+## ctl-core 0.8.0-rc.5
+
+- `shell_init::Hook` can now invoke flags or multiple plain arguments and guard execution on multiple environment conditions.
+  `Hook::command(bin, args)` and `Hook::arg(arg)` accept plain words including flags such as `--startup`.
+  `Hook::require_set(variable)`, `Hook::require_equals(variable, expected)`, and `Hook::require_unset(variable)` compose environment guards evaluated in order before checking `PATH`.
+  `HookError` gains `Arg` and `Expected` variants; `Hook::new(bin, subcommand, variable)` and its rendered scripts remain unchanged ([#367](https://github.com/victor-software-house/ctl-core/pull/367)).
+
 ## ctl-core 0.8.0-rc.4
 
 - A span can point to a link, and the pretty output writes it as an OSC 8 hyperlink where the terminal shows one.
