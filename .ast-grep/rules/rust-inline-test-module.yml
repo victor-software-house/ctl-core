@@ -6,6 +6,8 @@ message: "Inline #[cfg(test)] module exceeds 426 lines"
 note: >-
   Move the test module body into its own file (for example foo/tests.rs) and
   replace the inline block with #[cfg(test)] mod tests;.
+ignores:
+  - "ctl-input/tests/fixtures/**"
 rule:
   all:
     - kind: mod_item
