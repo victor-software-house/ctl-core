@@ -91,7 +91,7 @@ impl Terminal {
                 }
                 Ok(None) => {
                     let _ = self.child.kill();
-                    // ast-grep-ignore: no-escaped-newline
+                    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                     panic!("the shell did not exit within {WAIT:?}:\n{}", self.text());
                 }
                 Err(error) => panic!("wait for the shell: {error}"),
@@ -114,7 +114,7 @@ impl Terminal {
             let left = deadline.saturating_duration_since(Instant::now());
             assert!(
                 self.receive(left),
-                // ast-grep-ignore: no-escaped-newline
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 "no prompt within {WAIT:?}:\n{}",
                 self.text()
             );

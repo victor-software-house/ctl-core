@@ -126,7 +126,7 @@ fn escapes_are_decoded_in_the_value_and_kept_in_the_span() {
     let decoded: Vec<_> = items(&root).iter().map(value).collect();
     assert_eq!(
         decoded,
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ["a\nb", "é", "\u{1d11e}", "/\"\\\u{8}\u{c}\r\t", "éA"]
     );
     assert_eq!(source(text, &items(&root)[1]), r#""\u00e9""#);
@@ -154,7 +154,7 @@ fn a_leading_byte_order_mark_is_skipped_and_spans_stay_in_the_text() {
 
 #[test]
 fn a_strict_reading_refuses_a_key_written_twice_on_the_second() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "{\"name\": \"a\",\n\"\\u006eame\": \"b\"}";
     let refusal = JSON.read(text, &Limits::NONE, Reading::Strict).unwrap_err();
     assert_eq!(
@@ -174,7 +174,7 @@ fn a_duplicate_key_in_another_object_is_no_duplicate() {
 
 #[test]
 fn a_listing_reading_keeps_both_entries() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "{\"name\": \"a\",\n\"\\u006eame\": \"b\"}";
     let root = JSON
         .read(text, &Limits::NONE, Reading::Listing)

@@ -36,7 +36,7 @@ fn a_maximum_below_the_minimum_is_raised() {
 
 #[test]
 fn keep_words_measures_the_widest_word_and_the_widest_line() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = Text::plain("see https://example.test/releases/tag/pkg@1.2.3\nshort");
     let measurement = text.measure(&Context::new(30));
     assert_eq!(measurement.minimum(), 43);

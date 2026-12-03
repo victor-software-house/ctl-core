@@ -63,7 +63,7 @@ pub(crate) fn check(name: &str, actual: &str) -> Option<String> {
         || format!("{name}: no engine file; write it with {UPDATE}=1"),
         |stored| {
             format!(
-                // ast-grep-ignore: no-escaped-newline
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 "{name}: differs from its engine file\n{}",
                 diff(&stored, actual)
             )

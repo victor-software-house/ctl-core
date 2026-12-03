@@ -392,7 +392,7 @@ fn problem_reports_keep_their_wording() {
         "},
         ),
         report::<Port>("port.yaml", "port: eighty\n"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         report::<Strict>("strict.yaml", "name: a\n\"ex\\u2028tra\": b\n"),
         report::<Moded>("mode.yaml", "mode: \"sl\\aow\"\n"),
         report::<Copied>(
@@ -498,7 +498,7 @@ fn a_path_the_file_lacks_gives_the_key_of_its_nearest_ancestor() {
 fn an_item_has_no_key_and_a_flow_mapping_is_placed_on_its_line() {
     let input = Input::new(
         "list.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         "vocab:\n  - a\n  - b\nflow: {styles: [x], vocab: []}\n",
     );
     let list = FieldPath::root().key("vocab");
@@ -538,7 +538,7 @@ fn a_text_that_does_not_parse_places_nothing() {
 fn a_frontmatter_place_keeps_the_line_of_the_whole_file() {
     let file = Input::new(
         "note.md",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         "---\nfiles:\n  'a.b':\n    label: x\n---\nbody\n",
     );
     let (matter, _) = file.frontmatter().unwrap();
@@ -558,7 +558,7 @@ struct Shipped {
 }
 
 #[derive(Debug, Deserialize, Validate)]
-// ast-grep-ignore: serde-buffered-input
+// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
 struct Assets {
     #[serde(flatten)]
     #[garde(dive)]
@@ -566,7 +566,7 @@ struct Assets {
 }
 
 #[derive(Debug, Default, Deserialize, Validate)]
-// ast-grep-ignore: serde-buffered-input
+// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
 struct Jobs {
     #[serde(flatten)]
     #[garde(dive)]
@@ -723,12 +723,12 @@ fn the_top_level_lists_each_entry_with_its_span_style_and_string() {
             ),
             row(
                 "folded",
-                // ast-grep-ignore: no-escaped-newline
+                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
                 ">\n  one\n  two",
                 Written::Folded,
                 Some("one two\n")
             ),
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
             row("literal", "|\n  line", Written::Literal, Some("line\n")),
             row("number", "12", Written::Plain, None),
             row("flag", "true", Written::Plain, None),
@@ -828,7 +828,7 @@ fn parse_still_refuses_a_non_finite_float_it_cannot_type() {
         dead_code,
         reason = "The test reads the refusal, and no variant is read."
     )]
-    // ast-grep-ignore: serde-buffered-input
+    // ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
     enum Anything {
         Text(String),
         Number(f64),
@@ -930,7 +930,7 @@ fn an_alias_as_a_key_is_left_out_and_drops_nothing_after_it() {
 
 #[test]
 fn a_root_that_is_no_mapping_has_no_entries() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     for text in ["- a\n- b\n", "just text\n", "", "12\n"] {
         let input = Input::new("page.yaml", text);
         assert_eq!(input.top_level().unwrap(), []);
@@ -939,7 +939,7 @@ fn a_root_that_is_no_mapping_has_no_entries() {
 
 #[test]
 fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let duplicate = Input::new("page.yaml", "a: one\na: two\nb: three\n");
     assert_eq!(
         listing(&duplicate),
@@ -949,7 +949,7 @@ fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses() {
             row("b", "three", Written::Plain, Some("three")),
         ]
     );
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let merge = Input::new("page.yaml", "base: &b {x: 1}\n<<: *b\nt: text\n");
     assert_eq!(
         listing(&merge),
@@ -977,7 +977,7 @@ fn a_text_past_a_limit_is_refused_with_the_limit_named() {
 
 #[test]
 fn a_frontmatter_entry_is_placed_in_the_whole_file() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let file = Input::new("note.md", "---\ntitle: A page\n---\nbody\n");
     let (matter, _) = file.frontmatter().unwrap();
     let entries = matter.top_level().unwrap();
@@ -987,7 +987,7 @@ fn a_frontmatter_entry_is_placed_in_the_whole_file() {
 /// A setting that is a list or a word, read as serde reads an untagged enum.
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input
+// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
 enum Setting {
     List(Vec<String>),
     Word(String),

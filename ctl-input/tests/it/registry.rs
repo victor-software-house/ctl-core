@@ -242,7 +242,7 @@ fn a_format_written_outside_the_crate_is_found_read_and_resolved() {
     let formats = Formats::builtin().add(&KV);
     let format = formats.of(Path::new("app.kv")).unwrap();
     assert_eq!(format.name(), "kv");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "name=release\nport=x\nretries=3\n";
     let root = read(format, text);
     let keys: Vec<_> = entries(&root)
@@ -279,7 +279,7 @@ fn scalar_of(node: &Node) -> &Scalar {
 #[test]
 fn a_format_outside_the_crate_refuses_with_a_span() {
     let refusal = KV
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         .read("a=1\nbroken\n", &Limits::NONE, Reading::Strict)
         .unwrap_err();
     assert_eq!(refusal.span(), Some(4..10));

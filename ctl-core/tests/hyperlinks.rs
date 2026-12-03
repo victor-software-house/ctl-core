@@ -122,7 +122,7 @@ fn json_prints_the_value_and_never_the_link() {
         .unwrap();
     assert_eq!(
         captured.text(),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         "{\n  \"package\": \"pkg\",\n  \"notes\": \"1.2.3 notes\"\n}\n"
     );
 }

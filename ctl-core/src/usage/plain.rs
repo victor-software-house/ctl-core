@@ -179,7 +179,7 @@ mod tests {
         ("café \u{85}\u{2028}", "café \u{85}\u{2028}"),
         ("\u{1b}]8;;id\u{7}link\u{1b}]8;;\u{1b}\\", "link"),
         ("\u{1b}]é\u{7}x", "x"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ("\u{1b}[1\nm", "\nm"),
         ("\u{1b}[1\u{18}m", "m"),
         ("\u{1b}(Bx", "x"),
@@ -188,7 +188,7 @@ mod tests {
         ("\u{1b}P1;2|\u{201c}x", "x"),
         ("\u{1b}_a\u{201c}b", "b"),
         ("\u{1b}_\u{2713}b", "b"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         ("\u{1b}^\nb\u{1b}\\c", "c"),
         ("a\u{1b}", "a"),
     ];

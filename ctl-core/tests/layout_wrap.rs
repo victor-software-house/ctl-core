@@ -26,6 +26,6 @@ fn narrow_table_stacks_labels_and_description() {
     let rendered = Document::new()
         .table(table)
         .render(RenderOptions::new(ColorMode::Never).width(40));
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     assert_eq!(rendered, "  -f --format\n    Output representation\n");
 }

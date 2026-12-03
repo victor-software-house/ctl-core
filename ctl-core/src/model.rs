@@ -24,16 +24,8 @@
 /// ctl-core raises it when the envelope shape changes.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Hosts `JsonSchema`. With `schema`, schemars expands `concat!`; this module
-/// is the allow, and only that feature needs it.
+/// Hosts `JsonSchema`.
 mod data {
-    #![cfg_attr(
-        feature = "schema",
-        expect(
-            clippy::disallowed_macros,
-            reason = "schemars' JsonSchema derive expands concat!"
-        )
-    )]
 
     /// A JSON envelope: `status` is `ok` with `data`, or `err` with `error`,
     /// and both carry `schema_version`.
@@ -728,9 +720,9 @@ mod tests {
 
     #[test]
     fn the_text_a_person_reads_stays_out_of_json() {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         let body = ErrorBody::new("toy", "failed").with_text("failed\n\nUsage: toy");
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
         assert_eq!(body.text(), Some("failed\n\nUsage: toy"));
         let json = serde_json::to_value(&body).unwrap();
         assert_eq!(json, serde_json::json!({"bin": "toy", "message": "failed"}));

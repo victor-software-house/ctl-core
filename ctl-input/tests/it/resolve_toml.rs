@@ -216,7 +216,7 @@ fn a_float_that_overflows_to_infinity_without_spelling_it_is_a_mismatch() {
 
 #[test]
 fn a_bare_key_is_text_whatever_it_spells() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = "80 = 1\ntrue = 2\ninf = 3\nnan = 4\n";
     let root = read(&TOML, text);
     let keys = entries(&root);

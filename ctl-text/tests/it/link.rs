@@ -198,7 +198,7 @@ fn a_word_folded_inside_a_linked_span_keeps_the_link_on_each_piece() {
 #[test]
 fn every_line_of_a_linked_newline_keeps_the_link() {
     let anchor = release();
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let text = Text::linked("first\nsecond", Style::new(), anchor.clone());
     let lines = rendered(&text, 80);
     assert_eq!(lines.len(), 2);
