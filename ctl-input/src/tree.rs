@@ -341,12 +341,15 @@ mod tests {
 
     #[test]
     fn a_position_counts_characters() {
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(position("é: 1\nb", 6), (2, 1));
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(position("é: 1\nb", 3), (1, 3));
     }
 
     #[test]
     fn a_leading_byte_order_mark_is_no_column() {
+        // ast-grep-ignore: no-escaped-newline
         let text = "\u{feff}a: 1\nb";
         assert_eq!(position(text, 0), (1, 1));
         assert_eq!(position(text, 3), (1, 1));

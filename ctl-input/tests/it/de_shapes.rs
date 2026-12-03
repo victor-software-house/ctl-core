@@ -129,14 +129,17 @@ fn an_enum_is_a_name_or_a_mapping_of_one_entry() {
         |format: &'static dyn Format, text: &str| typed::<Drawing>(format, text).unwrap().shape;
     assert_eq!(read(&YAML, "shape: Empty\n"), Shape::Empty);
     assert_eq!(read(&YAML, "shape: {Num: 3}\n"), Shape::Num(3));
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(read(&YAML, "shape:\n  Pair: [1, 2]\n"), Shape::Pair(1, 2));
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline
         read(&YAML, "shape:\n  Rect: {w: 1, h: 2}\n"),
         Shape::Rect { w: 1, h: 2 }
     );
     assert_eq!(read(&TOML, "shape = 'Empty'\n"), Shape::Empty);
     assert_eq!(read(&TOML, "shape = { Num = 3 }\n"), Shape::Num(3));
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline
         read(&TOML, "[shape.Rect]\nw = 1\nh = 2\n"),
         Shape::Rect { w: 1, h: 2 }
     );
@@ -195,6 +198,7 @@ fn a_newtype_struct_is_read_as_what_it_wraps() {
 #[test]
 fn an_ignored_value_is_never_read() {
     let value =
+        // ast-grep-ignore: no-escaped-newline
         typed::<Server>(&YAML, "host: h\nport: 1\nextra: .inf\nmore: !!int nope\n").unwrap();
     assert_eq!(value.port, 1);
 }
@@ -202,6 +206,7 @@ fn an_ignored_value_is_never_read() {
 #[test]
 fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
     #[derive(Debug, Deserialize, PartialEq)]
+    // ast-grep-ignore: serde-buffered-input
     struct Assets {
         name: String,
         #[serde(flatten)]
@@ -209,12 +214,15 @@ fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
     }
     #[derive(Debug, Deserialize, PartialEq)]
     #[serde(untagged)]
+    // ast-grep-ignore: serde-buffered-input
     enum Setting {
         List(Vec<String>),
         Word(String),
     }
+    // ast-grep-ignore: no-escaped-newline
     let assets = typed::<Assets>(&YAML, "name: n\nlinux: [a]\nmac: [b, c]\n").unwrap();
     assert_eq!(assets.targets.len(), 2);
+    // ast-grep-ignore: no-escaped-newline
     let settings = typed::<BTreeMap<String, Setting>>(&YAML, "a: [x]\nb: y\n").unwrap();
     assert_eq!(settings["a"], Setting::List(vec!["x".to_owned()]));
     assert_eq!(settings["b"], Setting::Word("y".to_owned()));
@@ -227,6 +235,7 @@ fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
 
 #[test]
 fn a_typeless_read_of_a_mapping_keeps_the_nesting() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "z: 1\na: {c: [1, {d: 2}]}\n";
     let value = typed::<Value>(&YAML, text).unwrap();
     assert_eq!(value, json!({"z": 1, "a": {"c": [1, {"d": 2}]}}));
@@ -264,10 +273,12 @@ impl<'de> Deserialize<'de> for Visited {
 fn entries_are_visited_in_the_order_they_are_written() {
     let written = |keys: &[&str]| Visited(keys.iter().map(|key| (*key).to_owned()).collect());
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline
         typed::<Visited>(&YAML, "z: 1\na: {c: 1}\nm: [1]\n").unwrap(),
         written(&["z", "a", "m"])
     );
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline
         typed::<Visited>(&TOML, "z = 1\na = 2\n[m]\nb = 3\n").unwrap(),
         written(&["z", "a", "m"])
     );

@@ -96,6 +96,7 @@ fn a_node_budget_breached_inside_a_replay_names_the_limit_and_the_definition() {
         max_reader_input_bytes: Some(Limits::DEFAULT_MAX_READER_INPUT_BYTES),
         ..Limits::NONE
     };
+    // ast-grep-ignore: no-escaped-newline
     let input = Input::new("replay.yaml", "a: &x [1, 2]\nb: [*x, *x, *x]\n").limits(limits);
     let error = input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(error.problems.len(), 1, "{error}");

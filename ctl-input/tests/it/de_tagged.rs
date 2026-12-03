@@ -53,6 +53,7 @@ fn a_standard_tag_is_spelled_by_its_handle_and_suffix() {
 
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
+// ast-grep-ignore: serde-buffered-input
 enum Setting {
     List(Vec<String>),
     Word(String),
@@ -65,6 +66,7 @@ fn the_value_is_read_without_its_tag_so_an_untagged_enum_reads_it() {
         styles: Tagged<Setting>,
         level: Tagged<Setting>,
     }
+    // ast-grep-ignore: no-escaped-newline
     let tags = typed::<Tags>(&YAML, "styles: !override [Acme]\nlevel: warning\n").unwrap();
     assert_eq!(
         tags.styles,
@@ -83,10 +85,12 @@ fn the_value_is_read_without_its_tag_so_an_untagged_enum_reads_it() {
 fn a_tag_inside_a_value_serde_buffers_is_not_passed_on() {
     #[derive(Debug, Deserialize, PartialEq)]
     #[serde(untagged)]
+    // ast-grep-ignore: serde-buffered-input
     enum Wrapped {
         Item(Tagged<u64>),
     }
     #[derive(Debug, Deserialize, PartialEq)]
+    // ast-grep-ignore: serde-buffered-input
     struct Flattened {
         name: String,
         #[serde(flatten)]
@@ -94,6 +98,7 @@ fn a_tag_inside_a_value_serde_buffers_is_not_passed_on() {
     }
     let wrapped = typed::<BTreeMap<String, Wrapped>>(&YAML, "a: !override 0\n").unwrap();
     assert_eq!(wrapped["a"], Wrapped::Item(Tagged(0, None)));
+    // ast-grep-ignore: no-escaped-newline
     let flattened = typed::<Flattened>(&YAML, "name: n\nsize: !override 4\n").unwrap();
     assert_eq!(flattened.rest["size"], Tagged(4, None));
 }

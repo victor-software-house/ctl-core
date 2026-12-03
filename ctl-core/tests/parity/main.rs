@@ -54,6 +54,7 @@ fn every_case_matches_its_engine_file() {
     }
     assert!(
         reports.is_empty(),
+        // ast-grep-ignore: no-escaped-newline
         "{} engine file(s) do not match\n\n{}",
         reports.len(),
         reports.join("\n")

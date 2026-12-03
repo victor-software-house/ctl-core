@@ -166,7 +166,9 @@ fn one(error: &InputError) -> (Option<usize>, Option<usize>, &str, &str) {
 fn the_same_field_in_two_formats_is_one_problem_worded_alike_on_line_2() {
     let suite = Suite::new("input-formats");
     let root = suite.scenario("two");
+    // ast-grep-ignore: no-escaped-newline
     let yaml = root.file("app.yaml", "title: a\nname: ''\n");
+    // ast-grep-ignore: no-escaped-newline
     let toml = root.file("app.toml", "title = 'a'\nname = ''\n");
     let formats = Formats::builtin();
     let first = formats.open(&yaml).unwrap().load::<Release>().unwrap_err();
@@ -181,6 +183,7 @@ fn the_same_field_in_two_formats_is_one_problem_worded_alike_on_line_2() {
 fn a_clis_own_format_is_read_through_a_registry_and_placed_on_its_line() {
     let suite = Suite::new("input-formats");
     let root = suite.scenario("kv");
+    // ast-grep-ignore: no-escaped-newline
     let path = root.file("app.kv", "name=release\nmode=fast\nport=x\n");
     let input = Formats::builtin().add(&KV).open(&path).unwrap();
     let error = input.parse::<Server>().unwrap_err();
@@ -204,6 +207,7 @@ fn a_clis_own_format_is_read_through_a_registry_and_placed_on_its_line() {
 
 #[test]
 fn a_duplicate_key_is_one_problem_on_line_2_even_after_a_listing() {
+    // ast-grep-ignore: no-escaped-newline
     let input = Input::new("ledger.yaml", "prefix: a\nprefix: b\n");
     assert_eq!(input.top_level().unwrap().len(), 2);
     let error = input.parse::<IgnoredAny>().unwrap_err();
@@ -217,7 +221,9 @@ fn a_duplicate_key_is_one_problem_on_line_2_even_after_a_listing() {
 #[test]
 fn a_duplicate_key_reads_the_same_in_yaml_and_toml() {
     let texts: [(&str, &'static dyn Format, &str); 2] = [
+        // ast-grep-ignore: no-escaped-newline
         ("ledger.yaml", &YAML, "prefix: a\nprefix: b\n"),
+        // ast-grep-ignore: no-escaped-newline
         ("ledger.toml", &TOML, "prefix = 'a'\nprefix = 'b'\n"),
     ];
     for (name, format, text) in texts {
@@ -234,6 +240,7 @@ fn a_duplicate_key_reads_the_same_in_yaml_and_toml() {
 
 #[test]
 fn a_missing_nested_field_sits_on_the_key_that_holds_its_mapping() {
+    // ast-grep-ignore: no-escaped-newline
     let input = Input::new("app.yaml", "name: a\nmode: b\nserver:\n  host: h\n");
     let error = input.parse::<Nested>().unwrap_err();
     assert_eq!(
@@ -253,6 +260,7 @@ fn a_missing_nested_field_sits_on_the_key_that_holds_its_mapping() {
 #[test]
 fn a_load_reads_the_text_once() {
     static COUNTING: Counting = Counting(AtomicUsize::new(0));
+    // ast-grep-ignore: no-escaped-newline
     let input = Input::new_with_format("app.count", "title: a\nname: ''\n", &COUNTING);
     let error = input.load::<Release>().unwrap_err();
     assert_eq!(one(&error).0, Some(2), "{error}");

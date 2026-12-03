@@ -250,8 +250,10 @@ mod tests {
         assert_eq!(parse_error_text("no prefix\n"), "no prefix");
         assert_eq!(
             parse_error_text(
+                // ast-grep-ignore: no-escaped-newline
                 "error: unexpected argument '--bogus' found\n\n  tip: pass it after --\n\nUsage: toy\n"
             ),
+            // ast-grep-ignore: no-escaped-newline
             "unexpected argument '--bogus' found\n\n  tip: pass it after --\n\nUsage: toy"
         );
     }

@@ -728,7 +728,9 @@ mod tests {
 
     #[test]
     fn the_text_a_person_reads_stays_out_of_json() {
+        // ast-grep-ignore: no-escaped-newline
         let body = ErrorBody::new("toy", "failed").with_text("failed\n\nUsage: toy");
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(body.text(), Some("failed\n\nUsage: toy"));
         let json = serde_json::to_value(&body).unwrap();
         assert_eq!(json, serde_json::json!({"bin": "toy", "message": "failed"}));

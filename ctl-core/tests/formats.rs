@@ -634,6 +634,7 @@ fn a_view_that_requested_a_format_keeps_it_when_no_flag_names_one() {
         assert_eq!(code, ExitCode::SUCCESS);
         return;
     };
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(child::case_stdout(&output), "{\n  \"pending\": 2\n}\n");
 }
 

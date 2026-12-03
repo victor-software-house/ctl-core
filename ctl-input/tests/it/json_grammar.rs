@@ -39,6 +39,7 @@ fn assert_refused(cases: &[(&str, &str, &str)]) {
 fn a_value_is_expected_where_none_was_written() {
     assert_refused(&[
         ("", "expected a value", ""),
+        // ast-grep-ignore: no-escaped-newline
         ("  \n ", "expected a value", ""),
         ("[", "expected a value", ""),
         ("[,1]", "expected a value", ","),
@@ -90,8 +91,10 @@ fn a_key_is_followed_by_a_colon() {
 #[test]
 fn a_comment_a_trailing_comma_and_single_quotes_are_refused() {
     assert_refused(&[
+        // ast-grep-ignore: no-escaped-newline
         ("{\"a\": 1 // x\n}", "expected `,` or `}`", "/"),
         ("[1 /* x */]", "expected `,` or `]`", "/"),
+        // ast-grep-ignore: no-escaped-newline
         ("// x\n[]", "expected a value", "/"),
         ("['a']", "expected a value", "'"),
     ]);
@@ -106,6 +109,7 @@ fn the_text_holds_one_value() {
         ("\"a\"\"b\"", "text after the value", "\""),
         ("null,", "text after the value", ","),
         ("[]]", "text after the value", "]"),
+        // ast-grep-ignore: no-escaped-newline
         ("{}\n\n x", "text after the value", "x"),
     ]);
 }
@@ -182,6 +186,7 @@ fn a_string_is_closed_and_holds_no_raw_control_character() {
             "\t",
         ),
         (
+            // ast-grep-ignore: no-escaped-newline
             "[\"a\nb\"]",
             "control character U+000A must be escaped",
             "\n",

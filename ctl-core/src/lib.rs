@@ -336,6 +336,9 @@ pub use view::{
 
 /// The README's example, compiled as a doctest. It needs the default `app`
 /// feature.
-#[doc = include_str!("../README.md")]
+#[doc =
+    // ast-grep-ignore: include-parent-path
+    include_str!("../README.md")
+]
 #[cfg(all(doctest, feature = "app"))]
 pub struct ReadmeDoctests;

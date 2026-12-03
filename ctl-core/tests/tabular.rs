@@ -83,6 +83,7 @@ fn report() -> Document {
         .section(open)
         .rule(Some(Text::plain("End")))
         .notice(Notice::new(NoticeLevel::Success, "done"))
+        // ast-grep-ignore: no-escaped-newline
         .notice(Notice::new(NoticeLevel::Error, "line one\nline two"))
 }
 
@@ -96,6 +97,7 @@ fn hostile() -> Document {
                 .row(["pipe", "p|q"])
                 .row(["escaped pipe", "p\\|q"])
                 .row(["backslash", "c:\\dir"])
+                // ast-grep-ignore: no-escaped-newline
                 .row(["break", "line1\nline2"])
                 .row(["html break", "a<br>b"])
                 .row(["entity", "x &lt; y"])
@@ -157,6 +159,7 @@ fn a_tsv_cell_with_a_tab_stays_on_one_line() {
         &TSV,
         Document::new().table(Table::new(["k", "v"]).row(["a\tb", "c"])),
     );
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(text, "k\tv\na\\tb\tc\n");
 }
 
@@ -177,6 +180,7 @@ fn a_record_of_one_empty_field_is_not_a_blank_line_in_csv() {
         written(&CSV, Document::new().table(Table::plain().row(["", ""]))),
         ",\r\n"
     );
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(written(&TSV, document()), "\nx\n");
 }
 
@@ -188,6 +192,7 @@ fn a_markdown_cell_escapes_so_each_value_reads_back() {
     );
     assert_eq!(
         written(&MARKDOWN, document),
+        // ast-grep-ignore: no-escaped-newline
         "| a | b | c | d | e | f |\n\
          | --- | --- | --- | --- | --- | --- |\n\
          | p\\|q | p\\\\\\|q | a&lt;br>b | a<br>b | x &amp;lt; y | x &amp; y |\n"
@@ -199,6 +204,7 @@ fn markdown_ends_in_one_line_feed_and_a_titled_rule_is_not_a_heading() {
     let document = Document::new()
         .paragraph("text")
         .rule(Some(Text::plain("End")));
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(written(&MARKDOWN, document), "text\n\n**End**\n\n---\n");
 }
 
@@ -207,10 +213,13 @@ fn a_markdown_title_stays_on_one_line_and_an_empty_one_is_not_written() {
     let document = Document::new()
         .heading("one\ntwo\r\nthree")
         .section(Section::new("  \n", Document::new().paragraph("body")))
+        // ast-grep-ignore: no-escaped-newline
         .rule(Some(Text::plain(" \n ")))
+        // ast-grep-ignore: no-escaped-newline
         .rule(Some(Text::plain("a\nb")));
     assert_eq!(
         written(&MARKDOWN, document),
+        // ast-grep-ignore: no-escaped-newline
         "# one two three\n\nbody\n\n---\n\n**a b**\n\n---\n"
     );
 }
@@ -221,6 +230,7 @@ fn every_line_of_a_markdown_notice_stays_quoted() {
         Document::new().notice(Notice::new(NoticeLevel::Error, "one\r# two\r\n---\nthree"));
     assert_eq!(
         written(&MARKDOWN, document),
+        // ast-grep-ignore: no-escaped-newline
         "> **error**: one\n> # two\n> ---\n> three\n"
     );
 }
@@ -238,6 +248,7 @@ fn a_block_that_writes_nothing_adds_no_blank_line() {
     assert_eq!(written(&CSV, document()), "a\r\n1\r\n\r\nb\r\n2\r\n");
     assert_eq!(
         written(&TSV, document()),
+        // ast-grep-ignore: no-escaped-newline
         "a\n1\n\nleft out of csv\n\nwarning\tleft out of csv\n\nb\n2\n"
     );
 }

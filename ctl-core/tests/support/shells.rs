@@ -107,6 +107,7 @@ fn finish(mut command: Command, path: &Path) {
         .unwrap_or_else(|error| panic!("start {program}, a tool mise.test.toml pins: {error}"));
     assert!(
         output.status.success(),
+        // ast-grep-ignore: no-escaped-newline
         "{program} {:?} rejected the script:\n{}{}",
         command.get_args().collect::<Vec<_>>(),
         String::from_utf8_lossy(&output.stdout),

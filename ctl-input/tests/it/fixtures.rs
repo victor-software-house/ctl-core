@@ -143,12 +143,14 @@ struct Shipped {
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
+// ast-grep-ignore: serde-buffered-input
 struct Assets {
     #[serde(flatten)]
     targets: BTreeMap<String, Target>,
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
+// ast-grep-ignore: serde-buffered-input
 struct Jobs {
     #[serde(flatten)]
     jobs: BTreeMap<String, Target>,
@@ -161,6 +163,7 @@ struct Target {
 
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
+// ast-grep-ignore: serde-buffered-input
 enum Setting {
     List(Vec<String>),
     Word(String),
@@ -168,6 +171,7 @@ enum Setting {
 
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
+// ast-grep-ignore: serde-buffered-input
 enum Anything {
     Text(String),
     Number(f64),

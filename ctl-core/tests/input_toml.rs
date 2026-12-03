@@ -550,6 +550,7 @@ fn a_key_is_placed_where_it_is_written_and_its_value_where_it_starts() {
 
 #[test]
 fn an_array_item_has_no_key() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "[[items]]\nname = 'a'\n[[items]]\nname = 'b'\n";
     let input = Input::new_with_format("items.toml", text, &TOML);
     let items = FieldPath::root().key("items");
@@ -592,6 +593,7 @@ struct Shipped {
 }
 
 #[derive(Debug, Deserialize, Validate)]
+// ast-grep-ignore: serde-buffered-input
 struct Assets {
     #[serde(flatten)]
     #[garde(dive)]
@@ -666,6 +668,7 @@ fn the_top_level_lists_each_entry_with_its_span_style_and_string() {
             (
                 "multi".to_owned(),
                 Written::MultilineBasic,
+                // ast-grep-ignore: no-escaped-newline
                 Some("a\nb".to_owned())
             ),
             (
@@ -683,6 +686,7 @@ fn the_top_level_lists_each_entry_with_its_span_style_and_string() {
 
 #[test]
 fn a_toml_value_span_holds_its_quotes() {
+    // ast-grep-ignore: no-escaped-newline
     let input = Input::new_with_format("page.toml", "a = \"x\"\nb = 'y'\n", &TOML);
     let spans: Vec<_> = input
         .top_level()

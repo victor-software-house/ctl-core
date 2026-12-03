@@ -26,6 +26,7 @@ fn alias_bomb() -> String {
 
 #[test]
 fn a_strict_reading_refuses_a_duplicate_key_at_the_second_one() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "a: 1\nb: 2\na: 3\n";
     let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
     assert_eq!(
@@ -41,6 +42,7 @@ fn a_strict_reading_refuses_a_duplicate_key_at_the_second_one() {
 
 #[test]
 fn a_listing_keeps_a_duplicate_key_as_an_entry() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "a: 1\nb: 2\na: 3\n";
     let root = YAML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     let keys: Vec<_> = entries(&root)
@@ -52,6 +54,7 @@ fn a_listing_keeps_a_duplicate_key_as_an_entry() {
 
 #[test]
 fn a_strict_reading_refuses_a_merge_key() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "base: &b {x: 1}\n<<: *b\n";
     let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
     assert_eq!(refusal.fault(), &Fault::MergeKey);
@@ -61,6 +64,7 @@ fn a_strict_reading_refuses_a_merge_key() {
 
 #[test]
 fn a_listing_keeps_a_merge_key_as_an_ordinary_entry() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "base: &b {x: 1}\n<<: *b\n";
     let root = YAML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     let keys: Vec<_> = entries(&root)
@@ -74,9 +78,11 @@ fn a_listing_keeps_a_merge_key_as_an_ordinary_entry() {
 fn a_syntax_error_is_a_syntax_fault_with_a_span() {
     let texts = [
         "a: [\n",
+        // ast-grep-ignore: no-escaped-newline
         "a:\n\t- b\n",
         "a: *x\n",
         "🔑: [é, *x\n",
+        // ast-grep-ignore: no-escaped-newline
         "a: 1\n---\nb: 2\n",
     ];
     for text in texts {
@@ -97,6 +103,7 @@ fn a_syntax_error_is_a_syntax_fault_with_a_span() {
         let at = error.without_snippet().location().unwrap();
         assert_eq!((line, column), (at.line(), at.column()), "{text:?}");
     }
+    // ast-grep-ignore: no-escaped-newline
     let second = "a: 1\n---\nb: 2\n";
     let refusal = strict(&YAML, second, &Limits::NONE).unwrap_err();
     assert_eq!(refusal.span(), Some(9..9));
@@ -107,10 +114,12 @@ fn a_syntax_error_is_a_syntax_fault_with_a_span() {
 
 #[test]
 fn toml_has_no_duplicate_or_merge_keys_so_both_readings_agree() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "a = 1\n[b]\nc = 2\n";
     let strict = strict(&TOML, text, &Limits::NONE).unwrap();
     let listing = TOML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     assert_eq!(strict, listing);
+    // ast-grep-ignore: no-escaped-newline
     let text = "a = 1\na = 2\n";
     let refusal = TOML
         .read(text, &Limits::NONE, Reading::Listing)
@@ -127,9 +136,13 @@ fn toml_has_no_duplicate_or_merge_keys_so_both_readings_agree() {
 #[test]
 fn toml_names_a_duplicate_key_as_it_reads_and_spans_the_key_as_written() {
     let cases = [
+        // ast-grep-ignore: no-escaped-newline
         ("\"prefix\" = 1\n\"prefix\" = 2\n", "prefix", "\"prefix\""),
+        // ast-grep-ignore: no-escaped-newline
         ("'lit' = 1\n'lit' = 2\n", "lit", "'lit'"),
+        // ast-grep-ignore: no-escaped-newline
         ("\"a\\u0062\" = 1\nab = 2\n", "ab", "ab"),
+        // ast-grep-ignore: no-escaped-newline
         ("a.b = 1\na.b = 2\n", "b", "b"),
         ("t = { x = 1, x = 2 }\n", "x", "x"),
     ];
@@ -173,6 +186,7 @@ fn each_builtin_reports_a_limit_breach_naming_the_field() {
         ..Limits::NONE
     };
     let yaml = "a: {b: {c: {d: 1}}}\n";
+    // ast-grep-ignore: no-escaped-newline
     let toml = "[a.b.c]\nd = 1\n";
     let texts: [(&dyn Format, &str); 2] = [(&YAML, yaml), (&TOML, toml)];
     for (format, text) in texts {
@@ -196,6 +210,7 @@ fn a_yaml_only_limit_is_a_fault_naming_the_budget_field() {
         max_aliases: Some(2),
         ..Limits::NONE
     };
+    // ast-grep-ignore: no-escaped-newline
     let refusal = strict(&YAML, "a: &x 1\nb: [*x, *x, *x]\n", &limits).unwrap_err();
     assert_eq!(refusal.fault(), &limit("max_aliases", "2"));
 }
@@ -223,6 +238,7 @@ fn nested_aliases_past_the_replay_limit_refuse_before_the_tree_is_built() {
 
 #[test]
 fn the_per_anchor_replay_limit_names_its_own_field() {
+    // ast-grep-ignore: no-escaped-newline
     let text = "a: &a [x]\nb: [*a, *a]\n";
     let limits = Limits {
         max_alias_expansions_per_anchor: Some(1),

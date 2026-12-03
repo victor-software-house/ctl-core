@@ -17,6 +17,8 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 [settings.task]
 # Keep user-global tasks out of repository task listings.
 ls_global = false
+# Require explicit usage specs instead of inferring them from run text.
+disable_spec_from_run_scripts = true
 
 # Every tool this root declares must match mise.lock or mise.<env>.lock.
 [tool_config]
@@ -47,6 +49,21 @@ RUST_NIGHTLY = "nightly-2026-11-18"
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
 # The crates.io logins whose crates `mise run update:own` takes past the cooldown.
 CARGO_TRUSTED_OWNERS = "any-victor"
+# The mbx remote cache.
+# A URL a CI step exported for this repository wins.
+# Elsewhere it is the machine's bucket joined with this repository's id.
+# Where the machine has no key, the URL renders empty, which mbx reads as no remote.
+#
+# A URL inherited from another repository's environment, or an empty one,
+# does not end with this id, so it never names another prefix.
+# The line-ending backslashes join the parts into one value.
+MBX_REMOTE_URL = """\
+  {% set url = env.MBX_REMOTE_URL | default(value="") %}\
+  {% set bucket = env.MBX_CACHE_BUCKET_URL | default(value="") | trim_end(pat="/") %}\
+  {% if url | split(pat="/") | last == "1336531427" %}{{ url }}\
+  {% elif bucket %}{{ bucket }}/1336531427\
+  {% endif %}"""
+MBX_REMOTE_NAMESPACE = "{{ env.MBX_REMOTE_NAMESPACE | default(value='v1') }}"
 # specs:budget reads the word budget of each file kind from here.
 OPENSPEC_BUDGETS = "proposal=600 design=2500 tasks=1500 note=60 spec=1200 research=2500"
 
@@ -74,12 +91,12 @@ depends = [
 # them; `mise run doc` writes the docs.rs build.
 [tasks."doc:default-features"]
 description = "rustdoc for every crate with its default features, warnings denied"
-run = 'cargo +${RUST_NIGHTLY} doc --no-deps --workspace --locked'
+run = "cargo +${RUST_NIGHTLY} doc --no-deps --workspace --locked"
 env = { RUSTDOCFLAGS = "--cfg docsrs -D warnings", CARGO_TARGET_DIR = "target/rustdoc" }
 
 [tasks."doc:no-default-features"]
 description = "rustdoc for every crate without its default features, warnings denied"
-run = 'cargo +${RUST_NIGHTLY} doc --no-deps --workspace --no-default-features --locked'
+run = "cargo +${RUST_NIGHTLY} doc --no-deps --workspace --no-default-features --locked"
 env = { RUSTDOCFLAGS = "--cfg docsrs -D warnings", CARGO_TARGET_DIR = "target/rustdoc" }
 
 # Prose habits from the prose-style package; .vale.ini picks the files. `vale

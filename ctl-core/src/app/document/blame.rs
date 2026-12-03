@@ -36,6 +36,7 @@ fn named<'a>(error: &clap::Error, kind: ContextKind, supplied: &[&'a Arg]) -> Ve
 /// that follow.
 pub(super) fn message(error: &clap::Error) -> String {
     let rendered = error.to_string();
+    // ast-grep-ignore: no-escaped-newline
     let first = rendered.trim().split("\n\n").next().unwrap_or_default();
     first.trim_start_matches("error: ").to_owned()
 }

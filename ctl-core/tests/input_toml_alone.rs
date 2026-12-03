@@ -205,6 +205,7 @@ fn the_default_then_the_process_then_the_call_decide_each_limit() {
 
 #[test]
 fn a_path_is_placed_without_yaml_and_without_garde() {
+    // ast-grep-ignore: no-escaped-newline
     let input = toml("a.toml", "[files.\"docs/**/*.md\"]\nlabel = ''\n");
     let path = FieldPath::root()
         .key("files")
@@ -221,6 +222,7 @@ fn a_path_is_placed_without_yaml_and_without_garde() {
 
 #[test]
 fn the_top_level_of_a_toml_text_lists_its_entries_without_yaml() {
+    // ast-grep-ignore: no-escaped-newline
     let input = toml("page.toml", "title = \"A page\"\nyear = 2026\n");
     let entries = input.top_level().unwrap();
     assert_eq!(entries.len(), 2);

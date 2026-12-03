@@ -435,8 +435,11 @@ mod tests {
     #[test]
     fn raw_hashes_count_overlapping_quotes() {
         assert_eq!(raw_hashes("plain"), 1);
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(raw_hashes("x\n\"\"\"#\ny"), 2);
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(raw_hashes("x\n\"\"\"\"#\ny"), 2);
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(raw_hashes("x\n\"\"\"##\ny"), 3);
     }
 
@@ -446,6 +449,7 @@ mod tests {
         node.arg(Value::Text("-x".to_owned()));
         node.prop("dash", Value::Text("-x".to_owned()));
         node.prop("line", Value::Text("a\u{2028}b".to_owned()));
+        // ast-grep-ignore: no-escaped-newline
         node.prop("blank", Value::Text("a\n  \nb".to_owned()));
         let expected = indoc! {r#"
             n "-x" dash=-x line="a\u{2028}b" blank="a\n  \nb"
@@ -456,6 +460,7 @@ mod tests {
     #[test]
     fn children_indent_and_raw_text_does_not() {
         let mut child = Node::new("long_help");
+        // ast-grep-ignore: no-escaped-newline
         child.arg(Value::Text("a\nb".to_owned()));
         let mut node = Node::new("flag");
         node.arg(Value::Word("--x".to_owned()));

@@ -1267,6 +1267,7 @@ mod tests {
         let rendered = Document::new()
             .table(table)
             .render(RenderOptions::new(ColorMode::Never).width(40));
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(rendered, "  -f --format\n    Output representation\n");
     }
 
