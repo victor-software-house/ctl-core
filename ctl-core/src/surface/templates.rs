@@ -1,5 +1,6 @@
 //! `MiniJinja` rendering for a CLI's generated documentation files.
 
+use indoc::indoc;
 use minijinja::{Environment, Error, context};
 use serde::Serialize;
 
@@ -8,40 +9,43 @@ use super::Surface;
 /// Template source for `ctl/version.md.jinja`: the macro
 /// `version_line(version)` renders the `version:` line of a generated file's
 /// frontmatter.
-pub const VERSION_FRAGMENT: &str = r"{% macro version_line(version) -%}
-version: {{ version }}
-{%- endmacro %}";
+pub const VERSION_FRAGMENT: &str = indoc! {r"
+    {% macro version_line(version) -%}
+    version: {{ version }}
+    {%- endmacro %}"};
 
 /// Template source for `ctl/invocation.md.jinja`: the macro
 /// `mounted_invocation(surface, examples)` renders example `mise run` lines
 /// and the rule that they take no `--`.
-pub const INVOCATION_FRAGMENT: &str = r"{% macro mounted_invocation(surface, examples) -%}
-## Invocation
+pub const INVOCATION_FRAGMENT: &str = indoc! {r"
+    {% macro mounted_invocation(surface, examples) -%}
+    ## Invocation
 
-```sh
-{% for example in examples -%}
-mise run {{ surface.mount }} {{ example }}
-{% endfor -%}
-```
+    ```sh
+    {% for example in examples -%}
+    mise run {{ surface.mount }} {{ example }}
+    {% endfor -%}
+    ```
 
-Never `mise run {{ surface.mount }} --`.
+    Never `mise run {{ surface.mount }} --`.
 
-The `--` in `#USAGE mount` is mise's completion bootstrap.
-{%- endmacro %}";
+    The `--` in `#USAGE mount` is mise's completion bootstrap.
+    {%- endmacro %}"};
 
 /// Template source for `ctl/commands.md.jinja`: the macro
 /// `command_inventory(surface)` renders a table of the visible top-level
 /// commands, with their visible aliases and descriptions.
-pub const COMMANDS_FRAGMENT: &str = r#"{% macro command_inventory(surface) -%}
-## Commands
+pub const COMMANDS_FRAGMENT: &str = indoc! {r#"
+    {% macro command_inventory(surface) -%}
+    ## Commands
 
-| Command | Aliases | Purpose |
-|:--|:--|:--|
-{% for command in surface.commands if not command.hidden -%}
-| `{{ command.name }}` | {% if command.visible_aliases %}`{{ command.visible_aliases | join("`, `") }}`{% else %}—{% endif %} | {{ command.about | replace("|", "\\|") | replace("\n", " ") }} |
-{% endfor -%}
-{{- "" -}}
-{%- endmacro %}"#;
+    | Command | Aliases | Purpose |
+    |:--|:--|:--|
+    {% for command in surface.commands if not command.hidden -%}
+    | `{{ command.name }}` | {% if command.visible_aliases %}`{{ command.visible_aliases | join("`, `") }}`{% else %}—{% endif %} | {{ command.about | replace("|", "\\|") | replace("\n", " ") }} |
+    {% endfor -%}
+    {{- "" -}}
+    {%- endmacro %}"#};
 
 const FRAGMENTS: [(&str, &str); 3] = [
     ("ctl/version.md.jinja", VERSION_FRAGMENT),
