@@ -67,15 +67,16 @@ Every new surface is gated behind its own Cargo feature (`describe`, `skill`, `m
 ## 4. Single-daemon `unixd-mcp` transport (`feature = "mcp-unixd"`)
 
 ```text
-Agent (HTTP MCP) ──► unixd-mcp router (127.0.0.1:<port>/mcp/<tool>) ──► UDS (0600) ──► <tool> mcp serve (1 daemon)
-Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────────► UDS (0600) ──┘
+Agent (HTTP MCP) ──► unixd-mcp router (127.0.0.1:<port>/mcp/<tool>; exact Host, Origin, 0600 per-user bearer token) ──► UDS (0600) ──► <tool> mcp serve (1 daemon)
+Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────────────────────────────────────────────────────────► UDS (0600) ──┘
 ```
 
 1. **Default `<cli> mcp` (stdio bridge):**
-   - Runs `unixd_mcp::stdio_bridge` against `<runtime-dir>/<tool>/<tool>-mcp.sock`, waking the single socket-activated tool daemon on demand and exiting `0` when `stdin` hits EOF.
+   - Runs `unixd_mcp::stdio_bridge` against `<runtime-dir>/<tool>/<tool>-mcp.sock`, translating stdio JSON-RPC frames to Streamable HTTP `POST` / SSE, waking the single socket-activated tool daemon on demand, and flushing in-flight responses before exiting `0` on `stdin` EOF.
    - Multiple concurrent agent sessions share one daemon process, one cache, and one memory footprint.
 2. **`<cli> mcp serve`:**
    - Adopts the named `mcp` socket through `unixd`'s native activation (`launch_activate_socket` on macOS, `LISTEN_FDNAMES` on Linux) or hardened `Managed` mode, enforces `PeerPolicy`, holds `ActivityTransaction` while requests run, and exits cleanly when idle.
+   - HTTP access passes only through the shared `unixd-mcp` loopback router, which enforces exact `Host` (`127.0.0.1:<port>` or `localhost:<port>`), empty default `Origin` allowlist, and a constant-time-checked per-user 256-bit bearer token stored `0600` in the user's runtime directory.
 3. **`<cli> mcp --in-process`:**
    - Explicit disable path for the daemon bridge: runs `McpServer` directly on `stdin`/`stdout` with zero sockets (for unit tests and ephemeral containers).
 4. **`<cli> mcp install` / `uninstall`:**

@@ -500,11 +500,13 @@ queue:
     outcome: >-
       Every CLI built on ctl-core derives describe, skill, Usage KDL, and
       single-daemon MCP tools over unixd from one command declaration with zero drift
-    blocked_by: []
+    blocked_by: [CTC-043, CTC-063, CTC-067, CTC-070]
     acceptance:
       - App::catalog feeds describe, skill, usage-spec, and MCP tools from one source reusing CTC-070 input schemas
       - Opt-in mcp and mcp-unixd features expose declared commands over a single socket-activated unixd daemon and stateless stdio bridge without changing default .text budgets
     plan: openspec/changes/command-declaration-and-mcp/proposal.md
+    notes:
+      - 'mcp-unixd tasks (3.1) are gated on victor-software-house/unixd PR #94 (UXD-012) landing.'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
