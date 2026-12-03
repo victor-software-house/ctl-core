@@ -91,12 +91,10 @@ fn a_cli_reports_its_own_placed_problems_in_ctl_core_s_format() {
     )
     .unwrap();
     assert_eq!(error.io_failure(), None);
-    assert_eq!(
-        error.to_string(),
-        indoc! {"
-            compose.yaml:4:17: services.dev.privileged: this host runs no privileged service
-            compose.yaml:1:1: services: name one service at most"}
-    );
+    let expected = indoc! {"
+        compose.yaml:4:17: services.dev.privileged: this host runs no privileged service
+        compose.yaml:1:1: services: name one service at most"};
+    assert_eq!(error.to_string(), expected);
 }
 
 #[test]
@@ -419,15 +417,15 @@ struct Entry {
     label: String,
 }
 
-const GLOBS: &str = "\
-files:
-  'docs/**/*.md':
-    label: ''
-  src/lib.rs:
-    label: ''
-  a[b]:
-    label: ''
-";
+const GLOBS: &str = indoc! {"
+    files:
+      'docs/**/*.md':
+        label: ''
+      src/lib.rs:
+        label: ''
+      a[b]:
+        label: ''
+"};
 
 fn glob_label(glob: &str) -> FieldPath {
     FieldPath::root().key("files").key(glob).key("label")

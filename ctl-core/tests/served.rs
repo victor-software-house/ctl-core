@@ -115,13 +115,11 @@ fn a_shebang_stays_on_line_one_and_the_trailing_newline_stays() {
     "#})
     .unwrap();
     assert!(served.executable());
-    assert_eq!(
-        served.body(),
-        indoc! {r#"
-            #!/usr/bin/env bash
-            exec qctl@0.5.0 "$@"
-        "#}
-    );
+    let expected = indoc! {r#"
+        #!/usr/bin/env bash
+        exec qctl@0.5.0 "$@"
+    "#};
+    assert_eq!(served.body(), expected);
 }
 
 #[test]

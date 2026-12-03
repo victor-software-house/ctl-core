@@ -11,6 +11,7 @@ ignores:
   - "**/tests/**"
   - "**/benches/**"
   - "**/examples/**"
+  - "ctl-input/tests/fixtures/**"
 rule:
   all:
     - kind: macro_invocation

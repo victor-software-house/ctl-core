@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use ctl_input::format::{Fault, JSON, TOML, YAML};
+use indoc::indoc;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, Visitor};
 use serde_json::{Value, json};
@@ -88,18 +89,18 @@ struct Widths {
 
 #[test]
 fn every_integer_width_reads_its_own_range_in_yaml() {
-    let text = "\
-a: -128
-b: -32768
-c: 2147483647
-d: -9223372036854775808
-e: -170141183460469231731687303715884105728
-f: 255
-g: 0x10
-h: 4294967295
-i: 18446744073709551615
-j: 340282366920938463463374607431768211455
-";
+    let text = indoc! {"
+        a: -128
+        b: -32768
+        c: 2147483647
+        d: -9223372036854775808
+        e: -170141183460469231731687303715884105728
+        f: 255
+        g: 0x10
+        h: 4294967295
+        i: 18446744073709551615
+        j: 340282366920938463463374607431768211455
+    "};
     assert_eq!(
         typed::<Widths>(&YAML, text).unwrap(),
         Widths {
@@ -334,11 +335,11 @@ fn an_option_is_none_for_a_null_and_some_for_any_other_node() {
 
 #[test]
 fn a_typeless_read_gives_each_scalar_the_type_its_format_resolves() {
-    let yaml = "\
-a: 1
-b: [true, ~, 1.5, x, '7']
-c: {d: 18446744073709551615, e: -9223372036854775808}
-";
+    let yaml = indoc! {"
+        a: 1
+        b: [true, ~, 1.5, x, '7']
+        c: {d: 18446744073709551615, e: -9223372036854775808}
+    "};
     assert_eq!(
         typed::<Value>(&YAML, yaml).unwrap(),
         json!({
@@ -347,15 +348,15 @@ c: {d: 18446744073709551615, e: -9223372036854775808}
             "c": {"d": 18_446_744_073_709_551_615_u64, "e": i64::MIN},
         })
     );
-    let toml = "\
-a = 1
-b = 'x'
-c = [1, 2]
-d = 1979-05-27T07:32:00Z
+    let toml = indoc! {"
+        a = 1
+        b = 'x'
+        c = [1, 2]
+        d = 1979-05-27T07:32:00Z
 
-[t]
-e = true
-";
+        [t]
+        e = true
+    "};
     assert_eq!(
         typed::<Value>(&TOML, toml).unwrap(),
         json!({

@@ -499,13 +499,13 @@ struct Entry {
     label: String,
 }
 
-const GLOBS: &str = "\
-[files.\"docs/**/*.md\"]
-label = ''
+const GLOBS: &str = indoc! {r#"
+    [files."docs/**/*.md"]
+    label = ''
 
-[files.\"src/lib.rs\"]
-label = ''
-";
+    [files."src/lib.rs"]
+    label = ''
+"#};
 
 fn glob_label(glob: &str) -> FieldPath {
     FieldPath::root().key("files").key(glob).key("label")

@@ -196,16 +196,17 @@ impl Debug for Json {
     }
 }
 
-/// The fixtures, each a text of one format whose extension comes before
-/// `.fixture`, so the repository's formatters leave texts that are meant to
-/// be wrong alone.
+/// The fixtures under `tests/fixtures/{yaml,toml}/`, sorted by filename.
 fn fixtures() -> Vec<PathBuf> {
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let entries = fs::read_dir(directory).unwrap_or_else(|error| panic!("{error}"));
-    let mut files: Vec<PathBuf> = entries
-        .map(|entry| entry.unwrap_or_else(|error| panic!("{error}")).path())
-        .collect();
-    files.sort();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut files = Vec::new();
+    for subdir in ["yaml", "toml"] {
+        let entries = fs::read_dir(root.join(subdir)).unwrap_or_else(|error| panic!("{error}"));
+        for entry in entries {
+            files.push(entry.unwrap_or_else(|error| panic!("{error}")).path());
+        }
+    }
+    files.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
     files
 }
 
@@ -216,10 +217,10 @@ fn format_of(name: &str) -> &'static dyn Format {
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// A fixture's name, as its text names its format, and its text.
+/// A fixture's filename and text when its extension is YAML or TOML.
 fn named(file: &Path) -> Option<(String, String)> {
-    let name = file.file_stem()?.to_string_lossy().into_owned();
-    let extension = Path::new(&name).extension()?.to_str()?;
+    let name = file.file_name()?.to_string_lossy().into_owned();
+    let extension = file.extension()?.to_str()?;
     matches!(extension, "yaml" | "toml").then_some(())?;
     let text = fs::read_to_string(file).unwrap_or_else(|error| panic!("{error}"));
     Some((name, text))
