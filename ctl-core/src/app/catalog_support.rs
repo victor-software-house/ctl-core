@@ -275,14 +275,14 @@ fn build_describe_command<C>(app: &App<C>, root: &Command) -> Command {
 }
 
 #[cfg(any(feature = "describe", feature = "skill"))]
-fn copy_version(target: Command, root: &Command) -> Command {
+fn copy_version(mut target: Command, root: &Command) -> Command {
     if let Some(version) = root.get_version() {
-        target.version(version.to_owned())
-    } else if let Some(long_version) = root.get_long_version() {
-        target.long_version(long_version.to_owned())
-    } else {
-        target.version("0.0.0")
+        target = target.version(version.to_owned());
     }
+    if let Some(long_version) = root.get_long_version() {
+        target = target.long_version(long_version.to_owned());
+    }
+    target
 }
 
 #[cfg(feature = "skill")]
