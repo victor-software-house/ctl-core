@@ -1,0 +1,27 @@
+[1m[36mforkctl[0m [1m[36m·[0m [1m[36mpatch[0m
+[1m[36mrefresh[0m
+
+[1m[32msuccess[0m · mutation
+plan ready; no state
+changed
+
+     [1m[32mcommand[0m  patch refresh
+       [1m[32mreads[0m  manifest, patch ledger, working
+              tree
+      [1m[32mwrites[0m  patch export, ledger, recovery
+              tag, three generated files under
+              exports
+       [1m[32mhooks[0m  none
+ [1m[32mref updates[0m  refs/heads/main,
+              refs/tags/recovery/op-20261101-2
+       [1m[32mpaths[0m  src/config.rs, src/lib.rs,
+              tests/config.rs
+[1m[32mconfirmation[0m  not required
+
+[1m[33mwarning[0m · [90mBaseMoved[0m
+· the base moved
+since the last check
+
+[1m[33mwarning[0m · a newer
+release of forkctl
+is available

@@ -1,0 +1,14 @@
+[1m[36mdemo-core[0m
+[1m[36mversion[0m  0.5.0
+    [1m[36mvia[0m  registry
+   [1m[36mnote[0m
+
+[1m[36mdemo-cli[0m
+[1m[36mversion[0m  1.8.1
+    [1m[36mvia[0m  registry
+   [1m[36mnote[0m  tag already exists, skipped
+
+[1m[36mdemo-docs-site[0m
+[1m[36mversion[0m  2.0.0
+    [1m[36mvia[0m  release-asset
+   [1m[36mnote[0m

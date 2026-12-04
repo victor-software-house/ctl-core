@@ -1,0 +1,44 @@
+[1m[36mUsage: ledgerctl show [OPTIONS] <ID>[0m
+
+[1m[36mArguments[0m
+┌──┬────┬──┬─────────────────┐
+│  ┆ [1m[33mID[0m ┆  ┆ The row to show │
+└──┴────┴──┴─────────────────┘
+
+[1m[36mOptions[0m
+┌──┬───────────┬───────────────────────┬───────────────────────────────────────┐
+│  ┆ [1m[32m--section[0m ┆ [1m[33m[scope|outcome|notes][0m ┆ Limit the output to one section [90m[env:[0m │
+│  ┆           ┆                       ┆ [90mLEDGERCTL_SECTION][0m                    │
+│  ┆ [1m[32m--limit[0m   ┆ [1m[33mCOUNT[0m                 ┆ Most rows to print [90m[default: 20][0m      │
+│  ┆           ┆                       ┆ [90m[env: LEDGERCTL_LIMIT][0m                │
+│  ┆ [1m[32m--all[0m     ┆                       ┆ Include archived rows [90m[env:[0m           │
+│  ┆           ┆                       ┆ [90mLEDGERCTL_ALL][0m                        │
+└──┴───────────┴───────────────────────┴───────────────────────────────────────┘
+
+[1m[36mOutput[0m
+┌────┬────────────┬────────────────────────────────┬─────────────────────────┐
+│ [1m[32m-f[0m ┆ [1m[32m--format[0m   ┆ [1m[33m[pretty|json|tsv|csv|markdown][0m ┆ Output representation   │
+│    ┆            ┆                                ┆ [90m[env: LEDGERCTL_FORMAT][0m │
+│ [1m[32m-c[0m ┆ [1m[32m--color[0m    ┆ [1m[33m[auto|always|never][0m            ┆ Pretty-output colour    │
+│    ┆            ┆                                ┆ policy. JSON never      │
+│    ┆            ┆                                ┆ contains ANSI [90m[default:[0m │
+│    ┆            ┆                                ┆ [90mauto][0m [90m[env:[0m             │
+│    ┆            ┆                                ┆ [90mLEDGERCTL_COLOR][0m        │
+│    ┆ [1m[32m--no-color[0m ┆                                ┆ Force colourless pretty │
+│    ┆            ┆                                ┆ output. Wins over       │
+│    ┆            ┆                                ┆ `--color`               │
+│ [1m[32m-q[0m ┆ [1m[32m--quiet[0m    ┆                                ┆ Suppress successful     │
+│    ┆            ┆                                ┆ pretty output [90m[env:[0m     │
+│    ┆            ┆                                ┆ [90mLEDGERCTL_QUIET][0m        │
+│    ┆ [1m[32m--stream[0m   ┆                                ┆ Write each record when  │
+│    ┆            ┆                                ┆ the command produces it │
+│    ┆            ┆                                ┆ [90m[env: LEDGERCTL_STREAM][0m │
+│    ┆ [1m[32m--json[0m     ┆                                ┆ Shorthand for `--format │
+│    ┆            ┆                                ┆ json` [90m[env:[0m             │
+│    ┆            ┆                                ┆ [90mLEDGERCTL_JSON][0m         │
+└────┴────────────┴────────────────────────────────┴─────────────────────────┘
+
+[1m[36mHelp[0m
+┌────┬────────┬──┬─────────────────────────────────────┐
+│ [1m[32m-h[0m ┆ [1m[32m--help[0m ┆  ┆ Print help (see more with '--help') │
+└────┴────────┴──┴─────────────────────────────────────┘

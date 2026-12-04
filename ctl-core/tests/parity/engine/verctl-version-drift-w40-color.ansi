@@ -1,0 +1,10 @@
+┌───────────┬─────────┬───────┐
+│ [1m[36mname[0m      ┆ [1m[36mdefault[0m ┆ [1m[36mlocal[0m │
+╞═══════════╪═════════╪═══════╡
+│ [1mdemo-core[0m ┆ 0.5.0   ┆ 0.4.2 │
+│ [1mdemo-cli[0m  ┆ -       ┆ 1.8.1 │
+└───────────┴─────────┴───────┘
+
+[1m[31merror[0m · 2 package(s) differ from the
+default branch; run the prepare step
+before you merge

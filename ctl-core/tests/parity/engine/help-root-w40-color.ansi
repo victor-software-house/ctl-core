@@ -1,0 +1,45 @@
+[1m[36mUsage: ledgerctl [OPTIONS] [COMMAND][0m
+
+[1m[36mCommands[0m
+  [1m[32mstatus[0m
+    Show the queue and the active row
+  [1m[32madd[0m
+    Add a row to the queue
+  [1m[32mshow[0m
+    Show one row
+  [1m[32mhelp[0m
+    Print this message or the help of
+    the given subcommand(s)
+
+[1m[36mOptions[0m
+  [1m[32m--config[0m [1m[33mPATH[0m
+    Ledger file to read [90m[default:[0m
+    [90m.ctl/q.yaml][0m [90m[env: LEDGERCTL_CONFIG][0m
+  [1m[32m-V[0m [1m[32m--version[0m
+    Print version
+
+[1m[36mOutput[0m
+  [1m[32m-f[0m [1m[32m--format[0m
+  [1m[33m[pretty|json|tsv|csv|markdown][0m
+    Output representation [90m[env:[0m
+    [90mLEDGERCTL_FORMAT][0m
+  [1m[32m-c[0m [1m[32m--color[0m [1m[33m[auto|always|never][0m
+    Pretty-output colour policy. JSON
+    never contains ANSI [90m[default: auto][0m
+    [90m[env: LEDGERCTL_COLOR][0m
+  [1m[32m--no-color[0m
+    Force colourless pretty output. Wins
+    over `--color`
+  [1m[32m-q[0m [1m[32m--quiet[0m
+    Suppress successful pretty output
+    [90m[env: LEDGERCTL_QUIET][0m
+  [1m[32m--stream[0m
+    Write each record when the command
+    produces it [90m[env: LEDGERCTL_STREAM][0m
+  [1m[32m--json[0m
+    Shorthand for `--format json` [90m[env:[0m
+    [90mLEDGERCTL_JSON][0m
+
+[1m[36mHelp[0m
+  [1m[32m-h[0m [1m[32m--help[0m
+    Print help (see more with '--help')

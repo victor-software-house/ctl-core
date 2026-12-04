@@ -430,8 +430,9 @@ A pipe is not enough: fish draws no prompt when it reads one.
 `ctl-core/tests/parity/` renders a fixed corpus of the documents that verctl, qctl, forkctl, and rawr produce.
 
 - `corpus.rs` builds each case with the public API, as a consumer does.
-- `main.rs` renders every case through `Document::render` at widths 20, 40, 80, and 120, with `ColorMode::Never` and `ColorMode::Always`, and compares the output byte for byte with `ctl-core/tests/parity/baseline/<case>-w<width>-<plain|color>.txt`.
-- A baseline writes each ESC byte as the six characters `\u{1b}`.
+- `main.rs` renders every case through `Document::render` at widths 20, 40, 80, and 120, with `ColorMode::Never` (`-plain.txt`) and `ColorMode::Always` (`-color.ansi`), and compares each render byte for byte with `ctl-core/tests/parity/engine/`.
+- Coloured files (`.ansi`) store raw ANSI escape bytes so ANSI-aware editors render real colours; plain files (`.txt`) assert zero ESC bytes directly and never strip ANSI.
+- Failure diffs replace ESC with `␛` so terminal output stays clean.
 - A missing or different baseline fails the test with a line diff.
 - `PARITY_UPDATE=1 cargo test --locked -p ctl-core --test parity` writes the missing and changed files.
 - The baselines are plain files, not insta snapshots, because the 0.6.x files stay frozen once committed.

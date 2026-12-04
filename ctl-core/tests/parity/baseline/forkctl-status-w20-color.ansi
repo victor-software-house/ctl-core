@@ -1,0 +1,73 @@
+[1m[36mforkctl · status[0m
+
+[1m[32mrepository[0m  demo-repository
+  [1m[32mmanifest[0m  .ctl/fork.yaml
+    [1m[32mbranch[0m  main (declared
+            main)
+   [1m[32mpublish[0m  proposal
+[1m[32mdownstream[0m  origin 4f9c2ab
+      [1m[32mbase[0m  upstream/main
+            81d3e07
+    [1m[32mactive[0m  tidy-config
+    [1m[32mstaged[0m  none
+  [1m[32munstaged[0m  src/config.rs,
+            src/lib.rs
+ [1m[32muntracked[0m  none
+     [1m[32mcheck[0m  passed
+
+┌───┬───┬───┬───┬───┐
+│ [1m[36ms[0m ┆ [1m[36mp[0m ┆ [1m[36mk[0m ┆ [1m[36mc[0m ┆ [1m[36ma[0m │
+│ [1m[36mt[0m ┆ [1m[36ma[0m ┆ [1m[36mi[0m ┆ [1m[36mo[0m ┆ [1m[36mc[0m │
+│ [1m[36ma[0m ┆ [1m[36mt[0m ┆ [1m[36mn[0m ┆ [1m[36mm[0m ┆ [1m[36mt[0m │
+│ [1m[36mt[0m ┆ [1m[36mc[0m ┆ [1m[36md[0m ┆ [1m[36mm[0m ┆ [1m[36mi[0m │
+│ [1m[36me[0m ┆ [1m[36mh[0m ┆   ┆ [1m[36mi[0m ┆ [1m[36mv[0m │
+│   ┆   ┆   ┆ [1m[36mt[0m ┆ [1m[36me[0m │
+╞═══╪═══╪═══╪═══╪═══╡
+│ a ┆ [1mt[0m ┆ c ┆ 4 ┆ y │
+│ p ┆ [1mi[0m ┆ h ┆ f ┆ e │
+│ p ┆ [1md[0m ┆ a ┆ 9 ┆ s │
+│ l ┆ [1my[0m ┆ n ┆ c ┆   │
+│ i ┆ [1m-[0m ┆ g ┆ 2 ┆   │
+│ e ┆ [1mc[0m ┆ e ┆ a ┆   │
+│ d ┆ [1mo[0m ┆   ┆ b ┆   │
+│   ┆ [1mn[0m ┆   ┆   ┆   │
+│   ┆ [1mf[0m ┆   ┆   ┆   │
+│   ┆ [1mi[0m ┆   ┆   ┆   │
+│   ┆ [1mg[0m ┆   ┆   ┆   │
+│ a ┆ [1mp[0m ┆ c ┆ b ┆   │
+│ p ┆ [1mi[0m ┆ h ┆ 7 ┆   │
+│ p ┆ [1mn[0m ┆ a ┆ 1 ┆   │
+│ l ┆ [1m-[0m ┆ n ┆ e ┆   │
+│ i ┆ [1mr[0m ┆ g ┆ 9 ┆   │
+│ e ┆ [1mu[0m ┆ e ┆ 0 ┆   │
+│ d ┆ [1mn[0m ┆   ┆ d ┆   │
+│   ┆ [1mt[0m ┆   ┆   ┆   │
+│   ┆ [1mi[0m ┆   ┆   ┆   │
+│   ┆ [1mm[0m ┆   ┆   ┆   │
+│   ┆ [1me[0m ┆   ┆   ┆   │
+│ d ┆ [1md[0m ┆ f ┆ d ┆   │
+│ r ┆ [1mr[0m ┆ i ┆ r ┆   │
+│ a ┆ [1mo[0m ┆ x ┆ a ┆   │
+│ f ┆ [1mp[0m ┆   ┆ f ┆   │
+│ t ┆ [1m-[0m ┆   ┆ t ┆   │
+│   ┆ [1ml[0m ┆   ┆   ┆   │
+│   ┆ [1me[0m ┆   ┆   ┆   │
+│   ┆ [1mg[0m ┆   ┆   ┆   │
+│   ┆ [1ma[0m ┆   ┆   ┆   │
+│   ┆ [1mc[0m ┆   ┆   ┆   │
+│   ┆ [1my[0m ┆   ┆   ┆   │
+│   ┆ [1m-[0m ┆   ┆   ┆   │
+│   ┆ [1mf[0m ┆   ┆   ┆   │
+│   ┆ [1ml[0m ┆   ┆   ┆   │
+│   ┆ [1ma[0m ┆   ┆   ┆   │
+│   ┆ [1mg[0m ┆   ┆   ┆   │
+└───┴───┴───┴───┴───┘
+
+[1m[36moperation[0m
+      [1m[32mid[0m  op-20261101-1
+    [1m[32mkind[0m  rebase
+   [1m[32mphase[0m  replaying
+[1m[32mrecovery[0m  recovery/op-20261101-1
+    [1m[32mnext[0m  forkctl operation
+          continue, forkctl
+          operation abort

@@ -1,0 +1,27 @@
+┌──────┬─────┬─────┐
+│ [1m[36mtarg[0m ┆ [1m[36mrun[0m ┆ [1m[36mass[0m │
+│ [1m[36met[0m   ┆ [1m[36ms-o[0m ┆ [1m[36met[0m  │
+│      ┆ [1m[36mn[0m   ┆     │
+╞══════╪═════╪═════╡
+│ [1m[32mlinu[0m ┆ lin ┆ dem │
+│ [1m[32mx-x6[0m ┆ ux, ┆ o-c │
+│ [1m[32m4[0m    ┆ x64 ┆ li- │
+│      ┆ ,   ┆ lin │
+│      ┆ lar ┆ ux- │
+│      ┆ ge  ┆ x64 │
+│      ┆     ┆ .ta │
+│      ┆     ┆ r.g │
+│      ┆     ┆ z   │
+│ [1m[32mmaco[0m ┆ mac ┆ dem │
+│ [1m[32ms-ar[0m ┆ os, ┆ o-c │
+│ [1m[32mm64[0m  ┆ arm ┆ li- │
+│      ┆ 64  ┆ mac │
+│      ┆     ┆ os- │
+│      ┆     ┆ arm │
+│      ┆     ┆ 64. │
+│      ┆     ┆ tar │
+│      ┆     ┆ .gz │
+└──────┴─────┴─────┘
+
+    [1m[32mtag[0m  demo-cli@1.8.1
+[1m[32mtarball[0m  dist/demo-cli-1.8.1.tar.gz

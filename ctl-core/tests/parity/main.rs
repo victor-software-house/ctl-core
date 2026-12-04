@@ -9,8 +9,10 @@
 //! `PARITY_UPDATE=1` writes missing or changed engine files and never
 //! touches a baseline.
 //!
-//! A file holds the render with every ESC byte written as the six characters
-//! `\u{1b}`, so a diff shows where a style starts and ends.
+//! Plain renders are stored as `<case>-w<width>-plain.txt` and must contain no
+//! ESC bytes. Coloured renders are stored as `<case>-w<width>-color.ansi` with
+//! raw ANSI escape bytes so ANSI-aware editors render real colours; failure
+//! diffs display ESC as `␛`.
 #![allow(
     missing_docs,
     reason = "an integration test crate has no public API to document"
@@ -24,7 +26,10 @@ use ctl_core::prelude::{ColorMode, Frame, RecordStyle, RenderOptions, RowSeparat
 
 const WIDTHS: [u16; 4] = [20, 40, 80, 120];
 
-const MODES: [(ColorMode, &str); 2] = [(ColorMode::Never, "plain"), (ColorMode::Always, "color")];
+const MODES: [(ColorMode, &str, &str); 2] = [
+    (ColorMode::Never, "plain", "txt"),
+    (ColorMode::Always, "color", "ansi"),
+];
 
 /// An explicit width and explicit styles, so no variable in the environment
 /// (`COLUMNS`, `CTL_CORE_RECORD_STYLE`, and the like) changes a render.
@@ -44,11 +49,16 @@ fn every_case_matches_its_engine_file() {
     for (case, build) in corpus::CASES {
         let document = build();
         for width in WIDTHS {
-            for (color, label) in MODES {
+            for (color, label, ext) in MODES {
                 let rendered = document.render(options(color, width));
-                let name = format!("{case}-w{width}-{label}.txt");
-                let encoded = rendered.replace('\u{1b}', "\\u{1b}");
-                reports.extend(engine::check(&name, &encoded));
+                if color == ColorMode::Never {
+                    assert!(
+                        !rendered.contains('\x1b'),
+                        "{case} at width {width}, {label}: plain render must contain no ESC bytes"
+                    );
+                }
+                let name = format!("{case}-w{width}-{label}.{ext}");
+                reports.extend(engine::check(&name, &rendered));
             }
         }
     }
@@ -94,7 +104,7 @@ fn a_view_writes_what_render_writes() {
     for (case, build) in corpus::CASES {
         let document = build();
         for width in WIDTHS {
-            for (color, label) in MODES {
+            for (color, label, _) in MODES {
                 let rendered = document.render(options(color, width));
                 let view = View::new(&PRETTY, color)
                     .width(width)

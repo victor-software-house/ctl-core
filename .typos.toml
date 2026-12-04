@@ -16,14 +16,15 @@ extend-ignore-re = [
 ratatui = "ratatui"
 
 [files]
-# Folded narrow tables split words mid-word on purpose, and the parity
-# baselines store each ESC byte as the text `\u{1b}`, which typos reads as
-# part of the next word.
+# Folded narrow tables split words mid-word on purpose, and coloured parity
+# fixtures hold raw ANSI escape sequences.
 extend-exclude = [
   "*.lock",
   "ctl-layout/tests/snapshots/*.snap",
   "ctl-core/tests/parity/baseline/*.txt",
+  "ctl-core/tests/parity/baseline/*.ansi",
   "ctl-core/tests/parity/engine/*.txt",
+  "ctl-core/tests/parity/engine/*.ansi",
   # JSONTestSuite files are vendored as published, with their misspellings.
   "ctl-input/tests/fixtures/json-test-suite/**",
 ]

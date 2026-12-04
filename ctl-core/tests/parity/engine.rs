@@ -101,8 +101,11 @@ pub(crate) fn without_baseline() -> Vec<String> {
 /// The stored and rendered text side by side, one marked line each. A line
 /// that matches by position has two spaces, the stored line `-`, the
 /// rendered line `+`. Lines are split on `\n` so a missing final newline
-/// shows as a changed last line.
+/// shows as a changed last line. ESC bytes are rendered as `␛` so terminal
+/// failure logs stay readable.
 fn diff(stored: &str, actual: &str) -> String {
+    let stored = stored.replace('\x1b', "␛");
+    let actual = actual.replace('\x1b', "␛");
     let stored = stored.split('\n').collect::<Vec<_>>();
     let actual = actual.split('\n').collect::<Vec<_>>();
     let mut report = String::new();
