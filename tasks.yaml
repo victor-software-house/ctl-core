@@ -585,7 +585,7 @@ queue:
 
   - id: CTC-085
     title: GitHub Actions output writer and automatic top-level failure annotations
-    scope: crates/ctl-core
+    scope: ctl-core
     outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
     blocked_by: []
     acceptance:
