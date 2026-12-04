@@ -180,7 +180,7 @@ where
     {
         return None;
     }
-    let describe_cmd = build_describe_command(app);
+    let describe_cmd = build_describe_command(app, command);
     let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
     sub_raw.push(OsString::from(format!("{} describe", app.bin)));
     sub_raw.extend(raw.iter().skip(2).cloned());
@@ -238,7 +238,7 @@ where
     let catalog = app.catalog();
     let report = if path.is_empty() {
         CatalogReport::Catalog(catalog.for_describe())
-    } else if let Some(entry) = catalog.command(&path) {
+    } else if let Some(entry) = catalog.command(&path).filter(|entry| entry.expose.describe) {
         CatalogReport::Command {
             bin: app.bin.clone(),
             entry: entry.clone(),
@@ -258,17 +258,31 @@ where
 }
 
 #[cfg(feature = "describe")]
-fn build_describe_command<C>(app: &App<C>) -> Command {
-    let base = Command::new("describe")
-        .about("Describe commands, input schemas, hints, and error kinds")
-        .arg(
-            Arg::new("path")
-                .value_name("PATH")
-                .help("Command path segments to inspect")
-                .action(ArgAction::Append),
-        );
+fn build_describe_command<C>(app: &App<C>, root: &Command) -> Command {
+    let base = copy_version(
+        Command::new("describe")
+            .about("Describe commands, input schemas, hints, and error kinds")
+            .arg(
+                Arg::new("path")
+                    .value_name("PATH")
+                    .help("Command path segments to inspect")
+                    .action(ArgAction::Append),
+            ),
+        root,
+    );
     let base = OutputArgs::augment_args(base);
     app.formats.augment(base)
+}
+
+#[cfg(any(feature = "describe", feature = "skill"))]
+fn copy_version(target: Command, root: &Command) -> Command {
+    if let Some(version) = root.get_version() {
+        target.version(version.to_owned())
+    } else if let Some(long_version) = root.get_long_version() {
+        target.long_version(long_version.to_owned())
+    } else {
+        target.version("0.0.0")
+    }
 }
 
 #[cfg(feature = "skill")]
@@ -287,8 +301,10 @@ where
     {
         return None;
     }
-    let skill_cmd =
-        Command::new("skill").about("Print a deterministic SKILL.md reference for agents");
+    let skill_cmd = copy_version(
+        Command::new("skill").about("Print a deterministic SKILL.md reference for agents"),
+        command,
+    );
     let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
     sub_raw.push(OsString::from(format!("{} skill", app.bin)));
     sub_raw.extend(raw.iter().skip(2).cloned());

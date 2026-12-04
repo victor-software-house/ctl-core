@@ -479,6 +479,22 @@ impl CommandCatalog {
         }
     }
 
+    /// Return a copy containing only commands exposed to MCP clients.
+    #[must_use]
+    pub fn for_mcp(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            version: self.version.clone(),
+            about: self.about.clone(),
+            commands: self
+                .commands
+                .iter()
+                .filter(|entry| entry.expose.mcp)
+                .cloned()
+                .collect(),
+        }
+    }
+
     /// Iterate commands exposed to `<cli> skill`.
     pub fn skill_commands(&self) -> impl Iterator<Item = &CommandEntry> {
         self.commands.iter().filter(|entry| entry.expose.skill)

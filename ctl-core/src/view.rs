@@ -59,7 +59,7 @@ use crate::render;
 use crate::render::{EnvChoice, RenderOptions, env_choice, process_env};
 use crate::theme::Theme;
 
-mod records;
+pub(crate) mod records;
 
 pub use records::{Records, Reply, Respond};
 

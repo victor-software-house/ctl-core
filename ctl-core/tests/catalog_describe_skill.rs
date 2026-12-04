@@ -42,7 +42,7 @@ enum ToyCommand {
     Debug,
     /// Generate shell completion script.
     Completion,
-    /// Internal sync command hidden from usage-spec via CommandMeta.
+    /// Internal sync command hidden from usage-spec via `CommandMeta`.
     Internal,
 }
 

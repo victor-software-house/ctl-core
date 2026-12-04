@@ -414,7 +414,7 @@ where
             ));
         };
         if uri == self.resource_uri("catalog") {
-            let text = serde_json::to_string_pretty(&self.catalog)
+            let text = serde_json::to_string_pretty(&self.catalog.for_mcp())
                 .map_err(|error| (ERR_INTERNAL, error.to_string()))?;
             return Ok(resource_contents(uri, "application/json", &text));
         }

@@ -400,6 +400,42 @@ fn tools_call_streams_progress_notifications_and_enforces_response_cap() {
         too_big["result"]["structuredContent"]["kind"], "response_too_large",
         "oversized payload reports response_too_large kind"
     );
+
+    let unbounded = demo_app()
+        .mcp_policy(McpPolicy::new().max_response_bytes(128))
+        .mcp_server(|cli: DemoCli| match cli.command {
+            DemoCommand::Stream { count: _ } => Ok(Reply::from(Records::new(
+                StreamEvent::Started { total: usize::MAX },
+                (1usize..).map(|step| Ok(StreamEvent::Tick { step })),
+            ))),
+            other => handle(DemoCli {
+                output: cli.output,
+                command: other,
+            }),
+        });
+    let aborted = unbounded.handle_message(&json!({
+        "jsonrpc": "2.0",
+        "id": 22,
+        "method": "tools/call",
+        "params": {
+            "name": "stream",
+            "arguments": {},
+            "_meta": { "progressToken": "tok-unbounded" },
+        },
+    }));
+    assert!(
+        aborted.notifications.is_empty(),
+        "aborted oversized stream emits no stale progress notifications"
+    );
+    let aborted_resp = aborted.response.expect("aborted stream response");
+    assert_eq!(
+        aborted_resp["result"]["isError"], true,
+        "unbounded stream aborts early with isError true"
+    );
+    assert_eq!(
+        aborted_resp["result"]["structuredContent"]["kind"], "response_too_large",
+        "unbounded stream reports response_too_large kind"
+    );
 }
 
 #[test]
@@ -432,6 +468,33 @@ fn resources_list_read_and_stdio_framing_work_end_to_end() {
     assert!(
         uris.contains(&"ctl://demo/skill"),
         "skill resource listed when skill feature is enabled"
+    );
+
+    let catalog_res = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 33,
+            "method": "resources/read",
+            "params": { "uri": "ctl://demo/catalog" },
+        }))
+        .response
+        .expect("resources/read catalog response");
+    let catalog_body: Value = serde_json::from_str(
+        catalog_res["result"]["contents"][0]["text"]
+            .as_str()
+            .expect("catalog text"),
+    )
+    .expect("catalog JSON parses");
+    let catalog_tools: Vec<&str> = catalog_body["commands"]
+        .as_array()
+        .expect("commands array")
+        .iter()
+        .map(|entry| entry["mcp_name"].as_str().expect("mcp_name string"))
+        .collect();
+    assert_eq!(
+        catalog_tools,
+        vec!["status", "item_create", "stream"],
+        "catalog resource excludes hidden and non-MCP commands"
     );
 
     let status_res = server

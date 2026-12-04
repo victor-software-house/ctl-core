@@ -14,6 +14,7 @@ use crate::input::Input;
 use crate::input::format::JSON as INPUT_JSON;
 use crate::model::ErrorBody;
 use crate::parser;
+use crate::view::records::CapturedMcpState;
 use crate::view::{Outcome, Respond};
 
 const USAGE_KIND: &str = "usage";
@@ -51,20 +52,36 @@ where
                 }));
             }
         };
-        let captured = match reply.capture_mcp(&self.render_options, &mut on_progress) {
+        let captured = match reply.capture_mcp(
+            &self.render_options,
+            self.policy.max_response_bytes,
+            &mut on_progress,
+        ) {
             Ok(captured) => captured,
             Err(error) => return tool_error(&self.handler_error_body(&error)),
         };
-        if let Some(failure) = captured.failure {
+        let (structured, text, outcome, failure) = match captured.state {
+            CapturedMcpState::Ready {
+                structured,
+                text,
+                outcome,
+                failure,
+            } => (structured, text, outcome, failure),
+            CapturedMcpState::TooLarge { bytes } => {
+                notifications.clear();
+                return self.response_too_large(bytes);
+            }
+        };
+        if let Some(failure) = failure {
             return tool_error(&self.handler_error_body(&failure));
         }
-        let is_error = matches!(captured.outcome, Outcome::Error);
+        let is_error = matches!(outcome, Outcome::Error);
         let payload = json!({
             "content": [{
                 "type": "text",
-                "text": captured.text,
+                "text": text,
             }],
-            "structuredContent": captured.structured,
+            "structuredContent": structured,
             "isError": is_error,
         });
         self.enforce_response_cap(payload)
@@ -78,13 +95,34 @@ where
         let reply = (self.execute)(cli).map_err(|error| (ERR_INTERNAL, error.to_string()))?;
         let mut ignore = |_count: usize, _record: &Value| {};
         let captured = reply
-            .capture_mcp(&self.render_options, &mut ignore)
+            .capture_mcp(
+                &self.render_options,
+                self.policy.max_response_bytes,
+                &mut ignore,
+            )
             .map_err(|error| (ERR_INTERNAL, error.to_string()))?;
-        if let Some(failure) = captured.failure {
-            return Err((ERR_INTERNAL, failure.to_string()));
+        match captured.state {
+            CapturedMcpState::Ready {
+                structured,
+                text: _,
+                outcome: _,
+                failure: None,
+            } => serde_json::to_string_pretty(&structured)
+                .map_err(|error| (ERR_INTERNAL, error.to_string())),
+            CapturedMcpState::Ready {
+                structured: _,
+                text: _,
+                outcome: _,
+                failure: Some(failure),
+            } => Err((ERR_INTERNAL, failure.to_string())),
+            CapturedMcpState::TooLarge { bytes } => Err((
+                ERR_INTERNAL,
+                format!(
+                    "resource response size ({bytes} bytes) exceeds max_response_bytes ({} bytes)",
+                    self.policy.max_response_bytes
+                ),
+            )),
         }
-        serde_json::to_string_pretty(&captured.structured)
-            .map_err(|error| (ERR_INTERNAL, error.to_string()))
     }
 
     fn parse_in_process(
@@ -171,9 +209,13 @@ where
         if encoded_len <= cap {
             return payload;
         }
-        let message = format!(
-            "tool response size ({encoded_len} bytes) exceeds max_response_bytes ({cap} bytes)"
-        );
+        self.response_too_large(encoded_len)
+    }
+
+    fn response_too_large(&self, bytes: usize) -> Value {
+        let cap = self.policy.max_response_bytes;
+        let message =
+            format!("tool response size ({bytes} bytes) exceeds max_response_bytes ({cap} bytes)");
         let body = ErrorBody::new(self.bin.as_str(), message.clone())
             .kind("response_too_large")
             .with_text(message);
