@@ -511,6 +511,9 @@ where
     #[cfg(feature = "input-document")]
     #[must_use]
     pub fn input_schema(&self, path: &[&str]) -> Option<serde_json::Value> {
+        if !self.input {
+            return None;
+        }
         let command = self.formats.augment(C::command());
         let command = self.with_input_flags(command);
         let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();

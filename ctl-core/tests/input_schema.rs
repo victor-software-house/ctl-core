@@ -326,3 +326,11 @@ fn schema_excludes_custom_format_shorthands() {
         "format shorthand excluded from input schema"
     );
 }
+
+#[test]
+fn schema_returns_none_when_input_disabled() {
+    assert!(
+        app().without_input().input_schema(&["add"]).is_none(),
+        "without_input disables input_schema"
+    );
+}
