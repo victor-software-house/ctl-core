@@ -108,7 +108,7 @@ fn read_json(
     json::read(text, bounds, reading, dialect)
 }
 
-fn resolve_json_scalar<'a>(scalar: &'a Scalar, wanted: Wanted) -> Result<Resolved<'a>, Mismatch> {
+fn resolve_json_scalar(scalar: &Scalar, wanted: Wanted) -> Result<Resolved<'_>, Mismatch> {
     let text = scalar.value();
     let syntax = scalar.syntax().unwrap_or(ScalarSyntax::Text);
     let resolved = match (syntax, wanted) {
