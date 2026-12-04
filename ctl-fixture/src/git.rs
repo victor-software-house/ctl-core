@@ -9,10 +9,6 @@
     clippy::panic,
     reason = "git fixture helpers panic with command and stderr on setup failures"
 )]
-#![expect(
-    clippy::return_self_not_must_use,
-    reason = "TestRepo fluent methods are often called for side effects without chaining"
-)]
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -90,8 +86,10 @@ impl<'suite> TestRepo<'suite> {
             .args(args)
             .env("GIT_AUTHOR_NAME", "test")
             .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_AUTHOR_DATE", "2000-01-01T00:00:00Z")
             .env("GIT_COMMITTER_NAME", "test")
             .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_DATE", "2000-01-01T00:00:00Z")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env_remove("GIT_DIR")
@@ -190,6 +188,10 @@ impl<'suite> TestRepo<'suite> {
     /// # Panics
     ///
     /// Panics if `git tag` fails.
+    #[expect(
+        clippy::must_use_candidate,
+        reason = "callers often invoke fluent git helpers for side effects without chaining"
+    )]
     #[track_caller]
     pub fn tag(&self, name: &str) -> &Self {
         self.git(&["tag", name]);
@@ -201,6 +203,10 @@ impl<'suite> TestRepo<'suite> {
     /// # Panics
     ///
     /// Panics if `git tag -a` fails.
+    #[expect(
+        clippy::must_use_candidate,
+        reason = "callers often invoke fluent git helpers for side effects without chaining"
+    )]
     #[track_caller]
     pub fn annotated_tag(&self, name: &str, message: &str) -> &Self {
         self.git(&["tag", "-a", name, "-m", message]);
@@ -212,6 +218,10 @@ impl<'suite> TestRepo<'suite> {
     /// # Panics
     ///
     /// Panics if `git branch` fails.
+    #[expect(
+        clippy::must_use_candidate,
+        reason = "callers often invoke fluent git helpers for side effects without chaining"
+    )]
     #[track_caller]
     pub fn branch(&self, name: &str) -> &Self {
         self.git(&["branch", name]);
@@ -223,6 +233,10 @@ impl<'suite> TestRepo<'suite> {
     /// # Panics
     ///
     /// Panics if `git checkout` fails.
+    #[expect(
+        clippy::must_use_candidate,
+        reason = "callers often invoke fluent git helpers for side effects without chaining"
+    )]
     #[track_caller]
     pub fn checkout(&self, rev: &str) -> &Self {
         self.git(&["checkout", "-q", rev]);
@@ -234,6 +248,10 @@ impl<'suite> TestRepo<'suite> {
     /// # Panics
     ///
     /// Panics if `git checkout -b` fails.
+    #[expect(
+        clippy::must_use_candidate,
+        reason = "callers often invoke fluent git helpers for side effects without chaining"
+    )]
     #[track_caller]
     pub fn checkout_new_branch(&self, name: &str) -> &Self {
         self.git(&["checkout", "-q", "-b", name]);
@@ -556,8 +574,19 @@ fn numbered_step_dirs(dir: &Path) -> Vec<(String, PathBuf)> {
             steps.push((name, path));
         }
     }
-    steps.sort_by(|(left, _), (right, _)| left.cmp(right));
+    steps.sort_by(|(left, _), (right, _)| {
+        step_number(left)
+            .cmp(&step_number(right))
+            .then_with(|| left.cmp(right))
+    });
     steps
+}
+
+fn step_number(name: &str) -> u128 {
+    let digit_count = name.bytes().take_while(u8::is_ascii_digit).count();
+    name.get(..digit_count)
+        .and_then(|digits| digits.parse().ok())
+        .unwrap_or(u128::MAX)
 }
 
 fn is_numbered_step_name(name: &str) -> bool {

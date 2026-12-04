@@ -174,10 +174,6 @@ impl Root<'_> {
     ///
     /// Panics when `source` is not a readable directory, contains a symlink, or
     /// any file cannot be copied.
-    #[expect(
-        clippy::return_self_not_must_use,
-        reason = "callers often invoke copy_fixture_dir for side effects without chaining"
-    )]
     #[track_caller]
     pub fn copy_fixture_dir(&self, source: impl AsRef<Path>) -> &Self {
         copy_tree(source.as_ref(), self.path(), &|_| true);
@@ -191,10 +187,6 @@ impl Root<'_> {
     ///
     /// Panics when `target` leaves the root, `source` is not a readable
     /// directory, contains a symlink, or any file cannot be copied.
-    #[expect(
-        clippy::return_self_not_must_use,
-        reason = "callers often invoke copy_fixture_dir_to for side effects without chaining"
-    )]
     #[track_caller]
     pub fn copy_fixture_dir_to(&self, source: impl AsRef<Path>, target: impl AsRef<Path>) -> &Self {
         let destination = self.inside(target.as_ref());

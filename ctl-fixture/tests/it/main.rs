@@ -128,6 +128,7 @@ mod git_scenarios {
         assert!(!built.root().exists(".remove"));
         assert!(!built.root().exists(".tag"));
         assert_eq!(built.root().read("VERSION").trim(), "0.2.0");
+        assert!(built.root().read("manifest.toml").contains("0.2.0"));
 
         assert_eq!(
             built.repo().git(&["show", "-s", "--format=%s", first]),
@@ -138,6 +139,28 @@ mod git_scenarios {
             "feat: bump demo version"
         );
         assert_eq!(built.repo().git(&["rev-parse", "v0.2.0"]), second);
+
+        let repeat = GitScenario::from_numbered_dir(
+            suite.scenario("numbered-repeat"),
+            fixture_dir("git-history"),
+        );
+        assert_eq!(repeat.sha("01-initial"), first);
+        assert_eq!(repeat.sha("02-bump"), second);
+    }
+
+    #[test]
+    fn numbered_step_dirs_sort_numerically_before_lexicographically() {
+        let suite = Suite::new("ctl-fixture-git");
+        let built = GitScenario::from_numbered_dir(
+            suite.scenario("numeric-order"),
+            fixture_dir("git-history-order"),
+        );
+
+        let second = built.sha("2-second");
+        let tenth = built.sha("10-tenth");
+        assert_eq!(built.repo().head(), tenth);
+        assert_eq!(built.repo().git(&["rev-parse", "HEAD~1"]), second);
+        assert_eq!(built.root().read("state.txt").trim(), "tenth");
     }
 
     #[test]
