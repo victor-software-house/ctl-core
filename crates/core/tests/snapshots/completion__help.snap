@@ -1,5 +1,5 @@
 ---
-source: tests/completion.rs
+source: crates/core/tests/completion.rs
 expression: rendered
 ---
 Usage: completion <SHELL>

@@ -1,5 +1,5 @@
 ---
-source: tests/shell_init.rs
+source: crates/core/tests/shell_init.rs
 expression: text
 ---
 # Load in ~/.zshrc: eval "$(toy-cli init zsh)"
