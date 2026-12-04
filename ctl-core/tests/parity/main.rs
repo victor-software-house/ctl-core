@@ -51,11 +51,11 @@ fn every_case_matches_its_engine_file() {
         for width in WIDTHS {
             for (color, label, ext) in MODES {
                 let rendered = document.render(options(color, width));
-                if color == ColorMode::Never {
-                    assert!(
-                        !rendered.contains('\x1b'),
+                if color == ColorMode::Never && rendered.contains('\x1b') {
+                    reports.push(format!(
                         "{case} at width {width}, {label}: plain render must contain no ESC bytes"
-                    );
+                    ));
+                    continue;
                 }
                 let name = format!("{case}-w{width}-{label}.{ext}");
                 reports.extend(engine::check(&name, &rendered));
