@@ -582,6 +582,18 @@ queue:
       - Module layout avoids ctl-core/src/app/schema.rs (reserved for CTC-070 command-input schemas) and leaves default binary size budgets unchanged.
     notes:
       - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
+
+  - id: CTC-085
+    title: GitHub Actions output writer and automatic top-level failure annotations
+    scope: ctl-core
+    outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
+    blocked_by: []
+    acceptance:
+      - ctl-core exposes a shared writer for GITHUB_OUTPUT key-value and multiline delimiter entries with tests covering special characters and quoting
+      - 'App automatically emits a ::error:: annotation on top-level command failure when GITHUB_ACTIONS=true without polluting JSON stdout'
+      - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
+    notes:
+      - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
