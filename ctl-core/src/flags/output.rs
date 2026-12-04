@@ -70,7 +70,12 @@ impl OutputArgs {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self) -> view::View {
-        build_view(self.format, self.color(), self.quiet, self.stream)
+        build_view(ViewSpec {
+            format: self.format,
+            color: self.color(),
+            quiet: self.quiet,
+            stream: self.stream,
+        })
     }
 }
 
@@ -104,7 +109,12 @@ impl FormatArgs {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> view::View {
-        build_view(self.format, color, self.quiet, self.stream)
+        build_view(ViewSpec {
+            format: self.format,
+            color,
+            quiet: self.quiet,
+            stream: self.stream,
+        })
     }
 }
 
@@ -130,22 +140,32 @@ impl FormatLong {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> view::View {
-        build_view(self.format, color, self.quiet, self.stream)
+        build_view(ViewSpec {
+            format: self.format,
+            color,
+            quiet: self.quiet,
+            stream: self.stream,
+        })
     }
+}
+
+/// Parsed view flag values shared across [`OutputArgs`], [`FormatArgs`], and
+/// [`FormatLong`].
+#[cfg(feature = "view")]
+struct ViewSpec {
+    format: Option<FormatName>,
+    color: ColorMode,
+    quiet: bool,
+    stream: bool,
 }
 
 /// Shared [`view::View`] builder used by [`OutputArgs`], [`FormatArgs`], and
 /// [`FormatLong`].
 #[cfg(feature = "view")]
-fn build_view(
-    format: Option<FormatName>,
-    color: ColorMode,
-    quiet: bool,
-    stream: bool,
-) -> view::View {
-    view::View::requested(format, color)
-        .quiet(quiet)
-        .stream(stream)
+fn build_view(spec: ViewSpec) -> view::View {
+    view::View::requested(spec.format, spec.color)
+        .quiet(spec.quiet)
+        .stream(spec.stream)
 }
 
 /// The `--json` flag: a shorthand for `--format json`.
