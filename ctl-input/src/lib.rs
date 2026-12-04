@@ -88,6 +88,7 @@ use std::path::Path;
 use garde::Validate;
 use serde::de::DeserializeOwned;
 
+pub mod config;
 pub mod de;
 mod entries;
 mod exceeded;
@@ -109,6 +110,7 @@ pub mod tree;
 #[cfg(feature = "yaml")]
 mod yaml_format;
 
+pub use config::{CONFIG_DIR, ConfigLocator};
 pub use de::Tagged;
 pub use entries::{Entry, Written};
 pub use field_path::{FieldPath, Place, Step};
@@ -124,9 +126,7 @@ pub use formats::{Formats, default_formats, set_default_formats};
 use input_error::read_text;
 pub use input_error::{InputError, Problem};
 use kept::Kept;
-pub use limits::{Limits, set_default_limits};
-#[cfg(feature = "yaml")]
-pub use limits::{Loosened, REPO_FILE, use_repo_limits};
+pub use limits::{Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits};
 use messages::messages;
 pub use messages::{EnglishMessages, Messages, set_messages};
 use placing::At;
@@ -321,8 +321,7 @@ impl Input {
     /// # Errors
     ///
     /// An [`InputError`] with the problem and its line. A limit problem names
-    /// the limit, its value, and where to raise it, or, without `yaml`, that
-    /// the tool sets it.
+    /// the limit, its value, and where to raise it.
     pub fn parse<T: DeserializeOwned>(&self) -> Result<T, InputError> {
         self.parse_within(&limits::effective(&self.limits), Raise::FOR_TEXT)
     }

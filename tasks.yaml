@@ -507,6 +507,21 @@ queue:
     plan: openspec/changes/command-declaration-and-mcp/proposal.md
     notes:
       - 'mcp-unixd tasks (3.1) are gated on victor-software-house/unixd PR #94 (UXD-012) landing.'
+
+  - id: CTC-077
+    title: Discover .config/ TOML-first configs and move repo limits to .config/input.toml
+    scope: ctl-input, ctl-core
+    outcome: >-
+      Every ctl CLI discovers repository configuration under .config/<name>.<ext>
+      with optional repo-root fallback and ambiguity rejection, and every format build
+      reads .config/input.toml limits.
+    blocked_by: []
+    acceptance:
+      - ConfigLocator locates .config/<name>.<ext> and optionally <name>.<ext>, rejecting multiple matches with an InputError naming every conflicting path.
+      - REPO_FILE is .config/input.toml when toml is enabled, use_repo_limits works in every format build including toml-only without yaml, and every limit message names REPO_FILE.
+    plan: openspec/changes/dot-config-discovery/proposal.md
+    notes:
+      - 2026-12-04, migrate away from .ctl/ to .config/ with TOML as default and optional single-file repo-root config (operator, 2026-12-04).
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker

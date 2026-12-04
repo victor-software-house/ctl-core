@@ -20,8 +20,8 @@ workspace = true
 [features]
 ## Declared input from YAML: the `YAML` format reads a text into the located
 ## tree with serde-saphyr, and every problem is placed on its file and line
-## from that tree. Adds the YAML-only `Limits` fields and the repository's
-## `.ctl/input.yaml`. Needs no garde without `validate`.
+## from that tree. Adds the YAML-only `Limits` fields. Needs no garde without
+## `validate`.
 yaml = ["dep:serde", "dep:serde-saphyr"]
 
 ## Declared input from TOML: the `TOML` format reads a text into the located

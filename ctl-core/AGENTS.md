@@ -315,7 +315,7 @@ A message carries no position of its own, except that a problem in a node an ali
 `Limits` is ctl-core's own type, overridable field by field, in this order:
 
 1. the call (`Input::limits`);
-2. the repository (`limits:` in `.ctl/input.yaml`, installed by `use_repo_limits(root)` at startup), with `input-yaml` only;
+2. the repository (`limits` in `.config/input.<ext>`, default `.config/input.toml`, installed by `use_repo_limits(root)` at startup);
 3. the process (`set_default_limits` or `App::input_limits`);
 4. ctl-core's default.
 
@@ -329,8 +329,7 @@ It enforces them on a TOML text itself, because the `toml` crate takes no depth 
 Its parser bounds nesting at a fixed 80 levels, which no limit raises.
 
 `enforce_alias_anchor_ratio` is not overridable and stays on.
-`use_repo_limits` returns each limit the repository raises above the default; the CLI prints each as a warning.
-Without `input-yaml`, a limit message ends "the tool sets this limit".
+`use_repo_limits` discovers `.config/input.<ext>` via `ConfigLocator::new("input")` and returns each limit the repository raises above the default; the CLI prints each as a warning.
 
 A CLI parses config only through the input features; it keeps no `schema.rs` and no YAML crate of its own.
 `CTC-008` tracks the consumer moves and the template renderer.
@@ -339,11 +338,12 @@ The format is chosen, never guessed, and it is a value: `input::Format` is a tra
 `Input::open(path)` takes the format from the file's extension (`.toml`, `.json`, `.yaml`, `.yml`, any case) through the process default, which `set_default_formats` or `App::input_formats` installs, else `Formats::builtin()`.
 `Formats::open(path)` does the same through a registry of the caller's.
 Both refuse every extension no registered format reads before reading, and name the feature a built-in extension needs when its feature is off.
+`ConfigLocator` discovers repository configuration files under `.config/<name>.<ext>` (and optionally `<name>.<ext>` when `allow_root(true)` is set), rejecting ambiguous matches and accepting explicit overrides via `resolve` and `open_or_explicit`.
 
 `Input::new` and `Input::read` need `input-yaml` and stay YAML whatever the name is.
 `Input::new_with_format(name, text, format)` or `Input::format(format)` names the format for text in memory, with `&input::TOML` or a format of the CLI's own.
-The repository limits file stays `.ctl/input.yaml` for a TOML-config repository.
-`openspec/specs/declared-input` holds the contract, and `CTC-021` and `CTC-025` the rows.
+The repository limits file is `.config/input.toml` whenever `input-toml` is enabled (`.config/input.yaml` when only `input-yaml` is enabled, `.config/input.json` when only `input-json` is enabled).
+`openspec/specs/declared-input` holds the contract, and `CTC-021`, `CTC-025`, and `CTC-077` the rows.
 
 ## Input document
 

@@ -10,14 +10,37 @@
 )]
 #![cfg(all(feature = "input", feature = "fixture"))]
 
+use std::fmt::Write as _;
 use std::iter;
 
 use ctl_core::fixture::Suite;
-use ctl_core::indoc;
 use ctl_core::input::{
     FieldPath, Input, Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits,
 };
 use serde::de::IgnoredAny;
+
+/// Formats a `limits` block matching [`REPO_FILE`]'s extension (TOML when
+/// `input-toml` is enabled, YAML otherwise).
+fn repo_limits_text(pairs: &[(&str, &str)]) -> String {
+    #[cfg(feature = "input-toml")]
+    {
+        let mut out = String::new();
+        let _ = writeln!(out, "[limits]");
+        for (key, value) in pairs {
+            let _ = writeln!(out, "{key} = {value}");
+        }
+        out
+    }
+    #[cfg(not(feature = "input-toml"))]
+    {
+        let mut out = String::new();
+        let _ = writeln!(out, "limits:");
+        for (key, value) in pairs {
+            let _ = writeln!(out, "  {key}: {value}");
+        }
+        out
+    }
+}
 
 /// Mappings nested `depth` deep, one key per level.
 fn nested(depth: usize) -> String {
@@ -49,7 +72,9 @@ fn a_limit_error_names_the_limit_the_file_and_where_to_raise_it() {
     let shown = error.to_string();
     assert!(shown.starts_with("deep.yaml:"), "{shown}");
     assert!(
-        shown.ends_with("exceeds max_depth (4); raise limits.max_depth in .ctl/input.yaml"),
+        shown.ends_with(&format!(
+            "exceeds max_depth (4); raise limits.max_depth in {REPO_FILE}"
+        )),
         "{shown}"
     );
     assert!(error.problems[0].line.is_some(), "{shown}");
@@ -78,11 +103,11 @@ fn nested_aliases_past_the_replay_limit_are_one_problem_naming_the_field() {
     let error = input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(error.problems.len(), 1, "{error}");
     assert!(
-        error.problems[0].message.ends_with(
+        error.problems[0].message.ends_with(&format!(
             "exceeds max_total_replayed_events (1000); \
-             raise limits.max_total_replayed_events in .ctl/input.yaml \
+             raise limits.max_total_replayed_events in {REPO_FILE} \
              (defined at line 1, column 10)"
-        ),
+        )),
         "{error}"
     );
 }
@@ -106,8 +131,11 @@ fn a_node_budget_breached_inside_a_replay_names_the_limit_and_the_definition() {
         (
             Some(2),
             Some(5),
-            "exceeds max_nodes (9); raise limits.max_nodes in .ctl/input.yaml \
-             (defined at line 1, column 11)"
+            format!(
+                "exceeds max_nodes (9); raise limits.max_nodes in {REPO_FILE} \
+                 (defined at line 1, column 11)"
+            )
+            .as_str()
         )
     );
 }
@@ -123,8 +151,10 @@ fn text_already_in_memory_is_held_to_the_input_byte_limit() {
     assert_eq!(error.problems[0].line, None, "{error}");
     assert_eq!(
         error.problems[0].message,
-        "is 18 bytes, which exceeds max_reader_input_bytes (10); \
-         raise limits.max_reader_input_bytes in .ctl/input.yaml"
+        format!(
+            "is 18 bytes, which exceeds max_reader_input_bytes (10); \
+             raise limits.max_reader_input_bytes in {REPO_FILE}"
+        )
     );
 }
 
@@ -149,18 +179,12 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     );
     assert_eq!(
         refusal(&six).as_deref(),
-        Some("exceeds max_depth (4); raise limits.max_depth in .ctl/input.yaml"),
+        Some(format!("exceeds max_depth (4); raise limits.max_depth in {REPO_FILE}").as_str()),
         "the process default applies"
     );
 
     let repo = suite.scenario("raised");
-    repo.file(
-        REPO_FILE,
-        indoc! {"
-            limits:
-              max_depth: 8
-        "},
-    );
+    repo.file(REPO_FILE, repo_limits_text(&[("max_depth", "8")]));
     assert_eq!(
         use_repo_limits(repo.path()).unwrap(),
         [],
@@ -205,13 +229,7 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
 
     set_default_limits(Limits::NONE);
     let tight = suite.scenario("tight");
-    tight.file(
-        REPO_FILE,
-        indoc! {"
-            limits:
-              max_depth: 1
-        "},
-    );
+    tight.file(REPO_FILE, repo_limits_text(&[("max_depth", "1")]));
     use_repo_limits(tight.path()).unwrap();
     use_repo_limits(repo.path())
         .expect("a repository file is read under the process default, not the last repository");
@@ -225,17 +243,18 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     set_default_limits(depth(1));
     let error = use_repo_limits(tight.path()).unwrap_err().to_string();
     assert!(
-        error.ends_with(
+        error.ends_with(&format!(
             "exceeds max_depth (1); raise max_depth in the tool's process default, \
-             which reads .ctl/input.yaml"
-        ),
+             which reads {REPO_FILE}"
+        )),
         "a limit hit reading the repository file points at the process default: {error}"
     );
     set_default_limits(Limits::NONE);
 }
 
-/// `.ctl/input.yaml` refuses an unknown field, including the alias ratio
-/// switch, and reports each limit it raises above serde-saphyr's default.
+/// [`REPO_FILE`] refuses an unknown field, including the alias ratio
+/// switch, rejects competing `.config/input.*` files, and reports each limit
+/// it raises above serde-saphyr's default.
 /// Called from the sequence test, because it installs the repository tier.
 #[expect(
     clippy::unwrap_used,
@@ -243,24 +262,15 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
 )]
 fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
     let wrong = suite.scenario("unknown");
-    wrong.file(
-        REPO_FILE,
-        indoc! {"
-            limits:
-              max_dept: 8
-        "},
-    );
+    wrong.file(REPO_FILE, repo_limits_text(&[("max_dept", "8")]));
     let error = use_repo_limits(wrong.path()).unwrap_err().to_string();
-    assert!(error.contains("input.yaml"), "{error}");
+    assert!(error.contains(REPO_FILE), "{error}");
     assert!(error.contains("max_dept"), "{error}");
 
     let ratio = suite.scenario("ratio-off");
     ratio.file(
         REPO_FILE,
-        indoc! {"
-            limits:
-              enforce_alias_anchor_ratio: false
-        "},
+        repo_limits_text(&[("enforce_alias_anchor_ratio", "false")]),
     );
     let error = use_repo_limits(ratio.path()).unwrap_err().to_string();
     assert!(
@@ -268,16 +278,24 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
         "the alias ratio cannot be turned off: {error}"
     );
 
+    let ambiguous = suite.scenario("ambiguous");
+    ambiguous.file(".config/input.yaml", "limits: {}");
+    ambiguous.file(".config/input.yml", "limits: {}");
+    let error = use_repo_limits(ambiguous.path()).unwrap_err().to_string();
+    assert!(
+        error.contains("ambiguous configuration"),
+        "competing repository limit files must fail: {error}"
+    );
+
     let loose = suite.scenario("loose");
     loose.file(
         REPO_FILE,
-        indoc! {"
-            limits:
-              max_depth: 128
-              max_nodes: 10
-              max_reader_input_bytes: 536870912
-              alias_anchor_ratio_multiplier: 1000
-        "},
+        repo_limits_text(&[
+            ("max_depth", "128"),
+            ("max_nodes", "10"),
+            ("max_reader_input_bytes", "536870912"),
+            ("alias_anchor_ratio_multiplier", "1000"),
+        ]),
     );
     let loosened = use_repo_limits(loose.path()).unwrap();
     assert_eq!(
@@ -303,17 +321,14 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
     );
     assert_eq!(
         loosened[1].to_string(),
-        ".ctl/input.yaml raises max_depth to 128, above the default 64",
+        format!("{REPO_FILE} raises max_depth to 128, above the default 64"),
         "expected formatted loosened message"
     );
 
     let replay = suite.scenario("replay");
     replay.file(
         REPO_FILE,
-        indoc! {"
-            limits:
-              max_total_replayed_events: 2000000
-        "},
+        repo_limits_text(&[("max_total_replayed_events", "2000000")]),
     );
     assert_eq!(
         use_repo_limits(replay.path()).unwrap(),

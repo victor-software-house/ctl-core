@@ -5,6 +5,7 @@
 )]
 
 mod common;
+mod config;
 mod de_faults;
 mod de_scalars;
 mod de_shapes;

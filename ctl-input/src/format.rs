@@ -330,16 +330,10 @@ pub enum Fault {
 #[non_exhaustive]
 pub enum Raise {
     /// In the repository's file of limits.
-    #[cfg(feature = "yaml")]
     InRepository,
     /// In the tool's process default, for the repository's file of limits
     /// itself, which is read before any repository override applies.
-    #[cfg(feature = "yaml")]
     InProcess,
-    /// Nowhere the user can reach: a build without `yaml` reads no
-    /// repository file, so only the tool sets limits.
-    #[cfg(not(feature = "yaml"))]
-    InTool,
 }
 
 impl Fault {
@@ -363,11 +357,7 @@ impl Fault {
 
 impl Raise {
     /// Where a limit hit by a CLI's own text is raised.
-    #[cfg(feature = "yaml")]
     pub(crate) const FOR_TEXT: Self = Self::InRepository;
-    /// Where a limit hit by a CLI's own text is raised.
-    #[cfg(not(feature = "yaml"))]
-    pub(crate) const FOR_TEXT: Self = Self::InTool;
 }
 
 impl fmt::Display for Fault {

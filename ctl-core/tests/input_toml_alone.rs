@@ -1,21 +1,24 @@
 //! Declared input from TOML in a build with no YAML and no garde, as a
 //! consumer that enables only `input-toml` gets it. `test:input-toml` runs
-//! this file with that feature alone; a build with `input-yaml` skips it,
-//! because its limit messages name the repository file.
+//! this file with that feature alone; a build with `input-yaml` skips it.
 //!
-//! The process tier is global, so every test that sets it runs in the one
-//! sequence test, and the other tests set every field they depend on through
-//! the call tier.
+//! The process and repository tiers are global, so every test that sets them
+//! runs in the one sequence test, and the other tests set every field they
+//! depend on through the call tier.
 #![allow(
     missing_docs,
     reason = "an integration test crate has no public API to document"
 )]
 #![cfg(all(feature = "input-toml", not(feature = "input-yaml")))]
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use ctl_core::indoc;
-use ctl_core::input::{FieldPath, Formats, Input, Limits, Problem, TOML, set_default_limits};
+use ctl_core::input::{
+    ConfigLocator, FieldPath, Formats, Input, Limits, Loosened, Problem, REPO_FILE, TOML,
+    set_default_limits, use_repo_limits,
+};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -47,6 +50,38 @@ fn refusal(input: &Input) -> Option<String> {
     Some(error.problems[0].message.clone())
 }
 
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "ctl-core-toml-alone-{label}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        let target = self.0.join(rel);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(target, text).unwrap();
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 #[test]
 fn text_in_memory_parses_without_yaml() {
     #[derive(Debug, Deserialize)]
@@ -70,7 +105,7 @@ fn limits_build_from_none_whatever_the_build_enables() {
 }
 
 #[test]
-fn the_byte_limit_says_the_tool_sets_it() {
+fn the_byte_limit_names_the_repository_file() {
     let input = toml("big.toml", "name = 'release'\n").limits(Limits {
         max_reader_input_bytes: Some(10),
         ..Limits::NONE
@@ -83,14 +118,14 @@ fn the_byte_limit_says_the_tool_sets_it() {
             column: None,
             field: String::new(),
             message: "is 17 bytes, which exceeds max_reader_input_bytes (10); \
-                      the tool sets this limit"
+                      raise limits.max_reader_input_bytes in .config/input.toml"
                 .to_owned(),
         }]
     );
 }
 
 #[test]
-fn the_depth_limit_says_the_tool_sets_it() {
+fn the_depth_limit_names_the_repository_file() {
     let input = toml(
         "deep.toml",
         indoc! {"
@@ -108,14 +143,15 @@ fn the_depth_limit_says_the_tool_sets_it() {
             line: Some(1),
             column: Some(23),
             field: String::new(),
-            message: "exceeds max_depth (4); the tool sets this limit".to_owned(),
+            message: "exceeds max_depth (4); raise limits.max_depth in .config/input.toml"
+                .to_owned(),
         }]
     );
     assert!(input.limits(depth(5)).parse::<IgnoredAny>().is_ok());
 }
 
 #[test]
-fn the_node_limit_says_the_tool_sets_it() {
+fn the_node_limit_names_the_repository_file() {
     let items = vec!["1"; 30].join(", ");
     let wide = toml("wide.toml", &format!("values = [{items}]\n"));
     let error = wide
@@ -132,7 +168,8 @@ fn the_node_limit_says_the_tool_sets_it() {
             line: Some(1),
             column: Some(65),
             field: String::new(),
-            message: "exceeds max_nodes (20); the tool sets this limit".to_owned(),
+            message: "exceeds max_nodes (20); raise limits.max_nodes in .config/input.toml"
+                .to_owned(),
         }],
         "the root, the array, and 18 items make 20; the 19th item crosses"
     );
@@ -177,13 +214,15 @@ fn a_registry_refuses_a_yaml_extension_naming_the_feature_it_needs() {
     }
 }
 
-/// The default, then the process, then the call. Every test that reads the
-/// default or sets the process tier runs here, in order.
+/// The default, then the process, then the repository, then the call. Every
+/// test that reads the default or sets the process or repository tier runs
+/// here, in order.
 #[test]
-fn the_default_then_the_process_then_the_call_decide_each_limit() {
+fn the_default_then_the_process_then_the_repository_then_the_call_decide_each_limit() {
+    assert_eq!(REPO_FILE, ".config/input.toml");
     assert_eq!(
         refusal(&toml("deep.toml", &nested(64))).as_deref(),
-        Some("exceeds max_depth (64); the tool sets this limit"),
+        Some("exceeds max_depth (64); raise limits.max_depth in .config/input.toml"),
         "ctl-core's default depth holds a TOML text"
     );
     assert_eq!(refusal(&toml("deep.toml", &nested(63))), None);
@@ -192,15 +231,46 @@ fn the_default_then_the_process_then_the_call_decide_each_limit() {
     let six = toml("six.toml", &nested(5));
     assert_eq!(
         refusal(&six).as_deref(),
-        Some("exceeds max_depth (4); the tool sets this limit")
+        Some("exceeds max_depth (4); raise limits.max_depth in .config/input.toml")
     );
     assert_eq!(
         refusal(&six.clone().limits(depth(5))).as_deref(),
-        Some("exceeds max_depth (5); the tool sets this limit"),
+        Some("exceeds max_depth (5); raise limits.max_depth in .config/input.toml"),
         "the call beats the process"
     );
-    assert_eq!(refusal(&six.limits(depth(6))), None);
+    assert_eq!(refusal(&six.clone().limits(depth(6))), None);
+
+    let repo = TempDir::new("repo-limits");
+    repo.write(
+        REPO_FILE,
+        indoc! {"
+            [limits]
+            max_depth = 80
+        "},
+    );
+    let loosened = use_repo_limits(repo.path()).unwrap();
+    assert_eq!(
+        loosened,
+        [Loosened {
+            field: "max_depth",
+            value: "80".to_owned(),
+            default: "64".to_owned(),
+        }]
+    );
+    assert_eq!(refusal(&six), None, "the repository beats the process");
+
+    let empty = TempDir::new("empty");
+    assert_eq!(use_repo_limits(empty.path()).unwrap(), []);
     set_default_limits(Limits::NONE);
+}
+
+#[test]
+fn config_locator_discovers_toml_without_yaml() {
+    let dir = TempDir::new("locator");
+    dir.write(".config/ver.toml", "name = 'demo'");
+    let locator = ConfigLocator::new("ver").allow_root(true);
+    let path = locator.find(dir.path()).unwrap().unwrap();
+    assert_eq!(path, dir.path().join(".config/ver.toml"));
 }
 
 #[test]

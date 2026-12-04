@@ -89,6 +89,14 @@ impl Formats {
         self.registered.iter().map(|format| format.name())
     }
 
+    /// The file extensions every registered format reads, in registration
+    /// order.
+    pub(crate) fn extensions(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.registered
+            .iter()
+            .flat_map(|format| format.extensions().iter().copied())
+    }
+
     /// The registered format that reads a file's extension, compared without
     /// regard to case: with the built-ins, `.toml` is TOML, `.json` is JSON,
     /// and `.yaml` and `.yml` are YAML.
