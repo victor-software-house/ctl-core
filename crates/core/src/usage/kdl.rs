@@ -44,7 +44,7 @@ impl Display for Document {
 pub(crate) struct Node {
     name: String,
     entries: Vec<Entry>,
-    children: Vec<Node>,
+    children: Vec<Self>,
 }
 
 impl Node {
