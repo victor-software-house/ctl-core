@@ -1,5 +1,14 @@
 # Changelog
 
+## ctl-core 0.8.0-rc.6
+
+### Breaking
+
+- Add built-in JSONC (`input-jsonc` / `ctl_input::JSONC`) and uniform `.config/<stem>.<ext>` discovery (`CONFIG_DIR`, `Formats::discover`, `Formats::open_config`, `Input::discover_config`, `Input::open_config`) with TOML as the default format: ([#374](https://github.com/victor-software-house/ctl-core/pull/374)).
+
+  - `Formats::builtin()` now orders `toml`, `yaml`, `jsonc`, `json` and `ctl-core`'s `input` feature enables all four formats alongside `validate` (each format remains individually opt-in).
+  - `REPO_FILE` moves from `.ctl/input.yaml` to `.config/input.toml`, `use_repo_limits` discovers `.config/input.<ext>` across all enabled formats, `Loosened` gains `file: String` naming the discovered file, and `Raise::InTool` is removed.
+
 ## ctl-core 0.8.0-rc.5
 
 - `shell_init::Hook` can now invoke flags or multiple plain arguments and guard execution on multiple environment conditions.
