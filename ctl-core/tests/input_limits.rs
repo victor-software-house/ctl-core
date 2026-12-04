@@ -333,7 +333,11 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
         repo_limits_text(&[("max_total_replayed_events", "2000000")]),
     );
     let replay_loosened = use_repo_limits(replay.path()).unwrap();
-    assert_eq!(replay_loosened.len(), 1);
+    assert_eq!(
+        replay_loosened.len(),
+        1,
+        "only the raised replay limit is reported"
+    );
     assert_eq!(
         (
             replay_loosened[0].file.as_str(),
