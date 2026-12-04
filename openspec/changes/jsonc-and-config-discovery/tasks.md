@@ -9,7 +9,7 @@
 
 ## 2. Uniform `.config/` discovery and TOML default
 
-- [x] 2.1 Reorder `Formats::builtin()` to `toml`, `yaml`, `json`, `jsonc`, export `CONFIG_DIR = ".config"`, and add `Formats::discover`, `Formats::open_config`, `Input::discover_config`, and `Input::open_config`.
+- [x] 2.1 Reorder `Formats::builtin()` to `toml`, `yaml`, `jsonc`, `json`, export `CONFIG_DIR = ".config"`, and add `Formats::discover`, `Formats::open_config`, `Input::discover_config`, and `Input::open_config`.
   Verify: `ctl-core/tests/input_config.rs` and `ctl-input/tests/it/registry.rs` pass in CI.
 - [x] 2.2 Move `REPO_FILE` to `.config/input.toml`, generalize `use_repo_limits` and `Loosened` (`file: String`) across all enabled format features, and remove `Raise::InTool`.
   Verify: `ctl-core/tests/input_limits.rs`, `ctl-core/tests/input_toml_alone.rs`, and `ctl-input/tests/it/messages.rs` pass in CI.

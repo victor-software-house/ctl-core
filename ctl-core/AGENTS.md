@@ -36,7 +36,7 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../AGENTS
   - Completion is its own `completion` feature, below.
 - Clap-derived `Surface` (`surface-model` feature): binary and mounted names, recursive commands, aliases, visibility, arguments, flags, Usage KDL, and optional audience notes.
   `surface-serde` adds serialization without a template engine; `surface-templates` adds shared MiniJinja fragments; `surface` remains the compatibility aggregate enabling all three.
-- Declared input (`validate`, `input-toml`, `input-yaml`, `input-json`, `input-jsonc`, `input` features): shared garde rules, uniform `.config/<stem>.<ext>` discovery, and one loader for TOML, YAML, JSON, or JSONC.
+- Declared input (`validate`, `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, `input` features): shared garde rules, uniform `.config/<stem>.<ext>` discovery, and one loader for TOML, YAML, JSONC, or JSON.
   The loader lives in the `ctl-input` crate, which ctl-core re-exports as `input`.
   It validates once with `validate`, and places every problem on its file and line.
   - A public `FieldPath` names a field by its steps, and `Input::place` and `Input::problem_at` place it, for garde's problems and for a CLI's own.
@@ -294,17 +294,17 @@ The migration is tracked as `CTC-010` here and `QCTL-008` in qctl.
 ## Declared input
 
 The code lives in [`ctl-input`](../ctl-input/AGENTS.md), and `ctl_core::input` is that crate re-exported, so every path under it is unchanged.
-ctl-core's `input-toml`, `input-yaml`, `input-json`, `input-jsonc`, and `validate` turn on `ctl-input`'s `toml`, `yaml`, `json`, `jsonc`, and `validate`.
+ctl-core's `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, and `validate` turn on `ctl-input`'s `toml`, `yaml`, `jsonc`, `json`, and `validate`.
 Each format is its own feature, and validation is its own feature too:
 
 | Feature | Adds | Links |
 |:--|:--|:--|
 | `input-toml` | TOML, parsed into the span-carrying `DeTable` that the located tree is built from | toml |
 | `input-yaml` | YAML, with strict booleans and duplicate and merge keys refused | serde-saphyr |
-| `input-json` | JSON by the strict RFC 8259 grammar, read by ctl-input's own reader into the located tree | none |
 | `input-jsonc` | JSONC (line and block comments and trailing commas), sharing ctl-input's own reader | none |
+| `input-json` | JSON by the strict RFC 8259 grammar, read by ctl-input's own reader into the located tree | none |
 | `validate` | The shared garde rules, and with a format, `Input::check` and `Input::load` | garde |
-| `input` | All four built-in formats (`input-toml`, `input-yaml`, `input-json`, `input-jsonc`) with `validate` | toml, serde-saphyr, garde |
+| `input` | All four built-in formats (`input-toml`, `input-yaml`, `input-jsonc`, `input-json`) with `validate` | toml, serde-saphyr, garde |
 
 `check:tree` fails when `input-toml` alone links serde-saphyr or garde, or when `input-json` or `input-jsonc` alone links toml, yamled, or serde-saphyr.
 
@@ -334,8 +334,8 @@ Its parser bounds nesting at a fixed 80 levels, which no limit raises.
 A CLI parses config only through the input features; it keeps no `schema.rs` and no YAML crate of its own.
 `CTC-008` tracks the consumer moves and the template renderer.
 
-The format is chosen, never guessed, and it is a value: `input::Format` is a trait, `input::TOML`, `input::YAML`, `input::JSON`, and `input::JSONC` are the built-in formats (in that order), and a CLI adds its own to a `Formats` registry.
-`Input::open(path)` takes the format from the file's extension (`.toml`, `.yaml`, `.yml`, `.json`, `.jsonc`, any case) through the process default, which `set_default_formats` or `App::input_formats` installs, else `Formats::builtin()`.
+The format is chosen, never guessed, and it is a value: `input::Format` is a trait, `input::TOML`, `input::YAML`, `input::JSONC`, and `input::JSON` are the built-in formats (in that order), and a CLI adds its own to a `Formats` registry.
+`Input::open(path)` takes the format from the file's extension (`.toml`, `.yaml`, `.yml`, `.jsonc`, `.json`, any case) through the process default, which `set_default_formats` or `App::input_formats` installs, else `Formats::builtin()`.
 `Formats::open(path)` does the same through a registry of the caller's.
 `Formats::discover(dir, stem)` and `Input::open_config(root, stem)` find `<root>/.config/<stem>.<ext>` across every registered format, refuse conflicting files for the same stem, and report `ErrorKind::NotFound` naming `.config/<stem>.toml` when absent.
 Both refuse every extension no registered format reads before reading, and name the feature a built-in extension needs when its feature is off.

@@ -32,10 +32,10 @@ Rejected because silently ignoring a stale `.config/ver.yaml` beside `.config/ve
 
 ### 4. TOML first in `Formats::builtin()` and all four formats under `input`
 
-`Formats::builtin()` registers `TOML`, `YAML`, `JSON`, `JSONC` in that order.
+`Formats::builtin()` registers `TOML`, `YAML`, `JSONC`, `JSON` in that order.
 `Formats::open_config` uses the first extension of the first registered format (`toml` by default) to name the missing file path while preserving `io::ErrorKind::NotFound` on `InputError::io_failure`.
 `ctl-core`'s `input` feature enables all four built-in formats with `validate`, so every ctl CLI supports all four out of the box.
-Consumers wanting a smaller binary still opt into individual `input-toml`, `input-yaml`, `input-json`, or `input-jsonc` features.
+Consumers wanting a smaller binary still opt into individual `input-toml`, `input-yaml`, `input-jsonc`, or `input-json` features.
 
 Alternative considered: keeping `input` as YAML-only and requiring every consumer CLI to list four features.
 Rejected because every ctl CLI accepts the same four config formats under `.config/`; repeating four feature names in every consumer invites drift.

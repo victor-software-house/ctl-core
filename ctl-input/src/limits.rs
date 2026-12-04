@@ -21,7 +21,7 @@ use super::formats::{CONFIG_DIR, Formats};
 /// Default path where a repository overrides limits, relative to its root.
 ///
 /// [`use_repo_limits`] discovers `.config/input.<ext>` in any enabled format
-/// (TOML, YAML, JSON, or JSONC) and refuses when two formats coexist.
+/// (TOML, YAML, JSONC, or JSON) and refuses when two formats coexist.
 pub const REPO_FILE: &str = ".config/input.toml";
 
 macro_rules! limits {
@@ -245,8 +245,27 @@ pub(super) struct Bounds {
     pub(super) nodes: usize,
 }
 
+struct RepoLimits {
+    limits: Limits,
+    file: Option<String>,
+}
+
 static PROCESS: RwLock<Limits> = RwLock::new(Limits::NONE);
-static REPOSITORY: RwLock<Limits> = RwLock::new(Limits::NONE);
+static REPOSITORY: RwLock<RepoLimits> = RwLock::new(RepoLimits {
+    limits: Limits::NONE,
+    file: None,
+});
+
+/// The repository limits file currently loaded, or [`REPO_FILE`] when no
+/// repository file is active.
+pub(crate) fn repo_file() -> String {
+    REPOSITORY
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .file
+        .clone()
+        .unwrap_or_else(|| REPO_FILE.to_owned())
+}
 
 /// Set the process-wide default, which a call's
 /// [`Input::limits`](super::Input::limits) beats, and a repository's
@@ -286,12 +305,12 @@ pub fn use_repo_limits(root: &Path) -> Result<Vec<Loosened>, InputError> {
                 .open(&path)?
                 .parse_within::<RepoFile>(&process, Raise::InProcess)?
                 .limits;
-            (limits, file)
+            (limits, Some(file))
         }
-        None => (Limits::NONE, REPO_FILE.to_owned()),
+        None => (Limits::NONE, None),
     };
-    let loosened = limits.loosened(&file);
-    *REPOSITORY.write().unwrap_or_else(PoisonError::into_inner) = limits;
+    let loosened = limits.loosened(file.as_deref().unwrap_or(REPO_FILE));
+    *REPOSITORY.write().unwrap_or_else(PoisonError::into_inner) = RepoLimits { limits, file };
     Ok(loosened)
 }
 
@@ -331,9 +350,10 @@ struct RepoFile {
 /// What a parse with `call` uses, field by field.
 pub(super) fn effective(call: &Limits) -> Limits {
     let process = PROCESS.read().unwrap_or_else(PoisonError::into_inner);
-    let call = call
-        .clone()
-        .or(&REPOSITORY.read().unwrap_or_else(PoisonError::into_inner));
+    let call = call.clone().or(&REPOSITORY
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .limits);
     call.or(&process)
 }
 

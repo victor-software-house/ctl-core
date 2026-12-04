@@ -27,7 +27,7 @@
 //! its processed value and style, and each mapping its key and value nodes.
 //! `format::Format` is the trait that reads a text into that tree and
 //! resolves one scalar for the type a field needs, and `Formats` is the
-//! registry a CLI adds its own format to. `TOML`, `YAML`, `JSON` and `JSONC`
+//! registry a CLI adds its own format to. `TOML`, `YAML`, `JSONC` and `JSON`
 //! are the built-in formats, each a value of its feature.
 //!
 //! An [`Input`] reads its text into that tree once and keeps it. Parsing,

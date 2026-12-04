@@ -127,10 +127,10 @@ fn accepted(formats: &Formats, path: &str) -> &'static str {
 }
 
 #[test]
-fn the_builtin_registry_holds_toml_then_yaml_then_json_then_jsonc() {
+fn the_builtin_registry_holds_toml_then_yaml_then_jsonc_then_json() {
     assert_eq!(
         names(&Formats::builtin()),
-        ["toml", "yaml", "json", "jsonc"]
+        ["toml", "yaml", "jsonc", "json"]
     );
     let formats = Formats::builtin();
     assert_eq!(formats.get("yaml").map(Format::name), Some("yaml"));
@@ -139,27 +139,27 @@ fn the_builtin_registry_holds_toml_then_yaml_then_json_then_jsonc() {
         Some(&["toml"][..])
     );
     assert_eq!(
-        formats.get("json").map(Format::extensions),
-        Some(&["json"][..])
-    );
-    assert_eq!(
         formats.get("jsonc").map(Format::extensions),
         Some(&["jsonc"][..])
+    );
+    assert_eq!(
+        formats.get("json").map(Format::extensions),
+        Some(&["json"][..])
     );
     assert!(formats.get("ini").is_none());
 }
 
 #[test]
 fn a_format_is_a_trait_object_a_registry_can_hold() {
-    let held: Vec<&'static dyn Format> = vec![&TOML, &YAML, &JSON, &JSONC, &KV];
+    let held: Vec<&'static dyn Format> = vec![&TOML, &YAML, &JSONC, &JSON, &KV];
     let names: Vec<_> = held.iter().map(|format| format.name()).collect();
-    assert_eq!(names, ["toml", "yaml", "json", "jsonc", "kv"]);
+    assert_eq!(names, ["toml", "yaml", "jsonc", "json", "kv"]);
 }
 
 #[test]
 fn adding_a_name_that_is_registered_replaces_it_in_place() {
     let formats = Formats::builtin().add(&ALTERNATE);
-    assert_eq!(names(&formats), ["toml", "yaml", "json", "jsonc"]);
+    assert_eq!(names(&formats), ["toml", "yaml", "jsonc", "json"]);
     assert_eq!(accepted(&formats, "app.alt"), "yaml");
     assert_eq!(
         refusal(&formats, "app.yaml"),
@@ -170,17 +170,17 @@ fn adding_a_name_that_is_registered_replaces_it_in_place() {
 #[test]
 fn adding_a_new_name_appends_it() {
     let formats = Formats::builtin().add(&KV);
-    assert_eq!(names(&formats), ["toml", "yaml", "json", "jsonc", "kv"]);
+    assert_eq!(names(&formats), ["toml", "yaml", "jsonc", "json", "kv"]);
 }
 
 #[test]
 fn removing_a_format_leaves_the_others_in_order() {
     let formats = Formats::builtin().add(&KV).remove("yaml");
-    assert_eq!(names(&formats), ["toml", "json", "jsonc", "kv"]);
+    assert_eq!(names(&formats), ["toml", "jsonc", "json", "kv"]);
     assert!(formats.get("yaml").is_none());
     assert_eq!(
         names(&formats.remove("absent")),
-        ["toml", "json", "jsonc", "kv"]
+        ["toml", "jsonc", "json", "kv"]
     );
 }
 

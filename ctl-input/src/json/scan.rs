@@ -7,7 +7,7 @@ use crate::tree::{Scalar, ScalarStyle, ScalarSyntax};
 
 /// Which JSON dialect the scanner and reader accept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Dialect {
+pub(crate) enum Dialect {
     #[cfg(feature = "json")]
     Json,
     #[cfg(feature = "jsonc")]

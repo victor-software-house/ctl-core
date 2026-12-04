@@ -1,8 +1,8 @@
 //! The input format interface: what a format reads a text into, and how it
 //! reads one scalar for the type a field needs.
 //!
-//! The built-in formats, [`TOML`] with `toml`, [`YAML`] with `yaml`, [`JSON`]
-//! with `json` and [`JSONC`] with `jsonc`, and a format a CLI writes are the
+//! The built-in formats, [`TOML`] with `toml`, [`YAML`] with `yaml`, [`JSONC`]
+//! with `jsonc` and [`JSON`] with `json`, and a format a CLI writes are the
 //! same kind of thing: a [`Format`] in a [`Formats`](crate::Formats) registry.
 //! [`Format::read`] turns text into the [located tree](crate::tree), and
 //! [`Format::resolve`] gives each scalar its meaning, so every format keeps

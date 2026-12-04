@@ -43,7 +43,7 @@ Options
 Input
 ┌──┬────────────────┬────────────────────────┬─────────────────────────────────────────────────────────────────────────────────┐
 │  ┆ --input        ┆ FILE                   ┆ Fill this command's arguments from a document; `-` reads stdin                  │
-│  ┆ --input-format ┆ [toml|yaml|json|jsonc] ┆ The document's format, which stdin needs; a file's extension names it otherwise │
+│  ┆ --input-format ┆ [toml|yaml|jsonc|json] ┆ The document's format, which stdin needs; a file's extension names it otherwise │
 └──┴────────────────┴────────────────────────┴─────────────────────────────────────────────────────────────────────────────────┘
 
 Help

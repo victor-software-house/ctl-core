@@ -13,20 +13,20 @@ pub const CONFIG_DIR: &str = ".config";
 
 /// The input formats a CLI reads, in the order they were registered.
 ///
-/// [`Self::builtin`] holds `toml`, `yaml`, `json` and then `jsonc`, each with
+/// [`Self::builtin`] holds `toml`, `yaml`, `jsonc` and then `json`, each with
 /// its feature. A CLI adds a format, replaces a built-in of the same name, or
 /// removes one, then installs the set with [`set_default_formats`]. Every
 /// builder takes and returns `self`, as ctl-core's output registry does.
 ///
 /// ```
-/// # #[cfg(all(feature = "toml", feature = "yaml", feature = "json", feature = "jsonc"))]
+/// # #[cfg(all(feature = "toml", feature = "yaml", feature = "jsonc", feature = "json"))]
 /// # {
 /// use ctl_input::Formats;
 ///
 /// let formats = Formats::builtin()
 ///     .remove("yaml")
-///     .remove("json")
-///     .remove("jsonc");
+///     .remove("jsonc")
+///     .remove("json");
 /// assert_eq!(formats.names().collect::<Vec<_>>(), ["toml"]);
 /// # }
 /// ```
@@ -36,8 +36,8 @@ pub struct Formats {
 }
 
 impl Formats {
-    /// `toml` with the `toml` feature, then `yaml` with `yaml`, then `json`
-    /// with `json`, then `jsonc` with `jsonc`.
+    /// `toml` with the `toml` feature, then `yaml` with `yaml`, then `jsonc`
+    /// with `jsonc`, then `json` with `json`.
     #[must_use]
     pub fn builtin() -> Self {
         let formats = Self::empty();
@@ -45,10 +45,10 @@ impl Formats {
         let formats = formats.add(&super::format::TOML);
         #[cfg(feature = "yaml")]
         let formats = formats.add(&super::format::YAML);
-        #[cfg(feature = "json")]
-        let formats = formats.add(&super::format::JSON);
         #[cfg(feature = "jsonc")]
         let formats = formats.add(&super::format::JSONC);
+        #[cfg(feature = "json")]
+        let formats = formats.add(&super::format::JSON);
         formats
     }
 
@@ -99,7 +99,7 @@ impl Formats {
 
     /// The registered format that reads a file's extension, compared without
     /// regard to case: with the built-ins, `.toml` is TOML, `.yaml` and `.yml`
-    /// are YAML, `.json` is JSON, and `.jsonc` is JSONC.
+    /// are YAML, `.jsonc` is JSONC, and `.json` is JSON.
     ///
     /// # Errors
     ///

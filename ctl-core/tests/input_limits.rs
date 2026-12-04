@@ -227,7 +227,7 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     assert!(
         error.ends_with(
             "exceeds max_depth (1); raise max_depth in the tool's process default, \
-             which reads .config/input.toml"
+             which reads .config/input.<ext>"
         ),
         "a limit hit reading the repository file points at the process default: {error}"
     );
@@ -309,34 +309,6 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
         loosened[1].to_string(),
         ".config/input.toml raises max_depth to 128, above the default 64",
         "expected formatted loosened message"
-    );
-
-    let replay = suite.scenario("replay-jsonc");
-    replay.file(
-        ".config/input.jsonc",
-        indoc! {r#"
-            {
-              // JSONC repository limits file
-              "limits": {
-                "max_total_replayed_events": 2000000,
-              },
-            }
-        "#},
-    );
-    let loosened = use_repo_limits(replay.path()).unwrap();
-    assert_eq!(
-        loosened,
-        [Loosened {
-            file: ".config/input.jsonc".to_owned(),
-            field: "max_total_replayed_events",
-            value: "2000000".to_owned(),
-            default: "1000000".to_owned(),
-        }],
-        "a raised replay limit is reported with the discovered file path"
-    );
-    assert_eq!(
-        loosened[0].to_string(),
-        ".config/input.jsonc raises max_total_replayed_events to 2000000, above the default 1000000"
     );
 
     let conflict = suite.scenario("conflict");

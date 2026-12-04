@@ -57,13 +57,6 @@ use crate::format::{FormatName, Formats, PRETTY, unknown_format, unknown_stream_
 use crate::help::CommandGroup;
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
-#[cfg(any(
-    feature = "input-yaml",
-    feature = "input-json",
-    feature = "input-jsonc",
-    feature = "input-toml"
-))]
-use crate::input::{self, Limits};
 use crate::model::ErrorBody;
 use crate::render::{self, RenderOptions};
 use crate::theme::Theme;
@@ -76,6 +69,13 @@ mod command_error;
 #[cfg(feature = "input-document")]
 mod document;
 mod error_body;
+#[cfg(any(
+    feature = "input-toml",
+    feature = "input-yaml",
+    feature = "input-jsonc",
+    feature = "input-json"
+))]
+mod input;
 
 pub use command_error::CommandError;
 #[cfg(feature = "input-document")]
@@ -263,43 +263,12 @@ impl<C> App<C> {
         self
     }
 
-    /// Set the process-wide default input limits as soon as it is called, not
-    /// when the `App` runs. The limits of a single call win over them, and so
-    /// does a repository's `.config/input.<ext>`.
-    #[cfg(any(
-        feature = "input-yaml",
-        feature = "input-json",
-        feature = "input-jsonc",
-        feature = "input-toml"
-    ))]
-    #[must_use]
-    pub fn input_limits(self, limits: Limits) -> Self {
-        input::set_default_limits(limits);
-        self
-    }
-
-    /// Set the process-wide input formats as soon as it is called, not when
-    /// the `App` runs, so `Input::open` in a handler reads the extensions
-    /// `formats` names and no others. A CLI adds its own format with
-    /// `Formats::builtin().add(&FORMAT)`.
-    #[cfg(any(
-        feature = "input-yaml",
-        feature = "input-json",
-        feature = "input-jsonc",
-        feature = "input-toml"
-    ))]
-    #[must_use]
-    pub fn input_formats(self, formats: input::Formats) -> Self {
-        input::set_default_formats(formats);
-        self
-    }
-
     /// Take `--input <FILE>` and `--input-format <NAME>` off every command.
     ///
     /// Without this call, `App` adds both to the root command as global flags,
     /// under an "Input" heading.
-    /// A command is then filled from a document: a YAML, JSON or TOML file, or
-    /// stdin for `--input -`.
+    /// A command is then filled from a document: a TOML, YAML, JSONC or JSON
+    /// file, or stdin for `--input -`.
     /// The document's keys are the selected command's long names and positional
     /// ids, and each value goes through the argument's own parser and rules.
     /// The command line wins over the environment, the environment over the

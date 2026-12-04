@@ -96,8 +96,8 @@ served = [
 ## Garde rules every declared schema shares (`validate`).
 validate = ["dep:garde", "ctl-input?/validate"]
 
-## Declared input from TOML, YAML, JSON, and JSONC, validated once with garde.
-input = ["input-toml", "input-yaml", "input-json", "input-jsonc", "validate"]
+## Declared input from TOML, YAML, JSONC, and JSON, validated once with garde.
+input = ["input-toml", "input-yaml", "input-jsonc", "input-json", "validate"]
 
 ## Declared input from YAML, through the `ctl-input` crate: parse with
 ## serde-saphyr and place every problem on its file and line.
@@ -148,10 +148,10 @@ shell-init = ["shell", "view"]
 error-context = ["cli", "clap/error-context"]
 
 ## `--input <FILE>` and `--input-format <NAME>` on every command, which fill a
-## command's arguments from a TOML, YAML, JSON or JSONC document. Turns on
+## command's arguments from a TOML, YAML, JSONC or JSON document. Turns on
 ## `app` and `error-context`, so a bad value in a document is placed on its
 ## key. It reads a document through an input format, so name `input-toml`,
-## `input-yaml`, `input-json`, `input-jsonc` or `input` beside it.
+## `input-yaml`, `input-jsonc`, `input-json` or `input` beside it.
 input-document = ["app", "error-context"]
 
 ## Mise Usage spec from clap (`--usage-spec` and the `#USAGE mount` line).

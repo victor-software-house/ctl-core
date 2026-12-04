@@ -3,7 +3,7 @@
 ## Motivation
 
 Every ctl CLI (`verctl`, `qctl`, `forkctl`, `hakkiri`) reads repository configuration from a shared directory.
-The family is moving from `.ctl/<tool>.yaml` to `.config/<tool>.toml` as the default, while letting any repository write TOML, YAML, JSON, or JSONC uniformly (operator, 2026-12-03).
+The family is moving from `.ctl/<tool>.yaml` to `.config/<tool>.toml` as the default, while letting any repository write TOML, YAML, JSONC, or JSON uniformly (operator, 2026-12-03 and 2026-12-04).
 
 Today `ctl-input` lacks JSONC support, orders YAML first in `Formats::builtin()`, only turns on YAML under `ctl-core`'s aggregate `input` feature, and hardcodes `.ctl/input.yaml` behind `feature = "yaml"` for `use_repo_limits`.
 Each CLI would otherwise duplicate `.config/<stem>.<ext>` probing, conflict detection, and default-extension error wording.
@@ -13,9 +13,9 @@ This change belongs to [CTC-077][ledger].
 ## Changes
 
 1. Add a zero-dependency `jsonc` feature to `ctl-input` (`JSONC` / `Jsonc`, extension `jsonc`) extending the built-in JSON scanner with line comments (`//`), block comments (`/* ... */`), and trailing commas in arrays and objects.
-2. Add `input-jsonc` to `ctl-core` and update the aggregate `input` feature to enable `input-toml`, `input-yaml`, `input-json`, `input-jsonc`, and `validate`.
+2. Add `input-jsonc` to `ctl-core` and update the aggregate `input` feature to enable `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, and `validate`.
    Each individual format feature stays opt-in with zero cross-parser dependencies.
-3. Reorder `Formats::builtin()` to `toml`, `yaml`, `json`, `jsonc` so TOML is the default first format.
+3. Reorder `Formats::builtin()` to `toml`, `yaml`, `jsonc`, `json` so TOML is the default first format and JSONC precedes strict JSON.
 4. Add `CONFIG_DIR = ".config"`, `Formats::discover`, `Formats::open_config`, `Input::discover_config`, and `Input::open_config`.
    Discovery accepts any registered extension and refuses multiple files for one stem.
    It surfaces missing-feature errors for disabled built-ins, and returns `ErrorKind::NotFound` naming `.config/<stem>.toml` when absent.

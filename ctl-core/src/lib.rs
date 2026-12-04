@@ -138,13 +138,13 @@
 //!
 //! Declared input lives in the `ctl-input` crate, re-exported as `input`, and
 //! takes one feature per format. `input-toml` reads TOML, `input-yaml` reads
-//! YAML, `input-json` reads strict JSON, and `input-jsonc` reads JSONC with
-//! comments and trailing commas; none links another's parser. `validate` adds
+//! YAML, `input-jsonc` reads JSONC with comments and trailing commas, and
+//! `input-json` reads strict JSON; none links another's parser. `validate` adds
 //! garde validation, and `input` enables all four formats with `validate`.
 //!
 //! With `input-document` and an input format, `App` adds `--input <FILE>` and
 //! `--input-format <NAME>` to every command, so a run is filled from a TOML,
-//! YAML, JSON or JSONC document, and `App::without_input` removes them.
+//! YAML, JSONC or JSON document, and `App::without_input` removes them.
 //! `input-document` turns on `app` and `error-context`, which places a bad
 //! document value on its key.
 #![cfg_attr(
@@ -226,7 +226,7 @@
     ))
 ))]
 compile_error!(
-    "ctl-core's `input-document` feature reads a document through an input format: also turn on `input-toml`, `input-yaml`, `input-json`, `input-jsonc` or `input`"
+    "ctl-core's `input-document` feature reads a document through an input format: also turn on `input-toml`, `input-yaml`, `input-jsonc`, `input-json` or `input`"
 );
 
 #[cfg(feature = "app")]

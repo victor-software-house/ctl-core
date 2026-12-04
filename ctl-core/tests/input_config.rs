@@ -1,4 +1,4 @@
-//! Uniform `.config/<stem>.<ext>` discovery across TOML, YAML, JSON, and JSONC.
+//! Uniform `.config/<stem>.<ext>` discovery across TOML, YAML, JSONC, and JSON.
 #![allow(
     missing_docs,
     reason = "an integration test crate has no public API to document"
@@ -9,8 +9,9 @@ use std::io::ErrorKind;
 
 use ctl_core::fixture::Suite;
 use ctl_core::indoc;
-use ctl_core::input::{CONFIG_DIR, Formats, Input};
+use ctl_core::input::{CONFIG_DIR, Formats, Input, Limits, Loosened, use_repo_limits};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct Settings {
@@ -127,4 +128,58 @@ fn discover_refuses_multiple_config_files_for_the_same_stem() {
     assert!(shown.contains("multiple config files found"), "{shown}");
     assert!(shown.contains(&toml.display().to_string()), "{shown}");
     assert!(shown.contains(&yaml.display().to_string()), "{shown}");
+}
+
+#[test]
+fn repo_limits_in_jsonc_reports_the_discovered_file_in_warnings_and_errors() {
+    let suite = Suite::new("input-config-limits-jsonc");
+    let root = suite.scenario("replay-jsonc");
+    root.file(
+        ".config/input.jsonc",
+        indoc! {r#"
+            {
+              // JSONC repository limits file
+              "limits": {
+                "max_total_replayed_events": 2000000,
+              },
+            }
+        "#},
+    );
+    let loosened = use_repo_limits(root.path()).unwrap();
+    assert_eq!(
+        loosened,
+        [Loosened {
+            file: ".config/input.jsonc".to_owned(),
+            field: "max_total_replayed_events",
+            value: "2000000".to_owned(),
+            default: "1000000".to_owned(),
+        }],
+        "a raised replay limit is reported with the discovered file path"
+    );
+    assert_eq!(
+        loosened[0].to_string(),
+        ".config/input.jsonc raises max_total_replayed_events to 2000000, above the default 1000000"
+    );
+    let error = Input::new(
+        "deep.yaml",
+        indoc! {"
+            a:
+              b:
+                c:
+                  d:
+                    e: 1
+        "},
+    )
+    .limits(Limits {
+        max_depth: Some(2),
+        ..Limits::NONE
+    })
+    .parse::<IgnoredAny>()
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .ends_with("exceeds max_depth (2); raise limits.max_depth in .config/input.jsonc"),
+        "a limit error names the loaded .config/input.jsonc instead of .config/input.toml: {error}"
+    );
 }

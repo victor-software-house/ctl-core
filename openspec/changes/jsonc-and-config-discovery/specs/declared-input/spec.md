@@ -29,7 +29,7 @@ It SHALL parse RFC 8259 JSON plus `//` line comments, `/* ... */` block comments
 
 #### Scenario: Single config file in any supported format opens
 
-- **WHEN** `<root>/.config/ver.toml`, `.config/ver.yaml`, `.config/ver.yml`, `.config/ver.json`, or `.config/ver.jsonc` is the sole file for stem `"ver"`
+- **WHEN** `<root>/.config/ver.toml`, `.config/ver.yaml`, `.config/ver.yml`, `.config/ver.jsonc`, or `.config/ver.json` is the sole file for stem `"ver"`
 - **THEN** `Input::open_config(root, "ver")` opens it with the matching format
 
 #### Scenario: Missing config returns NotFound naming default TOML path
@@ -46,15 +46,15 @@ It SHALL parse RFC 8259 JSON plus `//` line comments, `/* ... */` block comments
 
 ### Requirement: Each format is its own feature
 
-`input-toml`, `input-yaml`, `input-json`, and `input-jsonc` SHALL each carry their own format without enabling another format or `validate`.
-`Formats::builtin()` SHALL register enabled built-in formats in the order `toml`, `yaml`, `json`, `jsonc`.
-`ctl-core`'s `input` feature SHALL enable `input-toml`, `input-yaml`, `input-json`, `input-jsonc`, and `validate`.
+`input-toml`, `input-yaml`, `input-jsonc`, and `input-json` SHALL each carry their own format without enabling another format or `validate`.
+`Formats::builtin()` SHALL register enabled built-in formats in the order `toml`, `yaml`, `jsonc`, `json`.
+`ctl-core`'s `input` feature SHALL enable `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, and `validate`.
 `check:features` SHALL compile each format feature alone.
 
 #### Scenario: A consumer of input
 
 - **WHEN** a crate enables `ctl-core` with `features = ["input"]`
-- **THEN** `Formats::builtin().names()` yields `["toml", "yaml", "json", "jsonc"]`, and `Input::open`, `Input::open_config`, `Input::parse`, `Input::check`, `Input::load`, and `use_repo_limits` work across all four formats
+- **THEN** `Formats::builtin().names()` yields `["toml", "yaml", "jsonc", "json"]`, and `Input::open`, `Input::open_config`, `Input::parse`, `Input::check`, `Input::load`, and `use_repo_limits` work across all four formats
 
 #### Scenario: A consumer of both formats
 
@@ -130,7 +130,7 @@ A limit hit while reading `.config/input.<ext>` itself SHALL point at the tool's
 #### Scenario: A limit hit while reading the repository file
 
 - **WHEN** the process sets `max_depth: 1` and `.config/input.toml` nests two deep
-- **THEN** `use_repo_limits` fails with `raise max_depth in the tool's process default, which reads .config/input.toml`
+- **THEN** `use_repo_limits` fails with `raise max_depth in the tool's process default, which reads .config/input.<ext>`
 
 #### Scenario: A limit in a TOML-only build
 

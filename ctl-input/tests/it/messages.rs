@@ -88,7 +88,7 @@ fn a_limit_names_where_to_raise_it() {
     );
     assert_eq!(
         say(&limit(Raise::InProcess)),
-        "exceeds max_depth (2); raise max_depth in the tool's process default, which reads .config/input.toml"
+        "exceeds max_depth (2); raise max_depth in the tool's process default, which reads .config/input.<ext>"
     );
 }
 
