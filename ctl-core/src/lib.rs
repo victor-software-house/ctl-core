@@ -148,12 +148,27 @@
 //! [`App::input_schema`] returns the JSON Schema for the keys a command accepts
 //! in that document. `input-document` turns on `app` and `error-context`,
 //! which places a bad document value on its key.
+//!
+//! [`App::catalog`] builds a single-source [`catalog::CommandCatalog`] from
+//! the Clap command tree and optional [`catalog::CommandMeta`]. Opt-in
+//! `describe` and `skill` features serve `<cli> describe [path...]` and
+//! `<cli> skill` from that catalog, and opt-in `mcp` builds a
+//! transport-agnostic [`mcp::McpServer`] executing tools and read-only
+//! resources in-process.
 #![cfg_attr(
     not(feature = "app"),
     doc = "",
     doc = "[`App`]: crate#cargo-features",
     doc = "[`App::broken_pipe`]: crate#cargo-features",
+    doc = "[`App::catalog`]: crate#cargo-features",
+    doc = "[`catalog::CommandCatalog`]: crate#cargo-features",
+    doc = "[`catalog::CommandMeta`]: crate#cargo-features",
     doc = "[`CommandError`]: crate#cargo-features"
+)]
+#![cfg_attr(
+    not(feature = "mcp"),
+    doc = "",
+    doc = "[`mcp::McpServer`]: crate#cargo-features"
 )]
 #![cfg_attr(
     not(feature = "input-document"),
@@ -237,12 +252,16 @@ compile_error!(
 
 #[cfg(feature = "app")]
 pub mod app;
+#[cfg(feature = "app")]
+pub mod catalog;
 pub mod color;
 #[cfg(feature = "completion")]
 pub mod completion;
 #[cfg(feature = "document")]
 pub mod document;
 pub mod format;
+#[cfg(feature = "mcp")]
+pub mod mcp;
 pub mod model;
 
 #[cfg(feature = "fixture")]

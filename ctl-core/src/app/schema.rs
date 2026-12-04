@@ -1,13 +1,15 @@
 //! JSON Schema for the keys an input document accepts on one command.
 //!
-//! Calls [`super::usable`] and [`super::named`] so the keys in the schema match
-//! what reading a document accepts.
+//! Calls [`super::arg_filter::usable`] and [`super::arg_filter::named`] so the
+//! keys in the schema match what reading a document accepts.
 
 use std::any::TypeId;
 use std::collections::{BTreeSet, HashMap};
 
 use clap::{Arg, ArgAction, Command, Id};
 use serde_json::{Map, Number, Value};
+
+use super::arg_filter::{named, usable};
 
 #[derive(Clone, Copy)]
 enum ScalarKind {
@@ -43,7 +45,7 @@ pub(in crate::app) fn input_schema(
 
     let mut entries: Vec<(String, &Arg)> = Vec::new();
     for arg in level.get_arguments() {
-        if !super::usable(arg, reserved) {
+        if !usable(arg, reserved) {
             continue;
         }
         if !matches!(
@@ -63,7 +65,7 @@ pub(in crate::app) fn input_schema(
             };
             long
         };
-        if super::named(level, key, reserved).is_none_or(|found| found.get_id() != arg.get_id()) {
+        if named(level, key, reserved).is_none_or(|found| found.get_id() != arg.get_id()) {
             continue;
         }
         entries.push((key.to_owned(), arg));

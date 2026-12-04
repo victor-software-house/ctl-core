@@ -11,6 +11,8 @@ use serde::{Serialize, Serializer};
 
 use crate::document::{Block, Document};
 use crate::format::{Format, Output, RecordWriter};
+#[cfg(feature = "mcp")]
+use crate::render::RenderOptions;
 use crate::view::{Outcome, Present, View, write_stdout};
 
 /// A [`Present`] result behind one object-safe trait, so everything that
@@ -210,10 +212,24 @@ impl<'a> From<Records<'a>> for Reply<'a> {
     }
 }
 
+/// The in-process capture of a command result for an MCP tool call.
+#[cfg(feature = "mcp")]
+#[derive(Debug)]
+pub(crate) struct CapturedMcp {
+    pub(crate) structured: serde_json::Value,
+    pub(crate) text: String,
+    pub(crate) outcome: Outcome,
+    pub(crate) failure: Option<anyhow::Error>,
+}
+
 /// Keeps [`Respond`] to the types ctl-core implements it for.
 mod sealed {
     use std::io;
 
+    #[cfg(feature = "mcp")]
+    use super::CapturedMcp;
+    #[cfg(feature = "mcp")]
+    use crate::render::RenderOptions;
     use crate::view::View;
 
     /// Implemented only inside ctl-core. Its path is private, so no other crate
@@ -225,7 +241,64 @@ mod sealed {
         /// Write the result through `view`; the error is the one a stream's
         /// iterator ended with.
         fn deliver(self, view: &View) -> io::Result<Option<anyhow::Error>>;
+
+        /// Capture structured JSON and plain rendered text without touching
+        /// process stdout, invoking `on_progress` for each streamed record.
+        #[cfg(feature = "mcp")]
+        fn capture_mcp(
+            self,
+            options: &RenderOptions,
+            on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+        ) -> anyhow::Result<CapturedMcp>;
     }
+}
+
+#[cfg(feature = "mcp")]
+fn capture_one(record: &dyn Record, options: &RenderOptions) -> anyhow::Result<CapturedMcp> {
+    let structured = serde_json::to_value(record.data())?;
+    let text = record.present().render(options.clone());
+    Ok(CapturedMcp {
+        structured,
+        text,
+        outcome: record.outcome(),
+        failure: None,
+    })
+}
+
+#[cfg(feature = "mcp")]
+fn capture_records(
+    records: Records<'_>,
+    options: &RenderOptions,
+    on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+) -> anyhow::Result<CapturedMcp> {
+    let Records { header, rest } = records;
+    let first = serde_json::to_value(header.data())?;
+    on_progress(1, &first);
+    let mut items = vec![first];
+    let mut all = vec![header];
+    let mut failure = None;
+    for item in rest {
+        match item {
+            Ok(record) => {
+                let value = serde_json::to_value(record.data())?;
+                let count = items.len() + 1;
+                on_progress(count, &value);
+                items.push(value);
+                all.push(record);
+            }
+            Err(error) => {
+                failure = Some(error);
+                break;
+            }
+        }
+    }
+    let text = merged(&all).render(options.clone());
+    Ok(CapturedMcp {
+        structured: serde_json::Value::Array(items),
+        text,
+        outcome: Outcome::Success,
+        failure,
+    })
 }
 
 impl<P: Present> sealed::Sealed for P {
@@ -235,6 +308,15 @@ impl<P: Present> sealed::Sealed for P {
 
     fn deliver(self, view: &View) -> io::Result<Option<anyhow::Error>> {
         view.show_record(&self).map(|()| None)
+    }
+
+    #[cfg(feature = "mcp")]
+    fn capture_mcp(
+        self,
+        options: &RenderOptions,
+        _on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+    ) -> anyhow::Result<CapturedMcp> {
+        capture_one(&self, options)
     }
 }
 
@@ -247,6 +329,18 @@ impl sealed::Sealed for Reply<'_> {
         match self.0 {
             Inner::Value(value) => view.show_record(&*value).map(|()| None),
             Inner::Records(records) => view.run_records(records),
+        }
+    }
+
+    #[cfg(feature = "mcp")]
+    fn capture_mcp(
+        self,
+        options: &RenderOptions,
+        on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+    ) -> anyhow::Result<CapturedMcp> {
+        match self.0 {
+            Inner::Value(value) => capture_one(&*value, options),
+            Inner::Records(records) => capture_records(records, options, on_progress),
         }
     }
 }

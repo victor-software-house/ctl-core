@@ -47,6 +47,9 @@ use anyhow::Result;
 use clap::error::ErrorKind;
 use clap::{ArgMatches, Command, CommandFactory, Parser};
 
+use crate::catalog::CommandMeta;
+#[cfg(feature = "skill")]
+use crate::catalog::skill::SkillProse;
 use crate::color::ColorMode;
 #[cfg(feature = "completion")]
 use crate::completion;
@@ -56,6 +59,8 @@ use crate::format::{FormatName, Formats, PRETTY, unknown_stream_default};
 use crate::help::CommandGroup;
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
+#[cfg(feature = "mcp")]
+use crate::mcp::McpPolicy;
 use crate::model::ErrorBody;
 use crate::render::{self, RenderOptions};
 use crate::theme::Theme;
@@ -64,10 +69,12 @@ use crate::usage;
 use crate::view::{self, JsonLayout, Respond, View};
 use crate::{flags, help, parser};
 
+mod arg_filter;
+mod catalog_support;
 mod command_error;
 #[cfg(feature = "input-document")]
-mod document;
-mod error_body;
+pub(crate) mod document;
+pub(crate) mod error_body;
 mod format_select;
 #[cfg(any(
     feature = "input-toml",
@@ -76,6 +83,7 @@ mod format_select;
     feature = "input-json"
 ))]
 mod input;
+pub(crate) mod schema;
 
 pub use command_error::CommandError;
 #[cfg(feature = "input-document")]
@@ -146,6 +154,15 @@ pub struct App<C> {
     theme: Option<Theme>,
     broken_pipe: BrokenPipe,
     command_groups: Vec<CommandGroup>,
+    command_meta: Vec<CommandMeta>,
+    #[cfg(feature = "describe")]
+    describe_enabled: bool,
+    #[cfg(feature = "skill")]
+    skill_enabled: bool,
+    #[cfg(feature = "skill")]
+    skill_prose: SkillProse,
+    #[cfg(feature = "mcp")]
+    mcp_policy: McpPolicy,
     #[cfg(feature = "input-document")]
     input: bool,
     #[cfg(feature = "input-document")]
@@ -191,6 +208,15 @@ impl<C> App<C> {
             theme: None,
             broken_pipe: BrokenPipe::Ignore,
             command_groups: Vec::new(),
+            command_meta: Vec::new(),
+            #[cfg(feature = "describe")]
+            describe_enabled: true,
+            #[cfg(feature = "skill")]
+            skill_enabled: true,
+            #[cfg(feature = "skill")]
+            skill_prose: SkillProse::new(),
+            #[cfg(feature = "mcp")]
+            mcp_policy: McpPolicy::new(),
             #[cfg(feature = "input-document")]
             input: true,
             #[cfg(feature = "input-document")]
@@ -517,7 +543,7 @@ where
         let command = self.formats.augment(C::command());
         let command = self.with_input_flags(command);
         let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
-        document::schema::input_schema(&command, path, &reserved)
+        schema::input_schema(&command, path, &reserved)
     }
 
     /// Run against the process argv and return the exit code for `main`.
@@ -579,6 +605,9 @@ where
             && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
         {
             let mut command = command;
+            if !self.command_meta.is_empty() {
+                catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
+            }
             command.set_bin_name(&spec_bin);
             let spec = (self.render_usage)(command, &spec_bin);
             return self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS);
@@ -588,6 +617,16 @@ where
             if let Some(code) = hook(&raw, &command) {
                 return code;
             }
+        }
+
+        #[cfg(feature = "describe")]
+        if let Some(code) = catalog_support::try_run_describe(&self, &command, &raw, &words) {
+            return code;
+        }
+
+        #[cfg(feature = "skill")]
+        if let Some(code) = catalog_support::try_run_skill(&self, &command, &raw, &words) {
+            return code;
         }
 
         let parsed = parser::parsed_output(command.clone(), &raw);

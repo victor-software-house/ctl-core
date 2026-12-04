@@ -1,0 +1,319 @@
+//! Catalog, `describe`, `skill`, `--usage-spec`, and MCP builders and hooks
+//! kept out of `app.rs` so the core lifecycle file stays compact.
+
+#[cfg(any(feature = "describe", feature = "skill"))]
+use std::ffi::OsString;
+#[cfg(feature = "describe")]
+use std::num::NonZeroU8;
+#[cfg(any(feature = "describe", feature = "skill"))]
+use std::process::ExitCode;
+
+#[cfg(feature = "mcp")]
+use anyhow::Result;
+#[cfg(any(feature = "usage", feature = "describe", feature = "skill"))]
+use clap::Command;
+#[cfg(feature = "describe")]
+use clap::{Arg, ArgAction, Args as _};
+use clap::{CommandFactory, Parser};
+
+use super::App;
+#[cfg(feature = "describe")]
+use super::CommandError;
+#[cfg(feature = "describe")]
+use crate::catalog::CatalogReport;
+#[cfg(feature = "skill")]
+use crate::catalog::skill::{SkillProse, render_skill};
+use crate::catalog::{CommandCatalog, CommandMeta};
+#[cfg(any(feature = "skill", feature = "mcp"))]
+use crate::color::ColorMode;
+#[cfg(feature = "describe")]
+use crate::flags::OutputArgs;
+#[cfg(feature = "describe")]
+use crate::format::FormatName;
+#[cfg(any(feature = "describe", feature = "skill", feature = "mcp"))]
+use crate::format::PRETTY;
+#[cfg(any(feature = "describe", feature = "skill"))]
+use crate::help;
+#[cfg(feature = "mcp")]
+use crate::mcp::{McpPolicy, McpServer};
+#[cfg(any(feature = "describe", feature = "skill"))]
+use crate::parser;
+#[cfg(feature = "skill")]
+use crate::render::RenderOptions;
+#[cfg(feature = "skill")]
+use crate::view;
+#[cfg(feature = "mcp")]
+use crate::view::Respond;
+#[cfg(any(feature = "describe", feature = "skill", feature = "mcp"))]
+use crate::view::View;
+
+#[cfg(feature = "describe")]
+const USAGE_EXIT: NonZeroU8 = NonZeroU8::MIN.saturating_add(1);
+
+impl<C> App<C> {
+    /// Attach per-command metadata ([`CommandMeta`]) for `catalog`, `describe`,
+    /// `skill`, `--usage-spec`, and MCP registration.
+    #[must_use]
+    pub fn command_meta(mut self, meta: CommandMeta) -> Self {
+        self.command_meta.push(meta);
+        self
+    }
+
+    /// Disable the built-in `<cli> describe [path...]` subcommand.
+    #[cfg(feature = "describe")]
+    #[must_use]
+    pub const fn without_describe(mut self) -> Self {
+        self.describe_enabled = false;
+        self
+    }
+
+    /// Disable the built-in `<cli> skill` subcommand.
+    #[cfg(feature = "skill")]
+    #[must_use]
+    pub const fn without_skill(mut self) -> Self {
+        self.skill_enabled = false;
+        self
+    }
+
+    /// Set custom prose slots (`triggers`, `constraints`, `workflows`) rendered
+    /// into `<cli> skill` and `ctl://<bin>/skill`.
+    #[cfg(feature = "skill")]
+    #[must_use]
+    pub fn with_skill_prose(mut self, prose: SkillProse) -> Self {
+        self.skill_prose = prose;
+        self
+    }
+
+    /// Configure MCP tool naming, response byte cap, and read-only resource
+    /// exposure.
+    #[cfg(feature = "mcp")]
+    #[must_use]
+    pub fn mcp_policy(mut self, policy: McpPolicy) -> Self {
+        self.mcp_policy = policy;
+        self
+    }
+}
+
+impl<C> App<C>
+where
+    C: Parser + CommandFactory,
+{
+    /// Build the single-source [`CommandCatalog`] for this CLI from its Clap
+    /// command tree and registered [`CommandMeta`].
+    #[must_use]
+    pub fn catalog(&self) -> CommandCatalog {
+        let command = self.formats.augment(C::command());
+        #[cfg(feature = "input-document")]
+        let command = self.with_input_flags(command);
+        let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
+        CommandCatalog::build(&self.bin, &command, &reserved, &self.command_meta)
+    }
+
+    /// Construct a transport-agnostic [`McpServer`] wired to this CLI's
+    /// [`CommandCatalog`] and in-process `execute` handler.
+    #[cfg(feature = "mcp")]
+    #[must_use]
+    pub fn mcp_server<F, T>(self, execute: F) -> McpServer<C, F, T>
+    where
+        F: Fn(C) -> Result<T>,
+        T: Respond,
+    {
+        let command = self.formats.augment(C::command());
+        let command = self.with_input_flags(command);
+        let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
+        let catalog = CommandCatalog::build(&self.bin, &command, &reserved, &self.command_meta);
+        let render_options = self
+            .configured_view(View::new(&PRETTY, ColorMode::Never))
+            .render_options()
+            .color(ColorMode::Never);
+        McpServer::new(
+            self.bin,
+            command,
+            self.formats,
+            self.input_conflicts,
+            render_options,
+            catalog,
+            self.mcp_policy,
+            #[cfg(feature = "skill")]
+            self.skill_prose,
+            execute,
+        )
+    }
+}
+
+/// Hide subcommands marked `expose.usage_spec == false` in [`CommandMeta`]
+/// before rendering `--usage-spec`.
+#[cfg(feature = "usage")]
+pub(super) fn apply_usage_visibility(command: &mut Command, meta: &[CommandMeta]) {
+    for item in meta {
+        let Some(exposure) = item.exposure() else {
+            continue;
+        };
+        if exposure.usage_spec || item.path().is_empty() {
+            continue;
+        }
+        if let Some(target) = find_subcommand_mut(command, item.path()) {
+            *target = target.clone().hide(true);
+        }
+    }
+}
+
+#[cfg(feature = "usage")]
+fn find_subcommand_mut<'a>(mut level: &'a mut Command, path: &[String]) -> Option<&'a mut Command> {
+    for segment in path {
+        level = level.find_subcommand_mut(segment.as_str())?;
+    }
+    Some(level)
+}
+
+#[cfg(feature = "describe")]
+pub(super) fn try_run_describe<C>(
+    app: &App<C>,
+    command: &Command,
+    raw: &[OsString],
+    words: &[String],
+) -> Option<ExitCode>
+where
+    C: Parser + CommandFactory,
+{
+    if !app.describe_enabled
+        || words.get(1).map(String::as_str) != Some("describe")
+        || command.find_subcommand("describe").is_some()
+    {
+        return None;
+    }
+    let describe_cmd = build_describe_command(app);
+    let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
+    sub_raw.push(OsString::from(format!("{} describe", app.bin)));
+    sub_raw.extend(raw.iter().skip(2).cloned());
+    let sub_words: Vec<String> = sub_raw
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+
+    let parsed = parser::parsed_output(describe_cmd.clone(), &sub_raw);
+    let named = parsed.matches.as_ref().and_then(|matches| {
+        super::requested_format(&describe_cmd, matches, &app.formats)
+            .unwrap_or(Some(FormatName::JSON))
+    });
+    let raw_request = View::requested(named, parsed.color);
+    let raw_view = app.configured_view(
+        app.resolve(&raw_request)
+            .unwrap_or_else(|_| View::new(&PRETTY, parsed.color)),
+    );
+    match help::try_emit_grouped(&describe_cmd, &sub_words, &raw_view.render_options(), &[]) {
+        Ok(true) => return Some(ExitCode::SUCCESS),
+        Ok(false) => {}
+        Err(error) => return Some(app.written(Err(error), ExitCode::SUCCESS)),
+    }
+
+    let error_view = app.parse_error_view(&sub_raw, &raw_request, parsed.color);
+    let selected = parsed.matches.as_ref();
+    let parse_cmd = parser::apply_defaults(describe_cmd.clone());
+    let matches = match parse_cmd.try_get_matches_from(&sub_raw) {
+        Ok(matches) => matches,
+        Err(error) => {
+            return Some(app.clap_error(&error, &error_view, &sub_words, &describe_cmd, selected));
+        }
+    };
+    let requested = match super::requested_format(&describe_cmd, &matches, &app.formats) {
+        Ok(requested) => requested,
+        Err(error) => {
+            return Some(app.clap_error(&error, &error_view, &sub_words, &describe_cmd, selected));
+        }
+    };
+    let output_args = match OutputArgs::from_arg_matches(&matches) {
+        Ok(args) => args,
+        Err(error) => {
+            return Some(app.clap_error(&error, &error_view, &sub_words, &describe_cmd, selected));
+        }
+    };
+    let view = app.configured_view(output_args.view().with_request(requested));
+    let view = match app.resolve(&view) {
+        Ok(view) => view,
+        Err(error) => return Some(app.failed(&raw_view, &anyhow::Error::new(error))),
+    };
+
+    let path: Vec<&str> = matches
+        .get_many::<String>("path")
+        .map(|values| values.map(String::as_str).collect())
+        .unwrap_or_default();
+    let catalog = app.catalog();
+    let report = if path.is_empty() {
+        CatalogReport::Catalog(catalog.for_describe())
+    } else {
+        match catalog.command(&path) {
+            Some(entry) => CatalogReport::Command {
+                bin: app.bin.clone(),
+                entry: entry.clone(),
+            },
+            None => {
+                let error = anyhow::Error::new(
+                    CommandError::new(format!("unknown command `{}`", path.join(" ")))
+                        .exit_code(USAGE_EXIT)
+                        .kind("usage"),
+                );
+                return Some(app.failed(&view, &error));
+            }
+        }
+    };
+    Some(match view.show(&report) {
+        Ok(code) => code,
+        Err(error) => app.written(Err(error), ExitCode::FAILURE),
+    })
+}
+
+#[cfg(feature = "describe")]
+fn build_describe_command<C>(app: &App<C>) -> Command {
+    let base = Command::new("describe")
+        .about("Describe commands, input schemas, hints, and error kinds")
+        .arg(
+            Arg::new("path")
+                .value_name("PATH")
+                .help("Command path segments to inspect")
+                .action(ArgAction::Append),
+        );
+    let base = OutputArgs::augment_args(base);
+    app.formats.augment(base)
+}
+
+#[cfg(feature = "skill")]
+pub(super) fn try_run_skill<C>(
+    app: &App<C>,
+    command: &Command,
+    raw: &[OsString],
+    words: &[String],
+) -> Option<ExitCode>
+where
+    C: Parser + CommandFactory,
+{
+    if !app.skill_enabled
+        || words.get(1).map(String::as_str) != Some("skill")
+        || command.find_subcommand("skill").is_some()
+    {
+        return None;
+    }
+    let skill_cmd =
+        Command::new("skill").about("Print a deterministic SKILL.md reference for agents");
+    let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
+    sub_raw.push(OsString::from(format!("{} skill", app.bin)));
+    sub_raw.extend(raw.iter().skip(2).cloned());
+    let sub_words: Vec<String> = sub_raw
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let render_options = RenderOptions::default();
+    match help::try_emit_grouped(&skill_cmd, &sub_words, &render_options, &[]) {
+        Ok(true) => return Some(ExitCode::SUCCESS),
+        Ok(false) => {}
+        Err(error) => return Some(app.written(Err(error), ExitCode::SUCCESS)),
+    }
+    let parse_cmd = parser::apply_defaults(skill_cmd.clone());
+    if let Err(error) = parse_cmd.try_get_matches_from(&sub_raw) {
+        let view = app.configured_view(View::new(&PRETTY, ColorMode::Never));
+        return Some(app.clap_error(&error, &view, &sub_words, &skill_cmd, None));
+    }
+    let catalog = app.catalog();
+    let rendered = render_skill(&catalog, &app.skill_prose);
+    Some(app.written(view::write_stdout(rendered.as_bytes()), ExitCode::SUCCESS))
+}

@@ -31,7 +31,7 @@ use crate::model::{ErrorBody, ParseFailure};
 /// `selected` is what the lenient read of the arguments found, so the usage
 /// line is the one of the subcommand the caller reached, or the root's when
 /// the read found none.
-pub(super) fn parse_error(
+pub(crate) fn parse_error(
     bin: &str,
     error: &clap::Error,
     command: &Command,
@@ -58,7 +58,7 @@ pub(super) fn parse_error_text(rendered: &str) -> &str {
 ///
 /// With an input feature, an [`InputError`] in the chain fills `problems`
 /// and is no cause. One that is the whole error gives `message` its summary.
-pub(super) fn handler_error(bin: &str, error: &anyhow::Error) -> ErrorBody {
+pub(crate) fn handler_error(bin: &str, error: &anyhow::Error) -> ErrorBody {
     let mut links = error.chain().map(ToString::to_string).collect::<Vec<_>>();
     let text = links.join(": ");
     let message = links.remove(0);
@@ -104,7 +104,7 @@ pub(super) fn handler_error(bin: &str, error: &anyhow::Error) -> ErrorBody {
 /// and each problem in `problems`, as for any refused input, so the pretty
 /// text is the `InputError`'s own display, one problem per line.
 #[cfg(feature = "input-document")]
-pub(super) fn refused_document(bin: &str, refused: InputError) -> ErrorBody {
+pub(crate) fn refused_document(bin: &str, refused: InputError) -> ErrorBody {
     handler_error(bin, &anyhow::Error::new(refused))
 }
 
@@ -112,7 +112,7 @@ pub(super) fn refused_document(bin: &str, refused: InputError) -> ErrorBody {
 /// the one problem, and clap's parts as `parse` and the usage line of the
 /// command `selected` read from, as for any parse error.
 #[cfg(feature = "input-document")]
-pub(super) fn refused_value(
+pub(crate) fn refused_value(
     bin: &str,
     refused: InputError,
     error: &clap::Error,
