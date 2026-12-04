@@ -351,7 +351,7 @@ mod tests {
         let mut command = Command::new("toy")
             .subcommand(Command::new("status"))
             .subcommand(Command::new("internal"));
-        let meta = [CommandMeta::new(&["internal"]).expose(Exposure::all().hide_from_cli())];
+        let meta = [CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_cli())];
         apply_cli_visibility(&mut command, &meta);
         assert!(
             command

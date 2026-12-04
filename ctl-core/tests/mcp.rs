@@ -574,7 +574,7 @@ fn skill_resource_excludes_hide_from_mcp_commands() {
 
     let server = App::<DemoCli>::new("demo")
         .view(|cli| cli.output.view())
-        .command_meta(CommandMeta::new(&["stream"]).expose(Exposure::all().hide_from_mcp()))
+        .command_meta(CommandMeta::new(["stream"]).expose(Exposure::all().hide_from_mcp()))
         .mcp_server(handle);
     let skill_res = server
         .handle_message(&json!({
