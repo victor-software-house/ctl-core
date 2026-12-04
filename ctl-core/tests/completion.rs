@@ -370,7 +370,7 @@ struct DynamicCli {
             .into_iter()
             .filter(|(name, _)| name.starts_with(prefix))
             .map(|(name, help)| completion::candidate(name, help))
-            .collect()
+            .collect::<Vec<_>>()
     }))]
     item: Option<String>,
 }

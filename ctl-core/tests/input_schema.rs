@@ -12,6 +12,14 @@ enum Mode {
     Never,
 }
 
+fn parse_uuid_like(raw: &str) -> Result<String, String> {
+    if raw.len() == 36 {
+        Ok(raw.to_owned())
+    } else {
+        Err("expected 36-char id".to_owned())
+    }
+}
+
 #[derive(Parser)]
 #[command(name = "toy", version = "0.1.0", about = "Toy CLI")]
 struct Cli {
@@ -66,6 +74,18 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         ids: Vec<u32>,
 
+        /// Session to resume.
+        #[arg(long, value_parser = parse_uuid_like)]
+        session: Option<String>,
+
+        /// Short-only flag (excluded from document schema).
+        #[arg(short = 'q')]
+        short_only: bool,
+
+        /// SetFalse flag (excluded from document schema).
+        #[arg(long, action = ArgAction::SetFalse)]
+        no_cache: bool,
+
         /// Hidden internal flag.
         #[arg(long, hide = true)]
         internal: Option<String>,
@@ -85,6 +105,19 @@ enum Command {
 
         #[arg(long)]
         offline: bool,
+    },
+
+    /// Multi-member required group and exclusive flag.
+    #[command(group = ArgGroup::new("inputs").required(true).multiple(true))]
+    Batch {
+        #[arg(long, group = "inputs")]
+        file: Option<String>,
+
+        #[arg(long, group = "inputs")]
+        url: Option<String>,
+
+        #[arg(long, exclusive = true)]
+        list: bool,
     },
 
     /// Nested group.
@@ -155,6 +188,15 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
         }),
         "mode value_enum property"
     );
+    assert_eq!(
+        props["session"],
+        json!({
+            "type": "string",
+            "description": "Session to resume.",
+            "x-ctl-flag": "--session",
+        }),
+        "custom value parser stays string with description"
+    );
     assert_eq!(props["tag"]["type"], "array", "append array type");
     assert_eq!(props["tag"]["items"]["type"], "string", "append item type");
     assert_eq!(props["ids"]["type"], "array", "delimited array type");
@@ -177,7 +219,7 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
 }
 
 #[test]
-fn schema_excludes_output_input_help_version_and_hidden_arguments() {
+fn schema_excludes_output_input_help_version_hidden_short_only_and_set_false() {
     let schema = app().input_schema(&["add"]).expect("add schema");
     let props = schema["properties"].as_object().expect("properties object");
     for excluded in [
@@ -190,6 +232,9 @@ fn schema_excludes_output_input_help_version_and_hidden_arguments() {
         "help",
         "version",
         "internal",
+        "q",
+        "short-only",
+        "no-cache",
     ] {
         assert!(
             !props.contains_key(excluded),
@@ -203,17 +248,26 @@ fn schema_includes_conflicts_and_required_groups() {
     let schema = app().input_schema(&["fetch"]).expect("fetch schema");
     assert_eq!(
         schema["x-ctl-conflicts"],
-        json!([["offline", "url"]]),
-        "sorted conflict pair"
+        json!([["file", "url"], ["offline", "url"]]),
+        "exclusive group pair and conflicts_with pair"
     );
     assert_eq!(
         schema["x-ctl-one-of"],
-        json!([{"keys": ["file", "url"], "multiple": false}]),
-        "required group entry"
+        json!([["file", "url"]]),
+        "required group key set"
     );
-    assert!(
-        schema.get("required").is_none(),
-        "no individually required args"
+    assert_eq!(schema["required"], json!([]), "empty required list");
+
+    let batch = app().input_schema(&["batch"]).expect("batch schema");
+    assert_eq!(
+        batch["x-ctl-one-of"],
+        json!([["file", "url"]]),
+        "multiple-member required group still appears in x-ctl-one-of"
+    );
+    assert_eq!(
+        batch["x-ctl-conflicts"],
+        json!([["config", "list"], ["file", "list"], ["list", "url"]]),
+        "exclusive flag pairs with every other key; multiple group adds no pair"
     );
 }
 
