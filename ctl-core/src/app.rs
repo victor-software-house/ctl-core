@@ -259,9 +259,8 @@ impl<C> App<C> {
     }
 
     /// Set the process-wide default input limits as soon as it is called, not
-    /// when the `App` runs. The limits of a single call win over them, and so
-    /// does a repository's `.config/input.<ext>` (default
-    /// `.config/input.toml`).
+    /// when the `App` runs. Call limits and `.config/input.<ext>` override
+    /// them.
     #[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
     #[must_use]
     pub fn input_limits(self, limits: Limits) -> Self {

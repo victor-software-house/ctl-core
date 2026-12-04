@@ -4,6 +4,7 @@
 //! `max_nodes`. The others name YAML syntax and exist only with `yaml`,
 //! the three replay limits of aliases among them.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
@@ -17,6 +18,7 @@ use serde_saphyr::options::AliasLimits;
 use super::InputError;
 use super::config::ConfigLocator;
 use super::format::Raise;
+use super::formats::Formats;
 
 /// The canonical path where a repository overrides limits, relative to its
 /// root: `.config/input.toml` whenever `toml` is enabled, `.config/input.yaml`
@@ -254,7 +256,43 @@ pub(super) struct Bounds {
 }
 
 static PROCESS: RwLock<Limits> = RwLock::new(Limits::NONE);
-static REPOSITORY: RwLock<Limits> = RwLock::new(Limits::NONE);
+static REPOSITORY: RwLock<(Limits, Option<String>)> = RwLock::new((Limits::NONE, None));
+
+thread_local! {
+    static READING_REPO_FILE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+struct ReadingGuard(Option<String>);
+
+impl Drop for ReadingGuard {
+    fn drop(&mut self) {
+        let previous = self.0.take();
+        READING_REPO_FILE.with(|slot| {
+            *slot.borrow_mut() = previous;
+        });
+    }
+}
+
+fn with_reading_repo_file<T>(path: &str, f: impl FnOnce() -> T) -> T {
+    let previous = READING_REPO_FILE.with(|slot| slot.borrow_mut().replace(path.to_owned()));
+    let _guard = ReadingGuard(previous);
+    f()
+}
+
+/// The repository limits file path for diagnostics: the file currently being
+/// read, else the file installed by [`use_repo_limits`], else [`REPO_FILE`].
+pub(crate) fn active_repo_file() -> String {
+    READING_REPO_FILE
+        .with(|slot| slot.borrow().clone())
+        .or_else(|| {
+            REPOSITORY
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .1
+                .clone()
+        })
+        .unwrap_or_else(|| REPO_FILE.to_owned())
+}
 
 /// Set the process-wide default, which a call's
 /// [`Input::limits`](super::Input::limits) and a repository's
@@ -264,9 +302,10 @@ pub fn set_default_limits(limits: Limits) {
 }
 
 /// Read `limits` from `root`'s `.config/input.<ext>` (default [`REPO_FILE`])
-/// and install it for every later parse in this process. A repository without
-/// the file overrides nothing. The file itself is read under the process
-/// default, not under whatever repository was installed before.
+/// using [`Formats::builtin`] and install it for every later parse in this
+/// process. A repository without the file overrides nothing. The file itself
+/// is read under the process default, not under whatever repository was
+/// installed before.
 ///
 /// Returns each limit the repository raises above its default. Print each as
 /// `{bin}: warning: {loosened}`. A raised limit is one above ctl-core's or
@@ -278,20 +317,31 @@ pub fn set_default_limits(limits: Limits) {
 /// file cannot be read or parsed, or when it names a field [`Limits`] does not
 /// have.
 pub fn use_repo_limits(root: &Path) -> Result<Vec<Loosened>, InputError> {
-    let limits = match ConfigLocator::new("input").open(root)? {
-        Some(input) => {
+    let formats = Formats::builtin();
+    let found = ConfigLocator::new("input")
+        .formats(formats.clone())
+        .find(root)?;
+    let (limits, active_file) = match found {
+        Some(path) => {
+            let relative = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .display()
+                .to_string();
             let process = PROCESS
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone();
-            input
-                .parse_within::<RepoFile>(&process, Raise::InProcess)?
-                .limits
+            let input = formats.open(&path)?;
+            let repo: RepoFile = with_reading_repo_file(&relative, || {
+                input.parse_within(&process, Raise::InProcess)
+            })?;
+            (repo.limits, Some(relative))
         }
-        None => Limits::NONE,
+        None => (Limits::NONE, None),
     };
     let loosened = limits.loosened();
-    *REPOSITORY.write().unwrap_or_else(PoisonError::into_inner) = limits;
+    *REPOSITORY.write().unwrap_or_else(PoisonError::into_inner) = (limits, active_file);
     Ok(loosened)
 }
 
@@ -311,8 +361,11 @@ impl fmt::Display for Loosened {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{REPO_FILE} raises {} to {}, above the default {}",
-            self.field, self.value, self.default
+            "{} raises {} to {}, above the default {}",
+            active_repo_file(),
+            self.field,
+            self.value,
+            self.default
         )
     }
 }
@@ -330,7 +383,7 @@ pub(super) fn effective(call: &Limits) -> Limits {
     let process = PROCESS.read().unwrap_or_else(PoisonError::into_inner);
     let call = call
         .clone()
-        .or(&REPOSITORY.read().unwrap_or_else(PoisonError::into_inner));
+        .or(&REPOSITORY.read().unwrap_or_else(PoisonError::into_inner).0);
     call.or(&process)
 }
 

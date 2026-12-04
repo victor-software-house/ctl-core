@@ -4,7 +4,7 @@
 use std::sync::{PoisonError, RwLock};
 
 use super::format::{Fault, Raise};
-use super::limits::REPO_FILE;
+use super::limits::active_repo_file;
 
 /// The words of every [`Fault`], so a CLI can write them in another language
 /// or another voice.
@@ -67,12 +67,13 @@ impl Messages for EnglishMessages {
 /// That a text went past the limit `name` of the value `value`, and where a
 /// person raises it.
 fn exceeds(name: &str, value: &str, raise: Raise) -> String {
+    let repo_file = active_repo_file();
     match raise {
         Raise::InRepository => {
-            format!("exceeds {name} ({value}); raise limits.{name} in {REPO_FILE}")
+            format!("exceeds {name} ({value}); raise limits.{name} in {repo_file}")
         }
         Raise::InProcess => format!(
-            "exceeds {name} ({value}); raise {name} in the tool's process default, which reads {REPO_FILE}"
+            "exceeds {name} ({value}); raise {name} in the tool's process default, which reads {repo_file}"
         ),
     }
 }
