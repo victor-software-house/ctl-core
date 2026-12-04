@@ -1,7 +1,7 @@
 # Loaded when MISE_ENV contains `test`: locally through .miserc.toml, and in CI
 # only by the Build and test job, through the shared workflow's test-profiles
 # input. It holds the shells and the linter the script tests start
-# (ctl-core/tests/support/shells.rs); bash stays the platform's own shell.
+# (crates/core/tests/support/shells.rs); bash stays the platform's own shell.
 # elvish is in neither the mise registry nor aqua, so it comes from conda like
 # zsh and fish. A profile,
 # not [tools] in mise.toml, so the other CI jobs never fetch them, and its

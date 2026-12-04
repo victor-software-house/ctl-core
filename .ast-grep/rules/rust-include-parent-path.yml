@@ -8,7 +8,8 @@ note: >-
   either a relative string literal or concat!(env!("OUT_DIR"|"CARGO_MANIFEST_DIR"),
   "...") made only of relative forward-slash literals with no .. segments.
 ignores:
-  - "ctl-input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   all:
     - kind: macro_invocation

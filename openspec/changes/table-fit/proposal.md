@@ -41,10 +41,10 @@ None.
 
 ## Impact
 
-1. Code: `ctl-layout/src/widths.rs`, `ctl-layout/src/table.rs`, and a fit choice beside `breakpoint.rs`; `ctl-core/src/render.rs` and `ctl-core/src/document.rs`.
+1. Code: `crates/layout/src/widths.rs`, `crates/layout/src/table.rs`, and a fit choice beside `breakpoint.rs`; `crates/core/src/render.rs` and `crates/core/src/document.rs`.
 2. Tests: layout snapshots that narrow a column below 8 cells change, to a wrapped cell at the floor or to stacked records.
 3. Docs: `docs/presentation.md` and the rustdoc of `Table` in both crates.
 4. Release: a `ctl-core: minor` changeset for the changed output, in the 0.8.0 candidates.
 
 [ledger]: ../../../tasks.yaml
-[widths]: ../../../ctl-layout/src/widths.rs
+[widths]: ../../../crates/layout/src/widths.rs

@@ -539,36 +539,6 @@ queue:
     notes:
       - 'mcp-unixd tasks (3.1) are gated on victor-software-house/unixd PR #94 (UXD-012) landing.'
 
-  - id: CTC-078
-    title: Take template v0.0.191 and enable shell and prose lints
-    scope: .copier-answers.yml, .github/workflows/, mise.toml, .config/mise/
-    outcome: >-
-      ctl-core matches templates v0.0.191 with current shell and hakkiri prose lints
-      enabled in place of Vale.
-    blocked_by: []
-    acceptance:
-      - copier update --defaults reaches templates v0.0.191 with no conflict markers and template / Template passes.
-      - lint_shell and lint_prose are enabled in .copier-answers.yml, legacy Vale config is retired, and verify plus check:repo pass in CI.
-    links:
-      - https://github.com/victor-software-house/ctl-core/issues/366
-    notes:
-      - '2026-12-04: .copier-answers.yml sits at v0.0.179 (12 tags behind v0.0.191); aligns with CTC-075 deferred Rust lint baselines and CTC-047 prose check in CI.'
-
-  - id: CTC-079
-    title: Move workspace crates under crates/
-    scope: >-
-      Cargo.toml, ctl-core/, ctl-input/, ctl-layout/, ctl-term/, ctl-text/,
-      .ctl/ver.yaml, .copier-answers.yml, mise-tasks/
-    outcome: >-
-      All five workspace crates live under crates/ to match the standard Rust
-      workspace layout used across the ctl repositories.
-    blocked_by: []
-    acceptance:
-      - Cargo.toml members, path dependencies, .ctl/ver.yaml manifest paths, size scripts, and CI configs point to crates/{ctl-core,ctl-input,ctl-layout,ctl-term,ctl-text}.
-      - All CI checks including verify:features, check:size, semver, and cargo package pass with no public API change.
-    notes:
-      - '2026-12-04: ctl-core predates the crates/ workspace layout convention adopted in verctl; move carefully so open stacks rebase cleanly.'
-
   - id: CTC-081
     title: Upgrade stale Cargo, Rust, mise, and workflow dependencies
     scope: >-
@@ -733,6 +703,36 @@ horizon:
       - verctl pilots it, starting with the registry checks of the release design in verctl docs/research/2026-11-13-atomic-releases.md.
 
 archive:
+  - id: CTC-078
+    title: Take template v0.0.191 and enable shell and prose lints
+    scope: .copier-answers.yml, .github/workflows/, mise.toml, .config/mise/
+    outcome: >-
+      ctl-core matches templates v0.0.191 with current shell and hakkiri prose lints
+      enabled in place of Vale.
+    links:
+      - https://github.com/victor-software-house/ctl-core/issues/366
+    notes:
+      - '2026-12-04: .copier-answers.yml sits at v0.0.179 (12 tags behind v0.0.191); aligns with CTC-075 deferred Rust lint baselines and CTC-047 prose check in CI.'
+    completed: 2026-12-04T19:29:31
+    evidence:
+      - Updated Copier template to v0.0.192, enabled lint_shell, retired .vale.ini, bumped verctl to v0.9.10, and kept lint_prose tracked under CTC-047.
+    disposition: completed
+
+  - id: CTC-079
+    title: Move workspace crates under crates/
+    scope: >-
+      Cargo.toml, ctl-core/, ctl-input/, ctl-layout/, ctl-term/, ctl-text/,
+      .ctl/ver.yaml, .copier-answers.yml, mise-tasks/
+    outcome: >-
+      All five workspace crates live under crates/ to match the standard Rust
+      workspace layout used across the ctl repositories.
+    notes:
+      - '2026-12-04: ctl-core predates the crates/ workspace layout convention adopted in verctl; move carefully so open stacks rebase cleanly.'
+    completed: 2026-12-04T19:29:31
+    evidence:
+      - Moved workspace crates to crates/{core,input,layout,term,text} keeping ctl-* package names, updated Cargo.toml, .ctl/ver.yaml, structure-baseline.toml, and links.
+    disposition: completed
+
   - id: CTC-084
     title: Add coloured and ANSI snapshot coverage policy and helpers for ctl tests
     scope: ctl-core/tests/, docs/

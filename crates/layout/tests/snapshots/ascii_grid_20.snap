@@ -1,0 +1,23 @@
+---
+source: crates/layout/tests/it/snapshots.rs
+---
++----------+----------+-----+
+| id       | title    | age |
++==========+==========+=====+
+| QCTL-014 | Let a    |   3 |
+|          | ledger   |     |
+|          | declare  |     |
+|          | row      |     |
+|          | separati |     |
+|          | on       |     |
++----------+----------+-----+
+| QCTL-015 | Write a  | 120 |
+|          | ledger   |     |
+|          | atomical |     |
+|          | ly       |     |
++----------+----------+-----+
+| QCTL-016 | Name the |  45 |
+|          | next     |     |
+|          | startabl |     |
+|          | e row    |     |
++----------+----------+-----+

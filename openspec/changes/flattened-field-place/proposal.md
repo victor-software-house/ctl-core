@@ -29,11 +29,11 @@ Nothing is **BREAKING**: the method is new, and an input that declares nothing c
 
 ## Impact
 
-- Changed: `ctl-core/src/input.rs`, `ctl-core/AGENTS.md`, `ctl-core/README.md` and the `declared-input` spec.
+- Changed: `crates/core/src/input.rs`, `crates/core/AGENTS.md`, `crates/core/README.md` and the `declared-input` spec.
 - Tests in `tests/input.rs` and `tests/input_toml.rs`.
 - No new dependency.
 - verctl declares `assets.targets` once it pins the release that carries this.
 
-[input]: ../../../ctl-input/src/lib.rs
+[input]: ../../../crates/input/src/lib.rs
 [ledger]: ../../../tasks.yaml
 [verctl-313]: https://github.com/victor-software-house/verctl/pull/313

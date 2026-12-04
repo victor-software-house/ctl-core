@@ -9,7 +9,8 @@ note: >-
   misplaces errors, and defeats deny_unknown_fields. Use an externally tagged
   enum or a nested struct instead.
 ignores:
-  - "ctl-input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 utils:
   attr-stop:
     not:

@@ -9,11 +9,11 @@ Each crate's own `AGENTS.md` holds what that crate owns, what it must not own, i
 
 | Crate | Guide | Owns |
 |:--|:--|:--|
-| `ctl-text` | [`ctl-text/AGENTS.md`](ctl-text/AGENTS.md) | Styled text, cell widths, wrapping, and the `Renderable` protocol. No terminal I/O |
-| `ctl-layout` | [`ctl-layout/AGENTS.md`](ctl-layout/AGENTS.md) | Tables, records, rules, stacks, and indents on `ctl-text`. Never writes an escape byte |
-| `ctl-term` | [`ctl-term/AGENTS.md`](ctl-term/AGENTS.md) | Colour policy, depth, and width per stream, and the escape encoder |
-| `ctl-input` | [`ctl-input/AGENTS.md`](ctl-input/AGENTS.md) | Declared input: parse TOML, YAML, JSONC, or JSON, validate once with garde, discover `.config/<stem>.<ext>`, and place every problem on its file and line. Depends on no other crate here |
-| `ctl-core` | [`ctl-core/AGENTS.md`](ctl-core/AGENTS.md) | The CLI chassis: flags, `App`, help, `Document`, `View`, the output formats, and the JSON envelope |
+| `ctl-text` | [`crates/text/AGENTS.md`](crates/text/AGENTS.md) | Styled text, cell widths, wrapping, and the `Renderable` protocol. No terminal I/O |
+| `ctl-layout` | [`crates/layout/AGENTS.md`](crates/layout/AGENTS.md) | Tables, records, rules, stacks, and indents on `ctl-text`. Never writes an escape byte |
+| `ctl-term` | [`crates/term/AGENTS.md`](crates/term/AGENTS.md) | Colour policy, depth, and width per stream, and the escape encoder |
+| `ctl-input` | [`crates/input/AGENTS.md`](crates/input/AGENTS.md) | Declared input: parse TOML, YAML, JSONC, or JSON, validate once with garde, discover `.config/<stem>.<ext>`, and place every problem on its file and line. Depends on no other crate here |
+| `ctl-core` | [`crates/core/AGENTS.md`](crates/core/AGENTS.md) | The CLI chassis: flags, `App`, help, `Document`, `View`, the output formats, and the JSON envelope |
 
 Read the guide of every crate a change touches before changing it.
 
@@ -21,16 +21,16 @@ Read the guide of every crate a change touches before changing it.
 
 The repository is a virtual Cargo workspace (`layout: workspace` in the Copier answers).
 The root `Cargo.toml` holds the members, one version for every crate in `[workspace.package]`, `[workspace.dependencies]`, and `[workspace.lints]`.
-Each crate lives in a root folder named like its package and inherits those tables with `workspace = true`.
+Each crate lives under `crates/` without the `ctl-` directory prefix (`crates/core`, `crates/input`, `crates/layout`, `crates/term`, `crates/text`), keeps its `ctl-*` package name, and inherits those tables with `workspace = true`.
 Profiles stay in the root manifest, where Cargo reads them.
 
 The crates depend in one direction: `ctl-layout` and `ctl-term` on `ctl-text`, and `ctl-core` on all three and on `ctl-input`.
 `ctl-layout` and `ctl-term` never depend on each other, and `ctl-input` depends on none of the others.
 A rule changes in the crate that owns it, never in a crate above it.
 
-ctl-core requires each of these crates at exactly the workspace version (`version = "=x.y.z"` in `[workspace.dependencies]`), and a `pins` entry in `.ctl/ver.yaml` moves each requirement with the release.
+ctl-core requires each of these crates at exactly the workspace version (`version = "=x.y.z"` in `[workspace.dependencies]`), and a `pins` entry in `.config/ver.yaml` moves each requirement with the release.
 Keep the two in step when a crate is renamed or added.
-`.ctl/ver.yaml` points at the virtual manifest, so verctl bumps `workspace.package.version` and publishes each member in dependency order: `ctl-text`, `ctl-input`, `ctl-layout`, `ctl-term`, then `ctl-core`.
+`.config/ver.yaml` points at the virtual manifest, so verctl bumps `workspace.package.version` and publishes each member in dependency order: `ctl-text`, `ctl-input`, `ctl-layout`, `ctl-term`, then `ctl-core`.
 
 For a workspace the template drops the library-only `print_stdout` and `print_stderr` lints and clippy's `allow-print-in-tests`.
 They stay here as local edits, because every member is a library.
@@ -99,7 +99,7 @@ The drift check is skipped for pull requests from forks.
 
 Local work loads the `dev` and `test` profiles (`.miserc.toml`).
 `dev` holds lefthook, committed, and gitleaks.
-`test` holds the tools the script tests start (see [Snapshots](ctl-core/AGENTS.md#snapshots)).
+`test` holds the tools the script tests start (see [Snapshots](crates/core/AGENTS.md#snapshots)).
 Every hook command runs with `MISE_ENV=dev,hooks`.
 The exception is the pre-push lock check, which runs with `MISE_ENV=dev,test`, the list `.miserc.toml` loads.
 
@@ -110,7 +110,7 @@ CI sets `MISE_ENV=ci` (`ci,test` for the Build and test job, `ci,release` for re
 
 Human writes `.changeset/*.md` on the same PR that ships the behaviour.
 Never hand-edit versions or CHANGELOG.
-Declarations live in [`.ctl/ver.yaml`](.ctl/ver.yaml).
+Declarations live in [`.config/ver.yaml`](.config/ver.yaml).
 `prepare` runs `cargo update --workspace` and stages `Cargo.lock` because CI packages with `--locked`.
 
 `.github/workflows/release.yml` calls verctl's reusable release workflow on every push to `main`.
@@ -149,9 +149,6 @@ This repository's own tasks live in `mise-tasks/`:
   It fails when a tier's `.text` grows more than the tolerance past its budget in `[workspace.metadata.size]` of the root `Cargo.toml`.
   - The budgets are linux-x64 numbers, so the task runs on Linux x86-64 and skips elsewhere.
   - A change that grows a tier on purpose raises its budget in the same pull request, measured with the pinned rustc.
-- `lint:prose` runs Vale with the prose-style package over the files `.vale.ini` picks.
-  They are `README.md`, `AGENTS.md`, `docs/` outside `docs/research/`, every comment in the Rust files under each `src/`, the changesets, and `openspec/` outside the archived changes.
-  `vale sync` fetches the package into the ignored `.vale/`, so the first run needs the network.
 
 `check:repo`, `commit-msg`, `commits`, and the hook tasks are the template's files in `mise-tasks/`.
 `check:repo` runs taplo, rumdl, typos, actionlint, and OpenSpec validation, then `check:local`.
@@ -165,7 +162,7 @@ Change a shared task in the actions repository, never in a consumer.
 
 `check:versions` and `semver` run verctl through its served `ver` task.
 
-Every including repository that declares releases in `.ctl/ver.yaml` (or `VERCTL_CONFIG`) does three things:
+Every including repository that declares releases in `.config/ver.yaml` (or `VERCTL_CONFIG`) does three things:
 
 - It includes that task at a pinned verctl release in the environment `verify` runs in.
 - It locks verctl there.

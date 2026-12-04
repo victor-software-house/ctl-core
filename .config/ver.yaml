@@ -1,0 +1,49 @@
+# A bump leaves Cargo.lock stale, and ci.yml runs `cargo package --locked`.
+prepare:
+  after: [cargo, update, --workspace]
+  stage: [Cargo.lock]
+
+packages:
+  - name: ctl-core
+    path: Cargo.toml
+    # Breaking changes ship as 0.8.0 candidates until the CLI-convention work
+    # is done; patches keep shipping on each Version PR (operator, 2026-11-22).
+    prerelease: rc
+
+# The workspace crates release together at one version, and ctl-core requires
+# ctl-fixture, ctl-input, ctl-layout, ctl-term, and ctl-text at exactly that
+# version. `prepare` rewrites each requirement onto the Version PR commit, so
+# the tagged tree packages with the version it publishes.
+patterns:
+  ctl-fixture-requirement:
+    match: 'ctl-fixture = { path = "crates/fixture", version = "={version}" }'
+    occurrences: once
+    whole_line: true
+  ctl-input-requirement:
+    match: 'ctl-input = { path = "crates/input", version = "={version}" }'
+    occurrences: once
+    whole_line: true
+  ctl-layout-requirement:
+    match: 'ctl-layout = { path = "crates/layout", version = "={version}" }'
+    occurrences: once
+    whole_line: true
+  ctl-term-requirement:
+    match: 'ctl-term = { path = "crates/term", version = "={version}", default-features = false }'
+    occurrences: once
+    whole_line: true
+  ctl-text-requirement:
+    match: 'ctl-text = { path = "crates/text", version = "={version}" }'
+    occurrences: once
+    whole_line: true
+
+pins:
+  - file: Cargo.toml
+    package: ctl-core
+    patterns: [ctl-fixture-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-term-requirement, ctl-text-requirement]
+
+# Maintainers and Apps a changelog never credits (verctl 0.4.0).
+changelog:
+  internal_authors:
+    - any-victor
+    - "github-actions[bot]"
+    - "vsh-changeset-version[bot]"

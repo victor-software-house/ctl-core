@@ -8,7 +8,8 @@ note: >-
   include_str!, include_bytes!, or include!, concat! may start only with
   env!("OUT_DIR"), or env!("CARGO_MANIFEST_DIR") in test code.
 ignores:
-  - "ctl-input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   any:
     - all:

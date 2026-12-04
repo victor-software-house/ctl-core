@@ -25,9 +25,9 @@ jobs:
       contents: write # tags, Releases, and verctl/release/main without the App
       pull-requests: write # the Version PR without the App
       id-token: write # crates.io trusted publishing
-    uses: victor-software-house/verctl/.github/workflows/release.yml@3b57e9f87dabf6322c6f50f48e10b11d19b58029 # v0.8.6-rc.11
+    uses: victor-software-house/verctl/.github/workflows/release.yml@00a033343a6ce251a39810852a7e925f86602b2f # v0.10.0-rc.1
     with:
-      mise-version: 2026.11.16
+      mise-version: 2026.12.2
       mise-env: ci,release
       crates-io-trusted-publishing: true
     # The App token opens the Version PR so that its CI starts; a PR opened

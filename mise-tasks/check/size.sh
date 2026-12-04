@@ -18,7 +18,13 @@ while IFS=$'\t' read -r tier features budget; do
   binary="$(cargo build --locked --release --package ctl-core --example size \
     --no-default-features --features "${features}" --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "size") | .executable')"
-  text="$(size -A "${binary}" | awk '$1 == ".text" { print $2 }')"
+  text=""
+  while read -r section bytes _; do
+    if [[ "${section}" == ".text" ]]; then
+      text="${bytes}"
+      break
+    fi
+  done < <(size -A "${binary}")
   if [[ ! "${text}" =~ ^[0-9]+$ ]]; then
     echo "check:size: ${tier}: size -A found no .text size in ${binary}" >&2
     status=1

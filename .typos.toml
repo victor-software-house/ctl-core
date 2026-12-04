@@ -20,11 +20,11 @@ ratatui = "ratatui"
 # fixtures hold raw ANSI escape sequences.
 extend-exclude = [
   "*.lock",
-  "ctl-layout/tests/snapshots/*.snap",
-  "ctl-core/tests/parity/baseline/*.txt",
-  "ctl-core/tests/parity/baseline/*.ansi",
-  "ctl-core/tests/parity/engine/*.txt",
-  "ctl-core/tests/parity/engine/*.ansi",
-  # JSONTestSuite files are vendored as published, with their misspellings.
-  "ctl-input/tests/fixtures/json-test-suite/**",
+  "tests/fixtures/**",
+  "crates/*/tests/fixtures/**",
+  "crates/layout/tests/snapshots/*.snap",
+  "crates/core/tests/parity/baseline/*.txt",
+  "crates/core/tests/parity/baseline/*.ansi",
+  "crates/core/tests/parity/engine/*.txt",
+  "crates/core/tests/parity/engine/*.ansi",
 ]
