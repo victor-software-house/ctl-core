@@ -122,9 +122,9 @@ input-json = ["dep:ctl-input", "ctl-input/json"]
 ## no YAML crate, and no garde without `validate`.
 input-jsonc = ["dep:ctl-input", "ctl-input/jsonc"]
 
-## Temporary file trees for integration tests: `Suite`, its scenarios,
-## and one call per file.
-fixture = ["dep:tempfile"]
+## Temporary file trees for integration tests, re-exported from `ctl-fixture`:
+## `Suite`, its scenarios, `copy_fixture_dir`, and one call per file.
+fixture = ["dep:ctl-fixture"]
 
 ## The shells a CLI writes scripts for (`Shell`): bash, zsh, fish, PowerShell,
 ## and elvish.
@@ -183,7 +183,7 @@ minijinja = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-tempfile = { workspace = true, optional = true }
+ctl-fixture = { workspace = true, optional = true }
 ctl-input = { workspace = true, optional = true }
 ctl-layout = { workspace = true, optional = true }
 ctl-term = { workspace = true, optional = true }

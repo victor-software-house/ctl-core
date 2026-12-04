@@ -265,7 +265,7 @@ pub mod format;
 pub mod model;
 
 #[cfg(feature = "fixture")]
-pub mod fixture;
+pub use ctl_fixture as fixture;
 #[cfg(feature = "cli")]
 pub mod flags;
 #[cfg(feature = "help")]

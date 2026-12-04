@@ -6,6 +6,8 @@
 set -euo pipefail
 export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-D warnings"
 cargo check --locked --package ctl-core --no-default-features
+cargo check --locked --package ctl-fixture --no-default-features
+cargo check --locked --package ctl-fixture --no-default-features --features git
 cargo check --locked --package ctl-term --no-default-features
 cargo check --locked --package ctl-input --no-default-features
 for features in yaml json jsonc toml json,validate jsonc,validate json,jsonc yaml,validate toml,validate yaml,toml yaml,toml,validate; do
