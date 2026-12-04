@@ -21,6 +21,7 @@ mod encode;
 mod flags;
 mod position;
 mod precedence;
+pub(in crate::app) mod schema;
 mod source;
 
 pub(super) use flags::{add as add_flags, clashes};
@@ -282,9 +283,11 @@ impl<'a> Reading<'a> {
 }
 
 /// The arguments a document key may name.
-/// Hidden arguments, help, version, `--input` and `--input-format` are not
-/// keys, and neither are ctl-core's output flags.
-/// The view reads their value from the command line itself.
+/// Hidden arguments, help, version, `--input`, `--input-format`, registered
+/// format shorthands, and the format/color/stream output flags (`format`,
+/// `json`, `stream`, `color`, `no_color`) are excluded because the view reads
+/// them before any document is read; `-q`/`--quiet` remains accepted as a
+/// document key.
 fn usable(arg: &Arg, reserved: &[&str]) -> bool {
     let id = arg.get_id().as_str();
     !arg.is_hide_set()

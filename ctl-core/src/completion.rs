@@ -5,7 +5,7 @@
 //! to the shell's name, and [`App::completion`] prints the candidates before
 //! Clap parses anything. Candidates therefore come from the binary that is
 //! installed, including values a CLI computes at run time through
-//! `clap_complete`'s `ArgValueCompleter`.
+//! [`ArgValueCompleter`], [`value_completer`], and [`candidate`].
 //!
 //! A CLI flattens [`CompletionCommand`] into its subcommands, turns the hook
 //! on, routes the verb to [`shell::view`], and returns the script. The example
@@ -69,6 +69,10 @@ use std::process::ExitCode;
 
 use clap::{Command, ValueEnum};
 use clap_complete::CompleteEnv;
+pub use clap_complete::engine::{
+    ArgValueCandidates, ArgValueCompleter, CompletionCandidate, PathCompleter,
+    SubcommandCandidates, ValueCandidates, ValueCompleter,
+};
 use clap_complete::env::{Bash, Elvish, EnvCompleter, Fish, Powershell, Shells, Zsh};
 
 use crate::shell::{Script, Shell};
@@ -82,6 +86,31 @@ use crate::{formatdoc, parser, view};
 /// the variable before it calls a value completer, so a child process never
 /// answers a request meant for its parent.
 pub const VAR: &str = "COMPLETE";
+
+/// Build a [`CompletionCandidate`] with an optional help string.
+#[must_use]
+pub fn candidate(value: impl Into<OsString>, help: Option<&str>) -> CompletionCandidate {
+    CompletionCandidate::new(value).help(help.map(|text| text.to_owned().into()))
+}
+
+/// Build an [`ArgValueCompleter`] from a closure that receives the current
+/// UTF-8 word prefix and yields completion candidates.
+///
+/// Non-UTF-8 prefixes return no candidates.
+#[must_use]
+pub fn value_completer<F, I, C>(provider: F) -> ArgValueCompleter
+where
+    F: Fn(&str) -> I + Send + Sync + 'static,
+    I: IntoIterator<Item = C>,
+    C: Into<CompletionCandidate>,
+{
+    ArgValueCompleter::new(move |current: &OsStr| {
+        let Some(prefix) = current.to_str() else {
+            return Vec::new();
+        };
+        provider(prefix).into_iter().map(Into::into).collect()
+    })
+}
 
 /// The shells a TAB-time request may name: those [`Shell`] holds.
 const SHELLS: Shells<'static> = Shells(&[&Bash, &Zsh, &Fish, &Powershell, &Elvish]);
