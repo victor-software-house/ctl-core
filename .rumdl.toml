@@ -6,7 +6,7 @@
 exclude = [
   "target/**",
   "CHANGELOG.md",
-  "ctl-input/tests/fixtures/**",
+  "crates/input/tests/fixtures/**",
   "openspec/schemas/**",
 ]
 # Prose uses semantic line breaks, so line length is not linted.

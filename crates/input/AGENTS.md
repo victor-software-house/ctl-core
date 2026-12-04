@@ -2,7 +2,7 @@
 
 Declared input for CLIs: parse TOML, YAML, JSONC, or JSON, validate once with garde, discover `.config/<stem>.<ext>`, and place every problem on its file and line.
 This guide covers this crate only.
-The repository's root [`AGENTS.md`](../AGENTS.md) holds the workspace-wide rules.
+The repository's root [`AGENTS.md`](../../AGENTS.md) holds the workspace-wide rules.
 
 ## What it owns
 

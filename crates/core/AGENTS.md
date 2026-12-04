@@ -2,7 +2,7 @@
 
 The shared clap chassis and presentation kernel for the `*ctl` CLIs.
 **Not a command.** Import as `ctl_core`.
-This guide covers this crate only; the repository's root [`AGENTS.md`](../AGENTS.md) holds the workspace rules, and they apply here too.
+This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGENTS.md) holds the workspace rules, and they apply here too.
 
 ## What it owns
 
@@ -56,13 +56,13 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../AGENTS
   - PowerShell is the value `powershell` with the alias `pwsh`, which mise passes; the same alias answers `COMPLETE=pwsh`.
   - `clap_complete` is pinned exactly because its dynamic engine is unstable.
     A bump is a reviewed change that reruns the script tests.
-  - The zsh script carries three lines so it completes on the first TAB from `fpath` ([research](../docs/research/shell-completion.md), section 6).
+  - The zsh script carries three lines so it completes on the first TAB from `fpath` ([research](../../docs/research/shell-completion.md), section 6).
     Drop them when a pinned `clap_complete` writes its own.
   - `Script` and its `shell::view` live in `shell` behind `view`, shared by both shell verbs.
 - Shell integration (`shell-init` feature): the `init <SHELL>` verb as a flattenable `InitCommand`, and the bash, zsh, and fish script a `Hook` writes for an `InitShell`. PowerShell and elvish have no hook.
   - The hook runs `command <bin> <args...>` once, before the first prompt, when every declared environment guard (`require_set`, `require_equals`, `require_unset`) passes and the binary is on `PATH`, then removes itself.
   - ctl-core writes all shell syntax.
-    `Hook::new`, `Hook::command`, and the guard builders refuse any part that is not a plain word, and the script calls the binary by name, never by path ([research](../docs/research/shell-init.md)).
+    `Hook::new`, `Hook::command`, and the guard builders refuse any part that is not a plain word, and the script calls the binary by name, never by path ([research](../../docs/research/shell-init.md)).
 - Fixture trees (`fixture` feature): a temporary directory per test suite and per scenario, and one call per fixture file, for consumers' integration tests.
 
 Domain verbs and result types stay in each CLI.
@@ -100,7 +100,7 @@ Use clap `overrides_with` both ways and `warn_opposites` so the last flag wins w
   This covers the envelope types, `FlagWarning`, the `Surface` types, both error types, and every clap `Args` struct a CLI flattens.
 - A field whose meaning depends on another field stays private behind one reader.
   `OutputArgs::color()` and `ColorLong::color()` combine `--color` with `--no-color`; `View::format()` and `View::is_quiet()` read the view.
-- An error caused by an I/O failure keeps its `io::ErrorKind`, read through `io_failure()`, and stays `Clone` and `Eq` ([design](../openspec/changes/archive/2026-11-09-lock-public-api/design.md#1-an-error-keeps-the-ioerrorkind-not-the-ioerror)).
+- An error caused by an I/O failure keeps its `io::ErrorKind`, read through `io_failure()`, and stays `Clone` and `Eq` ([design](../../openspec/changes/archive/2026-11-09-lock-public-api/design.md#1-an-error-keeps-the-ioerrorkind-not-the-ioerror)).
 - A trait that only ctl-core implements is sealed by a private supertrait, as `EnvPrefix` is.
 - A break needs a `minor` changeset at the repository root while the workspace is below 1.0.
   Inside a release-candidate train, where the minor already moved, mark a break `patch!` instead.
@@ -124,20 +124,20 @@ The sections [Snapshots](#snapshots) and [Parity corpus](#parity-corpus) hold th
 
 ## Decisions that bind it
 
-These sections of [`design.md`](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md) state the reasons; change the code and the decision together.
+These sections of [`design.md`](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md) state the reasons; change the code and the decision together.
 
 - [12.
-  Roles map to styles through a public theme](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#12-roles-map-to-styles-through-a-public-theme)
+  Roles map to styles through a public theme](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#12-roles-map-to-styles-through-a-public-theme)
 - [13.
-  A closed pipe ends the program quietly](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#13-a-closed-pipe-ends-the-program-quietly)
+  A closed pipe ends the program quietly](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#13-a-closed-pipe-ends-the-program-quietly)
 - [15.
-  Public API](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#15-public-api)
+  Public API](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#15-public-api)
 - [16.
-  Feature tiers and their measured sizes](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#16-feature-tiers-and-their-measured-sizes)
+  Feature tiers and their measured sizes](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#16-feature-tiers-and-their-measured-sizes)
 - [17.
-  Tests](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#17-tests)
+  Tests](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#17-tests)
 - [18.
-  The rule against writing these from scratch is replaced](../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#18-the-rule-against-writing-these-from-scratch-is-replaced)
+  The rule against writing these from scratch is replaced](../../openspec/changes/archive/2026-11-10-terminal-render-engine/design.md#18-the-rule-against-writing-these-from-scratch-is-replaced)
 
 ## Records and --stream
 
@@ -276,7 +276,7 @@ A table with `stacked_below` has no floor and keeps its own form.
    A command's visible aliases follow its name.
    Clap has no heading for a subcommand, so `App::command_group` names the root's groups, and the root's other commands follow under Commands.
 
-See [`docs/presentation.md`](../docs/presentation.md).
+See [`docs/presentation.md`](../../docs/presentation.md).
 
 ## Operator documents
 
@@ -293,7 +293,7 @@ The migration is tracked as `CTC-010` here and `QCTL-008` in qctl.
 
 ## Declared input
 
-The code lives in [`ctl-input`](../ctl-input/AGENTS.md), and `ctl_core::input` is that crate re-exported, so every path under it is unchanged.
+The code lives in [`ctl-input`](../input/AGENTS.md), and `ctl_core::input` is that crate re-exported, so every path under it is unchanged.
 ctl-core's `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, and `validate` turn on `ctl-input`'s `toml`, `yaml`, `jsonc`, `json`, and `validate`.
 Each format is its own feature, and validation is its own feature too:
 

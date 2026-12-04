@@ -16,19 +16,19 @@ packages:
 # tree packages with the version it publishes.
 patterns:
   ctl-input-requirement:
-    match: 'ctl-input = { path = "ctl-input", version = "={version}" }'
+    match: 'ctl-input = { path = "crates/input", version = "={version}" }'
     occurrences: once
     whole_line: true
   ctl-layout-requirement:
-    match: 'ctl-layout = { path = "ctl-layout", version = "={version}" }'
+    match: 'ctl-layout = { path = "crates/layout", version = "={version}" }'
     occurrences: once
     whole_line: true
   ctl-term-requirement:
-    match: 'ctl-term = { path = "ctl-term", version = "={version}", default-features = false }'
+    match: 'ctl-term = { path = "crates/term", version = "={version}", default-features = false }'
     occurrences: once
     whole_line: true
   ctl-text-requirement:
-    match: 'ctl-text = { path = "ctl-text", version = "={version}" }'
+    match: 'ctl-text = { path = "crates/text", version = "={version}" }'
     occurrences: once
     whole_line: true
 

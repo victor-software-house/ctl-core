@@ -9,11 +9,11 @@ Each crate's own `AGENTS.md` holds what that crate owns, what it must not own, i
 
 | Crate | Guide | Owns |
 |:--|:--|:--|
-| `ctl-text` | [`ctl-text/AGENTS.md`](ctl-text/AGENTS.md) | Styled text, cell widths, wrapping, and the `Renderable` protocol. No terminal I/O |
-| `ctl-layout` | [`ctl-layout/AGENTS.md`](ctl-layout/AGENTS.md) | Tables, records, rules, stacks, and indents on `ctl-text`. Never writes an escape byte |
-| `ctl-term` | [`ctl-term/AGENTS.md`](ctl-term/AGENTS.md) | Colour policy, depth, and width per stream, and the escape encoder |
-| `ctl-input` | [`ctl-input/AGENTS.md`](ctl-input/AGENTS.md) | Declared input: parse TOML, YAML, JSONC, or JSON, validate once with garde, discover `.config/<stem>.<ext>`, and place every problem on its file and line. Depends on no other crate here |
-| `ctl-core` | [`ctl-core/AGENTS.md`](ctl-core/AGENTS.md) | The CLI chassis: flags, `App`, help, `Document`, `View`, the output formats, and the JSON envelope |
+| `ctl-text` | [`crates/text/AGENTS.md`](crates/text/AGENTS.md) | Styled text, cell widths, wrapping, and the `Renderable` protocol. No terminal I/O |
+| `ctl-layout` | [`crates/layout/AGENTS.md`](crates/layout/AGENTS.md) | Tables, records, rules, stacks, and indents on `ctl-text`. Never writes an escape byte |
+| `ctl-term` | [`crates/term/AGENTS.md`](crates/term/AGENTS.md) | Colour policy, depth, and width per stream, and the escape encoder |
+| `ctl-input` | [`crates/input/AGENTS.md`](crates/input/AGENTS.md) | Declared input: parse TOML, YAML, JSONC, or JSON, validate once with garde, discover `.config/<stem>.<ext>`, and place every problem on its file and line. Depends on no other crate here |
+| `ctl-core` | [`crates/core/AGENTS.md`](crates/core/AGENTS.md) | The CLI chassis: flags, `App`, help, `Document`, `View`, the output formats, and the JSON envelope |
 
 Read the guide of every crate a change touches before changing it.
 
@@ -21,7 +21,7 @@ Read the guide of every crate a change touches before changing it.
 
 The repository is a virtual Cargo workspace (`layout: workspace` in the Copier answers).
 The root `Cargo.toml` holds the members, one version for every crate in `[workspace.package]`, `[workspace.dependencies]`, and `[workspace.lints]`.
-Each crate lives in a root folder named like its package and inherits those tables with `workspace = true`.
+Each crate lives under `crates/` without the `ctl-` directory prefix (`crates/core`, `crates/input`, `crates/layout`, `crates/term`, `crates/text`), keeps its `ctl-*` package name, and inherits those tables with `workspace = true`.
 Profiles stay in the root manifest, where Cargo reads them.
 
 The crates depend in one direction: `ctl-layout` and `ctl-term` on `ctl-text`, and `ctl-core` on all three and on `ctl-input`.
@@ -99,7 +99,7 @@ The drift check is skipped for pull requests from forks.
 
 Local work loads the `dev` and `test` profiles (`.miserc.toml`).
 `dev` holds lefthook, committed, and gitleaks.
-`test` holds the tools the script tests start (see [Snapshots](ctl-core/AGENTS.md#snapshots)).
+`test` holds the tools the script tests start (see [Snapshots](crates/core/AGENTS.md#snapshots)).
 Every hook command runs with `MISE_ENV=dev,hooks`.
 The exception is the pre-push lock check, which runs with `MISE_ENV=dev,test`, the list `.miserc.toml` loads.
 

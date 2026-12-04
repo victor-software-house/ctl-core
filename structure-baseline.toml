@@ -4,8 +4,8 @@
 # `mise run check:structure -- --write-baseline`.
 
 [files]
-"ctl-core/src/app.rs" = 951
-"ctl-core/src/document.rs" = 810
-"ctl-core/src/render.rs" = 962
-"ctl-core/src/usage/nodes.rs" = 1133
-"ctl-core/src/view.rs" = 812
+"crates/core/src/app.rs" = 951
+"crates/core/src/document.rs" = 810
+"crates/core/src/render.rs" = 962
+"crates/core/src/usage/nodes.rs" = 1133
+"crates/core/src/view.rs" = 812
