@@ -152,6 +152,7 @@ impl FormatLong {
 /// Parsed view flag values shared across [`OutputArgs`], [`FormatArgs`], and
 /// [`FormatLong`].
 #[cfg(feature = "view")]
+#[derive(Clone, Copy)]
 struct ViewSpec {
     format: Option<FormatName>,
     color: ColorMode,
