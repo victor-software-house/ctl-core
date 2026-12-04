@@ -145,14 +145,20 @@
 //! With `input-document` and an input format, `App` adds `--input <FILE>` and
 //! `--input-format <NAME>` to every command, so a run is filled from a YAML,
 //! JSON or TOML document, and `App::without_input` removes them.
-//! `input-document` turns on `app` and `error-context`, which places a bad
-//! document value on its key.
+//! [`App::input_schema`] returns the JSON Schema for the keys a command accepts
+//! in that document. `input-document` turns on `app` and `error-context`,
+//! which places a bad document value on its key.
 #![cfg_attr(
     not(feature = "app"),
     doc = "",
     doc = "[`App`]: crate#cargo-features",
     doc = "[`App::broken_pipe`]: crate#cargo-features",
     doc = "[`CommandError`]: crate#cargo-features"
+)]
+#![cfg_attr(
+    not(feature = "input-document"),
+    doc = "",
+    doc = "[`App::input_schema`]: crate#cargo-features"
 )]
 #![cfg_attr(
     not(feature = "view"),

@@ -359,3 +359,41 @@ fn an_unsupported_shell_is_an_error() {
         "{stderr}"
     );
 }
+
+#[derive(Parser)]
+#[command(name = "dyn", version = "0.1.0", about = "Dynamic completions")]
+struct DynamicCli {
+    #[command(flatten)]
+    output: OutputArgs,
+    #[arg(long, add = completion::value_completer(|prefix| {
+        [("alpha", Some("First item")), ("beta", Some("Second item"))]
+            .into_iter()
+            .filter(|(name, _)| name.starts_with(prefix))
+            .map(|(name, help)| completion::candidate(name, help))
+            .collect()
+    }))]
+    item: Option<String>,
+}
+
+#[test]
+fn value_completer_helper_emits_dynamic_candidates() {
+    let Some(output) = in_child(
+        "value_completer_helper_emits_dynamic_candidates",
+        &[(completion::VAR, "fish")],
+    ) else {
+        let code = App::<DynamicCli>::new("dyn")
+            .completion()
+            .view(|cli| cli.output.view())
+            .run_from(
+                ["dyn", "--", "dyn", "--item", "al"]
+                    .into_iter()
+                    .map(OsString::from),
+                |_| Ok(Status { pending: 0 }),
+            );
+        assert_eq!(code, ExitCode::SUCCESS, "dynamic completion exits cleanly");
+        return;
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("alpha\tFirst item"), "{stdout}");
+    assert!(!stdout.contains("beta"), "{stdout}");
+}

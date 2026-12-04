@@ -21,6 +21,7 @@ mod encode;
 mod flags;
 mod position;
 mod precedence;
+pub(in crate::app) mod schema;
 mod source;
 
 pub(super) use flags::{add as add_flags, clashes};
