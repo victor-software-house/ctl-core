@@ -152,7 +152,7 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
         props["title"],
         json!({
             "type": "string",
-            "description": "Item title.",
+            "description": "Item title",
             "x-ctl-flag": "--title",
         }),
         "title string property"
@@ -163,7 +163,7 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
             "type": "integer",
             "minimum": 0,
             "maximum": 65535,
-            "description": "Maximum retries.",
+            "description": "Maximum retries",
             "default": 3,
             "x-ctl-flag": "--retries",
         }),
@@ -182,7 +182,7 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
         json!({
             "type": "string",
             "enum": ["auto", "always", "never"],
-            "description": "Mode choice.",
+            "description": "Mode choice",
             "default": "auto",
             "x-ctl-flag": "--mode",
         }),
@@ -192,7 +192,7 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
         props["session"],
         json!({
             "type": "string",
-            "description": "Session to resume.",
+            "description": "Session to resume",
             "x-ctl-flag": "--session",
         }),
         "custom value parser stays string with description"
@@ -266,7 +266,12 @@ fn schema_includes_conflicts_and_required_groups() {
     );
     assert_eq!(
         batch["x-ctl-conflicts"],
-        json!([["config", "list"], ["file", "list"], ["list", "url"]]),
+        json!([
+            ["config", "list"],
+            ["file", "list"],
+            ["list", "quiet"],
+            ["list", "url"]
+        ]),
         "exclusive flag pairs with every other key; multiple group adds no pair"
     );
 }
