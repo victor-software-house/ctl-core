@@ -79,10 +79,10 @@ enum Command {
         session: Option<String>,
 
         /// Short-only flag (excluded from document schema).
-        #[arg(short = 'q')]
+        #[arg(short = 'x')]
         short_only: bool,
 
-        /// SetFalse flag (excluded from document schema).
+        /// `SetFalse` flag (excluded from document schema).
         #[arg(long, action = ArgAction::SetFalse)]
         no_cache: bool,
 
@@ -232,7 +232,7 @@ fn schema_excludes_output_input_help_version_hidden_short_only_and_set_false() {
         "help",
         "version",
         "internal",
-        "q",
+        "x",
         "short-only",
         "no-cache",
     ] {
