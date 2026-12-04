@@ -10,7 +10,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.8.0-rc.7"
+version = "0.8.0-rc.8"
 edition = "2024"
 rust-version = "1.100.0"
 license = "MIT"
@@ -64,13 +64,13 @@ toml = { version = "1.1.8", default-features = false, features = [
   "parse",
   "serde",
 ] }
-ctl-fixture = { path = "crates/fixture", version = "=0.8.0-rc.7" }
-ctl-input = { path = "crates/input", version = "=0.8.0-rc.7" }
-ctl-layout = { path = "crates/layout", version = "=0.8.0-rc.7" }
+ctl-fixture = { path = "crates/fixture", version = "=0.8.0-rc.8" }
+ctl-input = { path = "crates/input", version = "=0.8.0-rc.8" }
+ctl-layout = { path = "crates/layout", version = "=0.8.0-rc.8" }
 # Without `detect`: ctl-core's `render` tier needs only the encoder, and its
 # `view` and `help` features turn `detect` on again.
-ctl-term = { path = "crates/term", version = "=0.8.0-rc.7", default-features = false }
-ctl-text = { path = "crates/text", version = "=0.8.0-rc.7" }
+ctl-term = { path = "crates/term", version = "=0.8.0-rc.8", default-features = false }
+ctl-text = { path = "crates/text", version = "=0.8.0-rc.8" }
 unicode-bidi = { version = "0.3.18", default-features = false }
 unicode-segmentation = { version = "1.13.3", default-features = false }
 # `cjk` stays off: East Asian ambiguous characters count 1 cell, and the
