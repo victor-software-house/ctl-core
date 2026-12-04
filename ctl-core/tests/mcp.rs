@@ -408,7 +408,9 @@ fn tools_call_streams_progress_notifications_and_enforces_response_cap() {
                 StreamEvent::Started { total: usize::MAX },
                 (1usize..).map(|step| Ok(StreamEvent::Tick { step })),
             ))),
-            other => handle(DemoCli {
+            other @ (DemoCommand::Status
+            | DemoCommand::Item { action: _ }
+            | DemoCommand::Secret) => handle(DemoCli {
                 output: cli.output,
                 command: other,
             }),
@@ -439,7 +441,7 @@ fn tools_call_streams_progress_notifications_and_enforces_response_cap() {
 }
 
 #[test]
-fn resources_list_read_and_stdio_framing_work_end_to_end() {
+fn resources_list_and_read_execute_in_process_and_filter_catalog() {
     let server = demo_app().mcp_server(handle);
 
     let list = server
@@ -531,7 +533,11 @@ fn resources_list_read_and_stdio_framing_work_end_to_end() {
         missing["error"]["code"], -32002,
         "unknown resource returns -32002"
     );
+}
 
+#[test]
+fn stdio_framing_handles_requests_notifications_and_parse_errors() {
+    let server = demo_app().mcp_server(handle);
     let mut input = String::new();
     input.push_str(r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#);
     input.push('\n');
