@@ -211,165 +211,25 @@ multiple_crate_versions = "allow"
 tolerance-percent = 2
 
 [workspace.metadata.size.tiers]
-# No render code; unchanged since the size example was added. 112 below the
-# last budget, 343888 (CTC-062). The CTC-062 budgets are the last budget plus
-# the difference from the parent commit, built with the same toolchain.
-# 112 above that, 343888 again: the parser of the three new format names
-# (CTC-062, the tabular formats).
-# 1,312 above that: the `--stream` flag on the three flag structs (CTC-063,
-# records and --stream).
-# No change from the column floor and the table fit (CTC-064): the cli tier
-# has no render code.
+# Flags and parser without rendering.
 cli = { features = "cli", text = 345200 }
-# 2,304 above the last budget, 444582: ctl-core declares -h/--help and the
-# help subcommand itself since Clap's help feature stays off (size-cuts
-# decision 6). 928 below that, 446886 (CTC-062).
-# 128 above that: the same three names (CTC-062, the tabular formats).
-# 1,152 above that: the same flag (CTC-063).
-# 16 below that: the flag after the fix pass on records (CTC-063).
-# 3,264 above that: the column floor and the table fit (CTC-064), which add
-# the floor to every table's limits, `Table::fits`, `Fallback`, and the two
-# options with their variables.
-# 1,360 above that: the fix pass on the column floor and the table fit
-# (CTC-064), measured against the commit before it.
-# 1,984 above that: `document` takes `ctl-text` and a span carries a link (CTC-073, hyperlinks).
+# cli plus ctl-core help renderer and declared help subcommand.
 help = { features = "help", text = 453830 }
-# 364 below the first engine budget, 409362: the ctl-text growth, offset by
-# a smaller ctl-layout Table and a smaller inlined View setup. 25,491 above the
-# last budget, 408998: erased-serde and the open format interface (CTC-062),
-# which writes each result through a type-erased serializer with one JSON
-# formatter for both layouts, plus the format registry, its value parser, and
-# the format flags.
-# 16,672 above that: the `tsv`, `csv`, and `markdown` formats and the walker of
-# the document they share (CTC-062, the tabular formats).
-# 7,616 below that: the three formats write through one walker into one
-# `String`, in place of a list of parts, string grids, and a string per block.
-# 18,336 above that: records and `--stream`, the one driver that collects or
-# streams them, the stream form of `json`, and the default record writer
-# (CTC-063).
-# 12,544 below that: a value under `--stream` writes through the format's
-# writer without the records driver, and the collected merge moves blocks and
-# rows (CTC-063, the fix pass).
-# 1,792 above that: the stream forms of `tsv`, `csv`, `markdown`, and `pretty`
-# (CTC-063, the stream forms): one tabular writer over the walker, and the
-# pretty writer.
-# 240 below that: a table continues only from an earlier record, and the
-# collected merge compares column counts (CTC-063, the stream forms fix pass).
-# 2,624 above that: the same column floor and table fit (CTC-064), and the
-# stacked record form of a table that does not fit.
-# 560 above that: the same fix pass (CTC-064).
-# 2,496 above that: `document` takes `ctl-text` and a span carries a link (CTC-073, hyperlinks).
+# cli plus render engine, hyperlinks, open format interface, and streaming.
 view = { features = "cli,view", text = 456569 }
-# 2,320 above the last budget, 469654: the same declared help flag and
-# subcommand as help (size-cuts decision 6). 29,955 above the last budget,
-# 471974: the view growth, and `App` reading the registry for help,
-# completion, the Usage spec, and the parse (CTC-062).
-# 16,736 above that: the same three formats (CTC-062, the tabular formats).
-# 7,680 below that: the one walker (CTC-062, the tabular formats).
-# 18,608 above that: the same growth as view, and `App` taking a value or
-# records (CTC-063).
-# 10,128 below that: the same cut as view (CTC-063, the fix pass).
-# 1,792 above that: the stream forms of `tsv`, `csv`, `markdown`, and `pretty`
-# (CTC-063, the stream forms): one tabular writer over the walker, and the
-# pretty writer.
-# 240 below that: a table continues only from an earlier record, and the
-# collected merge compares column counts (CTC-063, the stream forms fix pass).
-# 5,728 above that: the same growth as view (CTC-064), and `App` reading the
-# registry for it.
-# 368 below that: the same fix pass (CTC-064).
-# 8,800 above that: the error envelope fields, the parse-error body and its
-# serializer (CTC-067, structured errors), measured on the build host in one
-# box.
-# 2,480 above that: the same growth as view (CTC-073, hyperlinks).
+# Full App chassis with structured error envelopes.
 app = { features = "app", text = 537657 }
-# app plus the answer to mise's --usage-spec: the Usage KDL writer. 29,891
-# above the last budget, 525798: the same growth as app (CTC-062).
-# 16,608 above that: the same three formats (CTC-062, the tabular formats).
-# 7,568 below that: the one walker (CTC-062, the tabular formats).
-# 18,704 above that: the same growth as app (CTC-063).
-# 10,592 below that: the same cut as app (CTC-063, the fix pass).
-# 1,792 above that: the stream forms of `tsv`, `csv`, `markdown`, and `pretty`
-# (CTC-063, the stream forms): one tabular writer over the walker, and the
-# pretty writer.
-# 240 below that: a table continues only from an earlier record, and the
-# collected merge compares column counts (CTC-063, the stream forms fix pass).
-# 5,616 above that: the same growth as app (CTC-064).
-# 32 below that: the same fix pass (CTC-064).
-# 8,672 above that: the same growth as app (CTC-067).
-# 2,496 above that: the same growth as view (CTC-073, hyperlinks).
+# app plus Usage KDL spec writer.
 usage = { features = "app,usage", text = 591145 }
-# app plus input: serde-saphyr and garde. 2,287 above the last budget,
-# 1051134: Input::flattened and the rewrite of a garde path through a declared
-# flattened field (flattened-field-place), 2,096, and Input::top_level with
-# yamled 0.0.13 (top-level-entries), 191, each measured on its own from a clean
-# release build. The one before it, 8,001 above 1043133, was place_key
-# (key-place) and the limits check of placing, a serde-saphyr read before
-# yamled and the kept verdict (field-path-place), measured together. 29,472
-# above that, 1053421: the same growth as app (CTC-062).
-# 17,968 above that: the same three formats (CTC-062, the tabular formats).
-# 8,912 below that: the one walker (CTC-062, the tabular formats).
-# 17,248 above that: the same growth as app (CTC-063).
-# 12,272 below that: the same cut as app (CTC-063, the fix pass).
-# 1,808 above that: the stream forms of `tsv`, `csv`, `markdown`, and `pretty`
-# (CTC-063, the stream forms): one tabular writer over the walker, and the
-# pretty writer.
-# 240 below that: a table continues only from an earlier record, and the
-# collected merge compares column counts (CTC-063, the stream forms fix pass).
-# 5,744 above that: the same growth as app (CTC-064).
-# 560 below that: the same fix pass (CTC-064).
-# 137,664 below that: Input reads through the located tree, and yamled and
-# the per-format text and entries code are gone (CTC-065, the input switch),
-# measured against 667fe38.
-# 13,152 above that: the same growth as app, and refused input read into
-# problems (CTC-067).
-# 2,432 above that: the same growth as view (CTC-073, hyperlinks).
+# app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation.
 input = { features = "app,input", text = 981597 }
-# app plus input-toml: the toml crate and ctl-core's depth and node walk, with
-# no YAML crate and no garde. 456,799 below input. 320 above the last budget,
-# 594206: Input::top_level over the toml tree (top-level-entries). The one
-# before it, 1,568 above 592638, was FieldPath, Input::place and problem_at
-# (field-path-place). 29,456 above the budget before this, 594526: the same
-# growth as app (CTC-062).
-# 16,736 above that: the same three formats (CTC-062, the tabular formats).
-# 7,680 below that: the one walker (CTC-062, the tabular formats).
-# 17,456 above that: the same growth as app (CTC-063).
-# 10,048 below that: the same cut as app (CTC-063, the fix pass).
-# 1,792 above that: the stream forms of `tsv`, `csv`, `markdown`, and `pretty`
-# (CTC-063, the stream forms): one tabular writer over the walker, and the
-# pretty writer.
-# 240 below that: a table continues only from an earlier record, and the
-# collected merge compares column counts (CTC-063, the stream forms fix pass).
-# 5,728 above that: the same growth as app (CTC-064).
-# 224 below that: the same fix pass (CTC-064).
-# 6,944 above that: the one tree Deserializer, the problem wording, the kept
-# tree and the format registry replace the toml crate's serde path (CTC-065,
-# the input switch), measured against 667fe38 after three cuts that changed
-# no behaviour.
-# 12,880 above that: the same growth as input (CTC-067).
-# 2,416 above that: the same growth as view (CTC-073, hyperlinks).
+# app plus input-toml without YAML or garde.
 input-toml = { features = "app,input-toml", text = 669742 }
-# app plus input-json: the own JSON reader, the one tree Deserializer, the
-# problem wording, the kept tree and the format registry, with no parser
-# crate, no YAML crate and no garde. The app budget plus the 72,097 bytes it
-# measured above app at its first build, on the build host in one box (CTC-066,
-# the JSON input format).
-# 13,008 above that: the same growth as input (CTC-067).
-# 2,480 above that: the same growth as view (CTC-073, hyperlinks).
+# app plus zero-dependency strict JSON reader without YAML or garde.
 input-json = { features = "app,input-json", text = 613962 }
-# app plus input-jsonc: the own JSONC reader (comments and trailing commas),
-# sharing the strict JSON scanner with no parser crate, no YAML crate, and no
-# garde (CTC-077). Measured on linux-x64 CI under rustc 1.100.0: 621,414 bytes
-# for input-json plus 352 bytes for JSONC (+7,804 above input-json's rustc
-# 1.99.1 budget of 613,962).
+# app plus zero-dependency JSONC reader (measured on rustc 1.100.0; +352 bytes over input-json).
 input-jsonc = { features = "app,input-jsonc", text = 621766 }
-# app plus input and input-document: the two input flags, the document code,
-# and clap's error-context. 50,624 above input at its base, measured on the
-# build host in one box (CTC-043), after three cuts: the two sorts, the
-# `--input-format` parser and the cloned tree.
-# 2,448 above that: the same growth as view (CTC-073, hyperlinks).
-# 91,936 above that: aggregate `input` now enables `input-toml`, `input-yaml`,
-# `input-jsonc`, and `input-json` together (CTC-077), pulling `toml` into the
-# `input-document` tier (measured on linux-x64 CI).
+# app plus aggregate input, --input/--input-format flags, and clap error-context.
 input-document = { features = "app,input,input-document", text = 1134278 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.

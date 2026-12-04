@@ -57,8 +57,8 @@ number is where `#[cfg(test)]` starts, so it is the size of the shipped code.
 | [src/lib.rs][ctl-core-lib] | 167 | n/a | n/a |
 
 Other modules, not part of presentation: [surface.rs][ctl-core-surface] 710, [input.rs][ctl-core-input] 489 plus
-`input/*` 538, [served.rs][ctl-core-served] 204, [usage.rs][ctl-core-usage] 148, [validate.rs][ctl-core-validate] 70, [fixture.rs][ctl-core-fixture]
-138. The `tests/` directory, [examples/gallery.rs][ctl-core-examples-gallery] and [docs/presentation.md][ctl-core-docs-presentation]
+`input/*` 538, [served.rs][ctl-core-served] 204, [usage.rs][ctl-core-usage] 148, [validate.rs][ctl-core-validate] 70, and [fixture.rs][ctl-core-fixture] 138.
+The `tests/` directory, [examples/gallery.rs][ctl-core-examples-gallery] and [docs/presentation.md][ctl-core-docs-presentation]
 together are 2,923 lines.
 
 ### A.2 Feature graph that matters for rendering

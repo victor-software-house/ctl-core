@@ -63,16 +63,19 @@ impl OutputArgs {
         resolve_color(self.color, self.no_color)
     }
 
-    /// Build the [`View`](crate::view::View) for these flags: the format they
+    /// Build the [`View`](view::View) for these flags: the format they
     /// request, the quiet and stream settings, and the colour mode in force.
     /// Without a requested format the view takes the default when it resolves:
     /// the stream default under `--stream`.
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self) -> view::View {
-        view::View::requested(self.format, self.color())
-            .quiet(self.quiet)
-            .stream(self.stream)
+        build_view(ViewSpec {
+            format: self.format,
+            color: self.color(),
+            quiet: self.quiet,
+            stream: self.stream,
+        })
     }
 }
 
@@ -101,14 +104,17 @@ pub struct FormatArgs {
 }
 
 impl FormatArgs {
-    /// Build the [`View`](crate::view::View) for these flags, with `color` as
+    /// Build the [`View`](view::View) for these flags, with `color` as
     /// the colour mode and the parsed format, quiet, and stream settings.
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> view::View {
-        view::View::requested(self.format, color)
-            .quiet(self.quiet)
-            .stream(self.stream)
+        build_view(ViewSpec {
+            format: self.format,
+            color,
+            quiet: self.quiet,
+            stream: self.stream,
+        })
     }
 }
 
@@ -129,15 +135,38 @@ pub struct FormatLong {
 }
 
 impl FormatLong {
-    /// Build the [`View`](crate::view::View) for these flags, with `color` as
+    /// Build the [`View`](view::View) for these flags, with `color` as
     /// the colour mode and the parsed format, quiet, and stream settings.
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> view::View {
-        view::View::requested(self.format, color)
-            .quiet(self.quiet)
-            .stream(self.stream)
+        build_view(ViewSpec {
+            format: self.format,
+            color,
+            quiet: self.quiet,
+            stream: self.stream,
+        })
     }
+}
+
+/// Parsed view flag values shared across [`OutputArgs`], [`FormatArgs`], and
+/// [`FormatLong`].
+#[cfg(feature = "view")]
+#[derive(Clone, Copy)]
+struct ViewSpec {
+    format: Option<FormatName>,
+    color: ColorMode,
+    quiet: bool,
+    stream: bool,
+}
+
+/// Shared [`view::View`] builder used by [`OutputArgs`], [`FormatArgs`], and
+/// [`FormatLong`].
+#[cfg(feature = "view")]
+fn build_view(spec: ViewSpec) -> view::View {
+    view::View::requested(spec.format, spec.color)
+        .quiet(spec.quiet)
+        .stream(spec.stream)
 }
 
 /// The `--json` flag: a shorthand for `--format json`.

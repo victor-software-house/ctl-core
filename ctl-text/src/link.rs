@@ -30,7 +30,7 @@ pub enum LinkError {
     /// something.
     Scheme,
     /// The link holds a character that
-    /// [`is_unsafe`](crate::unsafe_chars::is_unsafe) refuses. Such a
+    /// [`is_unsafe`] refuses. Such a
     /// character could end the hyperlink sequence early and write an escape
     /// sequence of its own.
     Unsafe(char),
@@ -102,7 +102,7 @@ impl Link {
     /// [`LinkError::TooLong`] over [`MAX_LINK_LEN`] bytes,
     /// [`LinkError::Scheme`] for another scheme or an empty rest,
     /// [`LinkError::Unsafe`] for a character
-    /// [`is_unsafe`](crate::unsafe_chars::is_unsafe) refuses, and
+    /// [`is_unsafe`] refuses, and
     /// [`LinkError::Unencoded`] for any other character outside printable
     /// ASCII.
     pub fn new(url: impl AsRef<str>) -> Result<Self, LinkError> {

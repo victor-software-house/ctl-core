@@ -99,7 +99,7 @@ and fish around each event handler ([event.rs L501-504][fish-restore]).
 
 A parse-only check is weaker: `bash -n` and `zsh -n` read without executing
 ([The Set Builtin][bash-set], [options.yo L1793-1799][zsh-noexec]), and
-`fish --no-execute` "only perform[s] syntax checking"
+`fish --no-execute` "only perform\[s\] syntax checking"
 ([fish.rst L47-48][fish-n]).
 None of them catches a wrong command or variable name.
 

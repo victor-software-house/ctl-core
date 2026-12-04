@@ -993,20 +993,20 @@ Alternatives:
 
 ## Risks / Trade-offs
 
-1. [Output differs from comfy-table in column widths] → the parity test
+1. **Output differs from comfy-table in column widths** → the parity test
    (decision 17) lists every difference. Each consumer reviews its
    snapshot diff in the pull request that moves its pin.
-2. [We now own a table algorithm] → it is specified in six steps and checked
+2. **We now own a table algorithm** → it is specified in six steps and checked
    by properties. Its cases are a subset of rich's, whose behaviour is on
    record.
-3. [`ctl_core::Text` (roles) and `ctl_text::Text` (styles) share a name] →
+3. **`ctl_core::Text` (roles) and `ctl_text::Text` (styles) share a name** →
    the facade re-exports the leaf as a module (`ctl_core::text::Text`), never
    at the root. The docs show which is which.
-4. [`unicode-segmentation` and `unicode-width` diverge on a new emoji] → the
+4. **`unicode-segmentation` and `unicode-width` diverge on a new emoji** → the
    pinned version test fails on any upgrade that moves one of them.
-5. [Four crates to release] → verctl publishes a virtual workspace as one
+5. **Four crates to release** → verctl publishes a virtual workspace as one
    package at one version, in dependency order.
-6. [Captured output changes for `ColorMode::Auto`] → today a capture under
+6. **Captured output changes for `ColorMode::Auto`** → today a capture under
    `Auto` holds SGR bytes because the strip happens at write time. After this
    change, `Auto` off a terminal paints nothing. Consumer tests use `Never`
    ([consumer needs, A.5][needs-a5]), so none should break; the changeset

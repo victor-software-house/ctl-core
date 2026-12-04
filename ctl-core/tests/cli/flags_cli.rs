@@ -144,7 +144,7 @@ fn missing_command_is_help() {
 
 #[test]
 fn parser_debug_assert() {
-    parser::verify::<Toy>();
+    verify::<Toy>();
 }
 
 #[test]

@@ -554,19 +554,6 @@ queue:
     notes:
       - '2026-12-04: ctl-core predates the crates/ workspace layout convention adopted in verctl; move carefully so open stacks rebase cleanly.'
 
-  - id: CTC-080
-    title: Trim historical size-budget changelog comments from root Cargo.toml
-    scope: Cargo.toml
-    outcome: >-
-      Root Cargo.toml carries only concise current-truth notes on dependencies,
-      lints, profiles, and size budgets with no commit-by-commit delta history.
-    blocked_by: []
-    acceptance:
-      - '[workspace.metadata.size.tiers] keeps at most one current-truth note per tier (rustc version or structural cause) and drops historical byte-delta logs.'
-      - format:toml, lint:toml, check:size, and verify pass in CI.
-    notes:
-      - '2026-12-04: lines 213-371 of Cargo.toml accumulated 160 lines of historical byte deltas across past commits that belong in Git history.'
-
   - id: CTC-081
     title: Upgrade stale Cargo, Rust, mise, and workflow dependencies
     scope: >-
@@ -582,21 +569,6 @@ queue:
       - rust-toolchain.toml, mise tool pins (vale or replacement, cargo-deny, lefthook, mr-boxington), and .github/workflows/release.yml verctl pin (v0.9.x) are current and CI passes.
     notes:
       - '2026-12-04: org Renovate weekly runs on 2026-11-23 and 2026-11-30 arrived 12-13 hours late after its internal Monday before-9am BRT window closed, leaving ctl-core without update PRs.'
-
-  - id: CTC-082
-    title: >-
-      Clear remaining IntelliJ IDEA duplication, qualification, and Markdown
-      diagnostics
-    scope: ctl-core/src/, ctl-core/tests/, ctl-text/src/, docs/, openspec/
-    outcome: >-
-      Actionable IntelliJ IDEA warnings outside ctl-input (already fixed in CTC-077)
-      are resolved cleanly.
-    blocked_by: []
-    acceptance:
-      - Duplicated code in ctl-core/src/flags/output.rs, ctl-core/src/format/{csv,markdown,tsv}.rs, and ctl-core/src/render.rs tests is extracted cleanly without regressing size budgets.
-      - The 16 unnecessary doc/test path qualifications across ctl-core and ctl-text and the Markdown numbering and unresolved-label warnings in docs/ and openspec/ are fixed.
-    notes:
-      - '2026-12-04: from full IntelliJ IDEA inspection sweep and SARIF audit (ctl-input DuplicatedCode already resolved on PR #374; .editorconfig switch_case_indent belongs to templates).'
 
   - id: CTC-083
     title: Own shared declarative JSON Schema registry and drift check in ctl_core::schema
@@ -756,6 +728,34 @@ horizon:
       - verctl pilots it, starting with the registry checks of the release design in verctl docs/research/2026-11-13-atomic-releases.md.
 
 archive:
+  - id: CTC-082
+    title: >-
+      Clear remaining IntelliJ IDEA duplication, qualification, and Markdown
+      diagnostics
+    scope: ctl-core/src/, ctl-core/tests/, ctl-text/src/, docs/, openspec/
+    outcome: >-
+      Actionable IntelliJ IDEA warnings outside ctl-input (already fixed in CTC-077)
+      are resolved cleanly.
+    notes:
+      - '2026-12-04: from full IntelliJ IDEA inspection sweep and SARIF audit (ctl-input DuplicatedCode already resolved on PR #374; .editorconfig switch_case_indent belongs to templates).'
+    completed: 2026-12-04T04:23:10
+    evidence:
+      - Extracted shared tabular/output helpers, removed redundant doc qualifications, and cleared 24 Markdown warnings.
+    disposition: completed
+
+  - id: CTC-080
+    title: Trim historical size-budget changelog comments from root Cargo.toml
+    scope: Cargo.toml
+    outcome: >-
+      Root Cargo.toml carries only concise current-truth notes on dependencies,
+      lints, profiles, and size budgets with no commit-by-commit delta history.
+    notes:
+      - '2026-12-04: lines 213-371 of Cargo.toml accumulated 160 lines of historical byte deltas across past commits that belong in Git history.'
+    completed: 2026-12-04T04:23:06
+    evidence:
+      - Trimmed Cargo.toml [workspace.metadata.size.tiers] comments to current-truth tier notes.
+    disposition: completed
+
   - id: CTC-054
     title: Place a key as well as a value
     scope: "ctl-core: input"

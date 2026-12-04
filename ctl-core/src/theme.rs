@@ -15,8 +15,8 @@ const fn bold(color: AnsiColor) -> Style {
     Style::new().bold().fg_color(Some(Color::Ansi(color)))
 }
 
-/// Maps each [`Role`], and the label of each [`NoticeLevel`], to an
-/// [`anstyle::Style`](ctl_text::anstyle::Style).
+/// Maps each [`Role`], and the label of each [`NoticeLevel`], to a
+/// [`Style`].
 ///
 /// [`Theme::default`] is ctl-core's palette. It uses only the 16 named
 /// colours and bold, so it looks the same at every colour depth:

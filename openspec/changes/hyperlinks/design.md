@@ -90,9 +90,9 @@ It lost because render cannot fail, and a silent drop of a bad link is banned.
 
 ## Risks / Trade-offs
 
-1. [`tmux` and `screen` swallow OSC 8] → neither is on the list, so a user sets `FORCE_HYPERLINK=1` after configuring them.
-2. [The `document` tier grows] → the `check:size` budgets rise by the measured amount, stated in the pull request.
-3. [A terminal on the list lacks links in an old version] → `FORCE_HYPERLINK=0`.
+1. **`tmux` and `screen` swallow OSC 8** → neither is on the list, so a user sets `FORCE_HYPERLINK=1` after configuring them.
+2. **The `document` tier grows** → the `check:size` budgets rise by the measured amount, stated in the pull request.
+3. **A terminal on the list lacks links in an old version** → `FORCE_HYPERLINK=0`.
 
 [engine]: ../archive/2026-11-10-terminal-render-engine/design.md
 [rex]: https://www.superlogical.com/rex/docs/reference/mac-settings#links

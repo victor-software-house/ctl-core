@@ -159,10 +159,10 @@ A `View` used without `App` resolves against the built-ins.
 
 ## Risks / Trade-offs
 
-1. [Piped output changes for every consumer] → The changeset names this first, and a consumer that needs the old output sets `piped_default("pretty")`.
-2. [A tabular format drops text a person reads, such as a heading] → `markdown` keeps every block.
+1. **Piped output changes for every consumer** → The changeset names this first, and a consumer that needs the old output sets `piped_default("pretty")`.
+2. **A tabular format drops text a person reads, such as a heading** → `markdown` keeps every block.
    The rustdoc of `tsv` and `csv` lists the blocks each one drops.
-3. [`erased-serde` adds code to every binary] → It sits behind `view`, which already carries `serde_json`; the size check on the build host records the change.
+3. **`erased-serde` adds code to every binary** → It sits behind `view`, which already carries `serde_json`; the size check on the build host records the change.
 
 ## Migration Plan
 

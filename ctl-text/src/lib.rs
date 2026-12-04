@@ -5,7 +5,7 @@
 //! dependency on a terminal, a colour mode, or an output stream, so the same
 //! layout can be tested as plain strings.
 //!
-//! Layout works on plain data. A [`Span`] is text in an [`anstyle::Style`].
+//! Layout works on plain data. A [`Span`] is text in a [`Style`].
 //! A [`Line`] is a list of spans, and [`Text`] is a list of lines that wraps
 //! to a width. No escape sequence exists in any of them. Whatever writes the
 //! lines to a terminal adds the styling after layout, so nothing here strips
