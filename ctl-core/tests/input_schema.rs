@@ -312,7 +312,7 @@ fn nested_and_unknown_and_help_paths_resolve_accurately() {
 #[test]
 fn schema_excludes_custom_format_shorthands() {
     let schema = app()
-        .formats(Formats::standard())
+        .formats(Formats::builtin())
         .input_schema(&["add"])
         .expect("add schema");
     let props = schema["properties"].as_object().expect("properties object");
