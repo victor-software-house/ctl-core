@@ -384,12 +384,9 @@ fn value_completer_helper_emits_dynamic_candidates() {
         let code = App::<DynamicCli>::new("dyn")
             .completion()
             .view(|cli| cli.output.view())
-            .run_from(
-                ["dyn", "--", "dyn", "--item", "al"]
-                    .into_iter()
-                    .map(OsString::from),
-                |_| Ok(Status { pending: 0 }),
-            );
+            .run_from(["dyn", "--", "dyn", "--item", "al"], |_| {
+                Ok(Pending { pending: 0 })
+            });
         assert_eq!(code, ExitCode::SUCCESS, "dynamic completion exits cleanly");
         return;
     };

@@ -306,7 +306,7 @@ fn cross_arg_markers(
             }
         }
         if arg.is_exclusive_set() {
-            for &(ref other_key, _) in entries {
+            for (other_key, _) in entries {
                 if other_key != key {
                     insert_pair(&mut conflicts, key.as_str(), other_key.as_str());
                 }
