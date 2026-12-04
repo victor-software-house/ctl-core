@@ -13,7 +13,7 @@ use anyhow::Result;
 #[cfg(any(feature = "usage", feature = "describe", feature = "skill"))]
 use clap::Command;
 #[cfg(feature = "describe")]
-use clap::{Arg, ArgAction, Args as _};
+use clap::{Arg, ArgAction, Args as _, FromArgMatches};
 use clap::{CommandFactory, Parser};
 
 use super::App;
