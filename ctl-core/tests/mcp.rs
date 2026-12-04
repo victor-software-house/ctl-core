@@ -610,7 +610,8 @@ fn stream_failure_and_envelope_cap_clear_queued_progress_notifications() {
             [
                 Ok(StreamEvent::Tick { step: 1 }),
                 Err(anyhow::Error::msg("stream interrupted")),
-            ],
+            ]
+            .into_iter(),
         ))),
         other @ (DemoCommand::Status | DemoCommand::Item { action: _ } | DemoCommand::Secret) => {
             handle(DemoCli {
