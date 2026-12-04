@@ -672,11 +672,7 @@ impl Renderer {
             .map(Vec::len)
             .fold(table.headers().len(), usize::max);
         let policy = table.stacked();
-        let floor = if policy.is_some() {
-            0
-        } else {
-            self.column_floor
-        };
+        let floor = if policy.is_some() { 0 } else { self.column_floor };
         let grid = TableWidget::new((0..count).map(|index| self.column(table, index)))
             .frame(self.options.resolved_frame())
             .row_separation(self.options.resolved_row_separation())
@@ -774,11 +770,7 @@ impl Renderer {
         } else {
             column
         };
-        if table.numeric_columns().contains(&index) {
-            column.numeric()
-        } else {
-            column
-        }
+        if table.numeric_columns().contains(&index) { column.numeric() } else { column }
     }
 
     fn notice(self, notice: &Notice) -> StyledText {

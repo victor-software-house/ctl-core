@@ -48,11 +48,7 @@ pub(super) fn name(arg: &Arg) -> String {
 
 /// The scalar `value` is, if it is one.
 fn scalar(value: &Node) -> Option<&Scalar> {
-    if let NodeKind::Scalar(scalar) = value.kind() {
-        Some(scalar)
-    } else {
-        None
-    }
+    if let NodeKind::Scalar(scalar) = value.kind() { Some(scalar) } else { None }
 }
 
 /// Whether `format` reads the node as a null.

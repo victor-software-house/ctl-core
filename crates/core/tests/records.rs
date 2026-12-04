@@ -80,11 +80,7 @@ impl Present for Status {
     }
 
     fn outcome(&self) -> Outcome {
-        if self.failing {
-            Outcome::Error
-        } else {
-            Outcome::Success
-        }
+        if self.failing { Outcome::Error } else { Outcome::Success }
     }
 
     fn exit_code(&self) -> u8 {
@@ -307,23 +303,17 @@ fn events(mode: &str) -> anyhow::Result<Records<'static>> {
         "endless" => Records::new(header, (1..).map(|n| Ok(Event::Tick { n }))),
         "fail" => Records::new(
             header,
-            (1..=3).map(|n| {
-                if n == 3 {
-                    Err(third_fails())
-                } else {
-                    Ok(Event::Tick { n })
-                }
-            }),
+            (1..=3).map(
+                |n| {
+                    if n == 3 { Err(third_fails()) } else { Ok(Event::Tick { n }) }
+                },
+            ),
         ),
         "counted" => Records::new(
             header,
             (1..=4).map(|n| {
                 PULLS.fetch_add(1, Ordering::SeqCst);
-                if n == 4 {
-                    Err(third_fails())
-                } else {
-                    Ok(Event::Tick { n })
-                }
+                if n == 4 { Err(third_fails()) } else { Ok(Event::Tick { n }) }
             }),
         ),
         "refused" => Records::new(

@@ -929,11 +929,7 @@ where
                     .unwrap_or_else(|_| View::new(&PRETTY, color)),
             );
         };
-        let color = if format.machine() {
-            ColorMode::Never
-        } else {
-            color
-        };
+        let color = if format.machine() { ColorMode::Never } else { color };
         self.configured_view(View::new(format, color))
     }
 }

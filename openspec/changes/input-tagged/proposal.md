@@ -24,9 +24,9 @@ Nothing is **BREAKING**: the re-export is new, and 0.0.4 changes only what `Tagg
 
 ## Impact
 
-- Changed: `Cargo.toml`, `Cargo.lock`, `ctl-core/src/input.rs`, `ctl-core/AGENTS.md`, `ctl-core/README.md` and the `declared-input` spec.
-- A test in `ctl-core/tests/input.rs`.
+- Changed: `Cargo.toml`, `Cargo.lock`, `crates/core/src/input.rs`, `crates/core/AGENTS.md`, `crates/core/README.md` and the `declared-input` spec.
+- A test in `crates/core/tests/input.rs`.
 - No new dependency: the fork moves from 0.0.3 to 0.0.4.
 
-[input]: ../../../ctl-input/src/lib.rs
+[input]: ../../../crates/input/src/lib.rs
 [ledger]: ../../../tasks.yaml

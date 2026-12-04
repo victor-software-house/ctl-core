@@ -62,7 +62,7 @@
 
   2026-11-08 (-03:00), on the measurement host with rustc 1.99.1, at
   [a1e2d43][a1e2d43] with usage-lib 6.0.0:
-  1. [`ctl-core/tests/usage_spec.rs`](../../../../ctl-core/tests/usage_spec.rs)
+  1. [`crates/core/tests/usage_spec.rs`](../../../../crates/core/tests/usage_spec.rs)
      renders four snapshots: `every`, `toy`, `hostile_help`, and
      `hostile_default`. The toy goes through `App::mounted_as("toy")` and
      `--usage-spec=toy`.
@@ -115,8 +115,8 @@
   except for the values decision 3 lists.
 
   2026-11-09 (-03:00), on the measurement host with rustc 1.99.1:
-  [`usage/kdl.rs`](../../../../ctl-core/src/usage/kdl.rs) writes nodes and
-  strings, and [`usage/nodes.rs`](../../../../ctl-core/src/usage/nodes.rs)
+  [`usage/kdl.rs`](../../../../crates/core/src/usage/kdl.rs) writes nodes and
+  strings, and [`usage/nodes.rs`](../../../../crates/core/src/usage/nodes.rs)
   maps the `Command`. `usage::spec` calls neither usage-lib nor its types.
   `INSTA_UPDATE=always`, then `INSTA_UPDATE=no`, on `--test usage_spec`
   passed 10 of 10. `every` and `toy` kept their bytes. The changed entries
@@ -201,7 +201,7 @@
 ## 4. Remove usage-lib and keep clap's defaults off
 
 - [x] 4.1 Remove usage-lib from `[workspace.dependencies]`,
-  `ctl-core/Cargo.toml`, and the machete ignore list. Verify:
+  `crates/core/Cargo.toml`, and the machete ignore list. Verify:
   `Cargo.lock` holds no usage-lib, and holds kdl and winnow 0.7 only
   through the dev-dependency.
 
@@ -312,7 +312,7 @@
   qctl on malformed ledgers, before the change. Verify: the captures are
   committed as snapshots, accepted with insta, none written by hand.
 
-  `problem_reports_keep_their_wording` in `ctl-core/tests/input.rs`
+  `problem_reports_keep_their_wording` in `crates/core/tests/input.rs`
   snapshots nine reports. Three of them are the reports qctl printed for
   malformed ledgers: a duplicate key, a stray `-`, and an unclosed `[`.
   On 2026-11-09 (-03:00), insta accepted the snapshot at
@@ -437,15 +437,15 @@
   245's head, and in the merge queue's [run 42595968031][run-42595968031]
   on c3f9e41.
 
-- [x] 6.4 Update `ctl-core/AGENTS.md`, `docs/presentation.md`, the `usage`
-  module docs, and the feature docs in `ctl-core/Cargo.toml` where they
+- [x] 6.4 Update `crates/core/AGENTS.md`, `docs/presentation.md`, the `usage`
+  module docs, and the feature docs in `crates/core/Cargo.toml` where they
   name usage-lib or its Serde edge. Verify: no `Cargo.toml` or
   `Cargo.lock` names usage-lib, and every remaining mention is a ban, a
   check, or a dated record.
 
   On 2026-11-09 (-03:00), `rg -i usage-lib` found no match in either
-  manifest or the lock, nor in `ctl-core/AGENTS.md`, `docs/presentation.md`,
-  or `ctl-core/src`. It found these, each kept:
+  manifest or the lock, nor in `crates/core/AGENTS.md`, `docs/presentation.md`,
+  or `crates/core/src`. It found these, each kept:
   - bans: `deny.toml` and the `deny_bans` answer in `.copier-answers.yml`
     that renders it;
   - checks: `mise-tasks/check/tree.sh`, which fails when usage-lib returns;
@@ -496,41 +496,41 @@
   With clap's defaults off in the consumer, qctl drops another 54,160
   bytes and rawr 80,672.
 
-[a1e2d43]: https://github.com/victor-software-house/ctl-core/commit/a1e2d438f2ce4abbd1f652f59d88cb245cd1fd76
-[9161cfc]: https://github.com/victor-software-house/ctl-core/commit/9161cfc74d150a9e9ad467b2ac1d2312261f49a2
-[d05500f]: https://github.com/victor-software-house/ctl-core/commit/d05500fa0a1689038dc16b58d5c1fa2227c68b78
-[7f4e123]: https://github.com/victor-software-house/ctl-core/commit/7f4e123d0caca6e4a9c87f5d1a0cc4fae33d88db
+[a1e2d43]: https://github.com/victor-software-house/crates/core/commit/a1e2d438f2ce4abbd1f652f59d88cb245cd1fd76
+[9161cfc]: https://github.com/victor-software-house/crates/core/commit/9161cfc74d150a9e9ad467b2ac1d2312261f49a2
+[d05500f]: https://github.com/victor-software-house/crates/core/commit/d05500fa0a1689038dc16b58d5c1fa2227c68b78
+[7f4e123]: https://github.com/victor-software-house/crates/core/commit/7f4e123d0caca6e4a9c87f5d1a0cc4fae33d88db
 [qctl-head]: https://github.com/victor-software-house/qctl/commit/cd06a58610646d6ebd9e2ec3ce2bdc1a7a59e4b7
 [verctl-head]: https://github.com/victor-software-house/verctl/commit/d087741fd60190757141761eb8410a1a73875c53
 [forkctl-head]: https://github.com/victor-software-house/forkctl/commit/7b987070f9069842c2e9afdd17fca28353b81bc5
-[e7861c6]: https://github.com/victor-software-house/ctl-core/commit/e7861c6c3dfb8760f6007bcdd657b30d64158eb8
-[4eaa0fa]: https://github.com/victor-software-house/ctl-core/commit/4eaa0faf6ff60aba20f99adaefdb1258f72aa6d0
-[b8c0b9a]: https://github.com/victor-software-house/ctl-core/commit/b8c0b9a271d4842ab1e006794abe822e31ebe033
-[ctl-core#238]: https://github.com/victor-software-house/ctl-core/pull/238
-[run-42568402969]: https://github.com/victor-software-house/ctl-core/actions/runs/42568402969
-[run-42575754249]: https://github.com/victor-software-house/ctl-core/actions/runs/42575754249
-[run-42576179341]: https://github.com/victor-software-house/ctl-core/actions/runs/42576179341
-[fe205e8]: https://github.com/victor-software-house/ctl-core/commit/fe205e8a51b36e57838c29c50db2beac0178fcee
-[ctl-core#235]: https://github.com/victor-software-house/ctl-core/pull/235
-[ctl-core#236]: https://github.com/victor-software-house/ctl-core/pull/236
-[647fd7f]: https://github.com/victor-software-house/ctl-core/commit/647fd7fce3a674524d1cfa35b676946e8b282285
-[9325402]: https://github.com/victor-software-house/ctl-core/commit/93254026962803a51205b2afb230f47e31069983
-[run-42555002114]: https://github.com/victor-software-house/ctl-core/actions/runs/42555002114
-[run-42562663537]: https://github.com/victor-software-house/ctl-core/actions/runs/42562663537
-[9d25529]: https://github.com/victor-software-house/ctl-core/commit/9d25529b4d73dd158b29e38bcbed0f50370cb1b7
+[e7861c6]: https://github.com/victor-software-house/crates/core/commit/e7861c6c3dfb8760f6007bcdd657b30d64158eb8
+[4eaa0fa]: https://github.com/victor-software-house/crates/core/commit/4eaa0faf6ff60aba20f99adaefdb1258f72aa6d0
+[b8c0b9a]: https://github.com/victor-software-house/crates/core/commit/b8c0b9a271d4842ab1e006794abe822e31ebe033
+[ctl-core#238]: https://github.com/victor-software-house/crates/core/pull/238
+[run-42568402969]: https://github.com/victor-software-house/crates/core/actions/runs/42568402969
+[run-42575754249]: https://github.com/victor-software-house/crates/core/actions/runs/42575754249
+[run-42576179341]: https://github.com/victor-software-house/crates/core/actions/runs/42576179341
+[fe205e8]: https://github.com/victor-software-house/crates/core/commit/fe205e8a51b36e57838c29c50db2beac0178fcee
+[ctl-core#235]: https://github.com/victor-software-house/crates/core/pull/235
+[ctl-core#236]: https://github.com/victor-software-house/crates/core/pull/236
+[647fd7f]: https://github.com/victor-software-house/crates/core/commit/647fd7fce3a674524d1cfa35b676946e8b282285
+[9325402]: https://github.com/victor-software-house/crates/core/commit/93254026962803a51205b2afb230f47e31069983
+[run-42555002114]: https://github.com/victor-software-house/crates/core/actions/runs/42555002114
+[run-42562663537]: https://github.com/victor-software-house/crates/core/actions/runs/42562663537
+[9d25529]: https://github.com/victor-software-house/crates/core/commit/9d25529b4d73dd158b29e38bcbed0f50370cb1b7
 [saphyr-budget-211]: https://docs.rs/crate/serde-saphyr/2.1.1/source/src/de/budget.rs
 [qctl-7d4e2ed]: https://github.com/victor-software-house/qctl/commit/7d4e2ed8cfec82f640812a5cf1cd121b9824db0e
 [saphyr-deserializer]: https://docs.rs/crate/serde-saphyr/2.0.0/source/src/de/deserializer.rs
 [d16-after]: ../2026-11-10-terminal-render-engine/design.md#16-feature-tiers-and-their-measured-sizes
 [vsh-002]: https://github.com/victor-software-house/serde-saphyr/releases/tag/v0.0.2
-[d2fd6c8]: https://github.com/victor-software-house/ctl-core/commit/d2fd6c84b63a64a2f11d36da51c632d344dbd47d
-[d987bf4]: https://github.com/victor-software-house/ctl-core/commit/d987bf4a37da36a342b43cb1786ccc69ab16b439
-[run-42589624008]: https://github.com/victor-software-house/ctl-core/actions/runs/42589624008
-[9da230e]: https://github.com/victor-software-house/ctl-core/commit/9da230e5ddd3219f50c9c009cd8dbefbd87b4873
-[da36fb5]: https://github.com/victor-software-house/ctl-core/commit/da36fb5420b6d460288c0f362af3c99f37f7aa97
-[f92ada8]: https://github.com/victor-software-house/ctl-core/commit/f92ada82f2852d059f7cbf1134e786860f22797b
-[c3f9e41]: https://github.com/victor-software-house/ctl-core/commit/c3f9e41e93106da9a9c5c422737e6c8b1782c1da
-[ctl-core#245]: https://github.com/victor-software-house/ctl-core/pull/245
-[run-42593521160]: https://github.com/victor-software-house/ctl-core/actions/runs/42593521160
-[run-42595568951]: https://github.com/victor-software-house/ctl-core/actions/runs/42595568951
-[run-42595968031]: https://github.com/victor-software-house/ctl-core/actions/runs/42595968031
+[d2fd6c8]: https://github.com/victor-software-house/crates/core/commit/d2fd6c84b63a64a2f11d36da51c632d344dbd47d
+[d987bf4]: https://github.com/victor-software-house/crates/core/commit/d987bf4a37da36a342b43cb1786ccc69ab16b439
+[run-42589624008]: https://github.com/victor-software-house/crates/core/actions/runs/42589624008
+[9da230e]: https://github.com/victor-software-house/crates/core/commit/9da230e5ddd3219f50c9c009cd8dbefbd87b4873
+[da36fb5]: https://github.com/victor-software-house/crates/core/commit/da36fb5420b6d460288c0f362af3c99f37f7aa97
+[f92ada8]: https://github.com/victor-software-house/crates/core/commit/f92ada82f2852d059f7cbf1134e786860f22797b
+[c3f9e41]: https://github.com/victor-software-house/crates/core/commit/c3f9e41e93106da9a9c5c422737e6c8b1782c1da
+[ctl-core#245]: https://github.com/victor-software-house/crates/core/pull/245
+[run-42593521160]: https://github.com/victor-software-house/crates/core/actions/runs/42593521160
+[run-42595568951]: https://github.com/victor-software-house/crates/core/actions/runs/42595568951
+[run-42595968031]: https://github.com/victor-software-house/crates/core/actions/runs/42595968031

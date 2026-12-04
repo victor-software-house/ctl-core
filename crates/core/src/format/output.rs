@@ -93,11 +93,7 @@ impl<'a> Sink<'a> {
         json_layout: JsonLayout,
         format: &dyn Format,
     ) -> Self {
-        let options = if format.machine() {
-            options.color(ColorMode::Never)
-        } else {
-            *options
-        };
+        let options = if format.machine() { options.color(ColorMode::Never) } else { *options };
         Self {
             writer,
             stream,

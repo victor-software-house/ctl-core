@@ -130,13 +130,11 @@ fn asks_for_help(declared: &Command, probe: Command, raw: &[OsString]) -> bool {
 #[cfg(feature = "help")]
 fn without_short_help(command: Command) -> Command {
     command
-        .mut_args(|arg| {
-            if arg.get_id() == "help" {
-                arg.short(None)
-            } else {
-                arg
-            }
-        })
+        .mut_args(
+            |arg| {
+                if arg.get_id() == "help" { arg.short(None) } else { arg }
+            },
+        )
         .mut_subcommands(without_short_help)
 }
 

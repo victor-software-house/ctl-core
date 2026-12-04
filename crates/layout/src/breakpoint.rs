@@ -29,11 +29,7 @@ impl<N: Renderable, W: Renderable> Breakpoint<N, W> {
     }
 
     fn pick(&self, context: &Context) -> &dyn Renderable {
-        if context.width() < self.threshold {
-            &self.narrow
-        } else {
-            &self.wide
-        }
+        if context.width() < self.threshold { &self.narrow } else { &self.wide }
     }
 }
 

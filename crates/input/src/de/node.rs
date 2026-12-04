@@ -92,13 +92,11 @@ impl<'de> NodeDe<'de> {
     fn located<T>(self, read: impl FnOnce(Self) -> Result<T, Error>) -> Result<T, Error> {
         read(self).map_err(|error| {
             let missing = matches!(error.fault(), Fault::MissingField { field: _ });
-            error.at(|| {
-                if missing {
-                    self.place_of_missing()
-                } else {
-                    self.place()
-                }
-            })
+            error.at(
+                || {
+                    if missing { self.place_of_missing() } else { self.place() }
+                },
+            )
         })
     }
 

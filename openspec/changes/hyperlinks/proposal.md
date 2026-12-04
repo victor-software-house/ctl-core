@@ -40,11 +40,11 @@ None.
 
 ## Impact
 
-1. Code: `ctl-text/src/link.rs`, `span.rs`, `line.rs`, `text.rs`, `wrap.rs`; `ctl-term/src/hyperlink.rs`, `encode.rs`, `terminal.rs`, `console.rs`; `ctl-core/src/document.rs` and `render.rs`.
+1. Code: `crates/text/src/link.rs`, `span.rs`, `line.rs`, `text.rs`, `wrap.rs`; `crates/term/src/hyperlink.rs`, `encode.rs`, `terminal.rs`, `console.rs`; `crates/core/src/document.rs` and `render.rs`.
 2. Size: the `document` tier takes `ctl-text`, so each `check:size` tier moves; the budgets rise by the measured amount.
 3. Not changed: panels, trees, and columns, which stay in CTC-035; the piped headings; and the OSC 8 stripping of input in `usage/plain.rs`.
 4. Release: a `ctl-core: patch` changeset, in the 0.8.0 candidates.
 
 [ledger]: ../../../tasks.yaml
-[span]: ../../../ctl-text/src/span.rs
+[span]: ../../../crates/text/src/span.rs
 [design-4]: ../archive/2026-11-10-terminal-render-engine/design.md#4-the-style-type-is-anstylestyle

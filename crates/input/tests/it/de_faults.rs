@@ -161,11 +161,7 @@ fn a_type_that_refuses_its_own_value_keeps_its_text_at_the_node() {
         type Error = String;
 
         fn try_from(port: u16) -> Result<Self, String> {
-            if port == 0 {
-                Err("port must not be 0".to_owned())
-            } else {
-                Ok(Self)
-            }
+            if port == 0 { Err("port must not be 0".to_owned()) } else { Ok(Self) }
         }
     }
     #[derive(Debug, Deserialize)]

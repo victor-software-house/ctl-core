@@ -31,12 +31,12 @@ None.
 
 ## Impact
 
-1. Code: [`ctl-core/src/shell_init.rs`][shell-init] and [`ctl-core/tests/shell_init.rs`][shell-init-tests].
-2. Docs: [`ctl-core/AGENTS.md`][crate-agents] and rustdoc on [`shell_init`][shell-init].
+1. Code: [`crates/core/src/shell_init.rs`][shell-init] and [`crates/core/tests/shell_init.rs`][shell-init-tests].
+2. Docs: [`crates/core/AGENTS.md`][crate-agents] and rustdoc on [`shell_init`][shell-init].
 3. Size: `shell-init` is an optional feature outside the `check:size` tiers, so tier budgets do not move.
 4. Release: a `ctl-core: patch` changeset in the 0.8.0 candidates.
 
 [ledger]: ../../../tasks.yaml
-[shell-init]: ../../../ctl-core/src/shell_init.rs
-[shell-init-tests]: ../../../ctl-core/tests/shell_init.rs
-[crate-agents]: ../../../ctl-core/AGENTS.md
+[shell-init]: ../../../crates/core/src/shell_init.rs
+[shell-init-tests]: ../../../crates/core/tests/shell_init.rs
+[crate-agents]: ../../../crates/core/AGENTS.md

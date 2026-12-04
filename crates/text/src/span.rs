@@ -48,11 +48,7 @@ impl Span {
     #[must_use]
     pub fn new(text: impl AsRef<str>, style: Style) -> Self {
         let text = text.as_ref();
-        let text = if is_clean(text) {
-            text.to_owned()
-        } else {
-            span_text(text)
-        };
+        let text = if is_clean(text) { text.to_owned() } else { span_text(text) };
         Self {
             text,
             style,
@@ -106,11 +102,7 @@ impl From<&str> for Span {
 
 impl From<String> for Span {
     fn from(text: String) -> Self {
-        let text = if is_clean(&text) {
-            text
-        } else {
-            span_text(&text)
-        };
+        let text = if is_clean(&text) { text } else { span_text(&text) };
         Self {
             text,
             style: Style::new(),

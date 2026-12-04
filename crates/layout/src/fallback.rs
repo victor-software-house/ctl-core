@@ -50,11 +50,7 @@ impl<S: Renderable, T: Borrow<Table>> Fallback<S, T> {
 
     fn pick(&self, context: &Context) -> &dyn Renderable {
         let table: &Table = self.table.borrow();
-        if table.fits(context) {
-            table
-        } else {
-            &self.stacked
-        }
+        if table.fits(context) { table } else { &self.stacked }
     }
 }
 

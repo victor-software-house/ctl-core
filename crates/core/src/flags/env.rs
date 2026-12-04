@@ -263,11 +263,7 @@ impl Placed<'_> {
     /// Whether the two options can meet: at one level, or one is a global
     /// declared above the other.
     fn meets(&self, other: &Self) -> bool {
-        let upper = if self.depth <= other.depth {
-            self
-        } else {
-            other
-        };
+        let upper = if self.depth <= other.depth { self } else { other };
         self.depth == other.depth || upper.arg.is_global_set()
     }
 
@@ -306,11 +302,7 @@ fn unbind(command: Command, path: &[&str], depth: usize, unset: &[(usize, Id)]) 
     });
     match path.split_first() {
         Some((name, rest)) => command.mut_subcommands(|sub| {
-            if sub.get_name() == *name {
-                unbind(sub, rest, depth + 1, unset)
-            } else {
-                sub
-            }
+            if sub.get_name() == *name { unbind(sub, rest, depth + 1, unset) } else { sub }
         }),
         None => command,
     }

@@ -70,11 +70,7 @@ impl<'a> Scanner<'a> {
     /// A scanner at the start of `text`, past a leading byte-order mark, which
     /// RFC 8259 section 8.1 lets a reader skip.
     pub(super) fn new(text: &'a str, dialect: Dialect) -> Self {
-        let at = if text.starts_with('\u{feff}') {
-            '\u{feff}'.len_utf8()
-        } else {
-            0
-        };
+        let at = if text.starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
         Self { text, at, dialect }
     }
 
@@ -218,11 +214,7 @@ impl<'a> Scanner<'a> {
                 detail: format!("number `{written}` is not valid JSON"),
             });
         };
-        let syntax = if float {
-            ScalarSyntax::Float
-        } else {
-            ScalarSyntax::Integer
-        };
+        let syntax = if float { ScalarSyntax::Float } else { ScalarSyntax::Integer };
         Ok(Token {
             kind: Kind::Scalar(Scalar::new(written, ScalarStyle::Plain).with_syntax(syntax)),
             span,

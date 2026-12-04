@@ -26,11 +26,7 @@ impl Present for Status {
     }
 
     fn outcome(&self) -> Outcome {
-        if self.failed {
-            Outcome::Error
-        } else {
-            Outcome::Success
-        }
+        if self.failed { Outcome::Error } else { Outcome::Success }
     }
 
     fn exit_code(&self) -> u8 {

@@ -92,11 +92,7 @@ pub fn mount_directives(task: &str) -> String {
 pub fn take<C: clap::CommandFactory>(default_bin: &str) -> Option<ExitCode> {
     let bin = spec_bin(env::args().skip(1), default_bin)?;
     let written = write!(io::stdout().lock(), "{}", spec(C::command(), &bin));
-    Some(if written.is_ok() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    })
+    Some(if written.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
 /// Read `--usage-spec` or `--usage-spec=BIN` from `args`, which exclude the
@@ -119,11 +115,7 @@ pub fn spec_bin(
             return Some(default_bin.to_owned());
         }
         if let Some(bin) = arg.strip_prefix("--usage-spec=") {
-            return Some(if bin.is_empty() {
-                default_bin.to_owned()
-            } else {
-                bin.to_owned()
-            });
+            return Some(if bin.is_empty() { default_bin.to_owned() } else { bin.to_owned() });
         }
     }
     None

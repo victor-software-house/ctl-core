@@ -194,10 +194,10 @@ So the CLI no longer writes to stdout itself.
 
 Rollback: a consumer keeps its current pin.
 
-[view-rs]: ../../../ctl-core/src/view.rs
-[env-rs]: ../../../ctl-core/src/flags/env.rs
-[output-rs]: ../../../ctl-core/src/flags/output.rs
-[app-rs]: ../../../ctl-core/src/app.rs
+[view-rs]: ../../../crates/core/src/view.rs
+[env-rs]: ../../../crates/core/src/flags/env.rs
+[output-rs]: ../../../crates/core/src/flags/output.rs
+[app-rs]: ../../../crates/core/src/app.rs
 [agents]: ../../../AGENTS.md
 [ledger]: ../../../tasks.yaml
 [rfc4180]: https://www.rfc-editor.org/rfc/rfc4180

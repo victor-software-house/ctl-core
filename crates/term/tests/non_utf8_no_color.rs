@@ -55,16 +55,9 @@ mod unix {
     fn child(expected: ExpectedColor) -> ExitCode {
         let terminal =
             Terminal::from_process(Stream::Stdout, ColorMode::Auto, DetectOptions::new());
-        let actual = if terminal.color().is_some() {
-            ExpectedColor::On
-        } else {
-            ExpectedColor::Off
-        };
-        if actual == expected {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        }
+        let actual =
+            if terminal.color().is_some() { ExpectedColor::On } else { ExpectedColor::Off };
+        if actual == expected { ExitCode::SUCCESS } else { ExitCode::FAILURE }
     }
 
     /// Runs the child expecting `expectation`, with `no_color` as its

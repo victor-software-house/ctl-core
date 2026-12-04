@@ -488,11 +488,7 @@ fn value_label(arg: &clap::Arg) -> String {
         .filter(|value| !value.is_hide_set())
         .map(|value| value.get_name().to_owned())
         .collect::<Vec<_>>();
-    if choices.is_empty() {
-        names
-    } else {
-        format!("[{}]", choices.join("|"))
-    }
+    if choices.is_empty() { names } else { format!("[{}]", choices.join("|")) }
 }
 
 /// The help text, `long_help` first at [`Detail::Long`], then `[default: …]`

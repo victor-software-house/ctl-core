@@ -743,19 +743,11 @@ impl ArgValue {
             return after_dash(placeholders.join(" "));
         }
         let label = self.wrap(&after_dash(self.name.clone()));
-        if self.repeats {
-            format!("{label}…")
-        } else {
-            label
-        }
+        if self.repeats { format!("{label}…") } else { label }
     }
 
     fn wrap(&self, text: &str) -> String {
-        if self.required {
-            format!("<{text}>")
-        } else {
-            format!("[{text}]")
-        }
+        if self.required { format!("<{text}>") } else { format!("[{text}]") }
     }
 
     /// Write how many values the argument takes and how they are read.

@@ -593,11 +593,7 @@ fn build_entry(
         Exposure::all()
     };
     let meta = meta_map.get(path).copied();
-    let default_mcp_name = if path.is_empty() {
-        bin.to_owned()
-    } else {
-        path.join("_")
-    };
+    let default_mcp_name = if path.is_empty() { bin.to_owned() } else { path.join("_") };
     CommandEntry {
         path: path.to_vec(),
         about,
@@ -657,11 +653,7 @@ fn present_catalog(catalog: &CommandCatalog) -> Document {
         let mut table = Table::new(["command", "summary", "mcp"]);
         for entry in &catalog.commands {
             let summary = entry.about.clone().unwrap_or_default();
-            let mcp = if entry.expose.mcp {
-                entry.mcp_name.clone()
-            } else {
-                "-".to_owned()
-            };
+            let mcp = if entry.expose.mcp { entry.mcp_name.clone() } else { "-".to_owned() };
             table = table.row([entry.invocation(&catalog.name), summary, mcp]);
         }
         doc = doc.table(table);
@@ -677,11 +669,7 @@ fn present_entry(bin: &str, entry: &CommandEntry) -> Document {
     let fields = Fields::new()
         .row(
             "mcp",
-            if entry.expose.mcp {
-                entry.mcp_name.clone()
-            } else {
-                "hidden".to_owned()
-            },
+            if entry.expose.mcp { entry.mcp_name.clone() } else { "hidden".to_owned() },
         )
         .row("hints", format_hints(entry.hints));
     doc = doc.fields(fields);
@@ -698,11 +686,7 @@ fn present_entry(bin: &str, entry: &CommandEntry) -> Document {
                 .get("type")
                 .and_then(Value::as_str)
                 .unwrap_or("string");
-            let req = if required.contains(&name.as_str()) {
-                "yes"
-            } else {
-                "no"
-            };
+            let req = if required.contains(&name.as_str()) { "yes" } else { "no" };
             let desc = schema
                 .get("description")
                 .and_then(Value::as_str)
@@ -739,11 +723,7 @@ pub(crate) fn format_hints(hints: CommandHints) -> String {
     if hints.open_world {
         parts.push("open-world");
     }
-    if parts.is_empty() {
-        "none".to_owned()
-    } else {
-        parts.join(", ")
-    }
+    if parts.is_empty() { "none".to_owned() } else { parts.join(", ") }
 }
 
 pub(crate) fn required_names(schema: &Value) -> Vec<&str> {

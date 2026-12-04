@@ -140,11 +140,7 @@ fn write_inputs_section(out: &mut String, bin: &str, commands: &[&CommandEntry])
                 .get("type")
                 .and_then(Value::as_str)
                 .unwrap_or("string");
-            let req = if required.contains(&key.as_str()) {
-                "yes"
-            } else {
-                "no"
-            };
+            let req = if required.contains(&key.as_str()) { "yes" } else { "no" };
             let details = format_property_details(schema);
             let _ = writeln!(
                 out,

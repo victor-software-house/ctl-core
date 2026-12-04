@@ -36,11 +36,7 @@ impl Extent {
 /// width and the setting, and never more than the natural width, so a short
 /// column is not padded.
 pub(crate) fn column_floor(natural: u16, header: u16, setting: u16) -> u16 {
-    if setting == 0 {
-        0
-    } else {
-        natural.min(header.max(setting))
-    }
+    if setting == 0 { 0 } else { natural.min(header.max(setting)) }
 }
 
 /// Whether the table has an outer frame that a wide word would break.
@@ -101,13 +97,11 @@ fn folding_limits(widths: &[u16], floors: &[u16], available: u16) -> Vec<u16> {
         widths
             .iter()
             .zip(floors)
-            .map(|(width, floor)| {
-                if alone(*width, *floor) {
-                    *floor
-                } else {
-                    *width
-                }
-            })
+            .map(
+                |(width, floor)| {
+                    if alone(*width, *floor) { *floor } else { *width }
+                },
+            )
             .collect()
     } else {
         floors.to_vec()

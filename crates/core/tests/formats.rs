@@ -75,11 +75,7 @@ static HUMAN_LAYOUT: Layout = Layout(false);
 
 impl Format for Layout {
     fn name(&self) -> FormatName {
-        FormatName::new(if self.0 {
-            "machine-layout"
-        } else {
-            "human-layout"
-        })
+        FormatName::new(if self.0 { "machine-layout" } else { "human-layout" })
     }
 
     fn about(&self) -> &'static str {

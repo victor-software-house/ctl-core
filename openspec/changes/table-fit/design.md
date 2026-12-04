@@ -89,5 +89,5 @@ The fallback keeps that idea, a table that gives way to stacked rows, but draws 
 2. **Tables stack on terminals where they wrapped before** → A consumer sets `column_floor` lower or `table_fit(Wrap)`; a user sets `CTL_CORE_TABLE_FIT=wrap`.
 3. **Snapshots change in consumers** → The changeset names the rule and both variables.
 
-[widths]: ../../../ctl-layout/src/widths.rs
-[render]: ../../../ctl-core/src/render.rs
+[widths]: ../../../crates/layout/src/widths.rs
+[render]: ../../../crates/core/src/render.rs

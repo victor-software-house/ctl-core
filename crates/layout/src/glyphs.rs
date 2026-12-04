@@ -75,10 +75,6 @@ const ASCII: Glyphs = Glyphs {
 impl Glyphs {
     /// The set for `box_chars`. A set added later falls back to Unicode.
     pub(crate) fn for_chars(box_chars: BoxChars) -> Self {
-        if box_chars == BoxChars::Ascii {
-            ASCII
-        } else {
-            UNICODE
-        }
+        if box_chars == BoxChars::Ascii { ASCII } else { UNICODE }
     }
 }

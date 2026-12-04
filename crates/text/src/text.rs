@@ -115,11 +115,8 @@ impl Text {
         let mut lines: Vec<Line> = Vec::new();
         for segment in &self.segments {
             for (index, part) in segment.text.split('\n').enumerate() {
-                let mut line = if index == 0 {
-                    lines.pop().unwrap_or_default()
-                } else {
-                    Line::new()
-                };
+                let mut line =
+                    if index == 0 { lines.pop().unwrap_or_default() } else { Line::new() };
                 append_expanded(&mut line, part, segment, tab_width);
                 lines.push(line);
             }

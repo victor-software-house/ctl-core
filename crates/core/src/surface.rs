@@ -265,13 +265,11 @@ impl Surface {
         }
         let listing = missing
             .iter()
-            .map(|(path, long)| {
-                if path.is_empty() {
-                    format!("--{long}")
-                } else {
-                    format!("{path} --{long}")
-                }
-            })
+            .map(
+                |(path, long)| {
+                    if path.is_empty() { format!("--{long}") } else { format!("{path} --{long}") }
+                },
+            )
             .collect::<Vec<_>>()
             .join(", ");
         Err(format!("long option has no short: {listing}"))
@@ -279,11 +277,7 @@ impl Surface {
 }
 
 fn scoped_long(path: &str, long: &str) -> String {
-    if path.is_empty() {
-        format!("--{long}")
-    } else {
-        format!("{path} --{long}")
-    }
+    if path.is_empty() { format!("--{long}") } else { format!("{path} --{long}") }
 }
 
 fn collect_missing_shorts(
@@ -315,11 +309,7 @@ fn surface_command(
     inherited_arguments: &[SurfaceArgument],
 ) -> SurfaceCommand {
     let name = command.get_name().to_owned();
-    let path = if parent.is_empty() {
-        name.clone()
-    } else {
-        format!("{parent} {name}")
-    };
+    let path = if parent.is_empty() { name.clone() } else { format!("{parent} {name}") };
     let arguments = declared_arguments_for(command, &path, declared_arguments);
     let mut child_inherited_arguments = inherited_arguments.to_vec();
     child_inherited_arguments.extend(
@@ -398,11 +388,7 @@ fn collect_declarations(
 }
 
 fn child_path(path: &str, name: &str) -> String {
-    if path.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{path} {name}")
-    }
+    if path.is_empty() { name.to_owned() } else { format!("{path} {name}") }
 }
 
 /// Whether a command turned off its help flag and its `help` subcommand.

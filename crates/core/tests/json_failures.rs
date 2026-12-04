@@ -85,11 +85,7 @@ impl Present for Report {
     }
 
     fn outcome(&self) -> Outcome {
-        if self.failed {
-            Outcome::Error
-        } else {
-            Outcome::Success
-        }
+        if self.failed { Outcome::Error } else { Outcome::Success }
     }
 }
 
