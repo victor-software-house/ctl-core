@@ -73,18 +73,18 @@ pub(super) fn encode(
     if is_null(value, format) {
         return Ok(Encoded::Absent);
     }
-    let action = arg.get_action();
-    if matches!(action, ArgAction::SetTrue) {
-        flag(arg, value, format, level)
-    } else if matches!(action, ArgAction::Count) {
-        count(arg, value, format)
-    } else if matches!(action, ArgAction::Set | ArgAction::Append) {
-        values(arg, value, format)
-    } else {
-        refuse(
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "clap::ArgAction is non-exhaustive and only SetTrue, Count, Set, and Append accept document values"
+    )]
+    match arg.get_action() {
+        ArgAction::SetTrue => flag(arg, value, format, level),
+        ArgAction::Count => count(arg, value, format),
+        ArgAction::Set | ArgAction::Append => values(arg, value, format),
+        _ => refuse(
             On::Key,
             format!("`{}` is a flag a document cannot fill", name(arg)),
-        )
+        ),
     }
 }
 
@@ -152,36 +152,42 @@ fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refus
     let per_use = arg.get_num_args().map_or(1, |range| range.max_values());
     let several = appends || delimiter.is_some() || per_use > 1;
     let listed = matches!(value.kind(), NodeKind::Sequence(_));
-    let texts = if let NodeKind::Scalar(single) = value.kind() {
-        vec![single.value().to_owned()]
-    } else if let NodeKind::Sequence(items) = value.kind() {
-        if !several {
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "NodeKind is non-exhaustive; mappings and future variants are rejected as non-text values"
+    )]
+    let texts = match value.kind() {
+        NodeKind::Scalar(single) => vec![single.value().to_owned()],
+        NodeKind::Sequence(items) => {
+            if !several {
+                return refuse(
+                    On::Value,
+                    format!("`{}` takes one value, not a list", name(arg)),
+                );
+            }
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    scalar(item)
+                        .filter(|_| !is_null(item, format))
+                        .map(|text| text.value().to_owned())
+                        .ok_or_else(|| Refusal {
+                            on: On::Item(index),
+                            message: format!(
+                                "`{}` takes text in a list, not a null, a list or a mapping",
+                                name(arg)
+                            ),
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        }
+        _ => {
             return refuse(
                 On::Value,
-                format!("`{}` takes one value, not a list", name(arg)),
+                format!("`{}` takes text, not a mapping", name(arg)),
             );
         }
-        items
-            .iter()
-            .enumerate()
-            .map(|(index, item)| {
-                scalar(item)
-                    .filter(|_| !is_null(item, format))
-                    .map(|text| text.value().to_owned())
-                    .ok_or_else(|| Refusal {
-                        on: On::Item(index),
-                        message: format!(
-                            "`{}` takes text in a list, not a null, a list or a mapping",
-                            name(arg)
-                        ),
-                    })
-            })
-            .collect::<Result<Vec<_>, _>>()?
-    } else {
-        return refuse(
-            On::Value,
-            format!("`{}` takes text, not a mapping", name(arg)),
-        );
     };
     if texts.is_empty() {
         return Ok(Encoded::Absent);

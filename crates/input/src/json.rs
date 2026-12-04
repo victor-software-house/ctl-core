@@ -161,21 +161,13 @@ impl Reader<'_> {
     fn after_comma(&self) -> Want {
         match self.dialect {
             #[cfg(feature = "json")]
-            Dialect::Json => {
-                if self.in_object() {
-                    Want::Key
-                } else {
-                    Want::Value
-                }
-            }
+            Dialect::Json if self.in_object() => Want::Key,
+            #[cfg(feature = "json")]
+            Dialect::Json => Want::Value,
             #[cfg(feature = "jsonc")]
-            Dialect::Jsonc => {
-                if self.in_object() {
-                    Want::KeyOrClose
-                } else {
-                    Want::ValueOrClose
-                }
-            }
+            Dialect::Jsonc if self.in_object() => Want::KeyOrClose,
+            #[cfg(feature = "jsonc")]
+            Dialect::Jsonc => Want::ValueOrClose,
         }
     }
 

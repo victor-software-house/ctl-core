@@ -249,13 +249,14 @@ impl Placed<'_> {
         let Some(value) = self.arg.get_env().and_then(env::var_os) else {
             return false;
         };
-        let action = self.arg.get_action();
-        let default = if matches!(action, ArgAction::SetTrue) {
-            Some("false")
-        } else if matches!(action, ArgAction::SetFalse) {
-            Some("true")
-        } else {
-            None
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "clap::ArgAction is non-exhaustive and only SetTrue/SetFalse have boolean defaults"
+        )]
+        let default = match self.arg.get_action() {
+            ArgAction::SetTrue => Some("false"),
+            ArgAction::SetFalse => Some("true"),
+            _ => None,
         };
         !value.is_empty() && default.is_none_or(|default| value != default)
     }

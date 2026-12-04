@@ -857,12 +857,16 @@ where
             return self.written(view.write_error(&body), code);
         }
         let options = view.render_options();
-        let written = if kind == ErrorKind::DisplayVersion {
-            view::write_stdout(error.to_string().as_bytes())
-        } else if kind == ErrorKind::DisplayHelp {
-            help::emit_selected(command, args, &options, &self.command_groups)
-        } else {
-            help::emit_selected_to_stderr(command, args, &options, &self.command_groups)
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "clap::error::ErrorKind is non-exhaustive and only DisplayVersion and DisplayHelp write to stdout"
+        )]
+        let written = match kind {
+            ErrorKind::DisplayVersion => view::write_stdout(error.to_string().as_bytes()),
+            ErrorKind::DisplayHelp => {
+                help::emit_selected(command, args, &options, &self.command_groups)
+            }
+            _ => help::emit_selected_to_stderr(command, args, &options, &self.command_groups),
         };
         self.written(written, code)
     }

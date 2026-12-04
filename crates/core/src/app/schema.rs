@@ -111,28 +111,31 @@ pub(in crate::app) fn input_schema(
 
 fn property_schema(key: &str, arg: &Arg) -> Map<String, Value> {
     let action = arg.get_action();
-    let (kind, multiplicity, mut schema) = if matches!(action, ArgAction::SetTrue) {
-        (ScalarKind::Bool, Multiplicity::Single, typed("boolean"))
-    } else if matches!(action, ArgAction::Count) {
-        (
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "clap::ArgAction is non-exhaustive and all other actions serialize as string properties"
+    )]
+    let (kind, multiplicity, mut schema) = match action {
+        ArgAction::SetTrue => (ScalarKind::Bool, Multiplicity::Single, typed("boolean")),
+        ArgAction::Count => (
             ScalarKind::Integer,
             Multiplicity::Single,
             integer_bounds(Some(0), Some(255)),
-        )
-    } else if matches!(action, ArgAction::Set | ArgAction::Append) {
-        let (kind, item) = value_schema(arg);
-        let appends = matches!(action, ArgAction::Append);
-        let delimiter = arg.get_value_delimiter().is_some();
-        let per_use = arg.get_num_args().map_or(1, |range| range.max_values());
-        if appends || delimiter || per_use > 1 {
-            let mut array = typed("array");
-            array.insert("items".to_owned(), Value::Object(item));
-            (kind, Multiplicity::Array, array)
-        } else {
-            (kind, Multiplicity::Single, item)
+        ),
+        ArgAction::Set | ArgAction::Append => {
+            let (kind, item) = value_schema(arg);
+            let appends = matches!(action, ArgAction::Append);
+            let delimiter = arg.get_value_delimiter().is_some();
+            let per_use = arg.get_num_args().map_or(1, |range| range.max_values());
+            if appends || delimiter || per_use > 1 {
+                let mut array = typed("array");
+                array.insert("items".to_owned(), Value::Object(item));
+                (kind, Multiplicity::Array, array)
+            } else {
+                (kind, Multiplicity::Single, item)
+            }
         }
-    } else {
-        (ScalarKind::String, Multiplicity::Single, typed("string"))
+        _ => (ScalarKind::String, Multiplicity::Single, typed("string")),
     };
 
     if let Some(description) = arg
