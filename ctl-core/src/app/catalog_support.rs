@@ -312,13 +312,8 @@ where
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-<<<<<<< HEAD
-    let render_options = RenderOptions::default();
-    match help::try_emit_grouped(&skill_cmd, &sub_words, &render_options, &[]) {
-=======
     let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
     match help::try_emit_grouped(&skill_cmd, &sub_words, &raw_view.render_options(), &[]) {
->>>>>>> 573335b (fix(catalog): nest catalog and mcp under app and fix skill help view)
         Ok(true) => return Some(ExitCode::SUCCESS),
         Ok(false) => {}
         Err(error) => return Some(app.written(Err(error), ExitCode::SUCCESS)),
