@@ -2,9 +2,9 @@
 //! `.config/<name>.<ext>`, optional repo-root fallback, explicit overrides,
 //! and strict ambiguity rejection.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{env, fs, process};
 
 use ctl_input::{CONFIG_DIR, ConfigLocator, Formats, JSON, TOML, YAML};
 use serde::Deserialize;
@@ -14,12 +14,13 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 struct TempDir(PathBuf);
 
 impl TempDir {
+    #[expect(
+        clippy::unwrap_used,
+        reason = "a test helper: a failure here is the calling test failing"
+    )]
     fn new(label: &str) -> Self {
         let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "ctl-input-config-{label}-{}-{id}",
-            std::process::id()
-        ));
+        let dir = env::temp_dir().join(format!("ctl-input-config-{label}-{}-{id}", process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
@@ -29,6 +30,10 @@ impl TempDir {
         &self.0
     }
 
+    #[expect(
+        clippy::unwrap_used,
+        reason = "a test helper: a failure here is the calling test failing"
+    )]
     fn write(&self, rel: &str, text: &str) -> PathBuf {
         let target = self.0.join(rel);
         if let Some(parent) = target.parent() {
@@ -209,5 +214,5 @@ fn broken_symlink_at_candidate_is_not_silently_ignored() {
     symlink(dir.path().join("does-not-exist.toml"), &broken).unwrap();
     let locator = ConfigLocator::new("ver");
     assert_eq!(locator.find(dir.path()).unwrap(), Some(broken));
-    assert!(locator.open(dir.path()).is_err());
+    let _ = locator.open(dir.path()).unwrap_err();
 }

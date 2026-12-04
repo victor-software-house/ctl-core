@@ -11,8 +11,8 @@
 )]
 #![cfg(all(feature = "input-toml", not(feature = "input-yaml")))]
 
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{env, fs, process};
 
 use ctl_core::indoc;
 use ctl_core::input::{
@@ -53,11 +53,12 @@ fn refusal(input: &Input) -> Option<String> {
 struct TempDir(PathBuf);
 
 impl TempDir {
+    #[expect(
+        clippy::unwrap_used,
+        reason = "a test helper: a failure here is the calling test failing"
+    )]
     fn new(label: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "ctl-core-toml-alone-{label}-{}",
-            std::process::id()
-        ));
+        let dir = env::temp_dir().join(format!("ctl-core-toml-alone-{label}-{}", process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
@@ -67,6 +68,10 @@ impl TempDir {
         &self.0
     }
 
+    #[expect(
+        clippy::unwrap_used,
+        reason = "a test helper: a failure here is the calling test failing"
+    )]
     fn write(&self, rel: &str, text: &str) {
         let target = self.0.join(rel);
         if let Some(parent) = target.parent() {
