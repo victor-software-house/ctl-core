@@ -281,14 +281,14 @@ fn the_format_is_chosen_never_guessed() {
     assert_eq!(error.problems[0].line, None, "{error}");
     assert_eq!(
         error.problems[0].message,
-        "unsupported extension .ini; name the file *.json, *.toml, *.yaml, or *.yml"
+        "unsupported extension .ini; name the file *.json, *.jsonc, *.toml, *.yaml, or *.yml"
     );
     assert!(error.to_string().starts_with(&ini.display().to_string()));
 
     let bare = root.file("app", "{}");
     assert_eq!(
         Input::open(&bare).unwrap_err().problems[0].message,
-        "no file extension; name the file *.json, *.toml, *.yaml, or *.yml"
+        "no file extension; name the file *.json, *.jsonc, *.toml, *.yaml, or *.yml"
     );
 
     assert!(
@@ -349,7 +349,7 @@ fn text_is_held_to_the_input_byte_limit() {
     assert_eq!(
         error.problems[0].message,
         "is 17 bytes, which exceeds max_reader_input_bytes (10); \
-         raise limits.max_reader_input_bytes in .ctl/input.yaml"
+         raise limits.max_reader_input_bytes in .config/input.toml"
     );
 }
 
@@ -377,7 +377,7 @@ fn nesting_is_held_to_the_depth_limit_at_the_value_that_crosses_it() {
             1,
             23,
             "",
-            "exceeds max_depth (4); raise limits.max_depth in .ctl/input.yaml"
+            "exceeds max_depth (4); raise limits.max_depth in .config/input.toml"
         )]
     );
     let five = Limits {
@@ -439,7 +439,7 @@ fn the_node_limit_names_the_value_that_crosses_it() {
             1,
             65,
             "",
-            "exceeds max_nodes (20); raise limits.max_nodes in .ctl/input.yaml"
+            "exceeds max_nodes (20); raise limits.max_nodes in .config/input.toml"
         )],
         "the root, the array, and 18 items make 20; the 19th item crosses"
     );

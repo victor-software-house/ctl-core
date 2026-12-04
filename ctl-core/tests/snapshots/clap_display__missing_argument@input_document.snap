@@ -30,13 +30,14 @@ Output
 └────┴────────────┴────────────────────────────────┴─────────────────────────┘
 
 Input
-┌──┬────────────────┬──────────────────┬──────────────────────────────────────┐
-│  ┆ --input        ┆ FILE             ┆ Fill this command's arguments from a │
-│  ┆                ┆                  ┆ document; `-` reads stdin            │
-│  ┆ --input-format ┆ [yaml|json|toml] ┆ The document's format, which stdin   │
-│  ┆                ┆                  ┆ needs; a file's extension names it   │
-│  ┆                ┆                  ┆ otherwise                            │
-└──┴────────────────┴──────────────────┴──────────────────────────────────────┘
+┌──┬────────────────┬────────────────────────┬─────────────────────────────────┐
+│  ┆ --input        ┆ FILE                   ┆ Fill this command's arguments   │
+│  ┆                ┆                        ┆ from a document; `-` reads      │
+│  ┆                ┆                        ┆ stdin                           │
+│  ┆ --input-format ┆ [toml|yaml|json|jsonc] ┆ The document's format, which    │
+│  ┆                ┆                        ┆ stdin needs; a file's extension │
+│  ┆                ┆                        ┆ names it otherwise              │
+└──┴────────────────┴────────────────────────┴─────────────────────────────────┘
 
 Help
 ┌────┬────────┬──┬─────────────────────────────────────┐

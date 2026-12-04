@@ -1,9 +1,10 @@
 //! Declared input: read a file, parse it, validate it once, and report every
 //! problem on its file and line.
 //!
-//! Each format is its own feature. `yaml` parses YAML with `serde-saphyr`,
-//! `json` parses JSON with an own strict reader that links no parser crate, and
-//! `toml` parses TOML with the `toml` crate; none needs another.
+//! Each format is its own feature. `toml` parses TOML with the `toml` crate,
+//! `yaml` parses YAML with `serde-saphyr`, `json` parses strict RFC 8259 JSON,
+//! and `jsonc` parses JSON with comments and trailing commas with an own
+//! reader that links no parser crate; none needs another.
 //! `validate` adds `Input::check` and `Input::load`, which validate with
 //! garde. This is the one boundary where a CLI's config enters. Downstream
 //! code keeps the validated type and never checks it again. With no format
@@ -15,9 +16,10 @@
 //!
 //! A text's [`Format`] is chosen, never guessed. [`Input::open`] takes it from
 //! the file's extension through the process's [`Formats`] registry,
-//! [`Formats::open`] through a registry of the caller's, and
-//! [`Input::new_with_format`] takes it for text in memory. With `yaml`,
-//! `Input::new` and `Input::read` are YAML.
+//! [`Input::open_config`] discovers `.config/<stem>.<ext>` across every
+//! registered format, [`Formats::open`] reads through a registry of the
+//! caller's, and [`Input::new_with_format`] takes it for text in memory. With
+//! `yaml`, `Input::new` and `Input::read` are YAML.
 //!
 //! ## The tree, the format trait and the registry
 //!
@@ -25,8 +27,8 @@
 //! its processed value and style, and each mapping its key and value nodes.
 //! `format::Format` is the trait that reads a text into that tree and
 //! resolves one scalar for the type a field needs, and `Formats` is the
-//! registry a CLI adds its own format to. `YAML`, `JSON` and `TOML` are the
-//! built-in formats, each a value of its feature.
+//! registry a CLI adds its own format to. `TOML`, `YAML`, `JSON` and `JSONC`
+//! are the built-in formats, each a value of its feature.
 //!
 //! An [`Input`] reads its text into that tree once and keeps it. Parsing,
 //! placing a problem, listing the top-level entries and checking with garde
@@ -66,7 +68,12 @@
 //!
 //! ## Cargo features
 #![cfg_attr(
-    not(any(feature = "yaml", feature = "json", feature = "toml")),
+    not(any(
+        feature = "yaml",
+        feature = "json",
+        feature = "jsonc",
+        feature = "toml"
+    )),
     doc = "",
     doc = "[`FieldPath`]: crate#cargo-features",
     doc = "[`Input::problem_at`]: crate#cargo-features",
@@ -75,14 +82,20 @@
     doc = "[`Formats::open`]: crate#cargo-features",
     doc = "[`Input`]: crate#cargo-features",
     doc = "[`Input::open`]: crate#cargo-features",
+    doc = "[`Input::open_config`]: crate#cargo-features",
     doc = "[`Input::new_with_format`]: crate#cargo-features"
 )]
 #![doc = document_features::document_features!()]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![cfg(any(feature = "yaml", feature = "json", feature = "toml"))]
+#![cfg(any(
+    feature = "yaml",
+    feature = "json",
+    feature = "jsonc",
+    feature = "toml"
+))]
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[cfg(feature = "validate")]
 use garde::Validate;
@@ -95,9 +108,9 @@ mod field_path;
 pub mod format;
 mod formats;
 mod input_error;
-#[cfg(feature = "json")]
+#[cfg(any(feature = "json", feature = "jsonc"))]
 mod json;
-#[cfg(feature = "json")]
+#[cfg(any(feature = "json", feature = "jsonc"))]
 mod json_format;
 mod kept;
 mod limits;
@@ -115,18 +128,18 @@ pub use field_path::{FieldPath, Place, Step};
 pub use format::Format;
 #[cfg(feature = "json")]
 pub use format::JSON;
+#[cfg(feature = "jsonc")]
+pub use format::JSONC;
 #[cfg(feature = "toml")]
 pub use format::TOML;
 #[cfg(feature = "yaml")]
 pub use format::YAML;
 use format::{Fault, Raise, Reading, Refusal};
-pub use formats::{Formats, default_formats, set_default_formats};
+pub use formats::{CONFIG_DIR, Formats, default_formats, set_default_formats};
 use input_error::read_text;
 pub use input_error::{InputError, Problem};
 use kept::Kept;
-pub use limits::{Limits, set_default_limits};
-#[cfg(feature = "yaml")]
-pub use limits::{Loosened, REPO_FILE, use_repo_limits};
+pub use limits::{Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits};
 use messages::messages;
 pub use messages::{EnglishMessages, Messages, set_messages};
 use placing::At;
@@ -240,6 +253,30 @@ impl Input {
     /// checked before the file is read, or with the I/O failure.
     pub fn open(path: &Path) -> Result<Self, InputError> {
         formats::default_formats().open(path)
+    }
+
+    /// Find `<root>/.config/<stem>.<ext>` across every format in the process's
+    /// registry, returning `Ok(None)` when absent.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] when multiple matching files exist, when the sole
+    /// match requires a disabled feature, or on an I/O failure.
+    pub fn discover_config(root: &Path, stem: &str) -> Result<Option<PathBuf>, InputError> {
+        formats::default_formats().discover(&root.join(CONFIG_DIR), stem)
+    }
+
+    /// Discover and open `<root>/.config/<stem>.<ext>` through the process's
+    /// registry.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] with
+    /// [`io::ErrorKind::NotFound`](std::io::ErrorKind::NotFound)
+    /// when no matching file exists, when multiple matching files exist, when
+    /// the sole match requires a disabled feature, or when reading fails.
+    pub fn open_config(root: &Path, stem: &str) -> Result<Self, InputError> {
+        formats::default_formats().open_config(root, stem)
     }
 
     /// Set how the text is written, over what the constructor took.

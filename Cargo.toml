@@ -356,6 +356,10 @@ input-toml = { features = "app,input-toml", text = 669742 }
 # 13,008 above that: the same growth as input (CTC-067).
 # 2,480 above that: the same growth as view (CTC-073, hyperlinks).
 input-json = { features = "app,input-json", text = 613962 }
+# app plus input-jsonc: the own JSONC reader (comments and trailing commas),
+# sharing the strict JSON scanner with no parser crate, no YAML crate, and no
+# garde (CTC-077). Budget tuned from CI measurement on linux-x64.
+input-jsonc = { features = "app,input-jsonc", text = 616000 }
 # app plus input and input-document: the two input flags, the document code,
 # and clap's error-context. 50,624 above input at its base, measured on the
 # build host in one box (CTC-043), after three cuts: the two sorts, the

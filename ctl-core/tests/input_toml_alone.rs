@@ -1,7 +1,6 @@
 //! Declared input from TOML in a build with no YAML and no garde, as a
 //! consumer that enables only `input-toml` gets it. `test:input-toml` runs
-//! this file with that feature alone; a build with `input-yaml` skips it,
-//! because its limit messages name the repository file.
+//! this file with that feature alone.
 //!
 //! The process tier is global, so every test that sets it runs in the one
 //! sequence test, and the other tests set every field they depend on through
@@ -70,7 +69,7 @@ fn limits_build_from_none_whatever_the_build_enables() {
 }
 
 #[test]
-fn the_byte_limit_says_the_tool_sets_it() {
+fn the_byte_limit_names_the_repository_file() {
     let input = toml("big.toml", "name = 'release'\n").limits(Limits {
         max_reader_input_bytes: Some(10),
         ..Limits::NONE
@@ -83,14 +82,14 @@ fn the_byte_limit_says_the_tool_sets_it() {
             column: None,
             field: String::new(),
             message: "is 17 bytes, which exceeds max_reader_input_bytes (10); \
-                      the tool sets this limit"
+                      raise limits.max_reader_input_bytes in .config/input.toml"
                 .to_owned(),
         }]
     );
 }
 
 #[test]
-fn the_depth_limit_says_the_tool_sets_it() {
+fn the_depth_limit_names_the_repository_file() {
     let input = toml(
         "deep.toml",
         indoc! {"
@@ -108,14 +107,15 @@ fn the_depth_limit_says_the_tool_sets_it() {
             line: Some(1),
             column: Some(23),
             field: String::new(),
-            message: "exceeds max_depth (4); the tool sets this limit".to_owned(),
+            message: "exceeds max_depth (4); raise limits.max_depth in .config/input.toml"
+                .to_owned(),
         }]
     );
     assert!(input.limits(depth(5)).parse::<IgnoredAny>().is_ok());
 }
 
 #[test]
-fn the_node_limit_says_the_tool_sets_it() {
+fn the_node_limit_names_the_repository_file() {
     let items = vec!["1"; 30].join(", ");
     let wide = toml("wide.toml", &format!("values = [{items}]\n"));
     let error = wide
@@ -132,7 +132,8 @@ fn the_node_limit_says_the_tool_sets_it() {
             line: Some(1),
             column: Some(65),
             field: String::new(),
-            message: "exceeds max_nodes (20); the tool sets this limit".to_owned(),
+            message: "exceeds max_nodes (20); raise limits.max_nodes in .config/input.toml"
+                .to_owned(),
         }],
         "the root, the array, and 18 items make 20; the 19th item crosses"
     );
@@ -144,7 +145,7 @@ fn the_node_limit_says_the_tool_sets_it() {
 }
 
 #[test]
-fn a_yaml_file_names_the_feature_it_needs() {
+fn disabled_format_files_name_the_feature_they_need() {
     for name in ["app.yaml", "app.yml"] {
         let error = Input::open(Path::new(name)).unwrap_err();
         let extension = name.trim_start_matches("app");
@@ -158,6 +159,11 @@ fn a_yaml_file_names_the_feature_it_needs() {
     assert_eq!(
         error.problems[0].message,
         "`.json` needs ctl-core's input-json feature; name the file *.toml"
+    );
+    let error = Input::open(Path::new("app.jsonc")).unwrap_err();
+    assert_eq!(
+        error.problems[0].message,
+        "`.jsonc` needs ctl-core's input-jsonc feature; name the file *.toml"
     );
 }
 
@@ -183,7 +189,7 @@ fn a_registry_refuses_a_yaml_extension_naming_the_feature_it_needs() {
 fn the_default_then_the_process_then_the_call_decide_each_limit() {
     assert_eq!(
         refusal(&toml("deep.toml", &nested(64))).as_deref(),
-        Some("exceeds max_depth (64); the tool sets this limit"),
+        Some("exceeds max_depth (64); raise limits.max_depth in .config/input.toml"),
         "ctl-core's default depth holds a TOML text"
     );
     assert_eq!(refusal(&toml("deep.toml", &nested(63))), None);
@@ -192,11 +198,11 @@ fn the_default_then_the_process_then_the_call_decide_each_limit() {
     let six = toml("six.toml", &nested(5));
     assert_eq!(
         refusal(&six).as_deref(),
-        Some("exceeds max_depth (4); the tool sets this limit")
+        Some("exceeds max_depth (4); raise limits.max_depth in .config/input.toml")
     );
     assert_eq!(
         refusal(&six.clone().limits(depth(5))).as_deref(),
-        Some("exceeds max_depth (5); the tool sets this limit"),
+        Some("exceeds max_depth (5); raise limits.max_depth in .config/input.toml"),
         "the call beats the process"
     );
     assert_eq!(refusal(&six.limits(depth(6))), None);

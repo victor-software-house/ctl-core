@@ -11,6 +11,7 @@ mod scan;
 use std::collections::HashSet;
 use std::ops::Range;
 
+pub(super) use scan::Dialect;
 use scan::{Failure, Kind, Scanner, Token};
 
 use super::exceeded::Exceeded;
@@ -18,12 +19,18 @@ use super::format::{Fault, Raise, Reading, Refusal};
 use super::limits::Bounds;
 use super::tree::{Node, Scalar, ScalarStyle};
 
-/// Reads `text` into the tree it writes, under `bounds`. A strict `reading`
-/// refuses a key written twice in one object.
-pub(super) fn read(text: &str, bounds: Bounds, reading: Reading) -> Result<Node, Refusal> {
+/// Reads `text` into the tree it writes, under `bounds` and `dialect`. A
+/// strict `reading` refuses a key written twice in one object.
+pub(super) fn read(
+    text: &str,
+    bounds: Bounds,
+    reading: Reading,
+    dialect: Dialect,
+) -> Result<Node, Refusal> {
     Reader {
-        scanner: Scanner::new(text),
+        scanner: Scanner::new(text, dialect),
         bounds,
+        dialect,
         strict: reading == Reading::Strict,
         stack: Vec::new(),
         nodes: 0,
@@ -36,11 +43,12 @@ pub(super) fn read(text: &str, bounds: Bounds, reading: Reading) -> Result<Node,
 enum Want {
     /// A value.
     Value,
-    /// A value, or the end of the array that has just opened.
+    /// A value, or the end of the open array.
     ValueOrClose,
-    /// A key, or the end of the object that has just opened.
+    /// A key, or the end of the open object.
     KeyOrClose,
-    /// A key, after a comma.
+    /// A key, after a comma in strict JSON.
+    #[cfg(feature = "json")]
     Key,
     /// The colon after a key.
     Colon,
@@ -76,6 +84,7 @@ enum Step {
 struct Reader<'a> {
     scanner: Scanner<'a>,
     bounds: Bounds,
+    dialect: Dialect,
     strict: bool,
     stack: Vec<Frame>,
     nodes: usize,
@@ -89,12 +98,16 @@ impl Reader<'_> {
             match self.step(want, token)? {
                 Step::Want(next) => want = next,
                 Step::Done(root) => {
-                    return self.scanner.trailing().map_or(Ok(root), |span| {
-                        Err(syntax(Failure {
-                            span,
-                            detail: "text after the value".to_owned(),
-                        }))
-                    });
+                    return self
+                        .scanner
+                        .trailing()
+                        .map_err(syntax)?
+                        .map_or(Ok(root), |span| {
+                            Err(syntax(Failure {
+                                span,
+                                detail: "text after the value".to_owned(),
+                            }))
+                        });
                 }
             }
         }
@@ -123,24 +136,46 @@ impl Reader<'_> {
             (Want::ValueOrClose, Kind::EndArray) | (Want::KeyOrClose, Kind::EndObject) => {
                 self.close(span.end)
             }
-            (Want::KeyOrClose | Want::Key, Kind::Scalar(scalar))
+            (Want::KeyOrClose, Kind::Scalar(scalar))
                 if scalar.style() == ScalarStyle::DoubleQuoted =>
             {
                 self.key(span, scalar)?;
                 Ok(Step::Want(Want::Colon))
             }
+            #[cfg(feature = "json")]
+            (Want::Key, Kind::Scalar(scalar)) if scalar.style() == ScalarStyle::DoubleQuoted => {
+                self.key(span, scalar)?;
+                Ok(Step::Want(Want::Colon))
+            }
             (Want::Colon, Kind::Colon) => Ok(Step::Want(Want::Value)),
-            (Want::Next, Kind::Comma) => Ok(Step::Want(if self.in_object() {
-                Want::Key
-            } else {
-                Want::Value
-            })),
+            (Want::Next, Kind::Comma) => Ok(Step::Want(self.after_comma())),
             (Want::Next, Kind::EndArray) if !self.in_object() => self.close(span.end),
             (Want::Next, Kind::EndObject) if self.in_object() => self.close(span.end),
             (want, _) => Err(syntax(Failure {
                 span,
                 detail: self.expected(want),
             })),
+        }
+    }
+
+    fn after_comma(&self) -> Want {
+        match self.dialect {
+            #[cfg(feature = "json")]
+            Dialect::Json => {
+                if self.in_object() {
+                    Want::Key
+                } else {
+                    Want::Value
+                }
+            }
+            #[cfg(feature = "jsonc")]
+            Dialect::Jsonc => {
+                if self.in_object() {
+                    Want::KeyOrClose
+                } else {
+                    Want::ValueOrClose
+                }
+            }
         }
     }
 
@@ -154,7 +189,9 @@ impl Reader<'_> {
     fn expected(&self, want: Want) -> String {
         match want {
             Want::Value | Want::ValueOrClose => "expected a value",
-            Want::KeyOrClose | Want::Key => "expected a key in double quotes",
+            Want::KeyOrClose => "expected a key in double quotes",
+            #[cfg(feature = "json")]
+            Want::Key => "expected a key in double quotes",
             Want::Colon => "expected `:`",
             Want::Next if self.in_object() => "expected `,` or `}`",
             Want::Next => "expected `,` or `]`",

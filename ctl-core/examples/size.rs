@@ -1,14 +1,14 @@
 //! The toy CLI whose `.text` size `check:size` holds to a budget at each
 //! feature tier.
 //!
-//! One status command, built eight ways: `cli` parses and prints, `help` adds
+//! One status command, built nine ways: `cli` parses and prints, `help` adds
 //! ctl-core's help, `view` presents a document through a view, and `app` runs
 //! the whole lifecycle. `usage` adds the app's answer to mise's
-//! `--usage-spec`, `input` loads and validates a YAML queue file, and
-//! `input-toml` reads a TOML queue file with no YAML crate and no garde, and
-//! `input-json` reads a JSON one with no parser crate and no garde. The
-//! budgets and the features of each tier are in `[workspace.metadata.size]`
-//! of the root `Cargo.toml`.
+//! `--usage-spec`, `input` loads and validates across every format,
+//! `input-toml` reads a TOML queue file with no YAML crate and no garde,
+//! `input-json` reads a JSON one, and `input-jsonc` reads a JSONC one with no
+//! parser crate and no garde. The budgets and the features of each tier are in
+//! `[workspace.metadata.size]` of the root `Cargo.toml`.
 //!
 //! ```text
 //! cargo build --release --package ctl-core --example size --no-default-features --features app
@@ -18,7 +18,12 @@
 use std::io::{self, Write as _};
 #[cfg(all(
     feature = "app",
-    any(feature = "input", feature = "input-json", feature = "input-toml")
+    any(
+        feature = "input",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    )
 ))]
 use std::path::Path;
 
@@ -26,7 +31,12 @@ use std::path::Path;
 use ctl_core::help;
 #[cfg(all(
     feature = "app",
-    any(feature = "input", feature = "input-json", feature = "input-toml")
+    any(
+        feature = "input",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    )
 ))]
 use ctl_core::input::{Input, InputError};
 use ctl_core::prelude::*;
@@ -92,10 +102,11 @@ struct Queue {
     pending: Vec<String>,
 }
 
-/// The queue file the `input-json` tier reads, with no validation.
+/// The queue file the `input-json` or `input-jsonc` tier reads, with no
+/// validation.
 #[cfg(all(
     feature = "app",
-    feature = "input-json",
+    any(feature = "input-json", feature = "input-jsonc"),
     not(any(feature = "input", feature = "input-toml"))
 ))]
 #[derive(serde::Deserialize)]
@@ -111,9 +122,19 @@ fn main() -> ExitCode {
     let app = app.mounted_as("toy");
     app.run(|cli| {
         let Command::Status { name } = cli.command;
-        #[cfg(any(feature = "input", feature = "input-json", feature = "input-toml"))]
+        #[cfg(any(
+            feature = "input",
+            feature = "input-json",
+            feature = "input-jsonc",
+            feature = "input-toml"
+        ))]
         let pending = pending()?;
-        #[cfg(not(any(feature = "input", feature = "input-json", feature = "input-toml")))]
+        #[cfg(not(any(
+            feature = "input",
+            feature = "input-json",
+            feature = "input-jsonc",
+            feature = "input-toml"
+        )))]
         let pending = 1;
         Ok(Status {
             name: name.unwrap_or_default(),
@@ -144,6 +165,17 @@ fn pending() -> Result<usize, InputError> {
 ))]
 fn pending() -> Result<usize, InputError> {
     let queue: Queue = Input::open(Path::new("tasks.json"))?.parse()?;
+    Ok(queue.pending.len())
+}
+
+/// The number of pending rows in `tasks.jsonc`.
+#[cfg(all(
+    feature = "app",
+    feature = "input-jsonc",
+    not(any(feature = "input", feature = "input-toml", feature = "input-json"))
+))]
+fn pending() -> Result<usize, InputError> {
+    let queue: Queue = Input::open(Path::new("tasks.jsonc"))?.parse()?;
     Ok(queue.pending.len())
 }
 

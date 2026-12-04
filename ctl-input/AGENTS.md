@@ -1,22 +1,22 @@
 # ctl-input
 
-Declared input for CLIs: parse YAML, JSON or TOML, validate once with garde, and place every problem on its file and line.
+Declared input for CLIs: parse TOML, YAML, JSON, or JSONC, validate once with garde, discover `.config/<stem>.<ext>`, and place every problem on its file and line.
 This guide covers this crate only.
 The repository's root [`AGENTS.md`](../AGENTS.md) holds the workspace-wide rules.
 
 ## What it owns
 
-- `Input`, `Limits`, `FieldPath`, `InputError`, and `Problem`, with the YAML, JSON and TOML formats behind the `yaml`, `json` and `toml` features.
+- `Input`, `Limits`, `FieldPath`, `InputError`, `Problem`, and `CONFIG_DIR`, with the TOML, YAML, JSON, and JSONC formats behind the `toml`, `yaml`, `json`, and `jsonc` features.
 - The garde loader, `Input::check` and `Input::load`, behind `validate`.
-- The located tree (`tree`), the `Format` trait with its `read` and `resolve` (`format`), and the `Formats` registry with its process default (`formats`).
-  `yaml_format`, `json_format` and `toml_format` are the three built-in formats, `YAML`, `JSON` and `TOML`, and each keeps its own scalar rules.
-  `json` is the own RFC 8259 reader behind `json_format`: a scanner of spanned tokens and one loop with an explicit stack that builds the tree, with no dependency.
+- The located tree (`tree`), the `Format` trait with its `read` and `resolve` (`format`), and the `Formats` registry with its process default (`formats`) and uniform `.config/<stem>.<ext>` discovery (`Formats::discover`, `Formats::open_config`, `Input::discover_config`, `Input::open_config`).
+  `toml_format`, `yaml_format`, and `json_format` provide the four built-in formats (`TOML`, `YAML`, `JSON`, `JSONC` in that order), and each keeps its own scalar rules.
+  `json` is the own RFC 8259 and JSONC reader behind `json_format`: a scanner of spanned tokens and one loop with an explicit stack that builds the tree, with no dependency.
 - The tree an `Input` keeps (`kept`): the text is read into it once, under the limits and the reading it needs, and `parse`, `place`, `place_key`, `check` and `top_level` all work on it.
   `Input` holds its format as a `&'static dyn Format`, so a CLI's own format is read, placed and worded like the built-in ones.
   `Input::open` takes the process's `Formats`, `Formats::open` a registry of the caller's.
 
 It depends on no other crate in this repository.
-The crate is empty unless `yaml`, `json` or `toml` is on.
+The crate is empty unless `toml`, `yaml`, `json`, or `jsonc` is on.
 
 ## What it must not own
 

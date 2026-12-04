@@ -24,6 +24,22 @@ queue:
     notes:
       - Triggered by verctl tests (prepare_stage, changelog, publish). Do not invent a second tempfile wrapper in each *ctl.
 
+  - id: CTC-077
+    title: Add JSONC input format and uniform .config/ discovery with TOML default
+    scope: "ctl-input, ctl-core"
+    outcome: >-
+      ctl-input reads TOML, YAML, JSON, and zero-dependency JSONC with TOML
+      first in Formats::builtin(), discovers .config/<stem>.<ext> across every
+      format while refusing conflicts, and resolves .config/input.<ext> limits
+      without requiring YAML.
+    blocked_by: []
+    acceptance:
+      - ctl-input exposes JSONC (jsonc feature) and ctl-core exposes input-jsonc; input enables all four formats with validate.
+      - Formats::builtin() orders TOML first (toml, yaml, json, jsonc), and CONFIG_DIR is ".config".
+      - Formats::discover / open_config and Input::discover_config / open_config resolve .config/<stem>.<ext>, refuse multiple matches, and report NotFound naming .config/<stem>.toml when absent.
+      - REPO_FILE moves to .config/input.toml, and use_repo_limits works across every enabled format with Loosened reporting the discovered file path.
+    plan: openspec/changes/jsonc-and-config-discovery/proposal.md
+
   - id: CTC-008
     title: Own the declared-input layer every ctl CLI parses config with
     scope: ctl-core

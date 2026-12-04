@@ -4,13 +4,9 @@
 //! `max_nodes`. The others name YAML syntax and exist only with `yaml`,
 //! the three replay limits of aliases among them.
 
-#[cfg(feature = "yaml")]
 use std::fmt;
-#[cfg(feature = "yaml")]
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
-#[cfg(feature = "yaml")]
-use std::{fs, io};
 
 use serde::Deserialize;
 #[cfg(feature = "yaml")]
@@ -18,14 +14,15 @@ use serde_saphyr::Budget;
 #[cfg(feature = "yaml")]
 use serde_saphyr::options::AliasLimits;
 
-#[cfg(feature = "yaml")]
+use super::InputError;
 use super::format::Raise;
-#[cfg(feature = "yaml")]
-use super::{Input, InputError};
+use super::formats::{CONFIG_DIR, Formats};
 
-/// Where a repository overrides limits, relative to its root.
-#[cfg(feature = "yaml")]
-pub const REPO_FILE: &str = ".ctl/input.yaml";
+/// Default path where a repository overrides limits, relative to its root.
+///
+/// [`use_repo_limits`] discovers `.config/input.<ext>` in any enabled format
+/// (TOML, YAML, JSON, or JSONC) and refuses when two formats coexist.
+pub const REPO_FILE: &str = ".config/input.toml";
 
 macro_rules! limits {
     (
@@ -39,8 +36,8 @@ macro_rules! limits {
         /// Each field is decided on its own, highest first:
         ///
         /// 1. the call: [`Input::limits`](super::Input::limits);
-        /// 2. with `yaml`, the repository: `limits:` in
-        ///    `.ctl/input.yaml`, installed by `use_repo_limits`;
+        /// 2. the repository: `limits` in `.config/input.<ext>` (default
+        ///    `.config/input.toml`), installed by [`use_repo_limits`];
         /// 3. the process: [`set_default_limits`], or `App::input_limits`;
         /// 4. the default: ctl-core's for the three fields every format
         ///    reads, and serde-saphyr's for the YAML-only fields.
@@ -112,39 +109,45 @@ macro_rules! limits {
                 limits
             }
 
-            /// Each set field that is looser than its default.
-            #[cfg(feature = "yaml")]
-            fn loosened(&self) -> Vec<Loosened> {
+            /// Each set field that is looser than its default, attributed to
+            /// `file`.
+            fn loosened(&self, file: &str) -> Vec<Loosened> {
                 let mut loosened = Vec::new();
                 $( if let Some(value) = self.$sfield
                     && value > Self::$sdefault
                 {
                     loosened.push(Loosened {
+                        file: file.to_owned(),
                         field: stringify!($sfield),
                         value: value.to_string(),
                         default: Self::$sdefault.to_string(),
                     });
                 } )*
-                let default = Budget::default();
-                $( if let Some(value) = self.$yfield
-                    && value > default.$yfield
+                #[cfg(feature = "yaml")]
                 {
-                    loosened.push(Loosened {
-                        field: stringify!($yfield),
-                        value: value.to_string(),
-                        default: default.$yfield.to_string(),
-                    });
-                } )*
-                let default = AliasLimits::default();
-                $( if let Some(value) = self.$rfield
-                    && value > default.$rfield
-                {
-                    loosened.push(Loosened {
-                        field: stringify!($rfield),
-                        value: value.to_string(),
-                        default: default.$rfield.to_string(),
-                    });
-                } )*
+                    let default = Budget::default();
+                    $( if let Some(value) = self.$yfield
+                        && value > default.$yfield
+                    {
+                        loosened.push(Loosened {
+                            file: file.to_owned(),
+                            field: stringify!($yfield),
+                            value: value.to_string(),
+                            default: default.$yfield.to_string(),
+                        });
+                    } )*
+                    let default = AliasLimits::default();
+                    $( if let Some(value) = self.$rfield
+                        && value > default.$rfield
+                    {
+                        loosened.push(Loosened {
+                            file: file.to_owned(),
+                            field: stringify!($rfield),
+                            value: value.to_string(),
+                            default: default.$rfield.to_string(),
+                        });
+                    } )*
+                }
                 loosened
             }
         }
@@ -243,20 +246,19 @@ pub(super) struct Bounds {
 }
 
 static PROCESS: RwLock<Limits> = RwLock::new(Limits::NONE);
-#[cfg(feature = "yaml")]
 static REPOSITORY: RwLock<Limits> = RwLock::new(Limits::NONE);
 
 /// Set the process-wide default, which a call's
-/// [`Input::limits`](super::Input::limits) beats, and with `yaml` a
-/// repository's `.ctl/input.yaml` too.
+/// [`Input::limits`](super::Input::limits) beats, and a repository's
+/// `.config/input.<ext>` too.
 pub fn set_default_limits(limits: Limits) {
     *PROCESS.write().unwrap_or_else(PoisonError::into_inner) = limits;
 }
 
-/// Read `limits:` from `root`'s [`REPO_FILE`] and install it for every later
-/// parse in this process. A repository without the file overrides nothing.
-/// The file itself is read under the process default, not under whatever
-/// repository was installed before.
+/// Read `limits` from `root`'s `.config/input.<ext>` (default [`REPO_FILE`])
+/// and install it for every later parse in this process. A repository without
+/// the file overrides nothing. The file itself is read under the process
+/// default, not under whatever repository was installed before.
 ///
 /// Returns each limit the repository raises above its default. Print each as
 /// `{bin}: warning: {loosened}`. A raised limit is one above ctl-core's or
@@ -264,35 +266,41 @@ pub fn set_default_limits(limits: Limits) {
 ///
 /// # Errors
 ///
-/// An [`InputError`] when the file cannot be read, is not YAML, or names a
-/// field [`Limits`] does not have.
-#[cfg(feature = "yaml")]
+/// An [`InputError`] when multiple `.config/input.<ext>` files exist, when the
+/// file uses a disabled format feature, cannot be read, breaks syntax, or names
+/// a field [`Limits`] does not have.
 pub fn use_repo_limits(root: &Path) -> Result<Vec<Loosened>, InputError> {
-    let path = root.join(REPO_FILE);
-    let limits = match fs::read_to_string(&path) {
-        Ok(text) => {
+    let dir = root.join(CONFIG_DIR);
+    let formats = Formats::builtin();
+    let (limits, file) = match formats.discover(&dir, "input")? {
+        Some(path) => {
             let process = PROCESS
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone();
-            Input::new(path.display().to_string(), text)
+            let file = path.file_name().map_or_else(
+                || REPO_FILE.to_owned(),
+                |name| format!("{CONFIG_DIR}/{}", name.to_string_lossy()),
+            );
+            let limits = formats
+                .open(&path)?
                 .parse_within::<RepoFile>(&process, Raise::InProcess)?
-                .limits
+                .limits;
+            (limits, file)
         }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Limits::NONE,
-        Err(error) => {
-            return Err(InputError::unread(path.display().to_string(), &error));
-        }
+        None => (Limits::NONE, REPO_FILE.to_owned()),
     };
-    let loosened = limits.loosened();
+    let loosened = limits.loosened(&file);
     *REPOSITORY.write().unwrap_or_else(PoisonError::into_inner) = limits;
     Ok(loosened)
 }
 
-/// A limit a repository's [`REPO_FILE`] raises above its default.
-#[cfg(feature = "yaml")]
+/// A limit a repository's `.config/input.<ext>` raises above its default.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loosened {
+    /// The repository-relative file path that raised the limit, such as
+    /// `.config/input.toml`.
+    pub file: String,
     /// The [`Limits`] field.
     pub field: &'static str,
     /// The repository's value.
@@ -302,19 +310,17 @@ pub struct Loosened {
     pub default: String,
 }
 
-#[cfg(feature = "yaml")]
 impl fmt::Display for Loosened {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{REPO_FILE} raises {} to {}, above the default {}",
-            self.field, self.value, self.default
+            "{} raises {} to {}, above the default {}",
+            self.file, self.field, self.value, self.default
         )
     }
 }
 
-/// The shape of [`REPO_FILE`].
-#[cfg(feature = "yaml")]
+/// The shape of `.config/input.<ext>`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RepoFile {
@@ -325,12 +331,9 @@ struct RepoFile {
 /// What a parse with `call` uses, field by field.
 pub(super) fn effective(call: &Limits) -> Limits {
     let process = PROCESS.read().unwrap_or_else(PoisonError::into_inner);
-    #[cfg(feature = "yaml")]
     let call = call
         .clone()
         .or(&REPOSITORY.read().unwrap_or_else(PoisonError::into_inner));
-    #[cfg(not(feature = "yaml"))]
-    let call = call.clone();
     call.or(&process)
 }
 

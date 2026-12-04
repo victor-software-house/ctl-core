@@ -49,7 +49,7 @@ fn a_limit_error_names_the_limit_the_file_and_where_to_raise_it() {
     let shown = error.to_string();
     assert!(shown.starts_with("deep.yaml:"), "{shown}");
     assert!(
-        shown.ends_with("exceeds max_depth (4); raise limits.max_depth in .ctl/input.yaml"),
+        shown.ends_with("exceeds max_depth (4); raise limits.max_depth in .config/input.toml"),
         "{shown}"
     );
     assert!(error.problems[0].line.is_some(), "{shown}");
@@ -80,7 +80,7 @@ fn nested_aliases_past_the_replay_limit_are_one_problem_naming_the_field() {
     assert!(
         error.problems[0].message.ends_with(
             "exceeds max_total_replayed_events (1000); \
-             raise limits.max_total_replayed_events in .ctl/input.yaml \
+             raise limits.max_total_replayed_events in .config/input.toml \
              (defined at line 1, column 10)"
         ),
         "{error}"
@@ -106,7 +106,7 @@ fn a_node_budget_breached_inside_a_replay_names_the_limit_and_the_definition() {
         (
             Some(2),
             Some(5),
-            "exceeds max_nodes (9); raise limits.max_nodes in .ctl/input.yaml \
+            "exceeds max_nodes (9); raise limits.max_nodes in .config/input.toml \
              (defined at line 1, column 11)"
         )
     );
@@ -124,7 +124,7 @@ fn text_already_in_memory_is_held_to_the_input_byte_limit() {
     assert_eq!(
         error.problems[0].message,
         "is 18 bytes, which exceeds max_reader_input_bytes (10); \
-         raise limits.max_reader_input_bytes in .ctl/input.yaml"
+         raise limits.max_reader_input_bytes in .config/input.toml"
     );
 }
 
@@ -149,7 +149,7 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     );
     assert_eq!(
         refusal(&six).as_deref(),
-        Some("exceeds max_depth (4); raise limits.max_depth in .ctl/input.yaml"),
+        Some("exceeds max_depth (4); raise limits.max_depth in .config/input.toml"),
         "the process default applies"
     );
 
@@ -157,8 +157,8 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     repo.file(
         REPO_FILE,
         indoc! {"
-            limits:
-              max_depth: 8
+            [limits]
+            max_depth = 8
         "},
     );
     assert_eq!(
@@ -208,8 +208,8 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     tight.file(
         REPO_FILE,
         indoc! {"
-            limits:
-              max_depth: 1
+            [limits]
+            max_depth = 1
         "},
     );
     use_repo_limits(tight.path()).unwrap();
@@ -227,16 +227,17 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     assert!(
         error.ends_with(
             "exceeds max_depth (1); raise max_depth in the tool's process default, \
-             which reads .ctl/input.yaml"
+             which reads .config/input.toml"
         ),
         "a limit hit reading the repository file points at the process default: {error}"
     );
     set_default_limits(Limits::NONE);
 }
 
-/// `.ctl/input.yaml` refuses an unknown field, including the alias ratio
-/// switch, and reports each limit it raises above serde-saphyr's default.
-/// Called from the sequence test, because it installs the repository tier.
+/// `.config/input.<ext>` refuses an unknown field, including the alias ratio
+/// switch, works across formats, refuses conflicting files, and reports each
+/// limit it raises above the default. Called from the sequence test, because
+/// it installs the repository tier.
 #[expect(
     clippy::unwrap_used,
     reason = "a test helper: a failure here is the calling test failing"
@@ -246,20 +247,20 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
     wrong.file(
         REPO_FILE,
         indoc! {"
-            limits:
-              max_dept: 8
+            [limits]
+            max_dept = 8
         "},
     );
     let error = use_repo_limits(wrong.path()).unwrap_err().to_string();
-    assert!(error.contains("input.yaml"), "{error}");
+    assert!(error.contains("input.toml"), "{error}");
     assert!(error.contains("max_dept"), "{error}");
 
     let ratio = suite.scenario("ratio-off");
     ratio.file(
         REPO_FILE,
         indoc! {"
-            limits:
-              enforce_alias_anchor_ratio: false
+            [limits]
+            enforce_alias_anchor_ratio = false
         "},
     );
     let error = use_repo_limits(ratio.path()).unwrap_err().to_string();
@@ -272,11 +273,11 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
     loose.file(
         REPO_FILE,
         indoc! {"
-            limits:
-              max_depth: 128
-              max_nodes: 10
-              max_reader_input_bytes: 536870912
-              alias_anchor_ratio_multiplier: 1000
+            [limits]
+            max_depth = 128
+            max_nodes = 10
+            max_reader_input_bytes = 536870912
+            alias_anchor_ratio_multiplier = 1000
         "},
     );
     let loosened = use_repo_limits(loose.path()).unwrap();
@@ -284,16 +285,19 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
         loosened,
         [
             Loosened {
+                file: ".config/input.toml".to_owned(),
                 field: "max_reader_input_bytes",
                 value: "536870912".to_owned(),
                 default: "268435456".to_owned(),
             },
             Loosened {
+                file: ".config/input.toml".to_owned(),
                 field: "max_depth",
                 value: "128".to_owned(),
                 default: "64".to_owned(),
             },
             Loosened {
+                file: ".config/input.toml".to_owned(),
                 field: "alias_anchor_ratio_multiplier",
                 value: "1000".to_owned(),
                 default: "10".to_owned(),
@@ -303,25 +307,53 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
     );
     assert_eq!(
         loosened[1].to_string(),
-        ".ctl/input.yaml raises max_depth to 128, above the default 64",
+        ".config/input.toml raises max_depth to 128, above the default 64",
         "expected formatted loosened message"
     );
 
-    let replay = suite.scenario("replay");
+    let replay = suite.scenario("replay-jsonc");
     replay.file(
-        REPO_FILE,
-        indoc! {"
-            limits:
-              max_total_replayed_events: 2000000
-        "},
+        ".config/input.jsonc",
+        indoc! {r#"
+            {
+              // JSONC repository limits file
+              "limits": {
+                "max_total_replayed_events": 2000000,
+              },
+            }
+        "#},
     );
+    let loosened = use_repo_limits(replay.path()).unwrap();
     assert_eq!(
-        use_repo_limits(replay.path()).unwrap(),
+        loosened,
         [Loosened {
+            file: ".config/input.jsonc".to_owned(),
             field: "max_total_replayed_events",
             value: "2000000".to_owned(),
             default: "1000000".to_owned(),
         }],
-        "a raised replay limit is reported against serde-saphyr's default"
+        "a raised replay limit is reported with the discovered file path"
     );
+    assert_eq!(
+        loosened[0].to_string(),
+        ".config/input.jsonc raises max_total_replayed_events to 2000000, above the default 1000000"
+    );
+
+    let conflict = suite.scenario("conflict");
+    conflict.file(
+        ".config/input.toml",
+        indoc! {"
+            [limits]
+            max_depth = 8
+        "},
+    );
+    conflict.file(
+        ".config/input.yaml",
+        indoc! {"
+            limits:
+              max_depth: 8
+        "},
+    );
+    let error = use_repo_limits(conflict.path()).unwrap_err().to_string();
+    assert!(error.contains("multiple config files found"), "{error}");
 }

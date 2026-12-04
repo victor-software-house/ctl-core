@@ -326,7 +326,7 @@ fn the_flags_are_there() {
     ran!(out = case(&[], &["add", "--help"]));
     has(&out.stdout, "Input");
     has(&out.stdout, "--input ┆ FILE");
-    has(&out.stdout, "--input-format ┆ [yaml|json|toml]");
+    has(&out.stdout, "--input-format ┆ [toml|yaml|json|jsonc]");
     has(&out.stdout, "DOCTOY_INPUT]");
     has(&out.stdout, "DOCTOY_INPUT_FORMAT]");
 }

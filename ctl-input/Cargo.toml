@@ -3,10 +3,10 @@ name = "ctl-input"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Declared input for CLIs: parse YAML, JSON or TOML, validate once, and report every problem on its file and line"
+description = "Declared input for CLIs: parse TOML, YAML, JSON or JSONC, validate once, and report every problem on its file and line"
 license.workspace = true
 repository.workspace = true
-keywords = ["cli", "config", "yaml", "json", "toml"]
+keywords = ["cli", "config", "toml", "yaml", "json"]
 categories = ["command-line-interface", "config"]
 autotests = false
 
@@ -20,8 +20,8 @@ workspace = true
 [features]
 ## Declared input from YAML: the `YAML` format reads a text into the located
 ## tree with serde-saphyr, and every problem is placed on its file and line
-## from that tree. Adds the YAML-only `Limits` fields and the repository's
-## `.ctl/input.yaml`. Needs no garde without `validate`.
+## from that tree. Adds the YAML-only `Limits` fields. Needs no garde without
+## `validate`.
 yaml = ["dep:serde", "dep:serde-saphyr"]
 
 ## Declared input from TOML: the `TOML` format reads a text into the located
@@ -35,6 +35,12 @@ toml = ["dep:serde", "dep:toml"]
 ## files and each problem is placed on its line and column. Needs no JSON
 ## crate, no YAML crate, and no garde without `validate`.
 json = ["dep:serde"]
+
+## Declared input from JSONC (JSON with line and block comments and trailing
+## commas): the `JSONC` format shares the built-in JSON reader with zero extra
+## dependencies, so `Input::open` reads `.jsonc` files and each problem is
+## placed on its line and column.
+jsonc = ["dep:serde"]
 
 ## Validate with garde: `Input::check` and `Input::load`.
 validate = ["dep:garde"]
@@ -57,4 +63,4 @@ serde_json.workspace = true
 [[test]]
 name = "it"
 path = "tests/it/main.rs"
-required-features = ["yaml", "json", "toml"]
+required-features = ["toml", "yaml", "json", "jsonc"]

@@ -4,7 +4,6 @@
 use std::sync::{PoisonError, RwLock};
 
 use super::format::{Fault, Raise};
-#[cfg(feature = "yaml")]
 use super::limits::REPO_FILE;
 
 /// The words of every [`Fault`], so a CLI can write them in another language
@@ -69,16 +68,12 @@ impl Messages for EnglishMessages {
 /// person raises it.
 fn exceeds(name: &str, value: &str, raise: Raise) -> String {
     match raise {
-        #[cfg(feature = "yaml")]
         Raise::InRepository => {
             format!("exceeds {name} ({value}); raise limits.{name} in {REPO_FILE}")
         }
-        #[cfg(feature = "yaml")]
         Raise::InProcess => format!(
             "exceeds {name} ({value}); raise {name} in the tool's process default, which reads {REPO_FILE}"
         ),
-        #[cfg(not(feature = "yaml"))]
-        Raise::InTool => format!("exceeds {name} ({value}); the tool sets this limit"),
     }
 }
 
@@ -151,7 +146,7 @@ static PROCESS: RwLock<Option<&'static dyn Messages>> = RwLock::new(None);
 /// assert_eq!(
 ///     error.to_string(),
 ///     "a.yaml: IS 5 BYTES, WHICH EXCEEDS MAX_READER_INPUT_BYTES (2); \
-///      RAISE LIMITS.MAX_READER_INPUT_BYTES IN .CTL/INPUT.YAML"
+///      RAISE LIMITS.MAX_READER_INPUT_BYTES IN .CONFIG/INPUT.TOML"
 /// );
 /// # }
 /// ```

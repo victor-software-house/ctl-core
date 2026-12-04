@@ -1,11 +1,12 @@
 //! The input format interface: what a format reads a text into, and how it
 //! reads one scalar for the type a field needs.
 //!
-//! The built-in formats, [`YAML`] with `yaml`, [`JSON`] with `json` and
-//! [`TOML`] with `toml`, and a format a CLI writes are the same kind of thing:
-//! a [`Format`] in a [`Formats`](crate::Formats) registry. [`Format::read`]
-//! turns text into the [located tree](crate::tree), and [`Format::resolve`]
-//! gives each scalar its meaning, so every format keeps its own scalar rules.
+//! The built-in formats, [`TOML`] with `toml`, [`YAML`] with `yaml`, [`JSON`]
+//! with `json` and [`JSONC`] with `jsonc`, and a format a CLI writes are the
+//! same kind of thing: a [`Format`] in a [`Formats`](crate::Formats) registry.
+//! [`Format::read`] turns text into the [located tree](crate::tree), and
+//! [`Format::resolve`] gives each scalar its meaning, so every format keeps
+//! its own scalar rules.
 #![cfg_attr(
     not(feature = "yaml"),
     doc = "",
@@ -15,6 +16,11 @@
     not(feature = "json"),
     doc = "",
     doc = "[`JSON`]: crate#cargo-features"
+)]
+#![cfg_attr(
+    not(feature = "jsonc"),
+    doc = "",
+    doc = "[`JSONC`]: crate#cargo-features"
 )]
 #![cfg_attr(
     not(feature = "toml"),
@@ -30,6 +36,8 @@ use std::ops::Range;
 use super::Limits;
 #[cfg(feature = "json")]
 pub use super::json_format::{JSON, Json};
+#[cfg(feature = "jsonc")]
+pub use super::json_format::{JSONC, Jsonc};
 use super::messages::{EnglishMessages, Messages, messages};
 #[cfg(feature = "toml")]
 pub use super::toml_format::{TOML, Toml};
@@ -330,16 +338,10 @@ pub enum Fault {
 #[non_exhaustive]
 pub enum Raise {
     /// In the repository's file of limits.
-    #[cfg(feature = "yaml")]
     InRepository,
     /// In the tool's process default, for the repository's file of limits
     /// itself, which is read before any repository override applies.
-    #[cfg(feature = "yaml")]
     InProcess,
-    /// Nowhere the user can reach: a build without `yaml` reads no
-    /// repository file, so only the tool sets limits.
-    #[cfg(not(feature = "yaml"))]
-    InTool,
 }
 
 impl Fault {
@@ -363,11 +365,7 @@ impl Fault {
 
 impl Raise {
     /// Where a limit hit by a CLI's own text is raised.
-    #[cfg(feature = "yaml")]
     pub(crate) const FOR_TEXT: Self = Self::InRepository;
-    /// Where a limit hit by a CLI's own text is raised.
-    #[cfg(not(feature = "yaml"))]
-    pub(crate) const FOR_TEXT: Self = Self::InTool;
 }
 
 impl fmt::Display for Fault {
