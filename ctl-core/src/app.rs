@@ -47,6 +47,9 @@ use anyhow::Result;
 use clap::error::ErrorKind;
 use clap::{ArgMatches, Command, CommandFactory, Parser};
 
+use crate::catalog::CommandMeta;
+#[cfg(feature = "skill")]
+use crate::catalog::skill::SkillProse;
 use crate::color::ColorMode;
 #[cfg(feature = "completion")]
 use crate::completion;
@@ -56,6 +59,8 @@ use crate::format::{FormatName, Formats, PRETTY, unknown_stream_default};
 use crate::help::CommandGroup;
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
+#[cfg(feature = "mcp")]
+use crate::mcp::McpPolicy;
 use crate::model::ErrorBody;
 use crate::render::{self, RenderOptions};
 use crate::theme::Theme;
@@ -64,10 +69,13 @@ use crate::usage;
 use crate::view::{self, JsonLayout, Respond, View};
 use crate::{flags, help, parser};
 
+mod arg_filter;
+pub mod catalog;
+mod catalog_support;
 mod command_error;
 #[cfg(feature = "input-document")]
-mod document;
-mod error_body;
+pub(crate) mod document;
+pub(crate) mod error_body;
 mod format_select;
 #[cfg(any(
     feature = "input-toml",
@@ -76,6 +84,9 @@ mod format_select;
     feature = "input-json"
 ))]
 mod input;
+#[cfg(feature = "mcp")]
+pub mod mcp;
+pub(crate) mod schema;
 
 pub use command_error::CommandError;
 #[cfg(feature = "input-document")]
@@ -146,6 +157,15 @@ pub struct App<C> {
     theme: Option<Theme>,
     broken_pipe: BrokenPipe,
     command_groups: Vec<CommandGroup>,
+    command_meta: Vec<CommandMeta>,
+    #[cfg(feature = "describe")]
+    describe_enabled: bool,
+    #[cfg(feature = "skill")]
+    skill_enabled: bool,
+    #[cfg(feature = "skill")]
+    skill_prose: SkillProse,
+    #[cfg(feature = "mcp")]
+    mcp_policy: McpPolicy,
     #[cfg(feature = "input-document")]
     input: bool,
     #[cfg(feature = "input-document")]
@@ -191,6 +211,15 @@ impl<C> App<C> {
             theme: None,
             broken_pipe: BrokenPipe::Ignore,
             command_groups: Vec::new(),
+            command_meta: Vec::new(),
+            #[cfg(feature = "describe")]
+            describe_enabled: true,
+            #[cfg(feature = "skill")]
+            skill_enabled: true,
+            #[cfg(feature = "skill")]
+            skill_prose: SkillProse::new(),
+            #[cfg(feature = "mcp")]
+            mcp_policy: McpPolicy::new(),
             #[cfg(feature = "input-document")]
             input: true,
             #[cfg(feature = "input-document")]
@@ -517,7 +546,7 @@ where
         let command = self.formats.augment(C::command());
         let command = self.with_input_flags(command);
         let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
-        document::schema::input_schema(&command, path, &reserved)
+        schema::input_schema(&command, path, &reserved)
     }
 
     /// Run against the process argv and return the exit code for `main`.
@@ -570,25 +599,20 @@ where
             .iter()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
+        #[cfg(not(feature = "input-document"))]
         let command = self.formats.augment(C::command());
         #[cfg(feature = "input-document")]
-        let command = self.with_input_flags(command);
+        let command = {
+            let command = self.formats.augment(C::command());
+            self.with_input_flags(command)
+        };
+        let mut visible = command.clone();
+        catalog_support::apply_cli_visibility(&mut visible, &self.command_meta);
 
-        #[cfg(feature = "usage")]
-        if let Some(task) = &self.mounted_as
-            && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
-        {
-            let mut command = command;
-            command.set_bin_name(&spec_bin);
-            let spec = (self.render_usage)(command, &spec_bin);
-            return self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS);
+        if let Some(code) = self.try_builtin_dispatch(&command, &visible, &raw, &words) {
+            return code;
         }
-
-        for hook in &self.before_parse {
-            if let Some(code) = hook(&raw, &command) {
-                return code;
-            }
-        }
+        let command = visible;
 
         let parsed = parser::parsed_output(command.clone(), &raw);
         let named = parsed.matches.as_ref().and_then(|matches| {
@@ -666,6 +690,48 @@ where
             }
             Err(error) => self.failed(&view, &error),
         }
+    }
+
+    fn try_builtin_dispatch(
+        &self,
+        command: &Command,
+        visible: &Command,
+        raw: &[OsString],
+        words: &[String],
+    ) -> Option<ExitCode> {
+        #[cfg(not(any(feature = "usage", feature = "describe", feature = "skill")))]
+        let _ = (command, words);
+
+        #[cfg(feature = "usage")]
+        if let Some(task) = &self.mounted_as
+            && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
+        {
+            let mut command = command.clone();
+            if !self.command_meta.is_empty() {
+                catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
+            }
+            command.set_bin_name(&spec_bin);
+            let spec = (self.render_usage)(command, &spec_bin);
+            return Some(self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS));
+        }
+
+        for hook in &self.before_parse {
+            if let Some(code) = hook(raw, visible) {
+                return Some(code);
+            }
+        }
+
+        #[cfg(feature = "describe")]
+        if let Some(code) = catalog_support::try_run_describe(self, command, raw, words) {
+            return Some(code);
+        }
+
+        #[cfg(feature = "skill")]
+        if let Some(code) = catalog_support::try_run_skill(self, command, raw, words) {
+            return Some(code);
+        }
+
+        None
     }
 
     /// Parse `raw` against `command` with the variables under the command
@@ -1238,5 +1304,28 @@ mod tests {
         let parsed = parser::parsed_output(Cli::command(), &global_after_subcommand);
         assert_eq!(named(&parsed), Some(FormatName::JSON));
         assert_eq!(parsed.color, ColorMode::Never);
+    }
+
+    #[test]
+    fn before_parse_hooks_receive_cli_visibility() {
+        use clap::Command as ClapCommand;
+
+        use crate::catalog::{CommandMeta, Exposure};
+
+        let hidden = Rc::new(Cell::new(false));
+        let observed = Rc::clone(&hidden);
+        let mut app = App::<Cli>::new("toy")
+            .command_meta(CommandMeta::new(["status"]).expose(Exposure::all().hide_from_cli()));
+        app.before_parse.push(Box::new(move |_, command| {
+            observed.set(
+                command
+                    .find_subcommand("status")
+                    .is_some_and(ClapCommand::is_hide_set),
+            );
+            Some(ExitCode::SUCCESS)
+        }));
+        let code = app.run_from(["toy", "status"], |_| Ok(Status { pending: 0 }));
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(hidden.get());
     }
 }

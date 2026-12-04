@@ -5,14 +5,14 @@ Compile, format, lint, size-budget, and test tasks run on the build host or PR C
 
 ## 1. Single-source `CommandCatalog` and `CommandMeta`
 
-- [ ] 1.1 Add `CommandCatalog`, `CommandMeta`, `CommandHints`, `Exposure`, and `App::catalog` in `ctl-core`, reusing [`App::input_schema`][input-schema] ([CTC-070][ledger]) and aligning `--usage-spec` hidden-command visibility.
+- [x] 1.1 Add `CommandCatalog`, `CommandMeta`, `CommandHints`, `Exposure`, and `App::catalog` in `ctl-core`, reusing [`App::input_schema`][input-schema] ([CTC-070][ledger]) and aligning `--usage-spec` hidden-command visibility.
   Verify: unit and snapshot tests confirm `CommandCatalog` matches Clap flags, defaults, choices, required keys, and hidden commands with zero drift.
-- [ ] 1.2 Add opt-in `describe` feature (`<cli> describe [path...]`) and `skill` feature (`<cli> skill`) rendering deterministic JSON, pretty, and `SKILL.md` output from `CommandCatalog`.
+- [x] 1.2 Add opt-in `describe` feature (`<cli> describe [path...]`) and `skill` feature (`<cli> skill`) rendering deterministic JSON, pretty, and `SKILL.md` output from `CommandCatalog`.
   Verify: snapshot tests cover `describe --format json`, `describe <subcommand>`, and `skill` output; `check:size` confirms existing tiers are unchanged when features are off.
 
 ## 2. Transport-agnostic MCP surface (`feature = "mcp"`)
 
-- [ ] 2.1 Add `ctl-core/src/mcp/` generating MCP `tools/list`, `resources/list`, `resources/read`, and in-process `tools/call` dispatch over [CTC-043][ledger] (`input-document`), [CTC-067][ledger] (`structured-errors`), and [CTC-063][ledger] (`stream-records`).
+- [x] 2.1 Add `ctl-core/src/mcp/` generating MCP `tools/list`, `resources/list`, `resources/read`, and in-process `tools/call` dispatch over [CTC-043][ledger] (`input-document`), [CTC-067][ledger] (`structured-errors`), and [CTC-063][ledger] (`stream-records`).
   Verify: integration tests run `initialize`, `tools/list`, `tools/call` (success, validation error, handler `CommandError`, and streaming progress), and `resources/read` with zero subprocesses.
 
 ## 3. Single-daemon `unixd-mcp` integration (`feature = "mcp-unixd"`)

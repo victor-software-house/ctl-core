@@ -158,6 +158,19 @@ input-document = ["app", "error-context"]
 ## Adds Clap's `usage` feature, which renders the spec's usage line.
 usage = ["cli", "clap/usage"]
 
+## Single-source command catalog (`CommandCatalog`, `CommandMeta`) and the
+## built-in `describe [path...]` verb.
+describe = ["app"]
+
+## Deterministic `skill` verb emitting a Markdown `SKILL.md` document from
+## `CommandCatalog` and optional `SkillProse`.
+skill = ["app"]
+
+## Transport-agnostic Model Context Protocol (MCP) server over
+## `CommandCatalog`, `input-document`, structured errors, and streaming
+## `Records`.
+mcp = ["app", "input-document", "input-json"]
+
 [dependencies]
 anyhow = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }

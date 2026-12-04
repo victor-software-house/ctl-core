@@ -11,6 +11,8 @@ use serde::{Serialize, Serializer};
 
 use crate::document::{Block, Document};
 use crate::format::{Format, Output, RecordWriter};
+#[cfg(feature = "mcp")]
+use crate::render::RenderOptions;
 use crate::view::{Outcome, Present, View, write_stdout};
 
 /// A [`Present`] result behind one object-safe trait, so everything that
@@ -210,10 +212,60 @@ impl<'a> From<Records<'a>> for Reply<'a> {
     }
 }
 
+/// The in-process capture of a command result for an MCP tool call.
+#[cfg(feature = "mcp")]
+#[derive(Debug)]
+pub struct CapturedMcp {
+    pub(crate) state: CapturedMcpState,
+}
+
+/// Captured payload or early abort when `max_response_bytes` is exceeded.
+#[cfg(feature = "mcp")]
+#[derive(Debug)]
+pub(crate) enum CapturedMcpState {
+    Ready {
+        structured: serde_json::Value,
+        text: String,
+        outcome: Outcome,
+        failure: Option<anyhow::Error>,
+    },
+    TooLarge {
+        bytes: usize,
+    },
+}
+
+/// Zero-allocation [`Write`] sink that counts serialized bytes.
+#[cfg(feature = "mcp")]
+#[derive(Default)]
+struct ByteCounter(usize);
+
+#[cfg(feature = "mcp")]
+impl Write for ByteCounter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0 = self.0.saturating_add(buf.len());
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(feature = "mcp")]
+fn json_byte_len(value: &serde_json::Value) -> usize {
+    let mut counter = ByteCounter::default();
+    let _ = serde_json::to_writer(&mut counter, value);
+    counter.0
+}
+
 /// Keeps [`Respond`] to the types ctl-core implements it for.
 mod sealed {
     use std::io;
 
+    #[cfg(feature = "mcp")]
+    use super::CapturedMcp;
+    #[cfg(feature = "mcp")]
+    use crate::render::RenderOptions;
     use crate::view::View;
 
     /// Implemented only inside ctl-core. Its path is private, so no other crate
@@ -225,7 +277,97 @@ mod sealed {
         /// Write the result through `view`; the error is the one a stream's
         /// iterator ended with.
         fn deliver(self, view: &View) -> io::Result<Option<anyhow::Error>>;
+
+        /// Capture structured JSON and plain rendered text without touching
+        /// process stdout, invoking `on_progress` for each streamed record and
+        /// aborting early if `max_response_bytes` (when non-zero) is exceeded.
+        #[cfg(feature = "mcp")]
+        fn capture_mcp(
+            self,
+            options: &RenderOptions,
+            max_response_bytes: usize,
+            on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+        ) -> anyhow::Result<CapturedMcp>;
     }
+}
+
+#[cfg(feature = "mcp")]
+fn capture_one(
+    record: &dyn Record,
+    options: &RenderOptions,
+    max_response_bytes: usize,
+) -> anyhow::Result<CapturedMcp> {
+    let structured = serde_json::to_value(record.data())?;
+    if max_response_bytes != 0 {
+        let bytes = json_byte_len(&structured);
+        if bytes > max_response_bytes {
+            return Ok(CapturedMcp {
+                state: CapturedMcpState::TooLarge { bytes },
+            });
+        }
+    }
+    let text = record.present().render(*options);
+    Ok(CapturedMcp {
+        state: CapturedMcpState::Ready {
+            structured,
+            text,
+            outcome: record.outcome(),
+            failure: None,
+        },
+    })
+}
+
+#[cfg(feature = "mcp")]
+fn capture_records(
+    records: Records<'_>,
+    options: &RenderOptions,
+    max_response_bytes: usize,
+    on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+) -> anyhow::Result<CapturedMcp> {
+    let Records { header, rest } = records;
+    let first = serde_json::to_value(header.data())?;
+    let mut budget_used = 2usize.saturating_add(json_byte_len(&first));
+    if max_response_bytes != 0 && budget_used > max_response_bytes {
+        return Ok(CapturedMcp {
+            state: CapturedMcpState::TooLarge { bytes: budget_used },
+        });
+    }
+    on_progress(1, &first);
+    let mut items = vec![first];
+    let mut all = vec![header];
+    let mut failure = None;
+    for item in rest {
+        match item {
+            Ok(record) => {
+                let value = serde_json::to_value(record.data())?;
+                budget_used = budget_used
+                    .saturating_add(1)
+                    .saturating_add(json_byte_len(&value));
+                if max_response_bytes != 0 && budget_used > max_response_bytes {
+                    return Ok(CapturedMcp {
+                        state: CapturedMcpState::TooLarge { bytes: budget_used },
+                    });
+                }
+                let count = items.len() + 1;
+                on_progress(count, &value);
+                items.push(value);
+                all.push(record);
+            }
+            Err(error) => {
+                failure = Some(error);
+                break;
+            }
+        }
+    }
+    let text = merged(&all).render(*options);
+    Ok(CapturedMcp {
+        state: CapturedMcpState::Ready {
+            structured: serde_json::Value::Array(items),
+            text,
+            outcome: Outcome::Success,
+            failure,
+        },
+    })
 }
 
 impl<P: Present> sealed::Sealed for P {
@@ -235,6 +377,16 @@ impl<P: Present> sealed::Sealed for P {
 
     fn deliver(self, view: &View) -> io::Result<Option<anyhow::Error>> {
         view.show_record(&self).map(|()| None)
+    }
+
+    #[cfg(feature = "mcp")]
+    fn capture_mcp(
+        self,
+        options: &RenderOptions,
+        max_response_bytes: usize,
+        _on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+    ) -> anyhow::Result<CapturedMcp> {
+        capture_one(&self, options, max_response_bytes)
     }
 }
 
@@ -247,6 +399,21 @@ impl sealed::Sealed for Reply<'_> {
         match self.0 {
             Inner::Value(value) => view.show_record(&*value).map(|()| None),
             Inner::Records(records) => view.run_records(records),
+        }
+    }
+
+    #[cfg(feature = "mcp")]
+    fn capture_mcp(
+        self,
+        options: &RenderOptions,
+        max_response_bytes: usize,
+        on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+    ) -> anyhow::Result<CapturedMcp> {
+        match self.0 {
+            Inner::Value(value) => capture_one(&*value, options, max_response_bytes),
+            Inner::Records(records) => {
+                capture_records(records, options, max_response_bytes, on_progress)
+            }
         }
     }
 }

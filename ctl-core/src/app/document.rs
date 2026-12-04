@@ -8,9 +8,10 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{Arg, ArgAction, Command, Id, value_parser};
+use clap::{Arg, Command, Id, value_parser};
 
 use self::encode::{Encoded, On, Refusal};
+use super::arg_filter::named;
 use crate::flags::{Placed, levels, placed};
 use crate::input::format::Format;
 use crate::input::tree::{Node, NodeKind};
@@ -21,14 +22,9 @@ mod encode;
 mod flags;
 mod position;
 mod precedence;
-pub(in crate::app) mod schema;
 mod source;
 
 pub(super) use flags::{add as add_flags, clashes};
-
-/// The arguments ctl-core's own flags declare, which the output view reads
-/// from the command line before any document is read.
-const OUTPUT_IDS: [&str; 5] = ["format", "json", "stream", "color", "no_color"];
 
 /// What a run does with a document key that the command line or the
 /// environment decides already, see
@@ -46,7 +42,7 @@ pub enum InputConflicts {
 
 /// A document read and joined into the command line.
 #[derive(Debug)]
-pub(super) struct Joined {
+pub(crate) struct Joined {
     argv: Vec<OsString>,
     input: Input,
     /// The command as Clap built it to read the command line, whose arguments
@@ -59,14 +55,14 @@ pub(super) struct Joined {
 
 impl Joined {
     /// The command line with the document's tokens in it.
-    pub(super) fn argv(&self) -> &[OsString] {
+    pub(crate) fn argv(&self) -> &[OsString] {
         &self.argv
     }
 
     /// The problem on the key or value that `error` is about, when Clap's
     /// error names an argument the document supplied. `None` for an error
     /// about the command line, or about no argument at all.
-    pub(super) fn blame(&self, error: &clap::Error) -> Option<InputError> {
+    pub(crate) fn blame(&self, error: &clap::Error) -> Option<InputError> {
         let level = self
             .path
             .iter()
@@ -282,39 +278,6 @@ impl<'a> Reading<'a> {
     }
 }
 
-/// The arguments a document key may name.
-/// Hidden arguments, help, version, `--input`, `--input-format`, registered
-/// format shorthands, and the format/color/stream output flags (`format`,
-/// `json`, `stream`, `color`, `no_color`) are excluded because the view reads
-/// them before any document is read; `-q`/`--quiet` remains accepted as a
-/// document key.
-fn usable(arg: &Arg, reserved: &[&str]) -> bool {
-    let id = arg.get_id().as_str();
-    !arg.is_hide_set()
-        && !matches!(
-            arg.get_action(),
-            ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong | ArgAction::Version
-        )
-        && id != flags::INPUT
-        && id != flags::INPUT_FORMAT
-        && !OUTPUT_IDS.contains(&id)
-        && !reserved.contains(&id)
-}
-
-/// The argument a key names at `level`: a long name, else a positional's id.
-fn named<'a>(level: &'a Command, key: &str, reserved: &[&str]) -> Option<&'a Arg> {
-    level
-        .get_arguments()
-        .filter(|arg| usable(arg, reserved))
-        .find(|arg| arg.get_long() == Some(key))
-        .or_else(|| {
-            level
-                .get_positionals()
-                .filter(|arg| usable(arg, reserved))
-                .find(|arg| arg.get_id() == key)
-        })
-}
-
 /// Read the document `--input` names into `raw`, or return `None` when the
 /// run names none.
 ///
@@ -344,27 +307,101 @@ pub(super) fn join(
             arg.value_parser(value_parser!(String))
         })
         .ignore_errors(true);
-    let Ok(matches) = probe.try_get_matches_from_mut(raw) else {
-        return Ok(None);
+    let (input, outcome) = {
+        let Ok(matches) = probe.try_get_matches_from_mut(raw) else {
+            return Ok(None);
+        };
+        let levels = levels(&probe, &matches, command);
+        let Some(&(level, at_level)) = levels.last() else {
+            return Ok(None);
+        };
+        let Ok(Some(file)) = at_level.try_get_one::<PathBuf>(flags::INPUT) else {
+            return Ok(None);
+        };
+        let format = match at_level.try_get_one::<String>(flags::INPUT_FORMAT) {
+            Ok(Some(name)) => match input::default_formats().get(name) {
+                Some(format) => Some(format),
+                None => return Ok(None),
+            },
+            _ => None,
+        };
+        let (input, format) = source::read(file, format)?;
+        let outcome = join_on_levels(
+            command, &levels, level, raw, &input, format, policy, reserved,
+        )?;
+        (input, outcome)
     };
-    let levels = levels(&probe, &matches, command);
-    let Some(&(level, at_level)) = levels.last() else {
-        return Ok(None);
+    Ok(Some(Joined {
+        argv: outcome.argv,
+        input,
+        built: probe,
+        path: outcome.path,
+        supplied: outcome.supplied,
+    }))
+}
+
+/// Join an already-loaded in-memory [`Input`] into `raw` for the command
+/// selected by `raw`.
+#[cfg(feature = "mcp")]
+pub(crate) fn join_input(
+    command: &Command,
+    raw: &[OsString],
+    input: Input,
+    format: &'static dyn Format,
+    policy: InputConflicts,
+    reserved: &[&str],
+) -> Result<Joined, InputError> {
+    let mut probe = command.clone().ignore_errors(true);
+    let outcome = {
+        let Ok(matches) = probe.try_get_matches_from_mut(raw) else {
+            return Err(InputError::whole(
+                input.name(),
+                "cannot tell which command the document fills",
+            ));
+        };
+        let levels = levels(&probe, &matches, command);
+        let Some(&(level, _)) = levels.last() else {
+            return Err(InputError::whole(
+                input.name(),
+                "cannot tell which command the document fills",
+            ));
+        };
+        join_on_levels(
+            command, &levels, level, raw, &input, format, policy, reserved,
+        )?
     };
-    let Ok(Some(file)) = at_level.try_get_one::<PathBuf>(flags::INPUT) else {
-        return Ok(None);
-    };
-    let format = match at_level.try_get_one::<String>(flags::INPUT_FORMAT) {
-        Ok(Some(name)) => match input::default_formats().get(name) {
-            Some(format) => Some(format),
-            None => return Ok(None),
-        },
-        _ => None,
-    };
-    let (input, format) = source::read(file, format)?;
-    let placed = placed(&levels);
+    Ok(Joined {
+        argv: outcome.argv,
+        input,
+        built: probe,
+        path: outcome.path,
+        supplied: outcome.supplied,
+    })
+}
+
+struct JoinOutcome {
+    argv: Vec<OsString>,
+    supplied: Vec<(Id, String)>,
+    path: Vec<String>,
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper sharing the pre-parsed Clap probe and level stack between file and MCP inputs"
+)]
+fn join_on_levels(
+    command: &Command,
+    levels: &[(&Command, &clap::ArgMatches)],
+    level: &Command,
+    raw: &[OsString],
+    input: &Input,
+    format: &'static dyn Format,
+    policy: InputConflicts,
+    reserved: &[&str],
+) -> Result<JoinOutcome, InputError> {
+    let placed = placed(levels);
     let reading = Reading {
-        input: &input,
+        input,
         format,
         level,
         raw,
@@ -402,11 +439,9 @@ pub(super) fn join(
             .collect();
         Ok((reading.argv(kept, selected.at), supplied, selected.path))
     })??;
-    Ok(Some(Joined {
+    Ok(JoinOutcome {
         argv,
-        input,
-        built: probe,
-        path,
         supplied,
-    }))
+        path,
+    })
 }
