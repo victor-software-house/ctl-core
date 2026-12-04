@@ -76,8 +76,13 @@ Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────
    - Multiple concurrent agent sessions share one daemon process, one cache, and one memory footprint.
 2. **`<cli> mcp serve`:**
    - Adopts the named `mcp` socket through `unixd`'s native activation (`launch_activate_socket` on macOS, `LISTEN_FDNAMES` on Linux) or hardened `Managed` mode, enforces `PeerPolicy`, holds `ActivityTransaction` while requests run, and exits cleanly when idle.
-   - HTTP access passes only through the shared `unixd-mcp` loopback router, which enforces exact `Host` (`127.0.0.1:<port>` or `localhost:<port>`) and an empty default `Origin` allowlist.
-     It verifies a per-user 256-bit bearer token in constant time through `unixd-secrets` (macOS Data Protection Keychain on Developer ID signed macOS builds; `0600` runtime file on Linux).
+   - HTTP access passes only through the shared `unixd-mcp` loopback router.
+   - The router rejects non-loopback `--listen` binds and enforces an empty default `Origin` allowlist.
+     It requires `Host` to match the bound loopback address (`127.0.0.1:<port>`, `[::1]:<port>`, or `localhost:<port>`).
+   - It verifies a per-user 256-bit bearer token in constant time through `unixd-secrets`.
+     Developer ID signed macOS builds store the token in the macOS Data Protection Keychain and export it to local third-party clients via `unixd-mcp token` or a `0600` client config.
+     Linux and unsigned local dev/test macOS builds use a `0600` per-user runtime file.
+     The router fails closed and refuses to bind if no token can be provisioned.
 3. **`<cli> mcp --in-process`:**
    - Explicit disable path for the daemon bridge: runs `McpServer` directly on `stdin`/`stdout` with zero sockets (for unit tests and ephemeral containers).
 4. **`<cli> mcp install` / `uninstall`:**
