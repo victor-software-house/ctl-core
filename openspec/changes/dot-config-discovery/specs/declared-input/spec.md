@@ -3,7 +3,7 @@
 ### Requirement: Repository configuration discovery under `.config/` with optional root fallback
 
 `ctl-input` SHALL export `CONFIG_DIR = ".config"` and `ConfigLocator` across all enabled formats.
-`ConfigLocator::new(name)` SHALL check `<root>/.config/<name>.<ext>` (ordered with `.toml` first) and `<root>/<name>.<ext>` when `allow_root(true)` is set.
+`ConfigLocator::new(name)` SHALL check `<root>/.config/<name>.<ext>` (ordered with `.toml` first) and `<root>/<name>.<ext>` when `allow_root()` is set.
 `find` and `open` SHALL return `Ok(None)` when absent, the match when unique, or an `InputError` listing all conflicts when multiple exist.
 `resolve` and `open_or_explicit` SHALL use an explicit path directly.
 
@@ -15,12 +15,12 @@
 #### Scenario: Root configuration is opt-in
 
 - **WHEN** a repository contains only `ver.toml` at its root
-- **THEN** `ConfigLocator::new("ver").find(root)` returns `Ok(None)` and `ConfigLocator::new("ver").allow_root(true).find(root)` returns `Ok(Some(<root>/ver.toml))`
+- **THEN** `ConfigLocator::new("ver").find(root)` returns `Ok(None)` and `ConfigLocator::new("ver").allow_root().find(root)` returns `Ok(Some(<root>/ver.toml))`
 
 #### Scenario: Competing `.config/` and root files are refused
 
 - **WHEN** a repository contains both `.config/ver.toml` and `ver.toml`
-- **THEN** `ConfigLocator::new("ver").allow_root(true).find(root)` returns an `InputError` naming both `.config/ver.toml` and `ver.toml`
+- **THEN** `ConfigLocator::new("ver").allow_root().find(root)` returns an `InputError` naming both `.config/ver.toml` and `ver.toml`
 
 #### Scenario: Competing format extensions are refused
 

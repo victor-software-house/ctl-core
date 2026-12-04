@@ -25,7 +25,7 @@ pub const CONFIG_DIR: &str = ".config";
 /// use ctl_input::{ConfigLocator, Formats, TOML};
 ///
 /// let locator = ConfigLocator::new("ver")
-///     .allow_root(true)
+///     .allow_root()
 ///     .formats(Formats::empty().add(&TOML));
 /// let candidates = locator.candidates(Path::new("repo"));
 /// assert_eq!(
@@ -58,13 +58,13 @@ impl ConfigLocator {
         }
     }
 
-    /// Also check `<root>/<name>.<ext>` when `allow` is `true`.
+    /// Also check `<root>/<name>.<ext>`.
     ///
     /// Finding both `.config/<name>.<ext>` and `<name>.<ext>` still fails as
     /// ambiguous.
     #[must_use]
-    pub const fn allow_root(mut self, allow: bool) -> Self {
-        self.allow_root = allow;
+    pub const fn allow_root(mut self) -> Self {
+        self.allow_root = true;
         self
     }
 

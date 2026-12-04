@@ -53,7 +53,7 @@ struct ToolConfig {
 #[test]
 fn candidates_put_toml_first_and_dot_config_before_root() {
     assert_eq!(CONFIG_DIR, ".config");
-    let locator = ConfigLocator::new("ver").allow_root(true);
+    let locator = ConfigLocator::new("ver").allow_root();
     let candidates = locator.candidates(Path::new("repo"));
     assert_eq!(
         candidates,
@@ -74,7 +74,7 @@ fn candidates_put_toml_first_and_dot_config_before_root() {
 fn empty_dir_disables_subdirectory_candidates() {
     let locator = ConfigLocator::new("ver")
         .dir("")
-        .allow_root(true)
+        .allow_root()
         .formats(Formats::empty().add(&TOML));
     assert_eq!(
         locator.candidates(Path::new("repo")),
@@ -86,7 +86,7 @@ fn empty_dir_disables_subdirectory_candidates() {
 fn discovers_single_dot_config_toml_and_opens_it() {
     let dir = TempDir::new("single-dot-config");
     let path = dir.write(".config/ver.toml", "name = \"demo\"");
-    let locator = ConfigLocator::new("ver").allow_root(true);
+    let locator = ConfigLocator::new("ver").allow_root();
     assert_eq!(locator.find(dir.path()).unwrap(), Some(path));
     let parsed: ToolConfig = locator.open(dir.path()).unwrap().unwrap().parse().unwrap();
     assert_eq!(
@@ -104,7 +104,7 @@ fn root_config_requires_allow_root() {
     assert_eq!(ConfigLocator::new("ver").find(dir.path()).unwrap(), None);
     assert_eq!(
         ConfigLocator::new("ver")
-            .allow_root(true)
+            .allow_root()
             .find(dir.path())
             .unwrap(),
         Some(path)
@@ -117,7 +117,7 @@ fn rejects_ambiguity_between_dot_config_and_root() {
     dir.write(".config/ver.toml", "name = \"dot-config\"");
     dir.write("ver.toml", "name = \"root\"");
     let error = ConfigLocator::new("ver")
-        .allow_root(true)
+        .allow_root()
         .find(dir.path())
         .unwrap_err();
     assert_eq!(
@@ -145,7 +145,7 @@ fn explicit_override_bypasses_ambiguity_and_opens_directly() {
     dir.write(".config/ver.toml", "name = \"dot-config\"");
     dir.write("ver.toml", "name = \"root\"");
     let custom = dir.write("custom.json", "{\"name\": \"explicit\"}");
-    let locator = ConfigLocator::new("ver").allow_root(true);
+    let locator = ConfigLocator::new("ver").allow_root();
     assert_eq!(
         locator.resolve(dir.path(), Some(&custom)).unwrap(),
         Some(custom.clone())
@@ -191,7 +191,7 @@ fn dot_config_as_a_file_does_not_fail_discovery() {
     let root_path = dir.write("ver.toml", "name = \"root\"");
     assert_eq!(
         ConfigLocator::new("ver")
-            .allow_root(true)
+            .allow_root()
             .find(dir.path())
             .unwrap(),
         Some(root_path)

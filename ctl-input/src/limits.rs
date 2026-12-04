@@ -124,12 +124,13 @@ macro_rules! limits {
             }
 
             /// Each set field that is looser than its default.
-            fn loosened(&self) -> Vec<Loosened> {
+            fn loosened(&self, file: &str) -> Vec<Loosened> {
                 let mut loosened = Vec::new();
                 $( if let Some(value) = self.$sfield
                     && value > Self::$sdefault
                 {
                     loosened.push(Loosened {
+                        file: file.to_owned(),
                         field: stringify!($sfield),
                         value: value.to_string(),
                         default: Self::$sdefault.to_string(),
@@ -142,6 +143,7 @@ macro_rules! limits {
                         && value > default.$yfield
                     {
                         loosened.push(Loosened {
+                            file: file.to_owned(),
                             field: stringify!($yfield),
                             value: value.to_string(),
                             default: default.$yfield.to_string(),
@@ -152,6 +154,7 @@ macro_rules! limits {
                         && value > default.$rfield
                     {
                         loosened.push(Loosened {
+                            file: file.to_owned(),
                             field: stringify!($rfield),
                             value: value.to_string(),
                             default: default.$rfield.to_string(),
@@ -340,14 +343,20 @@ pub fn use_repo_limits(root: &Path) -> Result<Vec<Loosened>, InputError> {
         }
         None => (Limits::NONE, None),
     };
-    let loosened = limits.loosened();
+    let loosened = active_file
+        .as_deref()
+        .map_or_else(Vec::new, |file| limits.loosened(file));
     *REPOSITORY.write().unwrap_or_else(PoisonError::into_inner) = (limits, active_file);
     Ok(loosened)
 }
 
-/// A limit a repository's [`REPO_FILE`] raises above its default.
+/// A limit a repository's limits file raises above its default.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Loosened {
+    /// The repository limits file that raised it, relative to the repository
+    /// root.
+    pub file: String,
     /// The [`Limits`] field.
     pub field: &'static str,
     /// The repository's value.
@@ -362,10 +371,7 @@ impl fmt::Display for Loosened {
         write!(
             f,
             "{} raises {} to {}, above the default {}",
-            active_repo_file(),
-            self.field,
-            self.value,
-            self.default
+            self.file, self.field, self.value, self.default
         )
     }
 }

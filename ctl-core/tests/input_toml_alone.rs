@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 
 use ctl_core::indoc;
 use ctl_core::input::{
-    ConfigLocator, FieldPath, Formats, Input, Limits, Loosened, Problem, REPO_FILE, TOML,
-    set_default_limits, use_repo_limits,
+    ConfigLocator, FieldPath, Formats, Input, Limits, Problem, REPO_FILE, TOML, set_default_limits,
+    use_repo_limits,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -249,13 +249,15 @@ fn the_default_then_the_process_then_the_repository_then_the_call_decide_each_li
         "},
     );
     let loosened = use_repo_limits(repo.path()).unwrap();
+    assert_eq!(loosened.len(), 1);
     assert_eq!(
-        loosened,
-        [Loosened {
-            field: "max_depth",
-            value: "80".to_owned(),
-            default: "64".to_owned(),
-        }]
+        (
+            loosened[0].file.as_str(),
+            loosened[0].field,
+            loosened[0].value.as_str(),
+            loosened[0].default.as_str(),
+        ),
+        (".config/input.toml", "max_depth", "80", "64")
     );
     assert_eq!(refusal(&six), None, "the repository beats the process");
 
@@ -268,7 +270,7 @@ fn the_default_then_the_process_then_the_repository_then_the_call_decide_each_li
 fn config_locator_discovers_toml_without_yaml() {
     let dir = TempDir::new("locator");
     dir.write(".config/ver.toml", "name = 'demo'");
-    let locator = ConfigLocator::new("ver").allow_root(true);
+    let locator = ConfigLocator::new("ver").allow_root();
     let path = locator.find(dir.path()).unwrap().unwrap();
     assert_eq!(path, dir.path().join(".config/ver.toml"));
 }

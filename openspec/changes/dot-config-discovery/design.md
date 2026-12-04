@@ -6,8 +6,8 @@ This design covers [CTC-077][ledger] and extends [`ctl-input`][ctl-input-lib].
 
 1. `CONFIG_DIR` is `".config"`.
 2. `ConfigLocator::new(name)` searches `<root>/.config/<name>.<ext>` for every extension registered in `default_formats()`, checking `"toml"` first when present, followed by the remaining registered extensions in registry order.
-3. Optional single-file root discovery is off by default and enabled with `ConfigLocator::allow_root(true)`, which adds `<root>/<name>.<ext>` after the `.config/` candidates.
-4. `ConfigLocator::dir(dir)` overrides `CONFIG_DIR`; passing an empty string disables the subdirectory lookup so only `<root>/<name>.<ext>` candidates remain when `allow_root(true)` is set.
+3. Optional single-file root discovery is off by default and enabled with `ConfigLocator::allow_root()`, which adds `<root>/<name>.<ext>` after the `.config/` candidates.
+4. `ConfigLocator::dir(dir)` overrides `CONFIG_DIR`; passing an empty string disables the subdirectory lookup so only `<root>/<name>.<ext>` candidates remain when `allow_root()` is set.
 5. `ConfigLocator::formats(formats)` overrides `default_formats()`.
 6. Candidate probing uses `fs::symlink_metadata` so broken symlinks at a candidate path are surfaced as errors on open rather than treated as missing files.
    `ErrorKind::NotFound` and `ErrorKind::NotADirectory` mean the candidate is absent; any other I/O error returns `InputError::unread`.

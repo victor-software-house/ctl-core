@@ -14,9 +14,7 @@ use std::fmt::Write as _;
 use std::iter;
 
 use ctl_core::fixture::Suite;
-use ctl_core::input::{
-    FieldPath, Input, Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits,
-};
+use ctl_core::input::{FieldPath, Input, Limits, REPO_FILE, set_default_limits, use_repo_limits};
 use serde::de::IgnoredAny;
 
 /// Formats a `limits` block matching [`REPO_FILE`]'s extension (TOML when
@@ -298,24 +296,28 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
         ]),
     );
     let loosened = use_repo_limits(loose.path()).unwrap();
+    let entries: Vec<(&str, &str, &str, &str)> = loosened
+        .iter()
+        .map(|item| {
+            (
+                item.file.as_str(),
+                item.field,
+                item.value.as_str(),
+                item.default.as_str(),
+            )
+        })
+        .collect();
     assert_eq!(
-        loosened,
+        entries,
         [
-            Loosened {
-                field: "max_reader_input_bytes",
-                value: "536870912".to_owned(),
-                default: "268435456".to_owned(),
-            },
-            Loosened {
-                field: "max_depth",
-                value: "128".to_owned(),
-                default: "64".to_owned(),
-            },
-            Loosened {
-                field: "alias_anchor_ratio_multiplier",
-                value: "1000".to_owned(),
-                default: "10".to_owned(),
-            },
+            (
+                REPO_FILE,
+                "max_reader_input_bytes",
+                "536870912",
+                "268435456"
+            ),
+            (REPO_FILE, "max_depth", "128", "64"),
+            (REPO_FILE, "alias_anchor_ratio_multiplier", "1000", "10"),
         ],
         "each field above the default is reported, a tighter one is not"
     );
@@ -330,13 +332,16 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
         REPO_FILE,
         repo_limits_text(&[("max_total_replayed_events", "2000000")]),
     );
+    let replay_loosened = use_repo_limits(replay.path()).unwrap();
+    assert_eq!(replay_loosened.len(), 1);
     assert_eq!(
-        use_repo_limits(replay.path()).unwrap(),
-        [Loosened {
-            field: "max_total_replayed_events",
-            value: "2000000".to_owned(),
-            default: "1000000".to_owned(),
-        }],
+        (
+            replay_loosened[0].file.as_str(),
+            replay_loosened[0].field,
+            replay_loosened[0].value.as_str(),
+            replay_loosened[0].default.as_str(),
+        ),
+        (REPO_FILE, "max_total_replayed_events", "2000000", "1000000"),
         "a raised replay limit is reported against serde-saphyr's default"
     );
 }

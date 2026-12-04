@@ -338,7 +338,7 @@ The format is chosen, never guessed, and it is a value: `input::Format` is a tra
 `Input::open(path)` takes the format from the file's extension (`.toml`, `.json`, `.yaml`, `.yml`, any case) through the process default, which `set_default_formats` or `App::input_formats` installs, else `Formats::builtin()`.
 `Formats::open(path)` does the same through a registry of the caller's.
 Both refuse every extension no registered format reads before reading, and name the feature a built-in extension needs when its feature is off.
-`ConfigLocator` discovers repository configuration files under `.config/<name>.<ext>` (and optionally `<name>.<ext>` when `allow_root(true)` is set), rejecting ambiguous matches and accepting explicit overrides via `resolve` and `open_or_explicit`.
+`ConfigLocator` discovers repository configuration files under `.config/<name>.<ext>` (and optionally `<name>.<ext>` when `allow_root()` is set), rejecting ambiguous matches and accepting explicit overrides via `resolve` and `open_or_explicit`.
 
 `Input::new` and `Input::read` need `input-yaml` and stay YAML whatever the name is.
 `Input::new_with_format(name, text, format)` or `Input::format(format)` names the format for text in memory, with `&input::TOML` or a format of the CLI's own.

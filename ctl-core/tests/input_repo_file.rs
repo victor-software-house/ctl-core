@@ -31,10 +31,11 @@ fn non_default_repo_limits_file_names_itself_and_ignores_default_formats() {
 
     let yaml_repo = suite.scenario("yaml-repo");
     yaml_repo.file(".config/input.yaml", "limits: { max_depth: 128 }");
-    let loosened = use_repo_limits(yaml_repo.path()).unwrap();
-    assert_eq!(loosened.len(), 1);
+    let yaml_loosened = use_repo_limits(yaml_repo.path()).unwrap();
+    assert_eq!(yaml_loosened.len(), 1);
+    assert_eq!(yaml_loosened[0].file, ".config/input.yaml");
     assert_eq!(
-        loosened[0].to_string(),
+        yaml_loosened[0].to_string(),
         ".config/input.yaml raises max_depth to 128, above the default 64"
     );
     let error = deep
@@ -77,6 +78,10 @@ fn non_default_repo_limits_file_names_itself_and_ignores_default_formats() {
 
     let empty = suite.scenario("empty");
     assert_eq!(use_repo_limits(empty.path()).unwrap(), []);
+    assert_eq!(
+        yaml_loosened[0].to_string(),
+        ".config/input.yaml raises max_depth to 128, above the default 64"
+    );
     let error = deep.limits(depth(4)).parse::<IgnoredAny>().unwrap_err();
     assert_eq!(
         error.problems[0].message,
