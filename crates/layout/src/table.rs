@@ -197,7 +197,7 @@ impl Table {
         R: IntoIterator<Item = C>,
         C: Into<Text>,
     {
-        rows.into_iter().fold(self, Table::row)
+        rows.into_iter().fold(self, Self::row)
     }
 
     fn push_row(mut self, mut cells: Vec<Text>) -> Self {
