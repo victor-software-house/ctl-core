@@ -1,9 +1,5 @@
 //! Integration tests for `ctl-fixture` temporary trees and declarative git
 //! scenarios.
-#![expect(
-    clippy::expect_used,
-    reason = "integration tests assert fixture files are readable"
-)]
 
 use std::fs;
 use std::panic::catch_unwind;
@@ -97,9 +93,9 @@ fn paths_escaping_root_are_rejected() {
     let root = suite.scenario("escape");
     let outside = suite.root().path().join("outside.md");
 
-    assert!(catch_unwind(|| root.file("../outside.md", "x")).is_err());
-    assert!(catch_unwind(|| root.file(&outside, "x")).is_err());
-    assert!(catch_unwind(|| root.remove(".")).is_err());
+    let _ = catch_unwind(|| root.file("../outside.md", "x")).expect_err("reject parent escape");
+    let _ = catch_unwind(|| root.file(&outside, "x")).expect_err("reject absolute path");
+    let _ = catch_unwind(|| root.remove(".")).expect_err("reject root removal");
     assert!(!outside.exists());
 }
 
@@ -213,14 +209,14 @@ mod git_scenarios {
             })
             .build();
 
-        assert!(catch_unwind(|| built.sha("missing")).is_err());
+        let _ = catch_unwind(|| built.sha("missing")).expect_err("reject unknown step");
 
-        let duplicate = catch_unwind(|| {
+        let _ = catch_unwind(|| {
             let _ = GitScenario::new(suite.scenario("dup"))
                 .step("same", "one", |_| {})
                 .step("same", "two", |_| {})
                 .build();
-        });
-        assert!(duplicate.is_err());
+        })
+        .expect_err("reject duplicate step");
     }
 }
