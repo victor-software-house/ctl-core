@@ -67,7 +67,7 @@ Every new surface is gated behind its own Cargo feature (`describe`, `skill`, `m
 ## 4. Single-daemon `unixd-mcp` transport (`feature = "mcp-unixd"`)
 
 ```text
-Agent (HTTP MCP) ──► unixd-mcp router (127.0.0.1:<port>/mcp/<tool>; exact Host, Origin, 0600 per-user bearer token) ──► UDS (0600) ──► <tool> mcp serve (1 daemon)
+Agent (HTTP MCP) ──► unixd-mcp router (127.0.0.1:<port>/mcp/<tool>; exact Host, Origin, unixd-secrets bearer token) ──► UDS (0600) ──► <tool> mcp serve (1 daemon)
 Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────────────────────────────────────────────────────────► UDS (0600) ──┘
 ```
 
@@ -76,11 +76,12 @@ Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────
    - Multiple concurrent agent sessions share one daemon process, one cache, and one memory footprint.
 2. **`<cli> mcp serve`:**
    - Adopts the named `mcp` socket through `unixd`'s native activation (`launch_activate_socket` on macOS, `LISTEN_FDNAMES` on Linux) or hardened `Managed` mode, enforces `PeerPolicy`, holds `ActivityTransaction` while requests run, and exits cleanly when idle.
-   - HTTP access passes only through the shared `unixd-mcp` loopback router, which enforces exact `Host` (`127.0.0.1:<port>` or `localhost:<port>`), empty default `Origin` allowlist, and a constant-time-checked per-user 256-bit bearer token stored `0600` in the user's runtime directory.
+   - HTTP access passes only through the shared `unixd-mcp` loopback router, which enforces exact `Host` (`127.0.0.1:<port>` or `localhost:<port>`) and an empty default `Origin` allowlist.
+     It verifies a per-user 256-bit bearer token in constant time through `unixd-secrets` (macOS Data Protection Keychain on Developer ID signed macOS builds; `0600` runtime file on Linux).
 3. **`<cli> mcp --in-process`:**
    - Explicit disable path for the daemon bridge: runs `McpServer` directly on `stdin`/`stdout` with zero sockets (for unit tests and ephemeral containers).
 4. **`<cli> mcp install` / `uninstall`:**
-   - Thin wrappers over `unixd-service` installing the tool's socket-activated `launchd` plist or `systemd --user` unit pointing to `<cli> mcp serve`.
+   - Thin wrappers over `unixd-service` registering a bundled `SMAppService.agent` (for signed macOS `.app` bundles) or installing a socket-activated user `launchd` plist or `systemd --user` unit pointing to `<cli> mcp serve`.
 
 ### 4.1 Alternatives considered
 
