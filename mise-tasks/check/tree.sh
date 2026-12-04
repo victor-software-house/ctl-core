@@ -59,6 +59,13 @@ for crate in toml yamled serde-saphyr; do
     status=1
   fi
 done
+jsonc="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features input-jsonc --target all --prefix none --format '{p}')"
+for crate in toml yamled serde-saphyr; do
+  if grep -q "^${crate} v" <<<"${jsonc}"; then
+    echo "ctl-core with input-jsonc alone depends on ${crate}" >&2
+    status=1
+  fi
+done
 input="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features input --target all --prefix none --format '{p}')"
 if grep -q '^yamled v' <<<"${input}"; then
   echo "ctl-core with input depends on yamled" >&2
@@ -86,7 +93,7 @@ if ! grep -q 'clap_builder feature "error-context"' <<<"${documented}"; then
   echo "ctl-core with app, input, and input-document does not turn on clap's error-context feature" >&2
   status=1
 fi
-for features in app,input-toml app,input-json; do
+for features in app,input-toml app,input-json app,input-jsonc; do
   undocumented="$(cargo tree --locked --package ctl-core --edges features --no-default-features --features "${features}" --target all --invert clap_builder --prefix none)"
   if grep -q 'clap_builder feature "error-context"' <<<"${undocumented}"; then
     echo "ctl-core with ${features} turns on clap's error-context feature" >&2

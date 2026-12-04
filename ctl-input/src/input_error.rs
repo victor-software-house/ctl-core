@@ -136,6 +136,15 @@ impl InputError {
         }
     }
 
+    /// No config file matched for `name`: records [`io::ErrorKind::NotFound`]
+    /// alongside the actionable message naming accepted extensions.
+    pub(crate) fn not_found(name: String, message: String) -> Self {
+        Self {
+            io_failure: Some(io::ErrorKind::NotFound),
+            ..Self::whole(name, message)
+        }
+    }
+
     /// The I/O failure when the file could not be read, such as
     /// [`io::ErrorKind::NotFound`]. `None` when the text was read and refused.
     #[must_use]

@@ -10,7 +10,7 @@ use serde_saphyr::options::AliasLimits;
 #[cfg(feature = "yaml")]
 use serde_saphyr::{Budget, Error};
 
-use super::format::{Fault, Raise};
+use super::format::{Fault, Raise, Refusal};
 use super::messages::{EnglishMessages, Messages};
 
 /// A limit a text went past: the field and the value in force.
@@ -23,6 +23,15 @@ pub(super) struct Exceeded {
 impl Exceeded {
     pub(super) fn input_bytes(limit: usize, raise: Raise) -> Self {
         Self::new("max_reader_input_bytes", limit, raise)
+    }
+
+    /// Refuse `text` when its byte length exceeds `limit`.
+    pub(super) fn check_input_bytes(text: &str, limit: usize) -> Result<(), Refusal> {
+        if text.len() > limit {
+            let exceeded = Self::input_bytes(limit, Raise::FOR_TEXT);
+            return Err(Refusal::new(exceeded.fault(), None, None));
+        }
+        Ok(())
     }
 
     /// The [`Limits`](super::Limits) `field` the text went past, with the value

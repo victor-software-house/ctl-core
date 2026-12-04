@@ -96,14 +96,12 @@ served = [
 ## Garde rules every declared schema shares (`validate`).
 validate = ["dep:garde", "ctl-input?/validate"]
 
-## Declared input from YAML, validated once with garde: `input-yaml` and
-## `validate`.
-input = ["input-yaml", "validate"]
+## Declared input from TOML, YAML, JSONC, and JSON, validated once with garde.
+input = ["input-toml", "input-yaml", "input-jsonc", "input-json", "validate"]
 
 ## Declared input from YAML, through the `ctl-input` crate: parse with
 ## serde-saphyr and place every problem on its file and line.
-## Adds the YAML-only `Limits` fields and the repository's `.ctl/input.yaml`.
-## Needs no garde without `validate`.
+## Adds the YAML-only `Limits` fields. Needs no garde without `validate`.
 input-yaml = ["dep:ctl-input", "ctl-input/yaml"]
 
 ## Declared input from TOML, through the `ctl-input` crate: `Input::open`
@@ -115,8 +113,14 @@ input-toml = ["dep:ctl-input", "ctl-input/toml"]
 ## Declared input from JSON, through the `ctl-input` crate: `Input::open`
 ## reads `.json` files by the strict RFC 8259 grammar with an own reader, and
 ## places each problem on its line and column. Needs no JSON crate, no YAML
-## crate, and no garde without `validate`. `input` does not turn it on.
+## crate, and no garde without `validate`.
 input-json = ["dep:ctl-input", "ctl-input/json"]
+
+## Declared input from JSONC, through the `ctl-input` crate: `Input::open`
+## reads `.jsonc` files (JSON with comments and trailing commas) with an own
+## reader, and places each problem on its line and column. Needs no JSON crate,
+## no YAML crate, and no garde without `validate`.
+input-jsonc = ["dep:ctl-input", "ctl-input/jsonc"]
 
 ## Temporary file trees for integration tests: `Suite`, its scenarios,
 ## and one call per file.
@@ -144,10 +148,10 @@ shell-init = ["shell", "view"]
 error-context = ["cli", "clap/error-context"]
 
 ## `--input <FILE>` and `--input-format <NAME>` on every command, which fill a
-## command's arguments from a YAML, JSON or TOML document. Turns on `app` and
-## `error-context`, so a bad value in a document is placed on its key. It
-## reads a document through an input format, so name `input-yaml`,
-## `input-json`, `input-toml` or `input` beside it.
+## command's arguments from a TOML, YAML, JSONC or JSON document. Turns on
+## `app` and `error-context`, so a bad value in a document is placed on its
+## key. It reads a document through an input format, so name `input-toml`,
+## `input-yaml`, `input-jsonc`, `input-json` or `input` beside it.
 input-document = ["app", "error-context"]
 
 ## Mise Usage spec from clap (`--usage-spec` and the `#USAGE mount` line).

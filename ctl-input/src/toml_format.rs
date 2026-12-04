@@ -37,10 +37,7 @@ impl Format for Toml {
     /// the same tree or refuse the same text.
     fn read(&self, text: &str, limits: &Limits, _reading: Reading) -> Result<Node, Refusal> {
         let bounds = limits.bounds();
-        if text.len() > bounds.input_bytes {
-            let exceeded = Exceeded::input_bytes(bounds.input_bytes, Raise::FOR_TEXT);
-            return Err(Refusal::new(exceeded.fault(), None, None));
-        }
+        Exceeded::check_input_bytes(text, bounds.input_bytes)?;
         let root = DeTable::parse(text).map_err(|error| {
             let span = error.span();
             let fault = if error.message() == REPEATED_KEY {
@@ -79,9 +76,9 @@ impl Format for Toml {
             (ScalarSyntax::Boolean, Wanted::Any | Wanted::Bool) => {
                 Some(Resolved::Bool(text == "true"))
             }
-            (ScalarSyntax::Integer, Wanted::Any | Wanted::Int) => integer(text),
+            (ScalarSyntax::Integer, Wanted::Any | Wanted::Int) => Resolved::parse_integer(text),
             (ScalarSyntax::Integer, Wanted::Float) => {
-                integer(text).and_then(|_| text.parse().ok().map(Resolved::Float))
+                Resolved::parse_integer(text).and_then(|_| text.parse().ok().map(Resolved::Float))
             }
             (ScalarSyntax::Float, Wanted::Any | Wanted::Float) => float(text),
             _ => None,
@@ -108,15 +105,6 @@ fn key_name(written: &str) -> String {
         level = inner;
     }
     name.unwrap_or_else(|| written.to_owned())
-}
-
-/// The integer a canonical integer text spells: an `i128`, or a `u128` above
-/// it. A text no `u128` holds is no integer.
-fn integer(text: &str) -> Option<Resolved<'static>> {
-    text.parse()
-        .map(Resolved::Int)
-        .or_else(|_| text.parse().map(Resolved::Uint))
-        .ok()
 }
 
 /// The float a float's text spells. An overflow to infinity is refused unless

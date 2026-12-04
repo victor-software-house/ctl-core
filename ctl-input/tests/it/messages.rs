@@ -84,11 +84,11 @@ fn a_limit_names_where_to_raise_it() {
     };
     assert_eq!(
         say(&limit(Raise::InRepository)),
-        "exceeds max_depth (2); raise limits.max_depth in .ctl/input.yaml"
+        "exceeds max_depth (2); raise limits.max_depth in .config/input.toml"
     );
     assert_eq!(
         say(&limit(Raise::InProcess)),
-        "exceeds max_depth (2); raise max_depth in the tool's process default, which reads .ctl/input.yaml"
+        "exceeds max_depth (2); raise max_depth in the tool's process default, which reads .config/input.<ext>"
     );
 }
 
@@ -101,6 +101,6 @@ fn a_limit_a_cli_format_found_is_worded_as_one_of_a_text_in_memory() {
     ));
     assert_eq!(
         say(&fault),
-        "exceeds max_depth (2); raise limits.max_depth in .ctl/input.yaml"
+        "exceeds max_depth (2); raise limits.max_depth in .config/input.toml"
     );
 }

@@ -2,26 +2,32 @@
 //! from.
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
 use super::format::Format;
 use super::{Input, InputError, read_text};
 
+/// Directory under a repository root where CLI configuration files live.
+pub const CONFIG_DIR: &str = ".config";
+
 /// The input formats a CLI reads, in the order they were registered.
 ///
-/// [`Self::builtin`] holds `yaml`, `json` and then `toml`, each with its
-/// feature. A CLI adds a format, replaces a built-in of the same name, or
+/// [`Self::builtin`] holds `toml`, `yaml`, `jsonc` and then `json`, each with
+/// its feature. A CLI adds a format, replaces a built-in of the same name, or
 /// removes one, then installs the set with [`set_default_formats`]. Every
 /// builder takes and returns `self`, as ctl-core's output registry does.
 ///
 /// ```
-/// # #[cfg(all(feature = "yaml", feature = "json", feature = "toml"))]
+/// # #[cfg(all(feature = "toml", feature = "yaml", feature = "jsonc", feature = "json"))]
 /// # {
 /// use ctl_input::Formats;
 ///
-/// let formats = Formats::builtin().remove("json").remove("toml");
-/// assert_eq!(formats.names().collect::<Vec<_>>(), ["yaml"]);
+/// let formats = Formats::builtin()
+///     .remove("yaml")
+///     .remove("jsonc")
+///     .remove("json");
+/// assert_eq!(formats.names().collect::<Vec<_>>(), ["toml"]);
 /// # }
 /// ```
 #[derive(Clone)]
@@ -30,17 +36,19 @@ pub struct Formats {
 }
 
 impl Formats {
-    /// `yaml` with the `yaml` feature, then `json` with the `json` feature,
-    /// then `toml` with the `toml` feature.
+    /// `toml` with the `toml` feature, then `yaml` with `yaml`, then `jsonc`
+    /// with `jsonc`, then `json` with `json`.
     #[must_use]
     pub fn builtin() -> Self {
         let formats = Self::empty();
-        #[cfg(feature = "yaml")]
-        let formats = formats.add(&super::format::YAML);
-        #[cfg(feature = "json")]
-        let formats = formats.add(&super::format::JSON);
         #[cfg(feature = "toml")]
         let formats = formats.add(&super::format::TOML);
+        #[cfg(feature = "yaml")]
+        let formats = formats.add(&super::format::YAML);
+        #[cfg(feature = "jsonc")]
+        let formats = formats.add(&super::format::JSONC);
+        #[cfg(feature = "json")]
+        let formats = formats.add(&super::format::JSON);
         formats
     }
 
@@ -90,8 +98,8 @@ impl Formats {
     }
 
     /// The registered format that reads a file's extension, compared without
-    /// regard to case: with the built-ins, `.toml` is TOML, `.json` is JSON,
-    /// and `.yaml` and `.yml` are YAML.
+    /// regard to case: with the built-ins, `.toml` is TOML, `.yaml` and `.yml`
+    /// are YAML, `.jsonc` is JSONC, and `.json` is JSON.
     ///
     /// # Errors
     ///
@@ -124,6 +132,11 @@ impl Formats {
                 name,
                 format!("`.json` needs ctl-core's input-json feature; {accepted}"),
             )),
+            #[cfg(not(feature = "jsonc"))]
+            Some("jsonc") => Err(InputError::whole(
+                name,
+                format!("`.jsonc` needs ctl-core's input-jsonc feature; {accepted}"),
+            )),
             #[cfg(not(feature = "toml"))]
             Some("toml") => Err(InputError::whole(
                 name,
@@ -154,6 +167,112 @@ impl Formats {
         let format = self.of(path)?;
         let (name, text) = read_text(path)?;
         Ok(Input::new_with_format(name, text, format))
+    }
+
+    /// Find the one file named `<stem>.<ext>` inside `dir` across every
+    /// registered format extension (and disabled built-in extensions, so a file
+    /// whose feature is off reports the missing feature instead of looking
+    /// absent).
+    ///
+    /// Returns `Ok(None)` when no matching file exists.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] when two or more matching files exist for `stem`, when
+    /// the sole matching file uses a disabled built-in extension, or on an I/O
+    /// failure checking existence.
+    pub fn discover(&self, dir: &Path, stem: &str) -> Result<Option<PathBuf>, InputError> {
+        let mut found = Vec::new();
+        for extension in self.probe_extensions() {
+            let candidate = dir.join(format!("{stem}.{extension}"));
+            match candidate.try_exists() {
+                Ok(true) => found.push(candidate),
+                Ok(false) => {}
+                Err(error) => {
+                    return Err(InputError::unread(candidate.display().to_string(), &error));
+                }
+            }
+        }
+        match found.as_slice() {
+            [] => Ok(None),
+            [only] => {
+                let _ = self.of(only)?;
+                Ok(Some(only.clone()))
+            }
+            many => {
+                let listed: Vec<String> =
+                    many.iter().map(|path| path.display().to_string()).collect();
+                Err(InputError::whole(
+                    dir.join(stem).display().to_string(),
+                    format!(
+                        "multiple config files found: {}; keep only one",
+                        listed.join(", ")
+                    ),
+                ))
+            }
+        }
+    }
+
+    /// Discover and open `<root>/.config/<stem>.<ext>` through this registry.
+    ///
+    /// When no file matches, the returned error keeps
+    /// [`io::ErrorKind::NotFound`](std::io::ErrorKind::NotFound) on
+    /// [`InputError::io_failure`] and names the default path
+    /// `<root>/.config/<stem>.<default_ext>` alongside the accepted extensions.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] when no matching file exists, when multiple matching
+    /// files exist, when the sole match requires a disabled feature, or when
+    /// reading fails.
+    pub fn open_config(&self, root: &Path, stem: &str) -> Result<Input, InputError> {
+        let dir = root.join(CONFIG_DIR);
+        if let Some(path) = self.discover(&dir, stem)? {
+            return self.open(&path);
+        }
+        let default_extension = self
+            .registered
+            .first()
+            .and_then(|format| format.extensions().first().copied())
+            .unwrap_or("toml");
+        let expected = dir.join(format!("{stem}.{default_extension}"));
+        let accepted = self.accepted();
+        Err(InputError::not_found(
+            expected.display().to_string(),
+            format!("config file not found; {accepted}"),
+        ))
+    }
+
+    fn probe_extensions(&self) -> Vec<&'static str> {
+        let mut extensions: Vec<&'static str> = Vec::new();
+        for extension in self
+            .registered
+            .iter()
+            .flat_map(|format| format.extensions().iter().copied())
+        {
+            if !extensions.contains(&extension) {
+                extensions.push(extension);
+            }
+        }
+        #[cfg(not(feature = "toml"))]
+        if !extensions.contains(&"toml") {
+            extensions.push("toml");
+        }
+        #[cfg(not(feature = "yaml"))]
+        for extension in ["yaml", "yml"] {
+            if !extensions.contains(&extension) {
+                extensions.push(extension);
+            }
+        }
+        #[cfg(not(feature = "json"))]
+        if !extensions.contains(&"json") {
+            extensions.push("json");
+        }
+        #[cfg(not(feature = "jsonc"))]
+        if !extensions.contains(&"jsonc") {
+            extensions.push("jsonc");
+        }
+        extensions
     }
 
     /// What a refusal tells a person to name the file: every registered

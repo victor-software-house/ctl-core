@@ -137,14 +137,14 @@
 //! decides colour for it.
 //!
 //! Declared input lives in the `ctl-input` crate, re-exported as `input`, and
-//! takes one feature per format. `input-yaml` reads YAML, `input-json` reads
-//! JSON with an own strict reader, and `input-toml` reads TOML; none links
-//! another's parser. `validate` adds garde validation, and `input` is
-//! `input-yaml` with `validate`, so a CLI that reads JSON names `input-json`.
+//! takes one feature per format. `input-toml` reads TOML, `input-yaml` reads
+//! YAML, `input-jsonc` reads JSONC with comments and trailing commas, and
+//! `input-json` reads strict JSON; none links another's parser. `validate` adds
+//! garde validation, and `input` enables all four formats with `validate`.
 //!
 //! With `input-document` and an input format, `App` adds `--input <FILE>` and
-//! `--input-format <NAME>` to every command, so a run is filled from a YAML,
-//! JSON or TOML document, and `App::without_input` removes them.
+//! `--input-format <NAME>` to every command, so a run is filled from a TOML,
+//! YAML, JSONC or JSON document, and `App::without_input` removes them.
 //! `input-document` turns on `app` and `error-context`, which places a bad
 //! document value on its key.
 #![cfg_attr(
@@ -202,7 +202,12 @@
     doc = "[`term`]: crate#cargo-features"
 )]
 #![cfg_attr(
-    not(any(feature = "input-yaml", feature = "input-json", feature = "input-toml")),
+    not(any(
+        feature = "input-yaml",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    )),
     doc = "",
     doc = "[`input::Input`]: crate#cargo-features",
     doc = "[`input::FieldPath`]: crate#cargo-features",
@@ -213,10 +218,15 @@
 
 #[cfg(all(
     feature = "input-document",
-    not(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))
+    not(any(
+        feature = "input-yaml",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    ))
 ))]
 compile_error!(
-    "ctl-core's `input-document` feature reads a document through an input format: also turn on `input-yaml`, `input-json`, `input-toml` or `input`"
+    "ctl-core's `input-document` feature reads a document through an input format: also turn on `input-toml`, `input-yaml`, `input-jsonc`, `input-json` or `input`"
 );
 
 #[cfg(feature = "app")]
@@ -254,7 +264,12 @@ mod theme;
 pub mod usage;
 #[cfg(feature = "validate")]
 pub mod validate;
-#[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
+#[cfg(any(
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
 pub use ctl_input as input;
 #[cfg(feature = "render")]
 pub use ctl_layout as layout;

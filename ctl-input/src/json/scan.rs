@@ -1,9 +1,29 @@
-//! The scanner: the tokens of RFC 8259 with their byte spans, strings decoded
-//! and numbers kept as written.
+//! The scanner: the tokens of RFC 8259 (and JSONC comments when enabled)
+//! with their byte spans, strings decoded and numbers kept as written.
 
 use std::ops::Range;
 
 use crate::tree::{Scalar, ScalarStyle, ScalarSyntax};
+
+/// Which JSON dialect the scanner and reader accept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Dialect {
+    #[cfg(feature = "json")]
+    Json,
+    #[cfg(feature = "jsonc")]
+    Jsonc,
+}
+
+impl Dialect {
+    pub(super) const fn allows_comments(self) -> bool {
+        match self {
+            #[cfg(feature = "json")]
+            Self::Json => false,
+            #[cfg(feature = "jsonc")]
+            Self::Jsonc => true,
+        }
+    }
+}
 
 /// What a [`Token`] is.
 #[derive(Debug)]
@@ -43,23 +63,24 @@ pub(super) struct Failure {
 pub(super) struct Scanner<'a> {
     text: &'a str,
     at: usize,
+    dialect: Dialect,
 }
 
 impl<'a> Scanner<'a> {
     /// A scanner at the start of `text`, past a leading byte-order mark, which
     /// RFC 8259 section 8.1 lets a reader skip.
-    pub(super) fn new(text: &'a str) -> Self {
+    pub(super) fn new(text: &'a str, dialect: Dialect) -> Self {
         let at = if text.starts_with('\u{feff}') {
             '\u{feff}'.len_utf8()
         } else {
             0
         };
-        Self { text, at }
+        Self { text, at, dialect }
     }
 
     /// The next token. The end of the text is a token, not an error.
     pub(super) fn next(&mut self) -> Result<Token, Failure> {
-        self.skip_whitespace();
+        self.skip_whitespace()?;
         let start = self.at;
         let Some(first) = self.byte(start) else {
             return Ok(Token {
@@ -91,17 +112,51 @@ impl<'a> Scanner<'a> {
         })
     }
 
-    /// The first character after the whitespace that follows the value, if
-    /// the text has one.
-    pub(super) fn trailing(&mut self) -> Option<Range<usize>> {
-        self.skip_whitespace();
-        self.byte(self.at)
-            .map(|_| self.at..self.at + self.width_at(self.at))
+    /// The first character after the whitespace (and comments, in JSONC) that
+    /// follows the value, if the text has one.
+    pub(super) fn trailing(&mut self) -> Result<Option<Range<usize>>, Failure> {
+        self.skip_whitespace()?;
+        Ok(self
+            .byte(self.at)
+            .map(|_| self.at..self.at + self.width_at(self.at)))
     }
 
-    fn skip_whitespace(&mut self) {
-        while matches!(self.byte(self.at), Some(b' ' | b'\t' | b'\n' | b'\r')) {
-            self.at += 1;
+    fn skip_whitespace(&mut self) -> Result<(), Failure> {
+        loop {
+            while matches!(self.byte(self.at), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+                self.at += 1;
+            }
+            if !self.dialect.allows_comments() || self.byte(self.at) != Some(b'/') {
+                return Ok(());
+            }
+            match self.byte(self.at + 1) {
+                Some(b'/') => {
+                    self.at += 2;
+                    while !matches!(self.byte(self.at), None | Some(b'\n' | b'\r')) {
+                        self.at += 1;
+                    }
+                }
+                Some(b'*') => {
+                    let start = self.at;
+                    self.at += 2;
+                    loop {
+                        match self.byte(self.at) {
+                            None => {
+                                return Err(Failure {
+                                    span: start..self.text.len(),
+                                    detail: "a block comment is not closed".to_owned(),
+                                });
+                            }
+                            Some(b'*') if self.byte(self.at + 1) == Some(b'/') => {
+                                self.at += 2;
+                                break;
+                            }
+                            Some(_) => self.at += 1,
+                        }
+                    }
+                }
+                _ => return Ok(()),
+            }
         }
     }
 

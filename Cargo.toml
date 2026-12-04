@@ -356,12 +356,21 @@ input-toml = { features = "app,input-toml", text = 669742 }
 # 13,008 above that: the same growth as input (CTC-067).
 # 2,480 above that: the same growth as view (CTC-073, hyperlinks).
 input-json = { features = "app,input-json", text = 613962 }
+# app plus input-jsonc: the own JSONC reader (comments and trailing commas),
+# sharing the strict JSON scanner with no parser crate, no YAML crate, and no
+# garde (CTC-077). Measured on linux-x64 CI under rustc 1.100.0: 621,414 bytes
+# for input-json plus 352 bytes for JSONC (+7,804 above input-json's rustc
+# 1.99.1 budget of 613,962).
+input-jsonc = { features = "app,input-jsonc", text = 621766 }
 # app plus input and input-document: the two input flags, the document code,
 # and clap's error-context. 50,624 above input at its base, measured on the
 # build host in one box (CTC-043), after three cuts: the two sorts, the
 # `--input-format` parser and the cloned tree.
 # 2,448 above that: the same growth as view (CTC-073, hyperlinks).
-input-document = { features = "app,input,input-document", text = 1042342 }
+# 91,936 above that: aggregate `input` now enables `input-toml`, `input-yaml`,
+# `input-jsonc`, and `input-json` together (CTC-077), pulling `toml` into the
+# `input-document` tier (measured on linux-x64 CI).
+input-document = { features = "app,input,input-document", text = 1134278 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.
 [profile.dev]

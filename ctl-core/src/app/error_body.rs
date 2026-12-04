@@ -7,9 +7,19 @@ use clap::error::{ContextKind, ContextValue};
 use clap::{ArgMatches, Command};
 
 use crate::help;
-#[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
+#[cfg(any(
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
 use crate::input::{InputError, Problem};
-#[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
+#[cfg(any(
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
 use crate::model::InputProblem;
 use crate::model::{ErrorBody, ParseFailure};
 
@@ -52,7 +62,12 @@ pub(super) fn handler_error(bin: &str, error: &anyhow::Error) -> ErrorBody {
     let mut links = error.chain().map(ToString::to_string).collect::<Vec<_>>();
     let text = links.join(": ");
     let message = links.remove(0);
-    #[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
+    #[cfg(any(
+        feature = "input-yaml",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    ))]
     {
         let refused = error
             .chain()
@@ -111,14 +126,24 @@ pub(super) fn refused_value(
 
 /// What a refused input is in one sentence: its name and the number of its
 /// problems, whatever the number. The problems themselves are `problems`.
-#[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
+#[cfg(any(
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
 fn summary(refused: &InputError) -> String {
     let count = refused.problems.len();
     let noun = if count == 1 { "problem" } else { "problems" };
     format!("{} has {count} {noun}", refused.name)
 }
 
-#[cfg(any(feature = "input-yaml", feature = "input-json", feature = "input-toml"))]
+#[cfg(any(
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
 fn input_problem(input: &str, problem: &Problem) -> InputProblem {
     let mut placed = InputProblem::new(input, problem.message.as_str());
     if let Some(line) = problem.line {
