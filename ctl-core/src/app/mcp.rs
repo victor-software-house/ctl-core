@@ -420,7 +420,7 @@ where
         }
         #[cfg(feature = "skill")]
         if uri == self.resource_uri("skill") {
-            let text = render_skill(&self.catalog, &self.skill_prose);
+            let text = render_skill(&self.catalog.for_mcp(), &self.skill_prose);
             return Ok(resource_contents(uri, "text/markdown", &text));
         }
         if self.policy.expose_read_only_resources

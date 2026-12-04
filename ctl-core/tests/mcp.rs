@@ -566,3 +566,38 @@ fn stdio_framing_handles_requests_notifications_and_parse_errors() {
         "invalid JSON line returns -32700 parse error"
     );
 }
+
+#[cfg(feature = "skill")]
+#[test]
+fn skill_resource_excludes_hide_from_mcp_commands() {
+    use ctl_core::catalog::Exposure;
+
+    let server = App::<DemoCli>::new("demo")
+        .view(|cli| cli.output.view())
+        .command_meta(CommandMeta::new(&["stream"]).expose(Exposure::all().hide_from_mcp()))
+        .mcp_server(handle);
+    let skill_res = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 40,
+            "method": "resources/read",
+            "params": { "uri": "ctl://demo/skill" },
+        }))
+        .response
+        .expect("resources/read skill response");
+    let text = skill_res["result"]["contents"][0]["text"]
+        .as_str()
+        .expect("skill markdown text");
+    assert!(
+        text.contains("`demo status`"),
+        "MCP-visible command included"
+    );
+    assert!(
+        !text.contains("`demo stream`"),
+        "hide_from_mcp command excluded from MCP skill resource"
+    );
+    assert!(
+        !text.contains("`demo secret`"),
+        "hidden command excluded from MCP skill resource"
+    );
+}

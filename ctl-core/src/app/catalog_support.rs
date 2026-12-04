@@ -10,11 +10,9 @@ use std::process::ExitCode;
 
 #[cfg(feature = "mcp")]
 use anyhow::Result;
-#[cfg(any(feature = "usage", feature = "describe", feature = "skill"))]
-use clap::Command;
 #[cfg(feature = "describe")]
 use clap::{Arg, ArgAction, Args as _, FromArgMatches};
-use clap::{CommandFactory, Parser};
+use clap::{Command, CommandFactory, Parser};
 
 use super::App;
 #[cfg(feature = "describe")]
@@ -139,6 +137,22 @@ where
     }
 }
 
+/// Hide subcommands marked `expose.cli == false` in [`CommandMeta`]
+/// before CLI help rendering and parsing.
+pub(super) fn apply_cli_visibility(command: &mut Command, meta: &[CommandMeta]) {
+    for item in meta {
+        let Some(exposure) = item.exposure() else {
+            continue;
+        };
+        if exposure.cli || item.path().is_empty() {
+            continue;
+        }
+        if let Some(target) = find_subcommand_mut(command, item.path()) {
+            *target = target.clone().hide(true);
+        }
+    }
+}
+
 /// Hide subcommands marked `expose.usage_spec == false` in [`CommandMeta`]
 /// before rendering `--usage-spec`.
 #[cfg(feature = "usage")]
@@ -156,7 +170,6 @@ pub(super) fn apply_usage_visibility(command: &mut Command, meta: &[CommandMeta]
     }
 }
 
-#[cfg(feature = "usage")]
 fn find_subcommand_mut<'a>(mut level: &'a mut Command, path: &[String]) -> Option<&'a mut Command> {
     for segment in path {
         level = level.find_subcommand_mut(segment.as_str())?;
@@ -326,4 +339,33 @@ where
     let catalog = app.catalog();
     let rendered = render_skill(&catalog, &app.skill_prose);
     Some(app.written(view::write_stdout(rendered.as_bytes()), ExitCode::SUCCESS))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::Exposure;
+
+    #[test]
+    fn cli_visibility_hides_commands_with_cli_false() {
+        let mut command = Command::new("toy")
+            .subcommand(Command::new("status"))
+            .subcommand(Command::new("internal"));
+        let meta = [CommandMeta::new(&["internal"]).expose(Exposure::all().hide_from_cli())];
+        apply_cli_visibility(&mut command, &meta);
+        assert!(
+            command
+                .find_subcommand("internal")
+                .expect("internal exists")
+                .is_hide_set(),
+            "hide_from_cli sets hide on subcommand"
+        );
+        assert!(
+            !command
+                .find_subcommand("status")
+                .expect("status exists")
+                .is_hide_set(),
+            "status stays visible"
+        );
+    }
 }

@@ -599,13 +599,18 @@ where
             .iter()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
-        let command = self.formats.augment(C::command());
+        #[cfg(not(feature = "input-document"))]
+        let mut command = self.formats.augment(C::command());
         #[cfg(feature = "input-document")]
-        let command = self.with_input_flags(command);
+        let mut command = {
+            let command = self.formats.augment(C::command());
+            self.with_input_flags(command)
+        };
 
         if let Some(code) = self.try_builtin_dispatch(&command, &raw, &words) {
             return code;
         }
+        catalog_support::apply_cli_visibility(&mut command, &self.command_meta);
 
         let parsed = parser::parsed_output(command.clone(), &raw);
         let named = parsed.matches.as_ref().and_then(|matches| {
