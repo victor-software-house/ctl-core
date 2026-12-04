@@ -582,19 +582,6 @@ queue:
       - Module layout avoids ctl-core/src/app/schema.rs (reserved for CTC-070 command-input schemas) and leaves default binary size budgets unchanged.
     notes:
       - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
-
-  - id: CTC-084
-    title: Add coloured and ANSI snapshot coverage policy and helpers for ctl tests
-    scope: ctl-core/tests/, docs/
-    outcome: >-
-      Coloured pretty output and ANSI-free machine output share a clear, readable
-      snapshot convention across ctl-core and consumer CLIs.
-    blocked_by: []
-    acceptance:
-      - Document when to keep raw ANSI in insta .snap files (with insta 1.48+ strip_ansi_escape_codes for semantic checks) versus escaped \u{1b} parity fixtures.
-      - Provide a test helper or convention so ctl CLIs assert both coloured pretty output and zero-ESC JSON/TSV/CSV/Markdown output under CLICOLOR_FORCE=1.
-    notes:
-      - '2026-12-04: audited ctl-core/tests/parity/engine/*-color.txt (104 escaped parity files, 0 coloured insta .snap files across ctl repositories).'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -728,6 +715,19 @@ horizon:
       - verctl pilots it, starting with the registry checks of the release design in verctl docs/research/2026-11-13-atomic-releases.md.
 
 archive:
+  - id: CTC-084
+    title: Add coloured and ANSI snapshot coverage policy and helpers for ctl tests
+    scope: ctl-core/tests/, docs/
+    outcome: >-
+      Coloured pretty output and ANSI-free machine output share a clear, readable
+      snapshot convention across ctl-core and consumer CLIs.
+    notes:
+      - '2026-12-04: audited ctl-core/tests/parity/engine/*-color.txt (104 escaped parity files, 0 coloured insta .snap files across ctl repositories).'
+    completed: 2026-12-04T16:30:58
+    evidence:
+      - Converted all 208 parity *-color.txt fixtures (engine + baseline) to *-color.ansi with raw ANSI escape bytes, enforced zero-ESC assertion on plain renders, and updated snapshot-tests spec and AGENTS.md.
+    disposition: completed
+
   - id: CTC-082
     title: >-
       Clear remaining IntelliJ IDEA duplication, qualification, and Markdown

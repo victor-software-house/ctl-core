@@ -1,0 +1,14 @@
+[1m[36mquiet-lions-sing.md[0m
+[1m[36mpackage[0m  [1mdemo-core[0m
+   [1m[36mbump[0m  minor
+
+[1m[36mquiet-lions-sing.md[0m
+[1m[36mpackage[0m  [1mdemo-cli[0m
+   [1m[36mbump[0m  patch
+
+[1m[36mtidy-owls-wave.md[0m
+[1m[36mpackage[0m  [1mdemo-docs-site[0m
+   [1m[36mbump[0m  major
+
+[1m[32mpending[0m  2
+    [1m[32mmax[0m  major

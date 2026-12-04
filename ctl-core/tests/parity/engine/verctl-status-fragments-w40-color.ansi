@@ -1,0 +1,13 @@
+┌─────────────┬────────────────┬───────┐
+│ [1m[36mfile[0m        ┆ [1m[36mpackage[0m        ┆ [1m[36mbump[0m  │
+╞═════════════╪════════════════╪═══════╡
+│ quiet-lions ┆ [1mdemo-core[0m      ┆ minor │
+│ -sing.md    ┆                ┆       │
+│ quiet-lions ┆ [1mdemo-cli[0m       ┆ patch │
+│ -sing.md    ┆                ┆       │
+│ tidy-owls-w ┆ [1mdemo-docs-site[0m ┆ major │
+│ ave.md      ┆                ┆       │
+└─────────────┴────────────────┴───────┘
+
+[1m[32mpending[0m  2
+    [1m[32mmax[0m  major

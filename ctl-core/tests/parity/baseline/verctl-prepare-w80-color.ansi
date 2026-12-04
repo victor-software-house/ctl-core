@@ -1,0 +1,19 @@
+┌────────────────┬────────────┬───────┬───────┐
+│ [1m[36mname[0m           ┆ [1m[36mfrom[0m       ┆ [1m[36mto[0m    ┆ [1m[36mbump[0m  │
+╞════════════════╪════════════╪═══════╪═══════╡
+│ [1mdemo-core[0m      ┆ 0.4.2      ┆ 0.5.0 ┆ minor │
+│ [1mdemo-cli[0m       ┆ 1.8.0      ┆ 1.8.1 ┆ patch │
+│ [1mdemo-docs-site[0m ┆ 2.0.0-rc.1 ┆ 2.0.0 ┆ major │
+└────────────────┴────────────┴───────┴───────┘
+
+## demo-core 0.5.0
+
+- Add the quiet flag to every report command.
+- Fix a stale lock file after a failed publish.
+
+[1m[32mconsume[0m  .changeset/quiet-lions-sing.md
+[1m[32mconsume[0m  .changeset/tidy-owls-wave.md
+    [1m[32mpin[0m  ci/release.yml
+     [1m[32mpr[0m  https://example.test/acme/demo-repository/pull/42
+   [1m[32mnext[0m  mise run ver publish
+[1m[32mdry-run[0m  nothing written

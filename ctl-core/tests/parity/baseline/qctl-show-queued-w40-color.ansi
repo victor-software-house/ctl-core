@@ -1,0 +1,8 @@
+[1mTSK-014[0m[1m[36m[0m [1m[36m[0m [1m[36m[0m[1m[36mAdd[0m [1m[36ma[0m [1m[36mformat[0m [1m[36mflag[0m [1m[36mto[0m [1m[36mthe[0m [1m[36mreport[0m
+[1m[36mcommand[0m
+
+  [1m[32mscope[0m  src/report.rs, src/flags.rs
+[1m[32moutcome[0m  The report command accepts a
+         format flag and prints the same
+         rows as JSON.
+  [1m[32mpatch[0m  report-format

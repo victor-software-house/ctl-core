@@ -1,0 +1,28 @@
+[1m[36mforkctl · status[0m
+
+[1m[32mrepository[0m  demo-repository
+  [1m[32mmanifest[0m  .ctl/fork.yaml
+    [1m[32mbranch[0m  main (declared main)
+   [1m[32mpublish[0m  proposal
+[1m[32mdownstream[0m  origin 4f9c2ab
+      [1m[32mbase[0m  upstream/main 81d3e07
+    [1m[32mactive[0m  tidy-config
+    [1m[32mstaged[0m  none
+  [1m[32munstaged[0m  src/config.rs, src/lib.rs
+ [1m[32muntracked[0m  none
+     [1m[32mcheck[0m  passed
+
+┌─────────┬──────────────────┬────────┬─────────┬────────┐
+│ [1m[36mstate[0m   ┆ [1m[36mpatch[0m            ┆ [1m[36mkind[0m   ┆ [1m[36mcommit[0m  ┆ [1m[36mactive[0m │
+╞═════════╪══════════════════╪════════╪═════════╪════════╡
+│ applied ┆ [1mtidy-config[0m      ┆ change ┆ 4f9c2ab ┆ yes    │
+│ applied ┆ [1mpin-runtime[0m      ┆ change ┆ b71e90d ┆        │
+│ draft   ┆ [1mdrop-legacy-flag[0m ┆ fix    ┆ draft   ┆        │
+└─────────┴──────────────────┴────────┴─────────┴────────┘
+
+[1m[36moperation[0m
+      [1m[32mid[0m  op-20261101-1
+    [1m[32mkind[0m  rebase
+   [1m[32mphase[0m  replaying
+[1m[32mrecovery[0m  recovery/op-20261101-1
+    [1m[32mnext[0m  forkctl operation continue, forkctl operation abort

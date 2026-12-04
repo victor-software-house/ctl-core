@@ -1,0 +1,12 @@
+[1m[36mforkctl · patch finish · error[0m
+
+[1m[31merror[0m · the patch check failed, so the
+patch was not finished
+
+     [1m[32mcode[0m  check_failed
+[1m[32mcaused by[0m  src/config.rs is outside the
+           declared scope
+[1m[32mcaused by[0m  a required text assertion did
+           not match
+     [1m[32mnext[0m  [1m[32mforkctl[0m [1m[32mpatch[0m [1m[32mrefresh[0m
+           [1m[32mtidy-config[0m

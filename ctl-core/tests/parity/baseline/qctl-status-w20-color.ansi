@@ -1,0 +1,30 @@
+[1m[32mledger[0m  tasks.yaml
+[1m[32mactive[0m  [1mTSK-012[0m
+
+[1m[36mqueue[0m
+  [1m[32m1*[0m [1m[32mTSK-012[0m
+    Move the parser
+    onto the shared
+    input loader
+  [1m[32m2[0m [1m[32mTSK-014[0m
+    Add a format
+    flag to the
+    report command
+  [1m[32m3[0m [1m[32mTSK-019[0m
+    Document the
+    retry rules for
+    the publish
+    step, including
+    the long wait
+    after a rate
+    limit
+
+[1m[36mhorizon[0m
+  [1m[32mTSK-030[0m [1m[32mresearch[0m
+    Compare two ways
+    to cache parsed
+    ledgers
+  [1m[32mTSK-031[0m [1m[32mevaluation[0m
+    Measure start-up
+    time with a
+    thousand rows

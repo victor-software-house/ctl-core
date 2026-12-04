@@ -1,0 +1,13 @@
+┌────────────┬────────────┬────────────┐
+│ [1m[36mtarget[0m     ┆ [1m[36mruns-on[0m    ┆ [1m[36masset[0m      │
+╞════════════╪════════════╪════════════╡
+│ [1m[32mlinux-x64[0m  ┆ linux,     ┆ demo-cli-l │
+│            ┆ x64, large ┆ inux-x64.t │
+│            ┆            ┆ ar.gz      │
+│ [1m[32mmacos-arm6[0m ┆ macos,     ┆ demo-cli-m │
+│ [1m[32m4[0m          ┆ arm64      ┆ acos-arm64 │
+│            ┆            ┆ .tar.gz    │
+└────────────┴────────────┴────────────┘
+
+    [1m[32mtag[0m  demo-cli@1.8.1
+[1m[32mtarball[0m  dist/demo-cli-1.8.1.tar.gz

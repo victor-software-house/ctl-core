@@ -1,0 +1,9 @@
+pre-push:
+  commands:
+    close-from-git:
+      run: qctl close-from-git
+
+[1m[31merror[0m · add the command under
+pre-push.commands in lefthook.yml; qctl
+does not edit Lefthook config; hook not
+installed

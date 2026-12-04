@@ -1,0 +1,40 @@
+┌────┬────┬────┬───┐
+│ [1m[36mna[0m ┆ [1m[36mfr[0m ┆ [1m[36mto[0m ┆ [1m[36mb[0m │
+│ [1m[36mme[0m ┆ [1m[36mom[0m ┆    ┆ [1m[36mu[0m │
+│    ┆    ┆    ┆ [1m[36mm[0m │
+│    ┆    ┆    ┆ [1m[36mp[0m │
+╞════╪════╪════╪═══╡
+│ [1mde[0m ┆ 0. ┆ 0. ┆ m │
+│ [1mmo[0m ┆ 4. ┆ 5. ┆ i │
+│ [1m-c[0m ┆ 2  ┆ 0  ┆ n │
+│ [1mor[0m ┆    ┆    ┆ o │
+│ [1me[0m  ┆    ┆    ┆ r │
+│ [1mde[0m ┆ 1. ┆ 1. ┆ p │
+│ [1mmo[0m ┆ 8. ┆ 8. ┆ a │
+│ [1m-c[0m ┆ 0  ┆ 1  ┆ t │
+│ [1mli[0m ┆    ┆    ┆ c │
+│    ┆    ┆    ┆ h │
+│ [1mde[0m ┆ 2. ┆ 2. ┆ m │
+│ [1mmo[0m ┆ 0. ┆ 0. ┆ a │
+│ [1m-d[0m ┆ 0- ┆ 0  ┆ j │
+│ [1moc[0m ┆ rc ┆    ┆ o │
+│ [1ms-[0m ┆ .1 ┆    ┆ r │
+│ [1msi[0m ┆    ┆    ┆   │
+│ [1mte[0m ┆    ┆    ┆   │
+└────┴────┴────┴───┘
+
+## demo-core 0.5.0
+
+- Add the quiet flag
+to every report
+command.
+- Fix a stale lock
+file after a failed
+publish.
+
+[1m[32mconsume[0m  .changeset/quiet-lions-sing.md
+[1m[32mconsume[0m  .changeset/tidy-owls-wave.md
+    [1m[32mpin[0m  ci/release.yml
+     [1m[32mpr[0m  https://example.test/acme/demo-repository/pull/42
+   [1m[32mnext[0m  mise run ver publish
+[1m[32mdry-run[0m  nothing written

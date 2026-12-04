@@ -59,6 +59,21 @@ the shell or shellcheck it needs.
 - **WHEN** `fish` is not on `PATH` and a test checks a fish script
 - **THEN** the test fails with a message that names `fish` and `mise run test`
 
+### Requirement: Coloured and colourless fixtures keep ANSI explicit
+
+Standalone coloured output fixtures SHALL use the `.ansi` extension and store raw ANSI escape bytes rather than `.txt` with escaped `\u{1b}` text.
+Colorless and machine-mode tests SHALL assert the absence of ESC bytes directly and SHALL NOT enable `set_strip_ansi_escape_codes(true)`.
+
+#### Scenario: Parity coloured fixture
+
+- **WHEN** the parity harness renders a case under `ColorMode::Always`
+- **THEN** it compares the raw ANSI bytes against `<case>-w<width>-color.ansi` and displays `␛` only in failure diffs
+
+#### Scenario: Parity colourless fixture
+
+- **WHEN** the parity harness renders a case under `ColorMode::Never`
+- **THEN** it asserts no ESC byte is present and compares against `<case>-w<width>-plain.txt`
+
 ### Requirement: The shell set is closed
 
 `ctl_core::shell::Shell` SHALL NOT be `#[non_exhaustive]`, and its rustdoc

@@ -1,0 +1,10 @@
+[1m[36mlinux-x64[0m
+[1m[36mruns-on[0m  linux, x64, large
+  [1m[36masset[0m  demo-cli-linux-x64.tar.gz
+
+[1m[36mmacos-arm64[0m
+[1m[36mruns-on[0m  macos, arm64
+  [1m[36masset[0m  demo-cli-macos-arm64.tar.gz
+
+    [1m[32mtag[0m  demo-cli@1.8.1
+[1m[32mtarball[0m  dist/demo-cli-1.8.1.tar.gz
