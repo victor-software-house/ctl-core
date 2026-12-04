@@ -600,17 +600,19 @@ where
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
         #[cfg(not(feature = "input-document"))]
-        let mut command = self.formats.augment(C::command());
+        let command = self.formats.augment(C::command());
         #[cfg(feature = "input-document")]
-        let mut command = {
+        let command = {
             let command = self.formats.augment(C::command());
             self.with_input_flags(command)
         };
+        let mut visible = command.clone();
+        catalog_support::apply_cli_visibility(&mut visible, &self.command_meta);
 
-        if let Some(code) = self.try_builtin_dispatch(&command, &raw, &words) {
+        if let Some(code) = self.try_builtin_dispatch(&command, &visible, &raw, &words) {
             return code;
         }
-        catalog_support::apply_cli_visibility(&mut command, &self.command_meta);
+        let command = visible;
 
         let parsed = parser::parsed_output(command.clone(), &raw);
         let named = parsed.matches.as_ref().and_then(|matches| {
@@ -693,11 +695,12 @@ where
     fn try_builtin_dispatch(
         &self,
         command: &Command,
+        visible: &Command,
         raw: &[OsString],
         words: &[String],
     ) -> Option<ExitCode> {
         #[cfg(not(any(feature = "usage", feature = "describe", feature = "skill")))]
-        let _ = words;
+        let _ = (command, words);
 
         #[cfg(feature = "usage")]
         if let Some(task) = &self.mounted_as
@@ -713,7 +716,7 @@ where
         }
 
         for hook in &self.before_parse {
-            if let Some(code) = hook(raw, command) {
+            if let Some(code) = hook(raw, visible) {
                 return Some(code);
             }
         }
@@ -1301,5 +1304,28 @@ mod tests {
         let parsed = parser::parsed_output(Cli::command(), &global_after_subcommand);
         assert_eq!(named(&parsed), Some(FormatName::JSON));
         assert_eq!(parsed.color, ColorMode::Never);
+    }
+
+    #[test]
+    fn before_parse_hooks_receive_cli_visibility() {
+        use clap::Command as ClapCommand;
+
+        use crate::catalog::{CommandMeta, Exposure};
+
+        let hidden = Rc::new(Cell::new(false));
+        let observed = Rc::clone(&hidden);
+        let mut app = App::<Cli>::new("toy")
+            .command_meta(CommandMeta::new(["status"]).expose(Exposure::all().hide_from_cli()));
+        app.before_parse.push(Box::new(move |_, command| {
+            observed.set(
+                command
+                    .find_subcommand("status")
+                    .is_some_and(ClapCommand::is_hide_set),
+            );
+            Some(ExitCode::SUCCESS)
+        }));
+        let code = app.run_from(["toy", "status"], |_| Ok(Status { pending: 0 }));
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(hidden.get());
     }
 }

@@ -443,9 +443,14 @@ where
             entry.as_resource
                 && entry.hints.read_only
                 && !entry.path.is_empty()
+                && !is_reserved_resource_path(&entry.path)
                 && required_names(&entry.input_schema).is_empty()
         })
     }
+}
+
+fn is_reserved_resource_path(path: &[String]) -> bool {
+    matches!(path, [single] if single == "catalog" || single == "skill")
 }
 
 fn resource_contents(uri: &str, mime: &str, text: &str) -> Value {

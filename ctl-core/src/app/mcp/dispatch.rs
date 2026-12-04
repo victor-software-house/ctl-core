@@ -58,7 +58,10 @@ where
             &mut on_progress,
         ) {
             Ok(captured) => captured,
-            Err(error) => return tool_error(&self.handler_error_body(&error)),
+            Err(error) => {
+                notifications.clear();
+                return tool_error(&self.handler_error_body(&error));
+            }
         };
         let (structured, text, outcome, failure) = match captured.state {
             CapturedMcpState::Ready {
@@ -73,6 +76,7 @@ where
             }
         };
         if let Some(failure) = failure {
+            notifications.clear();
             return tool_error(&self.handler_error_body(&failure));
         }
         let is_error = matches!(outcome, Outcome::Error);
@@ -84,7 +88,7 @@ where
             "structuredContent": structured,
             "isError": is_error,
         });
-        self.enforce_response_cap(payload)
+        self.enforce_response_cap(payload, notifications)
     }
 
     pub(super) fn dispatch_resource(&self, entry: &CommandEntry) -> Result<String, (i64, String)> {
@@ -200,7 +204,7 @@ where
         body
     }
 
-    fn enforce_response_cap(&self, payload: Value) -> Value {
+    fn enforce_response_cap(&self, payload: Value, notifications: &mut Vec<Value>) -> Value {
         let cap = self.policy.max_response_bytes;
         if cap == 0 {
             return payload;
@@ -209,6 +213,7 @@ where
         if encoded_len <= cap {
             return payload;
         }
+        notifications.clear();
         self.response_too_large(encoded_len)
     }
 

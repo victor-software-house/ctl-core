@@ -601,3 +601,136 @@ fn skill_resource_excludes_hide_from_mcp_commands() {
         "hidden command excluded from MCP skill resource"
     );
 }
+
+#[test]
+fn stream_failure_and_envelope_cap_clear_queued_progress_notifications() {
+    let failing = demo_app().mcp_server(|cli: DemoCli| match cli.command {
+        DemoCommand::Stream { count: _ } => Ok(Reply::from(Records::new(
+            StreamEvent::Started { total: 2 },
+            [
+                Ok(StreamEvent::Tick { step: 1 }),
+                Err(anyhow::Error::msg("stream interrupted")),
+            ],
+        ))),
+        other @ (DemoCommand::Status | DemoCommand::Item { action: _ } | DemoCommand::Secret) => {
+            handle(DemoCli {
+                output: cli.output,
+                command: other,
+            })
+        }
+    });
+    let failed = failing.handle_message(&json!({
+        "jsonrpc": "2.0",
+        "id": 41,
+        "method": "tools/call",
+        "params": {
+            "name": "stream",
+            "arguments": {},
+            "_meta": { "progressToken": "tok-fail" },
+        },
+    }));
+    assert!(
+        failed.notifications.is_empty(),
+        "failed stream clears queued progress notifications"
+    );
+    let failed_resp = failed.response.expect("failed stream response");
+    assert_eq!(
+        failed_resp["result"]["isError"], true,
+        "failed stream returns isError true"
+    );
+
+    let envelope_capped = demo_app()
+        .mcp_policy(McpPolicy::new().max_response_bytes(90))
+        .mcp_server(handle);
+    let capped = envelope_capped.handle_message(&json!({
+        "jsonrpc": "2.0",
+        "id": 42,
+        "method": "tools/call",
+        "params": {
+            "name": "stream",
+            "arguments": { "count": 0 },
+            "_meta": { "progressToken": "tok-cap" },
+        },
+    }));
+    assert!(
+        capped.notifications.is_empty(),
+        "envelope response cap clears queued progress notifications"
+    );
+    let capped_resp = capped.response.expect("capped stream response");
+    assert_eq!(
+        capped_resp["result"]["isError"], true,
+        "envelope-capped response returns isError true"
+    );
+    assert_eq!(
+        capped_resp["result"]["structuredContent"]["kind"], "response_too_large",
+        "envelope-capped response reports response_too_large kind"
+    );
+}
+
+#[derive(Parser)]
+#[command(version = "0.1.0", about = "Reserved URI CLI")]
+struct ReservedCli {
+    #[command(flatten)]
+    output: OutputArgs,
+    #[command(subcommand)]
+    command: ReservedCommand,
+}
+
+#[derive(Subcommand)]
+enum ReservedCommand {
+    /// Read catalog command.
+    Catalog,
+    /// Read skill command.
+    Skill,
+}
+
+#[test]
+fn reserved_catalog_and_skill_resource_uris_do_not_collide() {
+    let server = App::<ReservedCli>::new("reserved")
+        .view(|cli| cli.output.view())
+        .command_meta(
+            CommandMeta::new(["catalog"])
+                .hints(CommandHints::new().read_only())
+                .as_resource(),
+        )
+        .command_meta(
+            CommandMeta::new(["skill"])
+                .hints(CommandHints::new().read_only())
+                .as_resource(),
+        )
+        .mcp_server(|cli: ReservedCli| match cli.command {
+            ReservedCommand::Catalog | ReservedCommand::Skill => Ok(Reply::value(StatusValue {
+                healthy: true,
+                items: 1,
+            })),
+        });
+    let list = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 43,
+            "method": "resources/list",
+        }))
+        .response
+        .expect("resources/list response");
+    let uris: Vec<&str> = list["result"]["resources"]
+        .as_array()
+        .expect("resources array")
+        .iter()
+        .map(|item| item["uri"].as_str().expect("uri string"))
+        .collect();
+    assert_eq!(
+        uris.iter()
+            .filter(|&&uri| uri == "ctl://reserved/catalog")
+            .count(),
+        1,
+        "built-in catalog URI is not duplicated by a `catalog` command resource"
+    );
+    let expected_skill_count = usize::from(cfg!(feature = "skill"));
+    assert_eq!(
+        uris.iter()
+            .filter(|&&uri| uri == "ctl://reserved/skill")
+            .count(),
+        expected_skill_count,
+        "built-in skill URI is not duplicated by a `skill` command resource"
+    );
+}
