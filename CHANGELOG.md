@@ -1,5 +1,17 @@
 # Changelog
 
+## ctl-core 0.8.0-rc.7
+
+- Add single-source `CommandCatalog`, opt-in `describe` and `skill` verbs, and transport-agnostic `mcp` server ([#377](https://github.com/victor-software-house/ctl-core/pull/377)).
+
+  - Add `catalog::CommandCatalog`, `CommandMeta`, `CommandHints`, `Exposure`, `ErrorKindDoc`, `CommandExample`, `CatalogReport`, and `App::catalog` reusing `App::input_schema` and aligning `--usage-spec` visibility.
+  - Add opt-in `describe` (`<cli> describe [path...]`) and `skill` (`<cli> skill`) features with `App::without_describe`, `App::without_skill`, and `App::with_skill_prose`.
+  - Add opt-in `mcp` feature with `mcp::McpServer`, `McpPolicy`, `App::mcp_policy`, and `App::mcp_server` dispatching `tools/list`, `tools/call`, `resources/list`, and `resources/read` in-process with zero subprocesses.
+- Re-export dynamic completion engine types and add `App::input_schema` ([#382](https://github.com/victor-software-house/ctl-core/pull/382)).
+
+  - Re-export `ArgValueCandidates`, `ArgValueCompleter`, `CompletionCandidate`, `PathCompleter`, `SubcommandCandidates`, `ValueCandidates`, and `ValueCompleter` from `ctl_core::completion`, with `candidate` and `value_completer` helpers so CLIs can register runtime completions without a direct `clap_complete` dependency.
+  - Add `App::input_schema(&self, path: &[&str]) -> Option<serde_json::Value>` behind `input-document` to emit the JSON Schema for a command's accepted input-document keys, defaults, conflicts, and required argument groups.
+
 ## ctl-core 0.8.0-rc.6
 
 ### Breaking
