@@ -70,6 +70,7 @@ use crate::view::{self, JsonLayout, Respond, View};
 use crate::{flags, help, parser};
 
 mod arg_filter;
+pub mod catalog;
 mod catalog_support;
 mod command_error;
 #[cfg(feature = "input-document")]
@@ -83,6 +84,8 @@ mod format_select;
     feature = "input-json"
 ))]
 mod input;
+#[cfg(feature = "mcp")]
+pub mod mcp;
 pub(crate) mod schema;
 
 pub use command_error::CommandError;

@@ -253,15 +253,15 @@ compile_error!(
 #[cfg(feature = "app")]
 pub mod app;
 #[cfg(feature = "app")]
-pub mod catalog;
+pub use app::catalog;
+#[cfg(feature = "mcp")]
+pub use app::mcp;
 pub mod color;
 #[cfg(feature = "completion")]
 pub mod completion;
 #[cfg(feature = "document")]
 pub mod document;
 pub mod format;
-#[cfg(feature = "mcp")]
-pub mod mcp;
 pub mod model;
 
 #[cfg(feature = "fixture")]
