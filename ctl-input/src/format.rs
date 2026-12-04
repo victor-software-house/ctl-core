@@ -150,6 +150,18 @@ pub enum Resolved<'a> {
     Str(Cow<'a, str>),
 }
 
+#[cfg(any(feature = "toml", feature = "json", feature = "jsonc"))]
+impl Resolved<'static> {
+    /// The integer a canonical decimal text spells: an `i128`, or a `u128`
+    /// above it. A text no `u128` holds is no integer.
+    pub(crate) fn parse_integer(text: &str) -> Option<Self> {
+        text.parse()
+            .map(Self::Int)
+            .or_else(|_| text.parse().map(Self::Uint))
+            .ok()
+    }
+}
+
 /// A scalar the format cannot read as the type a field wanted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mismatch {

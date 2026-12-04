@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use super::exceeded::Exceeded;
-use super::format::{Format, Mismatch, Raise, Reading, Refusal, Resolved, Wanted};
+use super::format::{Format, Mismatch, Reading, Refusal, Resolved, Wanted};
 use super::json::{self, Dialect};
 use super::limits::Limits;
 use super::tree::{Node, Scalar, ScalarSyntax, Tag};
@@ -101,10 +101,7 @@ fn read_json(
     dialect: Dialect,
 ) -> Result<Node, Refusal> {
     let bounds = limits.bounds();
-    if text.len() > bounds.input_bytes {
-        let exceeded = Exceeded::input_bytes(bounds.input_bytes, Raise::FOR_TEXT);
-        return Err(Refusal::new(exceeded.fault(), None, None));
-    }
+    Exceeded::check_input_bytes(text, bounds.input_bytes)?;
     json::read(text, bounds, reading, dialect)
 }
 
@@ -114,8 +111,10 @@ fn resolve_json_scalar(scalar: &Scalar, wanted: Wanted) -> Result<Resolved<'_>, 
     let resolved = match (syntax, wanted) {
         (ScalarSyntax::Text, Wanted::Any | Wanted::Str) => Some(Resolved::Str(Cow::Borrowed(text))),
         (ScalarSyntax::Boolean, Wanted::Any | Wanted::Bool) => Some(Resolved::Bool(text == "true")),
-        (ScalarSyntax::Integer, Wanted::Int) => integer(text),
-        (ScalarSyntax::Integer, Wanted::Any) => integer(text).or_else(|| float(text)),
+        (ScalarSyntax::Integer, Wanted::Int) => Resolved::parse_integer(text),
+        (ScalarSyntax::Integer, Wanted::Any) => {
+            Resolved::parse_integer(text).or_else(|| float(text))
+        }
         (ScalarSyntax::Integer | ScalarSyntax::Float, Wanted::Any | Wanted::Float) => float(text),
         (ScalarSyntax::Null, Wanted::Any | Wanted::Null) => Some(Resolved::Null),
         _ => None,
@@ -128,15 +127,6 @@ fn resolve_json_scalar(scalar: &Scalar, wanted: Wanted) -> Result<Resolved<'_>, 
             mismatch
         }
     })
-}
-
-/// The integer a JSON integer's text spells: an `i128`, or a `u128` above it.
-/// A text no `u128` holds is no integer.
-fn integer(text: &str) -> Option<Resolved<'static>> {
-    text.parse()
-        .map(Resolved::Int)
-        .or_else(|_| text.parse().map(Resolved::Uint))
-        .ok()
 }
 
 /// The float a number's text spells. A value that overflows to infinity is

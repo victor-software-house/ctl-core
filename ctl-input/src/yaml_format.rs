@@ -39,10 +39,7 @@ impl Format for Yaml {
 
     fn read(&self, text: &str, limits: &Limits, reading: Reading) -> Result<Node, Refusal> {
         let bounds = limits.bounds();
-        if text.len() > bounds.input_bytes {
-            let exceeded = Exceeded::input_bytes(bounds.input_bytes, Raise::FOR_TEXT);
-            return Err(Refusal::new(exceeded.fault(), None, None));
-        }
+        Exceeded::check_input_bytes(text, bounds.input_bytes)?;
         located::read(text, options(limits, reading))
             .map(|node| convert(text, &node))
             .map_err(|error| refusal(text, limits, &error))
