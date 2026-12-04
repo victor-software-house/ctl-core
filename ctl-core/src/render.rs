@@ -574,7 +574,7 @@ impl RenderOptions {
     /// it.
     ///
     /// The error keeps the kind of the failed write, so a closed pipe is still
-    /// [`std::io::ErrorKind::BrokenPipe`]. It goes through ctl-term's
+    /// [`io::ErrorKind::BrokenPipe`]. It goes through ctl-term's
     /// conversion rather than a boxed wrapper, which would keep the wrapper's
     /// `Debug` code in every binary that prints help.
     #[cfg(feature = "help")]
@@ -1091,14 +1091,18 @@ mod tests {
         assert!(!rendered.contains(['│', '┆', '┌', '└']), "{rendered}");
     }
 
-    #[test]
-    fn rule_separation_draws_a_rule_between_rows() {
-        let rendered = Document::new().table(queue()).render(
+    fn render_plain_queue(separation: RowSeparation) -> String {
+        Document::new().table(queue()).render(
             RenderOptions::new(ColorMode::Never)
                 .width(80)
                 .frame(Frame::Plain)
-                .row_separation(RowSeparation::Rule),
-        );
+                .row_separation(separation),
+        )
+    }
+
+    #[test]
+    fn rule_separation_draws_a_rule_between_rows() {
+        let rendered = render_plain_queue(RowSeparation::Rule);
         let lines = rendered.lines().collect::<Vec<_>>();
         assert_eq!(lines.len(), 6, "{rendered}");
         assert!(
@@ -1109,12 +1113,7 @@ mod tests {
 
     #[test]
     fn blank_separation_leaves_one_empty_line_between_rows() {
-        let rendered = Document::new().table(queue()).render(
-            RenderOptions::new(ColorMode::Never)
-                .width(80)
-                .frame(Frame::Plain)
-                .row_separation(RowSeparation::Blank),
-        );
+        let rendered = render_plain_queue(RowSeparation::Blank);
         let lines = rendered.lines().collect::<Vec<_>>();
         assert_eq!(lines.len(), 6, "{rendered}");
         assert!(lines[2].is_empty() && lines[4].is_empty(), "{rendered}");

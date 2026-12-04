@@ -7,7 +7,7 @@ use crate::document::Document;
 use crate::render::RenderOptions;
 use crate::view::{JsonLayout, Outcome};
 
-/// A result as a [`Format`](crate::format::Format) reads it: its data, its
+/// A result as a [`Format`] reads it: its data, its
 /// document, and whether it succeeded.
 ///
 /// The three faces share one value, so they cannot drift apart. The document
@@ -65,13 +65,13 @@ impl fmt::Debug for Output<'_> {
     }
 }
 
-/// Where a [`Format`](crate::format::Format) writes, and what ctl-core decided
+/// Where a [`Format`] writes, and what ctl-core decided
 /// for that stream.
 ///
 /// A sink holds the writer, the render options for the stream the result goes
 /// to, and the JSON layout. The colour is forced to
-/// [`ColorMode::Never`](crate::color::ColorMode::Never) when the format is a
-/// [machine format](crate::format::Format::machine), so no machine format can
+/// [`ColorMode::Never`] when the format is a
+/// [machine format](Format::machine), so no machine format can
 /// write an escape sequence whatever the colour variables say.
 ///
 /// It implements [`io::Write`], and [`Self::render`] lays a document out as

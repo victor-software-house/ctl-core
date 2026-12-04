@@ -2,7 +2,6 @@
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
 use ctl_core::flags::switch;
-use ctl_core::parser;
 use ctl_core::prelude::*;
 
 use crate::common::{Toy, ToyCmd, parse};
@@ -144,7 +143,7 @@ fn missing_command_is_help() {
 
 #[test]
 fn parser_debug_assert() {
-    parser::verify::<Toy>();
+    verify::<Toy>();
 }
 
 #[test]

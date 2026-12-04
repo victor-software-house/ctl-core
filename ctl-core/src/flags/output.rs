@@ -63,16 +63,14 @@ impl OutputArgs {
         resolve_color(self.color, self.no_color)
     }
 
-    /// Build the [`View`](crate::view::View) for these flags: the format they
+    /// Build the [`View`](view::View) for these flags: the format they
     /// request, the quiet and stream settings, and the colour mode in force.
     /// Without a requested format the view takes the default when it resolves:
     /// the stream default under `--stream`.
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self) -> view::View {
-        view::View::requested(self.format, self.color())
-            .quiet(self.quiet)
-            .stream(self.stream)
+        build_view(self.format, self.color(), self.quiet, self.stream)
     }
 }
 
@@ -101,14 +99,12 @@ pub struct FormatArgs {
 }
 
 impl FormatArgs {
-    /// Build the [`View`](crate::view::View) for these flags, with `color` as
+    /// Build the [`View`](view::View) for these flags, with `color` as
     /// the colour mode and the parsed format, quiet, and stream settings.
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> view::View {
-        view::View::requested(self.format, color)
-            .quiet(self.quiet)
-            .stream(self.stream)
+        build_view(self.format, color, self.quiet, self.stream)
     }
 }
 
@@ -129,15 +125,27 @@ pub struct FormatLong {
 }
 
 impl FormatLong {
-    /// Build the [`View`](crate::view::View) for these flags, with `color` as
+    /// Build the [`View`](view::View) for these flags, with `color` as
     /// the colour mode and the parsed format, quiet, and stream settings.
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> view::View {
-        view::View::requested(self.format, color)
-            .quiet(self.quiet)
-            .stream(self.stream)
+        build_view(self.format, color, self.quiet, self.stream)
     }
+}
+
+/// Shared [`view::View`] builder used by [`OutputArgs`], [`FormatArgs`], and
+/// [`FormatLong`].
+#[cfg(feature = "view")]
+fn build_view(
+    format: Option<FormatName>,
+    color: ColorMode,
+    quiet: bool,
+    stream: bool,
+) -> view::View {
+    view::View::requested(format, color)
+        .quiet(quiet)
+        .stream(stream)
 }
 
 /// The `--json` flag: a shorthand for `--format json`.

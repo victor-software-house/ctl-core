@@ -1,5 +1,4 @@
-use std::io::{self, Write as _};
-use std::mem;
+use std::{io, mem};
 
 use crate::document::Notice;
 use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
@@ -206,8 +205,7 @@ impl Format for Markdown {
     }
 
     fn write(&self, output: &Output<'_>, sink: &mut Sink<'_>) -> io::Result<()> {
-        let written = tabular::write(output.document(), self);
-        sink.write_all(written.as_bytes())
+        tabular::write_to(output, self, sink)
     }
 
     fn stream<'s>(&'s self, sink: Sink<'s>) -> Box<dyn RecordWriter + 's> {

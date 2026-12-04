@@ -289,12 +289,17 @@ pub(super) fn inline(text: Source<'_>) -> Option<impl Iterator<Item = char> + '_
     })
 }
 
-/// Writes `document` as `dialect` says: every block in order, a section's
-/// body in place, one blank line between blocks that wrote something.
-pub(super) fn write(document: &Document, dialect: &dyn Dialect) -> String {
+/// Writes `output`'s document through `dialect` directly into `sink`: every
+/// block in order, a section's body in place, one blank line between blocks
+/// that wrote something.
+pub(super) fn write_to(
+    output: &Output<'_>,
+    dialect: &dyn Dialect,
+    sink: &mut Sink<'_>,
+) -> io::Result<()> {
     let mut out = Buffer::new(dialect.eol());
-    blocks(document, 1, dialect, &mut out);
-    out.text
+    blocks(output.document(), 1, dialect, &mut out);
+    sink.write_all(out.text.as_bytes())
 }
 
 /// The stream form of `tsv`, `csv`, and `markdown`: the writer that

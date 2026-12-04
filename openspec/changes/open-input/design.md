@@ -197,13 +197,13 @@ The alternative detects serde's private buffer type by name, which a serde relea
 
 ## Risks / Trade-offs
 
-1. [Wording moves in consumer tests] → each consumer's migration pull request updates its pinned text; the table in [research.md](research.md), section 4, lists every pinned line.
-2. [A syntax error now wins over an earlier type error] → the tree is read whole before any type is read.
+1. **Wording moves in consumer tests** → each consumer's migration pull request updates its pinned text; the table in [research.md](research.md), section 4, lists every pinned line.
+2. **A syntax error now wins over an earlier type error** → the tree is read whole before any type is read.
    A reader fixes syntax first in either order.
-3. [Tags inside buffered values are dropped] → hakkiri, the only `Tagged` user, reads tags at the outer level; a test pins that case.
-4. [The fork patch is new code in a parser] → it reuses the fork's event pipeline and runs its 4,000-test suite.
+3. **Tags inside buffered values are dropped** → hakkiri, the only `Tagged` user, reads tags at the outer level; a test pins that case.
+4. **The fork patch is new code in a parser** → it reuses the fork's event pipeline and runs its 4,000-test suite.
    ctl-input's YAML tests run against it before the switch.
-5. [Size] → each tier is measured before and after in one box, and budgets move by the measured difference.
+5. **Size** → each tier is measured before and after in one box, and budgets move by the measured difference.
 
 ## Migration Plan
 
