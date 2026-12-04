@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/records.rs
+source: crates/core/tests/records.rs
 expression: stdout
 ---
 type	n

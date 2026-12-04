@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/shell_init.rs
+source: crates/core/tests/shell_init.rs
 expression: text
 ---
 # Load in ~/.config/fish/config.fish: toy-cli init fish | source

@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/formats.rs
+source: crates/core/tests/formats.rs
 expression: "child::case_stdout(&output)"
 ---
 Usage: toy [OPTIONS] <COMMAND>

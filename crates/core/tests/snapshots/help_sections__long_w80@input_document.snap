@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/help_sections.rs
+source: crates/core/tests/help_sections.rs
 expression: page
 ---
 Usage: toy [OPTIONS] <COMMAND>

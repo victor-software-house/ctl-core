@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/usage_spec.rs
+source: crates/core/tests/usage_spec.rs
 expression: visible(&mounted_toy())
 ---
 name toy

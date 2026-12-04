@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/tabular.rs
+source: crates/core/tests/tabular.rs
 expression: "text.replace('\\r', \"<CR>\")"
 ---
 | name | value |

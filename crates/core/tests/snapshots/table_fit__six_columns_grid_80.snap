@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/table_fit.rs
+source: crates/core/tests/table_fit.rs
 expression: rendered
 ---
 ┌──────────┬────────┬────────────────────────────┬────────┬───────┬────────────┐

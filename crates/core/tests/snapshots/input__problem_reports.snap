@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/input.rs
+source: crates/core/tests/input.rs
 expression: "reports.join(\"\\n\")"
 ---
 twice.yaml:3:1: duplicate key `prefix`

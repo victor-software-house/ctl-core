@@ -28,9 +28,9 @@ The crates depend in one direction: `ctl-layout` and `ctl-term` on `ctl-text`, a
 `ctl-layout` and `ctl-term` never depend on each other, and `ctl-input` depends on none of the others.
 A rule changes in the crate that owns it, never in a crate above it.
 
-ctl-core requires each of these crates at exactly the workspace version (`version = "=x.y.z"` in `[workspace.dependencies]`), and a `pins` entry in `.ctl/ver.yaml` moves each requirement with the release.
+ctl-core requires each of these crates at exactly the workspace version (`version = "=x.y.z"` in `[workspace.dependencies]`), and a `pins` entry in `.config/ver.yaml` moves each requirement with the release.
 Keep the two in step when a crate is renamed or added.
-`.ctl/ver.yaml` points at the virtual manifest, so verctl bumps `workspace.package.version` and publishes each member in dependency order: `ctl-text`, `ctl-input`, `ctl-layout`, `ctl-term`, then `ctl-core`.
+`.config/ver.yaml` points at the virtual manifest, so verctl bumps `workspace.package.version` and publishes each member in dependency order: `ctl-text`, `ctl-input`, `ctl-layout`, `ctl-term`, then `ctl-core`.
 
 For a workspace the template drops the library-only `print_stdout` and `print_stderr` lints and clippy's `allow-print-in-tests`.
 They stay here as local edits, because every member is a library.
@@ -110,7 +110,7 @@ CI sets `MISE_ENV=ci` (`ci,test` for the Build and test job, `ci,release` for re
 
 Human writes `.changeset/*.md` on the same PR that ships the behaviour.
 Never hand-edit versions or CHANGELOG.
-Declarations live in [`.ctl/ver.yaml`](.ctl/ver.yaml).
+Declarations live in [`.config/ver.yaml`](.config/ver.yaml).
 `prepare` runs `cargo update --workspace` and stages `Cargo.lock` because CI packages with `--locked`.
 
 `.github/workflows/release.yml` calls verctl's reusable release workflow on every push to `main`.
@@ -162,7 +162,7 @@ Change a shared task in the actions repository, never in a consumer.
 
 `check:versions` and `semver` run verctl through its served `ver` task.
 
-Every including repository that declares releases in `.ctl/ver.yaml` (or `VERCTL_CONFIG`) does three things:
+Every including repository that declares releases in `.config/ver.yaml` (or `VERCTL_CONFIG`) does three things:
 
 - It includes that task at a pinned verctl release in the environment `verify` runs in.
 - It locks verctl there.

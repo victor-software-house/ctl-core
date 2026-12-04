@@ -1,5 +1,5 @@
 ---
-source: ctl-core/tests/clap_display.rs
+source: crates/core/tests/clap_display.rs
 expression: stderr
 ---
 Usage: toy show [OPTIONS] <ID>
