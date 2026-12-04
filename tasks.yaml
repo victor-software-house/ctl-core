@@ -23,6 +23,21 @@ queue:
       - verctl (then qctl/forkctl) can drop the copy-pasted fs::write fixtures after pinning that ctl-core version.
     notes:
       - Triggered by verctl tests (prepare_stage, changelog, publish). Do not invent a second tempfile wrapper in each *ctl.
+      - '2026-12-04: aligned with promoted CTC-040 (standalone ctl-fixture leaf crate with copy_fixture_dir and optional git feature) as the first consumer adoption candidate ahead of verctl VER-175.'
+
+  - id: CTC-040
+    title: Move test fixtures to a ctl-fixture leaf
+    scope: ctl-fixture/
+    outcome: Consumers take ctl-fixture as a dev-dependency without the rest of ctl-core.
+    notes:
+      - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md. tempfile is its only dependency.
+      - '2026-12-04: promoted from horizon after workspace split CTC-034 shipped; first consumer adoption candidate for declarative test and fixture checks ahead of verctl VER-175.'
+    blocked_by: []
+    acceptance:
+      - Standalone ctl-fixture workspace leaf crate exposes Suite and Root with file(), copy_fixture_dir(), read(), and remove() using only tempfile in default features
+      - Opt-in git feature exposes TestRepo and declarative GitScenario builders materializing numbered real-extension commit folders or fluent chains returning named SHAs
+      - ctl-fixture publishes independently so Rust consumers take it as a dev-dependency without pulling ctl-core runtime crates
+      - ctl-core adopts the shared Copier template declarative test checks (rust_insta and rust_declarative_tests) and migrates its own suite to a single tests/it/main.rs binary, ctl-fixture, real-extension tests/fixtures/, insta, and rstest
 
   - id: CTC-077
     title: Add JSONC input format and uniform .config/ discovery with TOML default
@@ -671,15 +686,6 @@ horizon:
       measured build gain.
     notes:
       - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md.
-
-  - id: CTC-040
-    title: Move test fixtures to a ctl-fixture leaf
-    scope: ctl-fixture/
-    outcome: Consumers take ctl-fixture as a dev-dependency without the rest of ctl-core.
-    kind: deferred
-    open: Needs the workspace from CTC-034.
-    notes:
-      - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md. tempfile is its only dependency.
 
   - id: CTC-050
     title: Keep operator docs in headed sections of bounded size
