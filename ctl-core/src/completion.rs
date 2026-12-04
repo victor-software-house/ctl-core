@@ -90,7 +90,7 @@ pub const VAR: &str = "COMPLETE";
 /// Build a [`CompletionCandidate`] with an optional help string.
 #[must_use]
 pub fn candidate(value: impl Into<OsString>, help: Option<&str>) -> CompletionCandidate {
-    CompletionCandidate::new(value).help(help.map(Into::into))
+    CompletionCandidate::new(value).help(help.map(|text| text.to_owned().into()))
 }
 
 /// Build an [`ArgValueCompleter`] from a closure that receives the current

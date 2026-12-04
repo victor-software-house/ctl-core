@@ -77,9 +77,11 @@ pub(in crate::app) fn input_schema(
         id_to_key.insert(arg.get_id(), key.as_str());
         properties.insert(key.clone(), Value::Object(property_schema(key, arg)));
         if arg.is_required_set() {
-            required.push(Value::String(key.clone()));
+            required.push(key.clone());
         }
     }
+    required.sort();
+    let required: Vec<Value> = required.into_iter().map(Value::String).collect();
 
     let (conflicts, one_of) = cross_arg_markers(level, &entries, &id_to_key);
 
