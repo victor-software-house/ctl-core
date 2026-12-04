@@ -146,7 +146,7 @@ where
         command: Command,
         formats: Formats,
         input_conflicts: InputConflicts,
-        render_options: RenderOptions,
+        render_options: &RenderOptions,
         catalog: CommandCatalog,
         policy: McpPolicy,
         #[cfg(feature = "skill")] skill_prose: SkillProse,
@@ -157,7 +157,7 @@ where
             command,
             formats,
             input_conflicts,
-            render_options,
+            render_options: *render_options,
             catalog,
             policy,
             #[cfg(feature = "skill")]
@@ -185,7 +185,7 @@ where
         let Some(object) = request.as_object() else {
             return McpResponse {
                 response: Some(rpc_error(
-                    Value::Null,
+                    &Value::Null,
                     ERR_INVALID_REQUEST,
                     "JSON-RPC message must be an object",
                 )),
@@ -196,6 +196,7 @@ where
         let Some(method) = object.get("method").and_then(Value::as_str) else {
             return McpResponse {
                 response: id
+                    .as_ref()
                     .map(|id| rpc_error(id, ERR_INVALID_REQUEST, "missing string `method` field")),
                 notifications: Vec::new(),
             };
@@ -218,8 +219,8 @@ where
             other => Err((ERR_METHOD_NOT_FOUND, format!("unknown method `{other}`"))),
         };
         let response = match result {
-            Ok(payload) => rpc_result(id, payload),
-            Err((code, message)) => rpc_error(id, code, &message),
+            Ok(payload) => rpc_result(&id, &payload),
+            Err((code, message)) => rpc_error(&id, code, &message),
         };
         McpResponse {
             response: Some(response),
@@ -253,7 +254,7 @@ where
                 Ok(message) => self.handle_message(&message),
                 Err(error) => McpResponse {
                     response: Some(rpc_error(
-                        Value::Null,
+                        &Value::Null,
                         ERR_PARSE,
                         &format!("invalid JSON: {error}"),
                     )),
@@ -261,14 +262,14 @@ where
                 },
             };
             for note in outcome.notifications {
-                serde_json::to_writer(&mut writer, &note)
+                let encoded = serde_json::to_string(&note)
                     .map_err(|error| io::Error::other(error.to_string()))?;
-                writer.write_all(&[b'\n'])?;
+                writeln!(writer, "{encoded}")?;
             }
             if let Some(response) = outcome.response {
-                serde_json::to_writer(&mut writer, &response)
+                let encoded = serde_json::to_string(&response)
                     .map_err(|error| io::Error::other(error.to_string()))?;
-                writer.write_all(&[b'\n'])?;
+                writeln!(writer, "{encoded}")?;
                 writer.flush()?;
             }
         }
@@ -415,12 +416,12 @@ where
         if uri == self.resource_uri("catalog") {
             let text = serde_json::to_string_pretty(&self.catalog)
                 .map_err(|error| (ERR_INTERNAL, error.to_string()))?;
-            return Ok(resource_contents(uri, "application/json", text));
+            return Ok(resource_contents(uri, "application/json", &text));
         }
         #[cfg(feature = "skill")]
         if uri == self.resource_uri("skill") {
             let text = render_skill(&self.catalog, &self.skill_prose);
-            return Ok(resource_contents(uri, "text/markdown", text));
+            return Ok(resource_contents(uri, "text/markdown", &text));
         }
         if self.policy.expose_read_only_resources
             && let Some(entry) = self
@@ -428,7 +429,7 @@ where
                 .find(|entry| self.resource_uri(&entry.path.join("/")) == uri)
         {
             let text = self.dispatch_resource(entry)?;
-            return Ok(resource_contents(uri, "application/json", text));
+            return Ok(resource_contents(uri, "application/json", &text));
         }
         Err((ERR_RESOURCE_NOT_FOUND, format!("unknown resource `{uri}`")))
     }
@@ -447,7 +448,7 @@ where
     }
 }
 
-fn resource_contents(uri: &str, mime: &str, text: String) -> Value {
+fn resource_contents(uri: &str, mime: &str, text: &str) -> Value {
     json!({
         "contents": [{
             "uri": uri,
@@ -457,7 +458,7 @@ fn resource_contents(uri: &str, mime: &str, text: String) -> Value {
     })
 }
 
-fn rpc_result(id: Value, result: Value) -> Value {
+fn rpc_result(id: &Value, result: &Value) -> Value {
     json!({
         "jsonrpc": "2.0",
         "id": id,
@@ -465,7 +466,7 @@ fn rpc_result(id: Value, result: Value) -> Value {
     })
 }
 
-fn rpc_error(id: Value, code: i64, message: &str) -> Value {
+fn rpc_error(id: &Value, code: i64, message: &str) -> Value {
     json!({
         "jsonrpc": "2.0",
         "id": id,

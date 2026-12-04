@@ -87,7 +87,11 @@ where
             .map_err(|error| (ERR_INTERNAL, error.to_string()))
     }
 
-    fn parse_in_process(&self, entry: &CommandEntry, arguments: &Value) -> Result<C, ErrorBody> {
+    fn parse_in_process(
+        &self,
+        entry: &CommandEntry,
+        arguments: &Value,
+    ) -> Result<C, Box<ErrorBody>> {
         let mut raw = Vec::with_capacity(1 + entry.path.len());
         raw.push(OsString::from(&self.bin));
         for segment in &entry.path {
@@ -95,7 +99,7 @@ where
         }
         let parse_cmd = parser::apply_defaults(self.command.clone());
         let json_text = serde_json::to_string(arguments).map_err(|error| {
-            ErrorBody::new(self.bin.as_str(), error.to_string()).kind(USAGE_KIND)
+            Box::new(ErrorBody::new(self.bin.as_str(), error.to_string()).kind(USAGE_KIND))
         })?;
         let input = Input::new_with_format("arguments", json_text, &INPUT_JSON);
         let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
@@ -107,38 +111,44 @@ where
             self.input_conflicts,
             &reserved,
         )
-        .map_err(|refused| error_body::refused_document(&self.bin, refused).kind(USAGE_KIND))?;
+        .map_err(|refused| {
+            Box::new(error_body::refused_document(&self.bin, refused).kind(USAGE_KIND))
+        })?;
         let matches = parse_cmd
             .try_get_matches_from(joined.argv())
             .map_err(|error| {
                 let selected = parser::parsed_output(self.command.clone(), &raw).matches;
-                joined
-                    .blame(&error)
-                    .map_or_else(
-                        || {
-                            error_body::parse_error(
-                                &self.bin,
-                                &error,
-                                &self.command,
-                                selected.as_ref(),
-                            )
-                        },
-                        |refused| {
-                            error_body::refused_value(
-                                &self.bin,
-                                refused,
-                                &error,
-                                &self.command,
-                                selected.as_ref(),
-                            )
-                        },
-                    )
-                    .kind(USAGE_KIND)
+                Box::new(
+                    joined
+                        .blame(&error)
+                        .map_or_else(
+                            || {
+                                error_body::parse_error(
+                                    &self.bin,
+                                    &error,
+                                    &self.command,
+                                    selected.as_ref(),
+                                )
+                            },
+                            |refused| {
+                                error_body::refused_value(
+                                    &self.bin,
+                                    refused,
+                                    &error,
+                                    &self.command,
+                                    selected.as_ref(),
+                                )
+                            },
+                        )
+                        .kind(USAGE_KIND),
+                )
             })?;
         C::from_arg_matches(&matches).map_err(|error| {
             let selected = parser::parsed_output(self.command.clone(), &raw).matches;
-            error_body::parse_error(&self.bin, &error, &self.command, selected.as_ref())
-                .kind(USAGE_KIND)
+            Box::new(
+                error_body::parse_error(&self.bin, &error, &self.command, selected.as_ref())
+                    .kind(USAGE_KIND),
+            )
         })
     }
 

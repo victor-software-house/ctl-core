@@ -603,32 +603,7 @@ where
         #[cfg(feature = "input-document")]
         let command = self.with_input_flags(command);
 
-        #[cfg(feature = "usage")]
-        if let Some(task) = &self.mounted_as
-            && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
-        {
-            let mut command = command;
-            if !self.command_meta.is_empty() {
-                catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
-            }
-            command.set_bin_name(&spec_bin);
-            let spec = (self.render_usage)(command, &spec_bin);
-            return self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS);
-        }
-
-        for hook in &self.before_parse {
-            if let Some(code) = hook(&raw, &command) {
-                return code;
-            }
-        }
-
-        #[cfg(feature = "describe")]
-        if let Some(code) = catalog_support::try_run_describe(&self, &command, &raw, &words) {
-            return code;
-        }
-
-        #[cfg(feature = "skill")]
-        if let Some(code) = catalog_support::try_run_skill(&self, &command, &raw, &words) {
+        if let Some(code) = self.try_builtin_dispatch(&command, &raw, &words) {
             return code;
         }
 
@@ -708,6 +683,47 @@ where
             }
             Err(error) => self.failed(&view, &error),
         }
+    }
+
+    fn try_builtin_dispatch(
+        &self,
+        command: &Command,
+        raw: &[OsString],
+        words: &[String],
+    ) -> Option<ExitCode> {
+        #[cfg(not(any(feature = "usage", feature = "describe", feature = "skill")))]
+        let _ = words;
+
+        #[cfg(feature = "usage")]
+        if let Some(task) = &self.mounted_as
+            && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
+        {
+            let mut command = command.clone();
+            if !self.command_meta.is_empty() {
+                catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
+            }
+            command.set_bin_name(&spec_bin);
+            let spec = (self.render_usage)(command, &spec_bin);
+            return Some(self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS));
+        }
+
+        for hook in &self.before_parse {
+            if let Some(code) = hook(raw, command) {
+                return Some(code);
+            }
+        }
+
+        #[cfg(feature = "describe")]
+        if let Some(code) = catalog_support::try_run_describe(self, command, raw, words) {
+            return Some(code);
+        }
+
+        #[cfg(feature = "skill")]
+        if let Some(code) = catalog_support::try_run_skill(self, command, raw, words) {
+            return Some(code);
+        }
+
+        None
     }
 
     /// Parse `raw` against `command` with the variables under the command

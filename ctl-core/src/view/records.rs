@@ -215,7 +215,7 @@ impl<'a> From<Records<'a>> for Reply<'a> {
 /// The in-process capture of a command result for an MCP tool call.
 #[cfg(feature = "mcp")]
 #[derive(Debug)]
-pub(crate) struct CapturedMcp {
+pub struct CapturedMcp {
     pub(crate) structured: serde_json::Value,
     pub(crate) text: String,
     pub(crate) outcome: Outcome,
@@ -256,7 +256,7 @@ mod sealed {
 #[cfg(feature = "mcp")]
 fn capture_one(record: &dyn Record, options: &RenderOptions) -> anyhow::Result<CapturedMcp> {
     let structured = serde_json::to_value(record.data())?;
-    let text = record.present().render(options.clone());
+    let text = record.present().render(*options);
     Ok(CapturedMcp {
         structured,
         text,
@@ -292,7 +292,7 @@ fn capture_records(
             }
         }
     }
-    let text = merged(&all).render(options.clone());
+    let text = merged(&all).render(*options);
     Ok(CapturedMcp {
         structured: serde_json::Value::Array(items),
         text,

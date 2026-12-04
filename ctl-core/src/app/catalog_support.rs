@@ -129,7 +129,7 @@ where
             command,
             self.formats,
             self.input_conflicts,
-            render_options,
+            &render_options,
             catalog,
             self.mcp_policy,
             #[cfg(feature = "skill")]
@@ -234,26 +234,22 @@ where
 
     let path: Vec<&str> = matches
         .get_many::<String>("path")
-        .map(|values| values.map(String::as_str).collect())
-        .unwrap_or_default();
+        .map_or_default(|values| values.map(String::as_str).collect());
     let catalog = app.catalog();
     let report = if path.is_empty() {
         CatalogReport::Catalog(catalog.for_describe())
-    } else {
-        match catalog.command(&path) {
-            Some(entry) => CatalogReport::Command {
-                bin: app.bin.clone(),
-                entry: entry.clone(),
-            },
-            None => {
-                let error = anyhow::Error::new(
-                    CommandError::new(format!("unknown command `{}`", path.join(" ")))
-                        .exit_code(USAGE_EXIT)
-                        .kind("usage"),
-                );
-                return Some(app.failed(&view, &error));
-            }
+    } else if let Some(entry) = catalog.command(&path) {
+        CatalogReport::Command {
+            bin: app.bin.clone(),
+            entry: entry.clone(),
         }
+    } else {
+        let error = anyhow::Error::new(
+            CommandError::new(format!("unknown command `{}`", path.join(" ")))
+                .exit_code(USAGE_EXIT)
+                .kind("usage"),
+        );
+        return Some(app.failed(&view, &error));
     };
     Some(match view.show(&report) {
         Ok(code) => code,

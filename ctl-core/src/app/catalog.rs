@@ -24,6 +24,10 @@ const META_VERBS: &[&str] = &["help", "completion", "describe", "skill", "mcp"];
 
 /// Behavioral annotations carried on a command and mapped to MCP tool hints.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "mirrors the four MCP ToolAnnotations hints"
+)]
 pub struct CommandHints {
     /// Whether the command reads state without modifying it.
     pub read_only: bool,
@@ -80,6 +84,10 @@ impl CommandHints {
 
 /// Which surfaces expose a command.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one independent boolean flag per output surface"
+)]
 pub struct Exposure {
     /// Visible in CLI help.
     pub cli: bool,
@@ -322,6 +330,10 @@ impl CommandMeta {
     /// Opt a read-only zero-required-argument command in as a
     /// `ctl://<bin>/<path>` MCP resource.
     #[must_use]
+    #[expect(
+        clippy::wrong_self_convention,
+        reason = "consuming builder method matching CTC-076 CommandMeta API"
+    )]
     pub const fn as_resource(mut self) -> Self {
         self.as_resource = true;
         self
@@ -722,6 +734,5 @@ pub(crate) fn required_names(schema: &Value) -> Vec<&str> {
     schema
         .get("required")
         .and_then(Value::as_array)
-        .map(|items| items.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default()
+        .map_or_default(|items| items.iter().filter_map(Value::as_str).collect())
 }

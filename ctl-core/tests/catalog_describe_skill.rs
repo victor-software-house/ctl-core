@@ -2,18 +2,13 @@
 //! `--usage-spec` visibility alignment tests.
 #![cfg(all(feature = "describe", feature = "skill"))]
 
-use std::process::ExitCode;
-
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::ValueEnum;
 use ctl_core::catalog::skill::{SkillProse, render_skill};
 use ctl_core::catalog::{
     CatalogReport, CommandExample, CommandHints, CommandMeta, ErrorKindDoc, Exposure,
 };
-use ctl_core::color::ColorMode;
-use ctl_core::document::{Document, Fields};
 use ctl_core::format::{JSON, PRETTY};
 use ctl_core::prelude::*;
-use ctl_core::view::{Present, View};
 use serde::Serialize;
 use serde_json::json;
 
