@@ -80,7 +80,7 @@ Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────
    - The router rejects non-loopback `--listen` binds and enforces an empty default `Origin` allowlist.
      It requires `Host` to match the bound loopback address (`127.0.0.1:<port>`, `[::1]:<port>`, or `localhost:<port>`).
    - It verifies a per-user 256-bit bearer token in constant time through `unixd-secrets`.
-     Developer ID signed macOS builds store the token only in the macOS Data Protection Keychain (never in a plaintext discovery file) and gate `unixd-mcp token` export on interactive confirmation or peer code-signing checks.
+     Developer ID signed macOS builds store the token only in the macOS Data Protection Keychain (never in a plaintext file) and gate export on `LocalAuthentication` (`unixd-mcp token`) or a `LOCAL_PEERTOKEN` + `SecCode` allowlist socket.
      Linux and unsigned local dev/test macOS builds use a `0600` per-user runtime file.
      The router fails closed and refuses to bind if no token can be provisioned.
 3. **`<cli> mcp --in-process`:**
