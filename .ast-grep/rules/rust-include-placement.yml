@@ -13,7 +13,8 @@ ignores:
   - "**/tests/**"
   - "**/benches/**"
   - "**/examples/**"
-  - "crates/input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   all:
     - kind: macro_invocation

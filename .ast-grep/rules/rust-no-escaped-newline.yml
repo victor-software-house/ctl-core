@@ -8,7 +8,8 @@ note: >-
   file under tests/fixtures/. Trailing newlines like "1.2.3\n", CRLF fixtures
   with \r, raw strings, and char literals are allowed.
 ignores:
-  - "crates/input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   all:
     - kind: string_literal

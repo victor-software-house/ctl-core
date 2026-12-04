@@ -58,6 +58,7 @@ jobs:
       paths: |
         .copier-answers.yml
         .changeset/config.json
+        .config/insta.yaml
         .config/mise/**
         .editorconfig
         .github/actionlint.yaml

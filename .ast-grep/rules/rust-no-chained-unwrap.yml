@@ -8,7 +8,8 @@ note: >-
   background task in a test handle with an async stop method, or name both
   failure layers with `.expect("outer").expect("inner")`.
 ignores:
-  - "crates/input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   all:
     - kind: call_expression

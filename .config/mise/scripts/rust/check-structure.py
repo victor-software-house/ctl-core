@@ -25,7 +25,9 @@ CARGO_COMMENT_MAX_BLOCK = 10
 CARGO_COMMENT_WARN_PERCENT = 40
 CARGO_COMMENT_MAX_PERCENT = 50
 CARGO_COMMENT_MIN_LINES = 20
-GENERATED_PATHS = ["crates/input/tests/fixtures/**"]
+GENERATED_PATHS = []
+FIXTURE_PATHS = ["tests/fixtures/**", "crates/*/tests/fixtures/**"]
+CHECK_FIXTURE_SUFFIX = False
 BASELINE_FILE = Path("structure-baseline.toml")
 
 INLINE_TEST_MOD_RULE = r"""
@@ -134,6 +136,12 @@ def compile_globs(patterns: list[str], *, literal_separator: bool) -> list[re.Pa
 
 
 GENERATED_REGEXES = compile_globs(GENERATED_PATHS, literal_separator=False)
+FIXTURE_REGEXES = compile_globs(FIXTURE_PATHS, literal_separator=False)
+
+
+def is_fixture(path: Path) -> bool:
+    posix = path.as_posix()
+    return any(rx.match(posix) is not None for rx in FIXTURE_REGEXES)
 
 
 def has_generated_header(path: Path) -> bool:
@@ -631,6 +639,20 @@ def evaluate_cargo_comments() -> tuple[list[str], list[str]]:
     return warnings, errors
 
 
+def evaluate_fixture_suffixes() -> list[str]:
+    if not CHECK_FIXTURE_SUFFIX or not FIXTURE_REGEXES:
+        return []
+    errors: list[str] = []
+    for path in git_ls_files():
+        if is_fixture(path) and path.name.endswith(".fixture"):
+            real_name = path.name.removesuffix(".fixture")
+            errors.append(
+                f"✘ {path.as_posix()}: rename to {real_name} "
+                "(fixture directories already skip linters; do not add a .fixture suffix)"
+            )
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Rust structural limits.")
     parser.add_argument(
@@ -640,7 +662,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    all_rs = [p for p in git_ls_files("*.rs") if not is_generated(p)]
+    all_rs = [p for p in git_ls_files("*.rs") if not is_generated(p) and not is_fixture(p)]
     src_files = [p for p in all_rs if "src" in p.parts]
     measured = measure_files(src_files)
     dir_counts = count_dir_files(measured)
@@ -657,6 +679,7 @@ def main() -> int:
     errors.extend(dir_errors)
     errors.extend(cargo_errors)
     errors.extend(evaluate_integration_binaries(all_rs))
+    errors.extend(evaluate_fixture_suffixes())
     for line in warnings:
         print(line, file=sys.stderr)
     for line in errors:

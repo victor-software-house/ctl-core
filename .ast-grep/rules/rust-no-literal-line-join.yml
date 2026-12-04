@@ -9,7 +9,8 @@ note: >-
   CRLF fixtures using "\r\n", and repeat arrays such as ["x"; 3].join("\n") are
   allowed.
 ignores:
-  - "crates/input/tests/fixtures/**"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   all:
     - kind: call_expression
