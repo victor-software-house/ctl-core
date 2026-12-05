@@ -16,9 +16,9 @@ return the file's text.
 
 #### Scenario: A nested config file
 
-- **WHEN** a test calls `root.file(".ctl/ver.yaml", body)` on a fresh scenario
-- **THEN** `.ctl/` exists under the scenario, the returned path is
-  `<scenario>/.ctl/ver.yaml`, and `root.read(".ctl/ver.yaml")` equals `body`
+- **WHEN** a test calls `root.file(".config/ver.toml", body)` on a fresh scenario
+- **THEN** `.config/` exists under the scenario, the returned path is
+  `<scenario>/.config/ver.toml`, and `root.read(".config/ver.toml")` equals `body`
 
 ### Requirement: Suites and scenarios own their temporary directories
 

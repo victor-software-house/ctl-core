@@ -9,14 +9,14 @@ use ctl_core::indoc;
 fn a_nested_file_is_written_with_its_parents() {
     let suite = Suite::new("fixture");
     let root = suite.scenario("nested");
-    let body = indoc! {"
-        packages:
-          - name: demo
-    "};
-    let path = root.file(".ctl/ver.yaml", body);
+    let body = indoc! {r#"
+        [[packages]]
+        name = "demo"
+    "#};
+    let path = root.file(".config/ver.toml", body);
 
-    assert_eq!(path, root.path().join(".ctl/ver.yaml"));
-    assert_eq!(root.read(".ctl/ver.yaml"), body);
+    assert_eq!(path, root.path().join(".config/ver.toml"));
+    assert_eq!(root.read(".config/ver.toml"), body);
 }
 
 #[test]

@@ -31,7 +31,7 @@ struct Toy {
 #[derive(Subcommand, Debug)]
 enum Cmd {
     Prepare {
-        #[arg(long, default_value = ".ctl/ver.yaml")]
+        #[arg(long, default_value = ".config/ver.toml")]
         config: String,
         #[command(flatten)]
         dry: DryRunArgs,
@@ -284,7 +284,7 @@ fn an_empty_variable_is_unset_and_false_is_false() {
     ) {
         return;
     }
-    assert_eq!(config(&parse(&["prepare"])), (".ctl/ver.yaml", false));
+    assert_eq!(config(&parse(&["prepare"])), (".config/ver.toml", false));
 }
 
 #[expect(

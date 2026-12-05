@@ -115,7 +115,7 @@ unset, so it cannot conflict with another option.
 #### Scenario: A blank action input
 
 - **WHEN** the run has `VERCTL_CONFIG=` and `VERCTL_DRY_RUN=false`
-- **THEN** `verctl prepare` parses with `config` `.ctl/ver.yaml` and `dry_run` `false`
+- **THEN** `verctl prepare` parses with `config` `.config/ver.toml` and `dry_run` `false`
 
 #### Scenario: A false flag variable beside a conflicting flag
 
@@ -130,4 +130,4 @@ option, after any `[default: …]` note.
 #### Scenario: Help for prepare
 
 - **WHEN** a user runs `verctl prepare --help` with the binding on
-- **THEN** the `--config` row ends with `[default: .ctl/ver.yaml] [env: VERCTL_CONFIG]` and the `--dry-run` row with `[env: VERCTL_DRY_RUN]`
+- **THEN** the `--config` row ends with `[default: .config/ver.toml] [env: VERCTL_CONFIG]` and the `--dry-run` row with `[env: VERCTL_DRY_RUN]`
