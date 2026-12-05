@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core 0.9.0-rc.1
+
+- Add declarative fixture handles (`FixtureDir`, `FixtureFile`), short macros (`fixtures!`, `fixture!`, `suite!`), and fluent staging helpers (`Suite::seed`, `Root::seed`, `Root::overlay`, `Root::maybe_overlay`, `Root::join`, `FixtureDir::git_repo`) to `ctl-fixture`, keeping `tempfile` as its sole dependency ([#399](https://github.com/victor-software-house/ctl-core/pull/399)).
+
 ## ctl-core 0.8.1-rc.2
 
 - Upgrade `vsh-serde-saphyr` to `0.0.7` (rebased on upstream `2.2.0` with optional `snippets` and `encoding` features, `num-traits` removed, and `3.0.0-rc.2` bugfix backports) ([#400](https://github.com/victor-software-house/ctl-core/pull/400)).
