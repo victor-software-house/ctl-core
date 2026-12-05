@@ -15,7 +15,7 @@ suffix, and an unsaid `executable` false. Any other export SHALL be ignored.
 
 #### Scenario: Nothing declared
 
-- **WHEN** `.ctl/templates/q.jinja` declares nothing and renders `served`
+- **WHEN** `.config/templates/q.jinja` declares nothing and renders `served`
 - **THEN** the target is `q` and the body is `served` with its newline
 
 #### Scenario: A directory and a name
@@ -42,7 +42,7 @@ any one of these holds:
 #### Scenario: A climbing path
 
 - **WHEN** a template sets `path = "../escaped"`
-- **THEN** the error starts with `.ctl/templates/q.jinja:` and contains
+- **THEN** the error starts with `.config/templates/q.jinja:` and contains
   `path: must stay inside the repository`
 
 ### Requirement: Writing sets the one mode bit git records

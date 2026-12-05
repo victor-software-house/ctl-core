@@ -16,7 +16,7 @@ fn versions() -> BTreeMap<&'static str, BTreeMap<&'static str, &'static str>> {
 
 fn served(source: &str) -> Result<Served, String> {
     render(
-        Path::new(".ctl/templates/q.jinja"),
+        Path::new(".config/templates/q.jinja"),
         source,
         ".jinja",
         &versions(),
@@ -79,7 +79,7 @@ fn a_declaration_that_does_not_fit_names_the_template_and_the_field() {
         let report = served(&format!("{declaration}served\n")).unwrap_err();
         assert!(report.contains(complaint), "{declaration}: {report}");
         assert!(
-            report.starts_with(".ctl/templates/q.jinja: "),
+            report.starts_with(".config/templates/q.jinja: "),
             "{declaration}: {report}"
         );
     }
