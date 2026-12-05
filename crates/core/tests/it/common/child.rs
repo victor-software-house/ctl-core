@@ -1,10 +1,13 @@
 //! Run one test of the calling test binary again as a child process, to read
-//! what the code under test wrote to stdout and stderr.
+//! what the code under test wrote to stdout and stderr or to isolate tests that
+//! mutate process-global state.
 
 use std::env;
+#[cfg(feature = "app")]
 use std::io::{self, Write as _};
 use std::process::{Command, Output};
 
+#[cfg(feature = "app")]
 use ctl_core::prelude::*;
 
 /// Child-process test scope: the environment marker variable and the module
@@ -58,15 +61,17 @@ pub(crate) fn command(scope: Scope, test: &str, vars: &[(&str, &str)]) -> Option
         .env_remove("FORCE_COLOR")
         .env_remove("NO_COLOR")
         .env_remove("COLORTERM")
-        .env_remove("COLUMNS")
+        .env_remove("COLUMNS");
+    #[cfg(feature = "app")]
+    child
         .env_remove(DEFAULT_COLUMN_BUFFER_ENV)
         .env_remove(DEFAULT_RECORD_STYLE_ENV)
         .env_remove(DEFAULT_LIST_STYLE_ENV)
         .env_remove(DEFAULT_ROW_SEPARATION_ENV)
         .env_remove(DEFAULT_COLUMN_FLOOR_ENV)
         .env_remove(DEFAULT_TABLE_FIT_ENV)
-        .env_remove(DEFAULT_JSON_LAYOUT_ENV)
-        .envs(vars.iter().copied());
+        .env_remove(DEFAULT_JSON_LAYOUT_ENV);
+    child.envs(vars.iter().copied());
     Some(child)
 }
 
@@ -89,12 +94,15 @@ pub(crate) fn in_child(scope: Scope, test: &str, vars: &[(&str, &str)]) -> Optio
 }
 
 /// The line the child prints to stdout before the case runs.
+#[cfg(feature = "app")]
 pub(crate) const CASE_START: &str = "--- case start ---\n";
 /// The line the child prints to stdout after the case ran.
+#[cfg(feature = "app")]
 const CASE_END: &str = "--- case end ---\n";
 
 /// Run the case between two marker lines on stdout, so [`case_stdout`] can
 /// tell what the case wrote from what the test harness prints around it.
+#[cfg(feature = "app")]
 #[expect(
     clippy::expect_used,
     reason = "a test helper: a failure here is the calling test failing"
@@ -112,6 +120,7 @@ pub(crate) fn case<T>(run: impl FnOnce() -> T) -> T {
 }
 
 /// What the case wrote to stdout, between the markers [`case`] prints.
+#[cfg(feature = "app")]
 #[expect(
     clippy::expect_used,
     reason = "a test helper: a failure here is the calling test failing"

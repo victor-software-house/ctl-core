@@ -12,6 +12,11 @@ use ctl_core::input::{FieldPath, Formats, Input, Limits, Problem, TOML, set_defa
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+use crate::common::child;
+
+const CHILD: child::Scope =
+    child::Scope::new("CTL_CORE_INPUT_TOML_ALONE_CHILD", "input_toml_alone");
+
 fn toml(name: &str, text: &str) -> Input {
     Input::new_with_format(name, text, &TOML)
 }
@@ -181,6 +186,15 @@ fn a_registry_refuses_a_yaml_extension_naming_the_feature_it_needs() {
 /// default or sets the process tier runs here, in order.
 #[test]
 fn the_default_then_the_process_then_the_call_decide_each_limit() {
+    if child::in_child(
+        CHILD,
+        "the_default_then_the_process_then_the_call_decide_each_limit",
+        &[],
+    )
+    .is_some()
+    {
+        return;
+    }
     assert_eq!(
         refusal(&toml("deep.toml", &nested(64))).as_deref(),
         Some("exceeds max_depth (64); raise limits.max_depth in .config/input.toml"),

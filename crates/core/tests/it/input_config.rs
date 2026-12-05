@@ -7,6 +7,10 @@ use ctl_core::input::{CONFIG_DIR, Formats, Input, Limits, Loosened, use_repo_lim
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+use crate::common::child;
+
+const CHILD: child::Scope = child::Scope::new("CTL_CORE_INPUT_CONFIG_CHILD", "input_config");
+
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct Settings {
     name: String,
@@ -130,6 +134,15 @@ fn discover_refuses_multiple_config_files_for_the_same_stem() {
 
 #[test]
 fn repo_limits_in_jsonc_reports_the_discovered_file_in_warnings_and_errors() {
+    if child::in_child(
+        CHILD,
+        "repo_limits_in_jsonc_reports_the_discovered_file_in_warnings_and_errors",
+        &[],
+    )
+    .is_some()
+    {
+        return;
+    }
     let suite = Suite::new("input-config-limits-jsonc");
     let root = suite.scenario("replay-jsonc");
     root.file(

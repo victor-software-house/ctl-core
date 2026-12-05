@@ -1,6 +1,10 @@
 //! Shared test harnesses for the `ctl-core` integration test binary.
 
-#[cfg(feature = "app")]
+#[cfg(any(
+    feature = "app",
+    all(feature = "input", feature = "fixture"),
+    all(feature = "input-toml", not(feature = "input-yaml"))
+))]
 pub(crate) mod child;
 #[cfg(feature = "app")]
 pub(crate) mod live;

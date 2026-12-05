@@ -13,6 +13,10 @@ use ctl_core::input::{
 };
 use serde::de::IgnoredAny;
 
+use crate::common::child;
+
+const CHILD: child::Scope = child::Scope::new("CTL_CORE_INPUT_LIMITS_CHILD", "input_limits");
+
 /// Mappings nested `depth` deep, one key per level.
 fn nested(depth: usize) -> String {
     let keys = (0..depth)
@@ -124,6 +128,15 @@ fn text_already_in_memory_is_held_to_the_input_byte_limit() {
 
 #[test]
 fn the_call_then_the_repository_then_the_process_decide_each_field() {
+    if child::in_child(
+        CHILD,
+        "the_call_then_the_repository_then_the_process_decide_each_field",
+        &[],
+    )
+    .is_some()
+    {
+        return;
+    }
     let suite = Suite::new("input-limits");
     let six = Input::new("six.yaml", nested(6));
 
