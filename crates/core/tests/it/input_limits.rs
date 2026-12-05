@@ -218,6 +218,7 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
 
 #[expect(
     clippy::unwrap_used,
+    clippy::expect_used,
     reason = "a test helper: a failure here is the calling test failing"
 )]
 fn a_repository_file_is_read_under_the_process_default(
