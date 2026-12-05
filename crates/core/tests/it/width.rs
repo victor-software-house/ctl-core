@@ -276,15 +276,14 @@ fn help_on_a_narrow_stderr_fits_stderr() {
         .recv_timeout(Duration::from_secs(20))
         .unwrap_or_else(|error| panic!("read the terminal: {error}"));
     let stderr = String::from_utf8_lossy(&seen);
-    assert!(
-        stderr.contains("\u{1b}["),
-        "help should be coloured: {stderr:?}"
-    );
+    let coloured = stderr.contains("\u{1b}[");
+    assert!(coloured, "help should be coloured: {stderr:?}");
     let help = plain(&stderr);
     let lines = help
         .split('\n')
         .map(|line| line.trim_end_matches('\r'))
         .collect::<Vec<_>>();
-    assert!(lines.iter().any(|line| line.contains("Usage")), "{help}");
+    let has_usage = lines.iter().any(|line| line.contains("Usage"));
+    assert!(has_usage, "{help}");
     assert!(lines.iter().all(|line| width(line) <= 48), "{help}");
 }

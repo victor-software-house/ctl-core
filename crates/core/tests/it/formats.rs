@@ -356,8 +356,11 @@ fn two_shorthands_naming_different_formats_are_a_usage_error() {
     };
     assert_eq!(child::case_stdout(&output), "");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("--yaml"), "{stderr}");
-    assert!(stderr.contains("--json"), "{stderr}");
+    let missing: Vec<_> = ["--yaml", "--json"]
+        .into_iter()
+        .filter(|needle| !stderr.contains(needle))
+        .collect();
+    assert!(missing.is_empty(), "missing {missing:?} in {stderr}");
 }
 
 #[test]
@@ -474,11 +477,14 @@ fn the_usage_spec_and_the_surface_list_the_registered_names() {
 
     let command = formats().augment(Toy::command());
     let spec = spec(command.clone(), "toy");
-    assert!(
-        spec.contains("choice yaml help=\"Indented key-value text\""),
-        "{spec}"
-    );
-    assert!(spec.contains("flag --yaml"), "{spec}");
+    let missing: Vec<_> = [
+        "choice yaml help=\"Indented key-value text\"",
+        "flag --yaml",
+    ]
+    .into_iter()
+    .filter(|needle| !spec.contains(needle))
+    .collect();
+    assert!(missing.is_empty(), "missing {missing:?} in {spec}");
     let surface = Surface::from_command(command, "toy");
     assert!(
         surface

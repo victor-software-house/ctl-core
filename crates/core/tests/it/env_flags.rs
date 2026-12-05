@@ -229,8 +229,11 @@ fn two_variables_naming_different_formats_are_a_usage_error() {
     };
     assert_eq!(child::case_stdout(&output), "");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("ENVTOY_FORMAT"), "{stderr}");
-    assert!(stderr.contains("ENVTOY_JSON"), "{stderr}");
+    let missing: Vec<_> = ["ENVTOY_FORMAT", "ENVTOY_JSON"]
+        .into_iter()
+        .filter(|needle| !stderr.contains(needle))
+        .collect();
+    assert!(missing.is_empty(), "missing {missing:?} in {stderr}");
 }
 
 #[test]
@@ -365,8 +368,11 @@ fn two_conflicting_variables_are_refused_by_name() {
     };
     assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
     let message = error.to_string();
-    assert!(message.contains("ENVTOY_AFTER"), "{message}");
-    assert!(message.contains("ENVTOY_BEFORE"), "{message}");
+    let missing: Vec<_> = ["ENVTOY_AFTER", "ENVTOY_BEFORE"]
+        .into_iter()
+        .filter(|needle| !message.contains(needle))
+        .collect();
+    assert!(missing.is_empty(), "missing {missing:?} in {message}");
     assert_eq!(
         range(&parse(&["prepare", "--after", "a2"])),
         (Some("a2"), None),
@@ -442,8 +448,11 @@ fn help_names_each_variable() {
         .cloned()
         .expect("prepare");
     let text = help::document(prepare).render(RenderOptions::new(ColorMode::Never).width(200));
-    assert!(text.contains("[env: ENVTOY_CONFIG]"), "{text}");
-    assert!(text.contains("[env: ENVTOY_DRY_RUN]"), "{text}");
+    let missing: Vec<_> = ["[env: ENVTOY_CONFIG]", "[env: ENVTOY_DRY_RUN]"]
+        .into_iter()
+        .filter(|needle| !text.contains(needle))
+        .collect();
+    assert!(missing.is_empty(), "missing {missing:?} in {text}");
 }
 
 #[expect(

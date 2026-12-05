@@ -395,8 +395,14 @@ mod tests {
             .get_arguments()
             .filter_map(|arg| arg.get_short().zip(arg.get_long()))
             .collect::<Vec<_>>();
-        assert!(flags.contains(&('h', "help")), "{flags:?}");
-        assert!(flags.contains(&('V', "version")), "{flags:?}");
+        assert_eq!(
+            (
+                flags.contains(&('h', "help")),
+                flags.contains(&('V', "version")),
+            ),
+            (true, true),
+            "{flags:?}"
+        );
         let status = command.find_subcommand("status").map(|status| {
             status
                 .get_arguments()

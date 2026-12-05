@@ -11,8 +11,11 @@ fn help() -> String {
 #[test]
 fn lists_commands() {
     let text = help();
-    assert!(text.contains("Commands"));
-    assert!(text.contains("status"));
+    let missing: Vec<_> = ["Commands", "status"]
+        .into_iter()
+        .filter(|needle| !text.contains(needle))
+        .collect();
+    assert!(missing.is_empty(), "missing {missing:?} in {text}");
 }
 
 #[test]

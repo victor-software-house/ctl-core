@@ -61,8 +61,10 @@ fn error_body_schema_lists_each_part_and_requires_none_of_them() {
 #[test]
 fn envelope_schema_exists() {
     let text = serde_json::to_string(&schema_for!(Envelope<String>)).unwrap();
+    let parsed: serde_json::Value =
+        serde_json::from_str(&text).expect("envelope schema is valid JSON");
     assert!(
-        text.contains("status") || text.contains("Envelope"),
+        parsed.get("title").is_some() || parsed.get("properties").is_some(),
         "{text}"
     );
 }

@@ -176,8 +176,9 @@ fn an_unknown_argument() {
     assert_eq!(error["parse"]["reason"], "unknown_argument");
     assert_eq!(error["usage"], "toy show [OPTIONS] <ID>");
     let message = error["message"].as_str().unwrap();
-    assert!(
-        !message.contains('\n') && !message.contains("Usage"),
+    assert_eq!(
+        (message.contains('\n'), message.contains("Usage")),
+        (false, false),
         "{message}"
     );
 }

@@ -1,0 +1,43 @@
+[package]
+name = "ctl-core-bench"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100.0"
+description = "Deterministic Gungraun Callgrind and DHAT benchmarks for ctl-core"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+bench = false
+
+[dependencies]
+ctl-core = { path = "../crates/core", features = ["render", "input"] }
+ctl-input = { path = "../crates/input", features = ["toml", "yaml", "jsonc", "json"] }
+ctl-text = { path = "../crates/text" }
+indoc = "2.0.7"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+gungraun = "=0.20.1"
+
+[[bench]]
+name = "ctl_core_perf"
+harness = false
+
+[[bench]]
+name = "ctl_core_dhat"
+harness = false
+
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"

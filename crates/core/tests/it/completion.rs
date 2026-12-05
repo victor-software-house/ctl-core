@@ -336,8 +336,11 @@ fn a_disabled_request_runs_the_command() {
         return;
     };
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("pending"), "{stdout}");
-    assert!(!stdout.contains("compdef"), "{stdout}");
+    assert_eq!(
+        (stdout.contains("pending"), stdout.contains("compdef")),
+        (true, false),
+        "{stdout}"
+    );
 }
 
 #[test]
@@ -387,6 +390,12 @@ fn value_completer_helper_emits_dynamic_candidates() {
         return;
     };
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("alpha\tFirst item"), "{stdout}");
-    assert!(!stdout.contains("beta"), "{stdout}");
+    assert_eq!(
+        (
+            stdout.contains("alpha\tFirst item"),
+            stdout.contains("beta")
+        ),
+        (true, false),
+        "{stdout}"
+    );
 }
