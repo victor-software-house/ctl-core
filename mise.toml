@@ -38,6 +38,9 @@ mr-boxington = "1.31.0"
 "github:bnjbvr/cargo-machete" = "0.10.1"
 "github:obi1kenobi/cargo-semver-checks" = "0.51.0"
 jq = "1.8.2"
+"packslip:victor-software-house/verctl" = { version = "0.10.0-rc.3", lazy = true, lazy_bins = [
+  "ver",
+] }
 
 # The shared Rust tasks read their toolchains from here and name none.
 [env]
@@ -105,6 +108,4 @@ env = { RUSTDOCFLAGS = "--cfg docsrs -D warnings", CARGO_TARGET_DIR = "target/ru
 includes = [
   "mise-tasks",
   "git::https://github.com/victor-software-house/qctl.git//tasks/q?ref=v0.6.0",
-  # `mise run ver`, which the release workflow runs.
-  "git::https://github.com/victor-software-house/verctl.git//tasks/ver?ref=v0.10.0-rc.2",
 ]

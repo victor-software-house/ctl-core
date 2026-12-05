@@ -548,6 +548,16 @@ queue:
       - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
     notes:
       - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
+
+  - id: CTC-086
+    title: Stop vsh-serde-saphyr from re-enabling unicode-width/cjk via annotate-snippets
+    scope: ctl-input, vsh-serde-saphyr
+    outcome: >-
+      Enabling ctl-core input-yaml keeps unicode-width/cjk disabled so East Asian
+      ambiguous width tables stay out of CLI binaries.
+    blocked_by: []
+    acceptance:
+      - vsh-serde-saphyr disables default features on annotate-snippets or drops annotate-snippets when snippet rendering is unused; cargo tree -e features,no-dev --all-features shows unicode-width without cjk.
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
