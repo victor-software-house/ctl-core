@@ -9,13 +9,12 @@
 //! ## Example
 //!
 //! ```
-//! use ctl_fixture::Suite;
+//! use ctl_fixture::{fixture, fixtures, suite};
 //!
-//! let suite = Suite::new("example");
-//! let root = suite.scenario("one");
-//! let path = root.file("notes/a.md", "hello");
-//! assert!(path.starts_with(root.path()));
-//! assert_eq!(root.read("notes/a.md"), "hello");
+//! let tree = fixtures!("tree");
+//! let suite = suite!();
+//! let root = suite.scenario("one").seed(&tree);
+//! assert_eq!(root.read("notes.md"), fixture!("tree/notes.md").text());
 //! ```
 //!
 //! ## Cargo features
@@ -46,9 +45,77 @@ use tempfile::{Builder, TempDir};
 
 #[cfg(feature = "git")]
 pub mod git;
+mod source;
 
 #[cfg(feature = "git")]
 pub use git::{BuiltRepo, GitScenario, TestRepo};
+#[doc(hidden)]
+pub use source::__private;
+pub use source::{FixtureDir, FixtureFile};
+
+/// Open a committed fixture directory under `<crate>/tests/fixtures/`.
+///
+/// With no arguments, opens `<crate>/tests/fixtures/`. With a relative path,
+/// opens `<crate>/tests/fixtures/<relative>`.
+///
+/// # Example
+///
+/// ```
+/// use ctl_fixture::fixtures;
+///
+/// let tree = fixtures!("tree");
+/// assert!(tree.exists("notes.md"));
+/// ```
+#[macro_export]
+macro_rules! fixtures {
+    () => {
+        $crate::FixtureDir::from_manifest_dir(env!("CARGO_MANIFEST_DIR"))
+    };
+    ($relative:expr) => {
+        $crate::FixtureDir::from_manifest_dir(env!("CARGO_MANIFEST_DIR")).dir($relative)
+    };
+}
+
+/// Open a single committed fixture file under `<crate>/tests/fixtures/`.
+///
+/// # Example
+///
+/// ```
+/// use ctl_fixture::fixture;
+///
+/// let notes = fixture!("tree/notes.md");
+/// assert!(!notes.text().is_empty());
+/// ```
+#[macro_export]
+macro_rules! fixture {
+    ($relative:expr) => {
+        $crate::FixtureDir::from_manifest_dir(env!("CARGO_MANIFEST_DIR")).file($relative)
+    };
+}
+
+/// Create a [`Suite`] named automatically from the enclosing test function, or
+/// with an explicit name when provided.
+///
+/// # Example
+///
+/// ```
+/// use ctl_fixture::suite;
+///
+/// let suite = suite!();
+/// let root = suite.scenario("case");
+/// root.file("hello.txt", "world");
+/// assert_eq!(root.read("hello.txt"), "world");
+/// ```
+#[macro_export]
+macro_rules! suite {
+    () => {{
+        fn __ctl_fixture_anchor() {}
+        $crate::Suite::new(&$crate::__private::suite_name_for(&__ctl_fixture_anchor))
+    }};
+    ($name:expr) => {
+        $crate::Suite::new($name)
+    };
+}
 
 /// A temporary directory for one test suite.
 #[derive(Debug)]
@@ -108,6 +175,19 @@ impl Suite {
         }
     }
 
+    /// Create a fresh scenario directory inside this suite and copy every file
+    /// from `source` into it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the directory cannot be created or `source` cannot be
+    /// copied.
+    #[must_use]
+    #[track_caller]
+    pub fn seed(&self, name: &str, source: impl AsRef<Path>) -> Root<'_> {
+        self.scenario(name).seed(source)
+    }
+
     /// The suite's own directory, which holds every scenario directory.
     #[must_use]
     pub fn root(&self) -> &Root<'static> {
@@ -131,6 +211,60 @@ impl Root<'_> {
     #[must_use]
     pub fn path(&self) -> &Path {
         self.dir.path()
+    }
+
+    /// Join `relative` onto this directory, rejecting absolute paths and `..`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `relative` leaves this directory.
+    #[must_use]
+    #[track_caller]
+    pub fn join(&self, relative: impl AsRef<Path>) -> PathBuf {
+        self.inside(relative.as_ref())
+    }
+
+    /// Copy every file and subdirectory from `source` into this root and
+    /// return `self` for fluent chaining.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `source` is not a readable directory, contains a symlink,
+    /// or any file cannot be copied.
+    #[must_use]
+    #[track_caller]
+    pub fn seed(self, source: impl AsRef<Path>) -> Self {
+        let _ = self.copy_fixture_dir(source);
+        self
+    }
+
+    /// Overlay every file and subdirectory from `source` onto this root,
+    /// overwriting matching paths, and return `self` for fluent chaining.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `source` is not a readable directory, contains a symlink,
+    /// or any file cannot be copied.
+    #[must_use]
+    #[track_caller]
+    pub fn overlay(self, source: impl AsRef<Path>) -> Self {
+        let _ = self.copy_fixture_dir(source);
+        self
+    }
+
+    /// Overlay `source` onto this root when `condition` is true, returning
+    /// `self` unchanged otherwise.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `condition` is true and `source` cannot be copied.
+    #[must_use]
+    #[track_caller]
+    pub fn overlay_if(self, condition: bool, source: impl AsRef<Path>) -> Self {
+        if condition {
+            let _ = self.copy_fixture_dir(source);
+        }
+        self
     }
 
     /// Create a directory at `relative`, including missing parents, and return
