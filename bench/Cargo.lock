@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-core"
-version = "0.8.1-rc.2"
+version = "0.9.0-rc.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-input"
-version = "0.8.1-rc.2"
+version = "0.9.0-rc.1"
 dependencies = [
  "document-features",
  "garde",
@@ -154,14 +154,14 @@ dependencies = [
 
 [[package]]
 name = "ctl-layout"
-version = "0.8.1-rc.2"
+version = "0.9.0-rc.1"
 dependencies = [
  "ctl-text",
 ]
 
 [[package]]
 name = "ctl-term"
-version = "0.8.1-rc.2"
+version = "0.9.0-rc.1"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -170,7 +170,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.8.1-rc.2"
+version = "0.9.0-rc.1"
 dependencies = [
  "anstyle",
  "unicode-bidi",
