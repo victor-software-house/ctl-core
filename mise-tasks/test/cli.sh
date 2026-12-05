@@ -6,4 +6,4 @@
 # alone and checks that -h, --help, -V, and help <command> still parse
 # (size-cuts, design decision 6).
 set -euo pipefail
-cargo test --locked --package ctl-core --no-default-features --features cli --test parse --no-fail-fast
+cargo test --locked --package ctl-core --no-default-features --features cli --test it --no-fail-fast -- parse::

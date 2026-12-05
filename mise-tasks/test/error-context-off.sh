@@ -7,4 +7,4 @@
 # the tests that read a parse error and a pretty error, which hold the text to
 # the snapshots a build without Clap's error-context has always had.
 set -euo pipefail
-cargo test --locked --package ctl-core --no-default-features --features app --test error_context_off --test clap_display --test json_failures --no-fail-fast
+cargo test --locked --package ctl-core --no-default-features --features app --test it --no-fail-fast -- error_context_off:: clap_display:: json_failures::

@@ -6,4 +6,4 @@
 # pages to the snapshots with the Input section, so this builds ctl-core with
 # app and usage alone and holds them to the snapshots of that build.
 set -euo pipefail
-cargo test --locked --package ctl-core --no-default-features --features app,usage --test help_sections --test formats --test usage_spec --test clap_display --no-fail-fast
+cargo test --locked --package ctl-core --no-default-features --features app,usage --test it --no-fail-fast -- help_sections:: formats:: usage_spec:: clap_display::

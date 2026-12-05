@@ -1,0 +1,8 @@
+---
+source: crates/core/tests/it/tabular.rs
+expression: "text.replace('\\r', \"<CR>\")"
+---
+|  |  |
+| --- | --- |
+| alpha | 1 |
+| beta | 2 |
