@@ -6,6 +6,7 @@ prepare:
 packages:
   - name: ctl-core
     path: Cargo.toml
+    prerelease: rc
 
 # The workspace crates release together at one version, and ctl-core requires
 # ctl-fixture, ctl-input, ctl-layout, ctl-term, and ctl-text at exactly that
