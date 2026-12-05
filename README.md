@@ -23,7 +23,7 @@ Every crate in this workspace is a library released together at one version.
 ctl-text ──┬──→ ctl-layout ──┬──→ ctl-core
            └──→ ctl-term ────┤
 ctl-input ───────────────────┘
-ctl-fixture (standalone dev-dependency; depends only on tempfile)
+ctl-fixture ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄→ ctl-core (optional `fixture` feature; depends only on tempfile)
 ```
 
 `ctl-layout` and `ctl-term` each depend on `ctl-text` and never on each other.

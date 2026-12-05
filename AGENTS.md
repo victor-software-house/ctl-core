@@ -20,7 +20,7 @@ Read the guide of every crate a change touches before editing it:
 The root `Cargo.toml` defines a virtual workspace (`layout: workspace`) with one shared `[workspace.package]` version, `[workspace.dependencies]`, `[workspace.lints]`, and release profiles.
 Crates live under `crates/` without the `ctl-` prefix (`core`, `fixture`, `input`, `layout`, `term`, `text`) and inherit workspace metadata.
 
-Dependencies flow in one direction: `ctl-layout` and `ctl-term` depend on `ctl-text`; `ctl-core` depends on `ctl-text`, `ctl-layout`, `ctl-term`, and `ctl-input`; `ctl-input` and `ctl-fixture` depend on no other workspace crate.
+Dependencies flow in one direction: `ctl-layout` and `ctl-term` depend on `ctl-text`; `ctl-core` depends on `ctl-text`, `ctl-layout`, `ctl-term`, and `ctl-input`, and optionally on `ctl-fixture` (its `fixture` feature); `ctl-input` and `ctl-fixture` depend on no other workspace crate.
 Fix a rule in the crate that owns it, never in a layer above it.
 
 `ctl-core` pins sibling workspace crates with exact `=x.y.z` requirements in `[workspace.dependencies]`, kept in sync by `[[pins]]` in `.config/ver.yaml`.
