@@ -51,8 +51,8 @@ fn fixtures_and_fixture_macros_read_and_stage_trees() {
     let suite = suite!();
     let root = suite
         .seed("staged", &tree)
-        .overlay_if(false, &tree)
-        .overlay_if(true, tree.dir("nested"))
+        .maybe_overlay(None::<&ctl_fixture::FixtureDir>)
+        .maybe_overlay(Some(tree.dir("nested")))
         .overlay(&tree);
 
     assert_eq!(

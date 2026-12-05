@@ -252,17 +252,17 @@ impl Root<'_> {
         self
     }
 
-    /// Overlay `source` onto this root when `condition` is true, returning
-    /// `self` unchanged otherwise.
+    /// Overlay `source` onto this root when `Some`, returning `self` unchanged
+    /// when `None`.
     ///
     /// # Panics
     ///
-    /// Panics when `condition` is true and `source` cannot be copied.
+    /// Panics when `source` is `Some` and cannot be copied.
     #[must_use]
     #[track_caller]
-    pub fn overlay_if(self, condition: bool, source: impl AsRef<Path>) -> Self {
-        if condition {
-            let _ = self.copy_fixture_dir(source);
+    pub fn maybe_overlay(self, source: Option<impl AsRef<Path>>) -> Self {
+        if let Some(path) = source {
+            let _ = self.copy_fixture_dir(path);
         }
         self
     }

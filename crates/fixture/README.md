@@ -8,7 +8,7 @@ Consumers take it as a dev-dependency without pulling the rest of `ctl-core`.
 ## What it provides
 
 - `fixtures!`, `fixture!`, `FixtureDir`, and `FixtureFile`, which open committed real-extension fixture files and directories under `<crate>/tests/fixtures/` without repeating `env!("CARGO_MANIFEST_DIR")`.
-- `suite!`, `Suite`, and `Root`, which own temporary directories per test and per scenario, stage committed trees with `seed`, `overlay`, `overlay_if`, and `copy_fixture_dir`, read files back with `read` and `read_bytes`, join bounded paths with `join`, and delete files or folders with `remove`.
+- `suite!`, `Suite`, and `Root`, which own temporary directories per test and per scenario, stage committed trees with `seed`, `overlay`, `maybe_overlay`, and `copy_fixture_dir`, read files back with `read` and `read_bytes`, join bounded paths with `join`, and delete files or folders with `remove`.
 - Behind the opt-in `git` feature, `TestRepo`, `GitScenario`, `BuiltRepo`, and `FixtureDir::git_repo`, which initialize isolated git repositories and materialize numbered real-extension commit directories or fluent step chains returning named commit SHAs.
 
 ## Example
