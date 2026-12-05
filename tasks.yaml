@@ -558,6 +558,20 @@ queue:
     blocked_by: []
     acceptance:
       - vsh-serde-saphyr disables default features on annotate-snippets or drops annotate-snippets when snippet rendering is unused; cargo tree -e features,no-dev --all-features shows unicode-width without cjk.
+
+  - id: CTC-087
+    title: Add expressive declarative fixture macros and staging helpers to ctl-fixture
+    scope: crates/fixture
+    outcome: >-
+      Test modules load files, directory trees, overlays, and git scenarios via short
+      expressive ctl-fixture macros without CARGO_MANIFEST_DIR or include_str! while
+      keeping tempfile as the sole dependency.
+    blocked_by: []
+    acceptance:
+      - ctl-fixture provides short macros and staging APIs (e.g. fixture!, fixtures!, suite!, Root::seed/overlay/overlay_if, FixtureDir::git_repo) with tempfile as its only dependency.
+      - No caller test needs raw env!("CARGO_MANIFEST_DIR"), include_str!(concat!(...)), or per-file fixtures_dir helpers.
+    notes:
+      - '2026-12-05, operator approved concise expressive naming for ctl-fixture (modular standalone crate, minimal deps) alongside rstest #[files] and bakelit for structured production assets.'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -680,6 +694,21 @@ horizon:
       - The operator asked for this beside CTC-058, so that the checks run everywhere a tool is used or the App is installed (operator, 2026-11-13).
       - 'Prior art in this organization: the Kodus GitHub App reviews every pull request of the repositories it covers.'
       - verctl pilots it, starting with the registry checks of the release design in verctl docs/research/2026-11-13-atomic-releases.md.
+
+  - id: CTC-088
+    title: Evaluate standalone crate for structured assets and declarative test fixtures
+    scope: crates/fixture
+    outcome: >-
+      Decide whether a dedicated standalone crate should unify compile-time
+      structured production assets and declarative test fixtures and eventually supersede
+      ctl-fixture.
+    kind: evaluation
+    open: >-
+      Whether a dedicated standalone crate with crisp ergonomics should unify
+      compile-time structured production assets (Askama/bakelit-style) and declarative test
+      fixtures to replace ctl-fixture.
+    notes:
+      - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
   - id: CTC-040
