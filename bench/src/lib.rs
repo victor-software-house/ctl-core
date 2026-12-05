@@ -1,5 +1,6 @@
 //! Shared deterministic fixtures for `ctl-core-bench`.
 
+use std::fmt;
 use std::hint::black_box;
 
 use ctl_core::prelude::{ColorMode, Document, Fields, RenderOptions, Section, Table};
@@ -27,7 +28,6 @@ pub struct SamplePackage {
 }
 
 /// Owned input text paired with its built-in format.
-#[derive(Debug)]
 pub struct InputCase {
     /// Virtual file name.
     pub name: &'static str,
@@ -35,6 +35,15 @@ pub struct InputCase {
     pub body: String,
     /// Built-in format parser.
     pub format: &'static dyn Format,
+}
+
+impl fmt::Debug for InputCase {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InputCase")
+            .field("name", &self.name)
+            .field("body_len", &self.body.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// Builds a realistic configuration payload for `format_name`.
@@ -163,7 +172,7 @@ pub fn setup_document() -> Document {
 
 /// Renders `doc` at `width` columns with ANSI color enabled.
 #[must_use]
-pub fn render_document(doc: &Document, width: usize) -> usize {
+pub fn render_document(doc: &Document, width: u16) -> usize {
     let rendered = doc.render(RenderOptions::new(ColorMode::Always).width(width));
     black_box(rendered.len())
 }
@@ -181,8 +190,11 @@ pub fn setup_unicode_text() -> Text {
 
 /// Measures and wraps `text` at `width` terminal cells.
 #[must_use]
-pub fn layout_unicode_text(text: &Text, width: usize) -> usize {
+pub fn layout_unicode_text(text: &Text, width: u16) -> usize {
     let lines = text.render(&Context::new(width));
-    let cells: usize = lines.iter().map(|line| text_width(&line.to_string())).sum();
+    let cells: usize = lines
+        .iter()
+        .map(|line| usize::from(text_width(&line.to_string())))
+        .sum();
     black_box(cells)
 }
