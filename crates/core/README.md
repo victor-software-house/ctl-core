@@ -98,7 +98,7 @@ Each feature turns on only what its code calls.
 | `help` | Styled help through the document renderer |
 | `app` | The whole lifecycle: parse, run, present, and exit |
 | `usage` | The mise Usage spec (`--usage-spec`) for a mounted task |
-| `surface-model`, `surface-serde`, `surface-templates`, `surface` | The operator model drawn from the Clap types, its serialization, and shared MiniJinja fragments |
+| `surface-model`, `surface-serde`, `surface-templates`, `surface` | Clap `Surface` model (`surface-model` alone suffices for compile-time Askama docs), optional serialization, and optional MiniJinja fragments |
 | `unsafe-chars` | `unsafe_chars::is_unsafe` and `strip_unsafe`, the characters never printed as they are |
 | `schema` | JSON Schema for the envelope |
 | `validate`, `input-yaml`, `input-json`, `input-toml`, `input` | Shared garde rules, and the declared-input loader for each format; `input` is `input-yaml` with `validate`, and `input-json` is opt-in |
