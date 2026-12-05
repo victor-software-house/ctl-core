@@ -14,10 +14,21 @@ pub const VERSION_FRAGMENT: &str = indoc! {r"
     version: {{ version }}
     {%- endmacro %}"};
 
-/// Template source for `ctl/invocation.md.jinja`: the macro
-/// `mounted_invocation(surface, examples)` renders example `mise run` lines
-/// and the rule that they take no `--`.
+/// Template source for `ctl/invocation.md.jinja`: provides
+/// `direct_invocation(surface, examples)` for tools invoked directly from
+/// `PATH` and `mounted_invocation(surface, examples)` for tools mounted behind
+/// a `mise run` task.
 pub const INVOCATION_FRAGMENT: &str = indoc! {r"
+    {% macro direct_invocation(surface, examples) -%}
+    ## Invocation
+
+    ```sh
+    {% for example in examples -%}
+    {{ surface.mount }} {{ example }}
+    {% endfor -%}
+    ```
+    {%- endmacro %}
+
     {% macro mounted_invocation(surface, examples) -%}
     ## Invocation
 

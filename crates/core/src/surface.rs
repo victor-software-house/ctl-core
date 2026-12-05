@@ -705,6 +705,35 @@ mod tests {
         assert!(!rendered.contains("internal"));
     }
 
+    #[cfg(feature = "surface-templates")]
+    #[test]
+    fn direct_invocation_renders_bare_binary_examples() {
+        let surface = Surface::new::<Cli>("ver");
+        let template = indoc! {r#"
+            {%- from "ctl/invocation.md.jinja" import direct_invocation -%}
+            {{ direct_invocation(surface, content.invocations) }}
+        "#};
+        let rendered = render(
+            "direct.md.jinja",
+            template,
+            &surface,
+            &Content {
+                version: "1.2.3",
+                invocations: ["status", "item add demo"],
+            },
+        )
+        .unwrap_or_else(|error| panic!("render direct invocation template: {error}"));
+        let expected = indoc! {r"
+            ## Invocation
+
+            ```sh
+            ver status
+            ver item add demo
+            ```
+        "};
+        assert_eq!(rendered, expected);
+    }
+
     #[test]
     fn long_only_status_flag_fails_require_shorts() {
         let error = Surface::new::<Cli>("t")
