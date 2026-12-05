@@ -548,20 +548,6 @@ queue:
       - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
     notes:
       - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
-
-  - id: CTC-087
-    title: Add expressive declarative fixture macros and staging helpers to ctl-fixture
-    scope: crates/fixture
-    outcome: >-
-      Test modules load files, directory trees, overlays, and git scenarios via short
-      expressive ctl-fixture macros without CARGO_MANIFEST_DIR or include_str! while
-      keeping tempfile as the sole dependency.
-    blocked_by: []
-    acceptance:
-      - ctl-fixture provides short macros and staging APIs (e.g. fixture!, fixtures!, suite!, Root::seed/overlay/overlay_if, FixtureDir::git_repo) with tempfile as its only dependency.
-      - No caller test needs raw env!("CARGO_MANIFEST_DIR"), include_str!(concat!(...)), or per-file fixtures_dir helpers.
-    notes:
-      - '2026-12-05, operator approved concise expressive naming for ctl-fixture (modular standalone crate, minimal deps) alongside rstest #[files] and bakelit for structured production assets.'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -701,6 +687,20 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-087
+    title: Add expressive declarative fixture macros and staging helpers to ctl-fixture
+    scope: crates/fixture
+    outcome: >-
+      Test modules load files, directory trees, overlays, and git scenarios via short
+      expressive ctl-fixture macros without CARGO_MANIFEST_DIR or include_str! while
+      keeping tempfile as the sole dependency.
+    notes:
+      - '2026-12-05, operator approved concise expressive naming for ctl-fixture (modular standalone crate, minimal deps) alongside rstest #[files] and bakelit for structured production assets.'
+    completed: 2026-12-05T10:04:14
+    evidence:
+      - Shipped FixtureDir, FixtureFile, fixtures!, fixture!, suite!, Suite::seed, Root::seed/overlay/maybe_overlay/join, and FixtureDir::git_repo in ctl-fixture with tempfile as sole dependency.
+    disposition: completed
+
   - id: CTC-086
     title: Stop vsh-serde-saphyr from re-enabling unicode-width/cjk via annotate-snippets
     scope: ctl-input, vsh-serde-saphyr
