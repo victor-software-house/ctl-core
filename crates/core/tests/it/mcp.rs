@@ -283,8 +283,9 @@ fn tools_call_dispatches_in_process_for_success_validation_and_command_error() {
     let text = ok["result"]["content"][0]["text"]
         .as_str()
         .expect("plain text block");
-    assert!(
-        text.contains("ship") && !text.contains('\u{1b}'),
+    assert_eq!(
+        (text.contains("ship"), text.contains('\u{1b}')),
+        (true, false),
         "text block renders Present without ANSI escapes"
     );
 

@@ -1213,14 +1213,11 @@ mod tests {
             .table(table)
             .paragraph(Text::new().id("task-015"))
             .render(RenderOptions::new(ColorMode::Always).width(60));
-        assert!(
-            rendered.contains("\u{1b}[1mtask-014\u{1b}[0m"),
-            "{rendered}"
-        );
-        assert!(
-            rendered.contains("\u{1b}[1mtask-015\u{1b}[0m"),
-            "{rendered}"
-        );
+        let missing: Vec<_> = ["\u{1b}[1mtask-014\u{1b}[0m", "\u{1b}[1mtask-015\u{1b}[0m"]
+            .into_iter()
+            .filter(|needle| !rendered.contains(needle))
+            .collect();
+        assert!(missing.is_empty(), "missing {missing:?} in {rendered}");
     }
 
     #[test]

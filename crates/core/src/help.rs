@@ -619,8 +619,14 @@ mod tests {
                     .hide_env(true),
             );
         let text = document(command).render(RenderOptions::new(ColorMode::Never).width(80));
-        assert!(text.contains("[env: TOY_CONFIG]"), "{text}");
-        assert!(!text.contains("TOY_TOKEN"), "{text}");
+        assert_eq!(
+            (
+                text.contains("[env: TOY_CONFIG]"),
+                text.contains("TOY_TOKEN"),
+            ),
+            (true, false),
+            "{text}"
+        );
     }
 
     #[test]

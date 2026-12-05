@@ -155,7 +155,11 @@ mod tests {
     #[test]
     fn spec_names_the_mounted_bin() {
         let text = spec(Toy::command(), "q");
-        assert!(text.contains("name") && text.contains("status"), "{text}");
+        let missing: Vec<_> = ["name", "status"]
+            .into_iter()
+            .filter(|needle| !text.contains(needle))
+            .collect();
+        assert!(missing.is_empty(), "missing {missing:?} in {text}");
     }
 
     #[test]

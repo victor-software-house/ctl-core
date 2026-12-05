@@ -78,15 +78,14 @@ fn ellipsis_columns_give_way_before_a_word_breaks() {
 fn a_grid_folds_a_path_before_an_ellipsis_column_goes_below_its_floor() {
     let rendered = lines(&paths(), 40);
     assert_eq!(widest(&rendered), 40, "{rendered:?}");
-    assert!(
-        !rendered
-            .iter()
-            .any(|line| line.contains("crates/ctl-core/src/renders.rs")),
-        "the path folds: {rendered:?}"
-    );
-    assert!(
-        rendered.iter().any(|line| line.contains("Let a l…")),
-        "the title keeps its 8 cells: {rendered:?}"
+    let has_full_path = rendered
+        .iter()
+        .any(|line| line.contains("crates/ctl-core/src/renders.rs"));
+    let has_ellipsis = rendered.iter().any(|line| line.contains("Let a l…"));
+    assert_eq!(
+        (has_full_path, has_ellipsis),
+        (false, true),
+        "path should fold while title keeps its 8 cells: {rendered:?}"
     );
 }
 

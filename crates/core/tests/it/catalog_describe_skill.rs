@@ -222,13 +222,14 @@ fn describe_report_renders_json_and_pretty_deterministically() {
         .width(80)
         .capture(&single)
         .expect("capture single command pretty");
+    let missing: Vec<_> = ["toy queue add", "conflict"]
+        .into_iter()
+        .filter(|needle| !pretty.text().contains(needle))
+        .collect();
     assert!(
-        pretty.text().contains("toy queue add"),
-        "pretty command report includes command heading"
-    );
-    assert!(
-        pretty.text().contains("conflict"),
-        "pretty command report includes documented error kind"
+        missing.is_empty(),
+        "pretty command report missing {missing:?} in {}",
+        pretty.text()
     );
 }
 
@@ -251,10 +252,8 @@ fn skill_markdown_is_deterministic_and_reflects_catalog() {
         "skill output begins with YAML frontmatter"
     );
     let lines: Vec<&str> = first.lines().collect();
-    assert!(
-        lines.contains(&"## Triggers"),
-        "skill output includes Triggers section"
-    );
+    let has_triggers = lines.contains(&"## Triggers");
+    assert!(has_triggers, "skill output includes Triggers section");
     let listed_commands: Vec<&str> = lines
         .iter()
         .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
@@ -271,10 +270,8 @@ fn skill_markdown_is_deterministic_and_reflects_catalog() {
         ],
         "skill output lists visible commands and omits hidden commands"
     );
-    assert!(
-        lines.contains(&"| `conflict` | 3 | Duplicate task title |"),
-        "skill output includes error kinds table"
-    );
+    let has_conflict_row = lines.contains(&"| `conflict` | 3 | Duplicate task title |");
+    assert!(has_conflict_row, "skill output includes error kinds table");
 }
 
 #[test]

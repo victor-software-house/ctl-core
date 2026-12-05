@@ -554,8 +554,14 @@ fn guarded_hook_runs_only_when_every_env_guard_passes() {
         ] {
             let (log, output) = run_guarded(shell, rejected);
             assert_eq!(log, "", "{shell:?} {rejected:?}: {output}");
-            assert!(!output.contains("not found"), "{shell:?}: {output}");
-            assert!(!output.contains("Unknown command"), "{shell:?}: {output}");
+            assert_eq!(
+                (
+                    output.contains("not found"),
+                    output.contains("Unknown command"),
+                ),
+                (false, false),
+                "{shell:?}: {output}"
+            );
         }
     }
 }
