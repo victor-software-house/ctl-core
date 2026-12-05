@@ -134,21 +134,27 @@ fn errors_after_multiline_comments_keep_exact_line_and_column() {
 }
 
 #[test]
-fn jsonc_enforces_depth_node_and_byte_bounds() {
+fn jsonc_enforces_max_depth() {
     let deep = jsonc("/* c */ [[[[1]]]]").limits(Limits {
         max_depth: Some(3),
         ..Limits::NONE
     });
     let error = deep.parse::<IgnoredAny>().unwrap_err();
     assert!(error.to_string().contains("max_depth (3)"), "{error}");
+}
 
+#[test]
+fn jsonc_enforces_max_nodes() {
     let wide = jsonc("[1, 2, 3, 4,]").limits(Limits {
         max_nodes: Some(3),
         ..Limits::NONE
     });
     let error = wide.parse::<IgnoredAny>().unwrap_err();
     assert!(error.to_string().contains("max_nodes (3)"), "{error}");
+}
 
+#[test]
+fn jsonc_enforces_max_reader_input_bytes() {
     let big = jsonc("/* long comment */ {}").limits(Limits {
         max_reader_input_bytes: Some(10),
         ..Limits::NONE

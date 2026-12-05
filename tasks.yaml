@@ -5,40 +5,9 @@ prefix: CTC
 style:
   timezone: "-03:00"
   section_order: [queue, horizon, archive]
-active: CTC-006
+active: CTC-077
 
 queue:
-  - id: CTC-006
-    title: Test fixture tree and per-suite temp dirs
-    scope: ctl-core
-    outcome: >-
-      Integration tests write files through a small fixture API, not
-      repeated fs::write + indoc. Each suite or scenario gets its own
-      temp root.
-    blocked_by: []
-    acceptance:
-      - A cfg(test) or ctl-core test feature exposes the helper (not a new public runtime crate unless we need one).
-      - root.file(path, body) (or equivalent) is the write path. Nested paths create parents.
-      - Suite::new(name) / suite.scenario(name) each own a TempDir that drops at the end of the test.
-      - verctl (then qctl/forkctl) can drop the copy-pasted fs::write fixtures after pinning that ctl-core version.
-    notes:
-      - Triggered by verctl tests (prepare_stage, changelog, publish). Do not invent a second tempfile wrapper in each *ctl.
-      - '2026-12-04: aligned with promoted CTC-040 (standalone ctl-fixture leaf crate with copy_fixture_dir and optional git feature) as the first consumer adoption candidate ahead of verctl VER-175.'
-
-  - id: CTC-040
-    title: Move test fixtures to a ctl-fixture leaf
-    scope: ctl-fixture/
-    outcome: Consumers take ctl-fixture as a dev-dependency without the rest of ctl-core.
-    notes:
-      - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md. tempfile is its only dependency.
-      - '2026-12-04: promoted from horizon after workspace split CTC-034 shipped; first consumer adoption candidate for declarative test and fixture checks ahead of verctl VER-175.'
-    blocked_by: []
-    acceptance:
-      - Standalone ctl-fixture workspace leaf crate exposes Suite and Root with file(), copy_fixture_dir(), read(), and remove() using only tempfile in default features
-      - Opt-in git feature exposes TestRepo and declarative GitScenario builders materializing numbered real-extension commit folders or fluent chains returning named SHAs
-      - ctl-fixture publishes independently so Rust consumers take it as a dev-dependency without pulling ctl-core runtime crates
-      - ctl-core adopts the shared Copier template declarative test checks (rust_insta and rust_declarative_tests) and migrates its own suite to a single tests/it/main.rs binary, ctl-fixture, real-extension tests/fixtures/, insta, and rstest
-
   - id: CTC-077
     title: Add JSONC input format and uniform .config/ discovery with TOML default
     scope: "ctl-input, ctl-core"
@@ -703,6 +672,33 @@ horizon:
       - verctl pilots it, starting with the registry checks of the release design in verctl docs/research/2026-11-13-atomic-releases.md.
 
 archive:
+  - id: CTC-040
+    title: Move test fixtures to a ctl-fixture leaf
+    scope: ctl-fixture/
+    outcome: Consumers take ctl-fixture as a dev-dependency without the rest of ctl-core.
+    notes:
+      - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md. tempfile is its only dependency.
+      - '2026-12-04: promoted from horizon after workspace split CTC-034 shipped; first consumer adoption candidate for declarative test and fixture checks ahead of verctl VER-175.'
+    completed: 2026-12-04T21:18:44
+    evidence:
+      - ctl-fixture 0.8.0-rc.8 publishes standalone with optional git feature; ctl-core enables rust_declarative_tests and rust_single_integration_binary and consolidates crates/core/tests/ into tests/it/main.rs
+    disposition: completed
+
+  - id: CTC-006
+    title: Test fixture tree and per-suite temp dirs
+    scope: ctl-core
+    outcome: >-
+      Integration tests write files through a small fixture API, not
+      repeated fs::write + indoc. Each suite or scenario gets its own
+      temp root.
+    notes:
+      - Triggered by verctl tests (prepare_stage, changelog, publish). Do not invent a second tempfile wrapper in each *ctl.
+      - '2026-12-04: aligned with promoted CTC-040 (standalone ctl-fixture leaf crate with copy_fixture_dir and optional git feature) as the first consumer adoption candidate ahead of verctl VER-175.'
+    completed: 2026-12-04T21:18:44
+    evidence:
+      - ctl-fixture 0.8.0-rc.8 ships Suite/Root with file() and copy_fixture_dir(); all integration tests use ctl-fixture and pass lint:patterns
+    disposition: completed
+
   - id: CTC-078
     title: Take template v0.0.191 and enable shell and prose lints
     scope: .copier-answers.yml, .github/workflows/, mise.toml, .config/mise/

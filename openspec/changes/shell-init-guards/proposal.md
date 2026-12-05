@@ -38,5 +38,5 @@ None.
 
 [ledger]: ../../../tasks.yaml
 [shell-init]: ../../../crates/core/src/shell_init.rs
-[shell-init-tests]: ../../../crates/core/tests/shell_init.rs
+[shell-init-tests]: ../../../crates/core/tests/it/shell_init.rs
 [crate-agents]: ../../../crates/core/AGENTS.md

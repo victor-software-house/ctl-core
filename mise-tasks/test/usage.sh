@@ -5,4 +5,4 @@
 # alone, as a consumer of the plain tier does, and holds the spec to the same
 # snapshots the full build checks (size-cuts, design decision 3).
 set -euo pipefail
-cargo test --locked --package ctl-core --no-default-features --features usage --test usage_spec --no-fail-fast
+cargo test --locked --package ctl-core --no-default-features --features usage --test it --no-fail-fast -- usage_spec::

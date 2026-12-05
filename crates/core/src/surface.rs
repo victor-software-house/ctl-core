@@ -478,10 +478,12 @@ fn argument(argument: &Arg) -> SurfaceArgument {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use clap::{ArgAction, CommandFactory, Parser, Subcommand};
     #[cfg(feature = "surface-templates")]
     use indoc::indoc;
-    #[cfg(feature = "surface-templates")]
+    #[cfg(feature = "surface-serde")]
     use serde::Serialize;
 
     #[cfg(feature = "surface-templates")]
@@ -812,11 +814,15 @@ mod tests {
         let error = surface
             .require_shorts([])
             .expect_err("format/json/color/no-color/stream are long-only");
-        assert!(error.contains("--format"), "{error}");
-        assert!(error.contains("--json"), "{error}");
-        assert!(error.contains("--color"), "{error}");
-        assert!(error.contains("--no-color"), "{error}");
-        assert!(error.contains("--stream"), "{error}");
+        let reported: BTreeSet<&str> = error
+            .strip_prefix("long option has no short: ")
+            .unwrap_or_else(|| panic!("unexpected require_shorts error: {error}"))
+            .split(", ")
+            .collect();
+        assert_eq!(
+            reported,
+            BTreeSet::from(["--format", "--json", "--color", "--no-color", "--stream"])
+        );
         surface
             .require_shorts(["--format", "--json", "--color", "--no-color", "--stream"])
             .unwrap_or_else(|error| panic!("{error}"));
@@ -838,7 +844,7 @@ mod tests {
     #[cfg(feature = "surface-serde")]
     #[test]
     fn surface_serde_does_not_require_templates() {
-        fn assert_serializable<T: serde::Serialize>() {}
+        fn assert_serializable<T: Serialize>() {}
         assert_serializable::<Surface>();
     }
 }
