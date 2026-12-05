@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core 0.9.0-rc.2
+
+- Add `direct_invocation(surface, examples)` to `ctl/invocation.md.jinja` for CLIs invoked directly from `PATH` without a `mise run` wrapper, and rewrite the workspace `README.md`, `AGENTS.md`, and `crates/core/README.md` to reflect current workspace crates and tooling cleanly ([#405](https://github.com/victor-software-house/ctl-core/pull/405)).
+
 ## ctl-core 0.9.0-rc.1
 
 - Add declarative fixture handles (`FixtureDir`, `FixtureFile`), short macros (`fixtures!`, `fixture!`, `suite!`), and fluent staging helpers (`Suite::seed`, `Root::seed`, `Root::overlay`, `Root::maybe_overlay`, `Root::join`, `FixtureDir::git_repo`) to `ctl-fixture`, keeping `tempfile` as its sole dependency ([#399](https://github.com/victor-software-house/ctl-core/pull/399)).
