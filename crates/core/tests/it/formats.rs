@@ -471,10 +471,9 @@ fn completion_offers_the_registered_names() {
 #[test]
 fn the_usage_spec_and_the_surface_list_the_registered_names() {
     use ctl_core::surface::Surface;
-    use ctl_core::usage;
 
     let command = formats().augment(Toy::command());
-    let spec = usage::spec(command.clone(), "toy");
+    let spec = spec(command.clone(), "toy");
     assert!(
         spec.contains("choice yaml help=\"Indented key-value text\""),
         "{spec}"

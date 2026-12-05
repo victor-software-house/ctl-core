@@ -96,8 +96,16 @@ fn a_linked_cell_keeps_its_link_inside_a_table() {
         "{rendered:?}"
     );
     let plain = render(&RELEASED.present(), ColorMode::Never, 80);
-    assert_eq!(rendered.replace(OPEN, "").replace(CLOSE, ""), plain);
-    assert!(!plain.contains('\u{1b}'), "{plain:?}");
+    assert_eq!(
+        plain,
+        indoc! {"
+            ┌─────────┬─────────────┐
+            │ package ┆ notes       │
+            ╞═════════╪═════════════╡
+            │ pkg     ┆ 1.2.3 notes │
+            └─────────┴─────────────┘
+        "}
+    );
 }
 
 #[test]

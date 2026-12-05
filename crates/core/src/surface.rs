@@ -483,7 +483,7 @@ mod tests {
     use clap::{ArgAction, CommandFactory, Parser, Subcommand};
     #[cfg(feature = "surface-templates")]
     use indoc::indoc;
-    #[cfg(feature = "surface-templates")]
+    #[cfg(feature = "surface-serde")]
     use serde::Serialize;
 
     #[cfg(feature = "surface-templates")]
@@ -844,7 +844,7 @@ mod tests {
     #[cfg(feature = "surface-serde")]
     #[test]
     fn surface_serde_does_not_require_templates() {
-        fn assert_serializable<T: serde::Serialize>() {}
+        fn assert_serializable<T: Serialize>() {}
         assert_serializable::<Surface>();
     }
 }

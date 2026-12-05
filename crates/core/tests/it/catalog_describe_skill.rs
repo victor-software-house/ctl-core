@@ -252,7 +252,7 @@ fn skill_markdown_is_deterministic_and_reflects_catalog() {
     );
     let lines: Vec<&str> = first.lines().collect();
     assert!(
-        lines.iter().any(|line| *line == "## Triggers"),
+        lines.contains(&"## Triggers"),
         "skill output includes Triggers section"
     );
     let listed_commands: Vec<&str> = lines
@@ -272,9 +272,7 @@ fn skill_markdown_is_deterministic_and_reflects_catalog() {
         "skill output lists visible commands and omits hidden commands"
     );
     assert!(
-        lines
-            .iter()
-            .any(|line| *line == "| `conflict` | 3 | Duplicate task title |"),
+        lines.contains(&"| `conflict` | 3 | Duplicate task title |"),
         "skill output includes error kinds table"
     );
 }

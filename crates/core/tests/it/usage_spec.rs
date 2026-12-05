@@ -330,7 +330,6 @@ mod toy {
     use std::rc::Rc;
 
     use ctl_core::prelude::*;
-    use ctl_core::usage;
     use serde::Serialize;
 
     use super::visible;
@@ -379,7 +378,7 @@ mod toy {
         let code = App::<Toy>::new("toy")
             .mounted_as("toy")
             .usage_spec(move |command, bin| {
-                let spec = usage::spec(command, bin);
+                let spec = spec(command, bin);
                 recorded.replace(spec.clone());
                 spec
             })
