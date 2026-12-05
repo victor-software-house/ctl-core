@@ -252,7 +252,7 @@ impl Input {
     /// An [`InputError`] for an extension [`Formats::of`] refuses, which is
     /// checked before the file is read, or with the I/O failure.
     pub fn open(path: &Path) -> Result<Self, InputError> {
-        formats::default_formats().open(path)
+        default_formats().open(path)
     }
 
     /// Find `<root>/.config/<stem>.<ext>` across every format in the process's
@@ -263,7 +263,7 @@ impl Input {
     /// An [`InputError`] when multiple matching files exist, when the sole
     /// match requires a disabled feature, or on an I/O failure.
     pub fn discover_config(root: &Path, stem: &str) -> Result<Option<PathBuf>, InputError> {
-        formats::default_formats().discover(&root.join(CONFIG_DIR), stem)
+        default_formats().discover(&root.join(CONFIG_DIR), stem)
     }
 
     /// Discover and open `<root>/.config/<stem>.<ext>` through the process's
@@ -276,7 +276,7 @@ impl Input {
     /// when no matching file exists, when multiple matching files exist, when
     /// the sole match requires a disabled feature, or when reading fails.
     pub fn open_config(root: &Path, stem: &str) -> Result<Self, InputError> {
-        formats::default_formats().open_config(root, stem)
+        default_formats().open_config(root, stem)
     }
 
     /// Set how the text is written, over what the constructor took.

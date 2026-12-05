@@ -62,7 +62,7 @@
 
   2026-11-08 (-03:00), on the measurement host with rustc 1.99.1, at
   [a1e2d43][a1e2d43] with usage-lib 6.0.0:
-  1. [`crates/core/tests/usage_spec.rs`](../../../../crates/core/tests/usage_spec.rs)
+  1. [`crates/core/tests/usage_spec.rs`](../../../../crates/core/tests/it/usage_spec.rs)
      renders four snapshots: `every`, `toy`, `hostile_help`, and
      `hostile_default`. The toy goes through `App::mounted_as("toy")` and
      `--usage-spec=toy`.
