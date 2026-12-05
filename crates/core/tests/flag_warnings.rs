@@ -86,7 +86,12 @@ fn mixed_clashes_are_all_reported() {
         "--preview",
         "status",
     ]);
-    assert!(hits.contains(&FlagClash::Repeated));
-    assert!(hits.contains(&FlagClash::Contradictory));
-    assert!(hits.contains(&FlagClash::Redundant));
+    assert_eq!(
+        hits,
+        vec![
+            FlagClash::Repeated,
+            FlagClash::Contradictory,
+            FlagClash::Redundant,
+        ]
+    );
 }

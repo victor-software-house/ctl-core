@@ -203,13 +203,16 @@ fn describe_report_renders_json_and_pretty_deterministically() {
         .iter()
         .map(|entry| entry["mcp_name"].as_str().expect("mcp_name string"))
         .collect();
-    assert!(
-        !paths.contains(&"debug"),
-        "describe catalog filters out hidden commands"
-    );
-    assert!(
-        paths.contains(&"queue_add"),
-        "describe catalog includes visible leaf commands"
+    assert_eq!(
+        paths,
+        vec![
+            "status",
+            "queue_add",
+            "queue_list",
+            "completion",
+            "internal"
+        ],
+        "describe catalog lists visible leaf commands and excludes hidden commands"
     );
 
     let entry = catalog.command(&["queue", "add"]).expect("queue add entry");
@@ -249,20 +252,31 @@ fn skill_markdown_is_deterministic_and_reflects_catalog() {
         vec!["---", "name: toy"],
         "skill output begins with YAML frontmatter"
     );
+    let lines: Vec<&str> = first.lines().collect();
     assert!(
-        first.contains("## Triggers"),
+        lines.iter().any(|line| *line == "## Triggers"),
         "skill output includes Triggers section"
     );
-    assert!(
-        first.contains("| `toy queue add` |"),
-        "skill output lists visible commands"
+    let listed_commands: Vec<&str> = lines
+        .iter()
+        .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
+        .filter(|cell| cell.starts_with("toy "))
+        .collect();
+    assert_eq!(
+        listed_commands,
+        vec![
+            "toy status",
+            "toy queue add",
+            "toy queue list",
+            "toy completion",
+            "toy internal",
+        ],
+        "skill output lists visible commands and omits hidden commands"
     );
     assert!(
-        !first.contains("toy debug"),
-        "skill output omits hidden commands"
-    );
-    assert!(
-        first.contains("| `conflict` | 3 | Duplicate task title |"),
+        lines
+            .iter()
+            .any(|line| *line == "| `conflict` | 3 | Duplicate task title |"),
         "skill output includes error kinds table"
     );
 }

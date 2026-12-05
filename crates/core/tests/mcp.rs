@@ -458,18 +458,15 @@ fn resources_list_and_read_execute_in_process_and_filter_catalog() {
         .iter()
         .map(|item| item["uri"].as_str().expect("uri string"))
         .collect();
-    assert!(
-        uris.contains(&"ctl://demo/catalog"),
-        "catalog resource always listed"
-    );
-    assert!(
-        uris.contains(&"ctl://demo/status"),
-        "opted-in read-only zero-required-arg command listed as resource"
-    );
-    #[cfg(feature = "skill")]
-    assert!(
-        uris.contains(&"ctl://demo/skill"),
-        "skill resource listed when skill feature is enabled"
+    let expected_uris = vec![
+        "ctl://demo/catalog",
+        #[cfg(feature = "skill")]
+        "ctl://demo/skill",
+        "ctl://demo/status",
+    ];
+    assert_eq!(
+        uris, expected_uris,
+        "resources/list returns catalog, optional skill, and opted-in read-only resources"
     );
 
     let catalog_res = server
@@ -588,17 +585,15 @@ fn skill_resource_excludes_hide_from_mcp_commands() {
     let text = skill_res["result"]["contents"][0]["text"]
         .as_str()
         .expect("skill markdown text");
-    assert!(
-        text.contains("`demo status`"),
-        "MCP-visible command included"
-    );
-    assert!(
-        !text.contains("`demo stream`"),
-        "hide_from_mcp command excluded from MCP skill resource"
-    );
-    assert!(
-        !text.contains("`demo secret`"),
-        "hidden command excluded from MCP skill resource"
+    let listed_commands: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
+        .filter(|cell| cell.starts_with("demo "))
+        .collect();
+    assert_eq!(
+        listed_commands,
+        vec!["demo status", "demo item create"],
+        "MCP skill resource lists only MCP-visible commands"
     );
 }
 

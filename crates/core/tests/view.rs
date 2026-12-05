@@ -49,9 +49,7 @@ fn same_model_feeds_pretty_and_json() {
         .unwrap();
 
     assert_eq!(pretty.stream(), Destination::Stdout);
-    assert!(pretty.text().contains("pending"));
-    assert!(pretty.text().contains('2'));
-    assert!(!pretty.text().contains('\u{1b}'));
+    assert_eq!(pretty.text(), "pending  2\n");
     assert_eq!(json.stream(), Destination::Stdout);
     assert_eq!(
         json.text(),

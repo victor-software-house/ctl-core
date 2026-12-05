@@ -6,8 +6,6 @@
 )]
 #![cfg(all(feature = "input-json", feature = "fixture"))]
 
-use std::fs;
-
 use ctl_core::fixture::Suite;
 use ctl_core::input::{Formats, Input};
 use serde::Deserialize;
@@ -43,7 +41,6 @@ fn a_problem_in_a_json_file_names_the_file_line_and_column() {
 fn a_file_that_is_not_utf_8_is_refused_when_it_is_opened() {
     let suite = Suite::new("input-json");
     let root = suite.scenario("utf-16");
-    let path = root.file("app.json", "");
-    fs::write(&path, b"\xff\xfe{\x00}\x00").unwrap();
+    let path = root.file("app.json", b"\xff\xfe{\x00}\x00");
     Input::open(&path).unwrap_err();
 }

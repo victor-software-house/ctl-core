@@ -124,10 +124,14 @@ fn discover_refuses_multiple_config_files_for_the_same_stem() {
         .open_config(root.path(), "ver")
         .unwrap_err();
     assert_eq!(error.io_failure(), None);
-    let shown = error.to_string();
-    assert!(shown.contains("multiple config files found"), "{shown}");
-    assert!(shown.contains(&toml.display().to_string()), "{shown}");
-    assert!(shown.contains(&yaml.display().to_string()), "{shown}");
+    assert_eq!(
+        error.problems[0].message,
+        format!(
+            "multiple config files found: {}, {}; keep only one",
+            toml.display(),
+            yaml.display()
+        )
+    );
 }
 
 #[test]

@@ -7,8 +7,9 @@
 #![cfg(feature = "view")]
 
 use ctl_core::document::{Link, LinkError, Role, Span as DocumentSpan};
-use ctl_core::format::{Format, JSON, MARKDOWN, PRETTY, TSV};
+use ctl_core::format::{JSON, MARKDOWN, PRETTY, TSV};
 use ctl_core::{ColorMode, Document, Present, RenderOptions, Table, Text, View};
+use indoc::indoc;
 use serde::Serialize;
 
 const URL: &str = "https://example.test/releases/tag/pkg@1.2.3";
@@ -101,7 +102,7 @@ fn a_linked_cell_keeps_its_link_inside_a_table() {
         "{rendered:?}"
     );
     let plain = render(&RELEASED.present(), ColorMode::Never, 80);
-    assert!(plain.contains("┆ 1.2.3 notes │"), "{plain}");
+    assert_eq!(rendered.replace(OPEN, "").replace(CLOSE, ""), plain);
     assert!(!plain.contains('\u{1b}'), "{plain:?}");
 }
 
@@ -129,23 +130,28 @@ fn json_prints_the_value_and_never_the_link() {
 
 #[test]
 fn tsv_and_markdown_print_the_text_and_never_the_link() {
-    let formats: [&'static dyn Format; 2] = [&TSV, &MARKDOWN];
-    for format in formats {
-        let captured = View::new(format, ColorMode::Always)
-            .capture(&RELEASED)
-            .unwrap();
-        assert!(
-            captured.text().contains("1.2.3 notes"),
-            "{:?}",
-            captured.text()
-        );
-        assert!(!captured.text().contains('\u{1b}'), "{:?}", captured.text());
-        assert!(
-            !captured.text().contains("example.test"),
-            "{:?}",
-            captured.text()
-        );
-    }
+    let tsv = View::new(&TSV, ColorMode::Always)
+        .capture(&RELEASED)
+        .unwrap();
+    assert_eq!(
+        tsv.text(),
+        indoc! {"
+            package\tnotes
+            pkg\t1.2.3 notes
+        "}
+    );
+
+    let markdown = View::new(&MARKDOWN, ColorMode::Always)
+        .capture(&RELEASED)
+        .unwrap();
+    assert_eq!(
+        markdown.text(),
+        indoc! {"
+            | package | notes |
+            | --- | --- |
+            | pkg | 1.2.3 notes |
+        "}
+    );
 }
 
 #[test]

@@ -173,8 +173,9 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
     );
 
     let five = Input::new("six.yaml", nested(6)).limits(depth(5));
-    assert!(
-        refusal(&five).is_some_and(|message| message.contains("max_depth (5)")),
+    assert_eq!(
+        refusal(&five).as_deref(),
+        Some("exceeds max_depth (5); raise limits.max_depth in .config/input.toml"),
         "the call beats the repository"
     );
 
@@ -184,8 +185,9 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
         ..Limits::NONE
     });
     let wide = Input::new("wide.yaml", format!("[{}]\n", vec!["1"; 30].join(", ")));
-    assert!(
-        refusal(&wide).is_some_and(|message| message.contains("max_nodes (20)")),
+    assert_eq!(
+        refusal(&wide).as_deref(),
+        Some("exceeds max_nodes (20); raise limits.max_nodes in .config/input.toml"),
         "a field the repository leaves unset falls through to the process"
     );
     assert_eq!(
@@ -196,8 +198,9 @@ fn the_call_then_the_repository_then_the_process_decide_each_field() {
 
     let empty = suite.scenario("no-file");
     use_repo_limits(empty.path()).unwrap();
-    assert!(
-        refusal(&six).is_some_and(|message| message.contains("max_depth (4)")),
+    assert_eq!(
+        refusal(&six).as_deref(),
+        Some("exceeds max_depth (4); raise limits.max_depth in .config/input.toml"),
         "a repository without the file overrides nothing"
     );
 

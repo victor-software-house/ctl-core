@@ -573,11 +573,15 @@ mod tests {
     #[test]
     fn document_lists_commands_and_flags() {
         let text = document(Toy::command()).render(RenderOptions::new(ColorMode::Never).width(80));
-        assert!(text.contains("Commands"));
-        assert!(text.contains("status"));
-        assert!(text.contains("--dry-run"));
-        assert!(text.contains("--format"));
-        assert!(text.contains("--no-color"));
+        let expected = ["Commands", "status", "--dry-run", "--format", "--no-color"];
+        let missing: Vec<&str> = expected
+            .into_iter()
+            .filter(|needle| !text.contains(needle))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "help document missing expected entries {missing:?}: {text}"
+        );
     }
 
     #[test]

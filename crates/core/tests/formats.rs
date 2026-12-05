@@ -230,16 +230,19 @@ fn quiet_hides_pretty_and_a_default_but_not_a_named_machine_format() {
 }
 
 #[test]
-fn a_machine_format_never_writes_an_escape_whatever_the_colour_mode_says() {
+fn a_custom_machine_format_never_writes_an_escape() {
     let machine = View::new(&MACHINE_LAYOUT, ColorMode::Always)
         .capture(&status())
         .unwrap();
-    assert!(!text(&machine).contains('\u{1b}'), "{:?}", text(&machine));
-    assert!(text(&machine).contains("pending"));
+    assert_eq!(text(&machine), "pending\n");
     let human = View::new(&HUMAN_LAYOUT, ColorMode::Always)
         .capture(&status())
         .unwrap();
     assert!(text(&human).contains('\u{1b}'), "{:?}", text(&human));
+}
+
+#[test]
+fn built_in_machine_formats_never_write_an_escape() {
     let machine: [&'static dyn Format; 4] = [&JSON, &TSV, &CSV, &MARKDOWN];
     for built_in in machine {
         let captured = View::new(built_in, ColorMode::Always)
@@ -484,8 +487,15 @@ fn the_usage_spec_and_the_surface_list_the_registered_names() {
         "{spec}"
     );
     assert!(spec.contains("flag --yaml"), "{spec}");
-    let surface = serde_json::to_string(&Surface::from_command(command, "toy")).unwrap();
-    assert!(surface.contains("yaml"), "{surface}");
+    let surface = Surface::from_command(command, "toy");
+    assert!(
+        surface
+            .arguments
+            .iter()
+            .any(|arg| arg.long.as_deref() == Some("yaml")),
+        "expected --yaml flag in surface arguments: {:?}",
+        surface.arguments
+    );
 }
 
 #[test]
