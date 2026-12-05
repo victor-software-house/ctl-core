@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core 0.8.1-rc.2
+
+- Upgrade `vsh-serde-saphyr` to `0.0.7` (rebased on upstream `2.2.0` with optional `snippets` and `encoding` features, `num-traits` removed, and `3.0.0-rc.2` bugfix backports) ([#400](https://github.com/victor-software-house/ctl-core/pull/400)).
+
+  Enabling `input-yaml` no longer pulls `annotate-snippets`, `unicode-width/cjk`, `encoding_rs_io`, `encoding_rs`, `num-traits`, or `autocfg` into CLI binaries.
+
 ## ctl-core 0.8.1-rc.1
 
 - Disable default features on `minijinja` (keeping `builtins`, `macros`, `multi_template`, and `serde`, with `deserialization` gated behind `served`) and tighten explicit `default-features = false` plus patch updates across workspace dependencies ([#396](https://github.com/victor-software-house/ctl-core/pull/396)).
