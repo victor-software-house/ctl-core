@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-core"
-version = "0.8.0-rc.8"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -175,14 +175,14 @@ dependencies = [
 
 [[package]]
 name = "ctl-fixture"
-version = "0.8.0-rc.8"
+version = "0.8.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "ctl-input"
-version = "0.8.0-rc.8"
+version = "0.8.0"
 dependencies = [
  "document-features",
  "garde",
@@ -196,7 +196,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-layout"
-version = "0.8.0-rc.8"
+version = "0.8.0"
 dependencies = [
  "ctl-text",
  "insta",
@@ -205,7 +205,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-term"
-version = "0.8.0-rc.8"
+version = "0.8.0"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.8.0-rc.8"
+version = "0.8.0"
 dependencies = [
  "anstyle",
  "proptest",
