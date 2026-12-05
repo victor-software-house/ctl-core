@@ -28,12 +28,17 @@ for crate in comfy-table crossterm anstream anstyle-parse console; do
   fi
 done
 every="$(cargo tree --locked --package ctl-core --edges normal --all-features --target all --prefix none --format '{p}')"
-for crate in usage-lib kdl; do
+for crate in usage-lib kdl annotate-snippets encoding_rs encoding_rs_io num-traits; do
   if grep -q "^${crate} v" <<<"${every}"; then
     echo "ctl-core with every feature depends on ${crate}" >&2
     status=1
   fi
 done
+unicode_width="$(cargo tree --locked --package ctl-core --edges features,no-dev --all-features --target all --prefix none)"
+if grep -q 'unicode-width feature "cjk"' <<<"${unicode_width}"; then
+  echo "ctl-core with every feature turns on unicode-width cjk" >&2
+  status=1
+fi
 if grep -q '^winnow v0\.' <<<"${every}"; then
   echo "ctl-core with every feature depends on winnow below 1.0" >&2
   status=1

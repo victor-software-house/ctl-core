@@ -54,8 +54,8 @@ serde = { version = "1.0.229", default-features = false, features = [
 serde_json = { version = "1.0.154", default-features = false, features = [
   "std",
 ] }
-# Patched serde-saphyr fork for span-located parsing and plain errors (CTC-060).
-serde-saphyr = { package = "vsh-serde-saphyr", version = "=0.0.6", default-features = false, features = [
+# Patched serde-saphyr fork for span-located parsing and plain errors.
+serde-saphyr = { package = "vsh-serde-saphyr", version = "=0.0.7", default-features = false, features = [
   "deserialize",
   "comments",
 ] }
