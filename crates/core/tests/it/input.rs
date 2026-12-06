@@ -145,7 +145,8 @@ fn the_reader_refuses_loose_booleans_duplicate_keys_and_merge_keys() {
         flag: yes
     "},
     );
-    loose.parse::<Flags>().unwrap_err();
+    let loose_error = loose.parse::<Flags>().unwrap_err();
+    assert_eq!(loose_error.problems[0].line, Some(1), "{loose_error}");
     let duplicate = Input::new(
         "b.yaml",
         indoc! {"
@@ -164,7 +165,11 @@ fn the_reader_refuses_loose_booleans_duplicate_keys_and_merge_keys() {
           <<: *base
     "},
     );
-    merged.parse::<BTreeMap<String, Flags>>().unwrap_err();
+    let merged_error = merged.parse::<BTreeMap<String, Flags>>().unwrap_err();
+    assert!(
+        merged_error.to_string().contains("c.yaml:"),
+        "{merged_error}"
+    );
 }
 
 #[test]
@@ -952,7 +957,8 @@ fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses() {
         ]
     );
     for input in [&duplicate, &merge] {
-        input.parse::<IgnoredAny>().unwrap_err();
+        let error = input.parse::<IgnoredAny>().unwrap_err();
+        assert!(error.to_string().contains("page.yaml:"), "{error}");
     }
 }
 

@@ -20,6 +20,8 @@ use ctl_input::{FieldPath, Format, Formats, Input, Limits};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 
+use crate::common;
+
 #[derive(Debug, Deserialize, PartialEq)]
 struct Config {
     name: String,
@@ -198,7 +200,7 @@ impl Debug for Json {
 
 /// The fixtures under `tests/fixtures/{yaml,toml}/`, sorted by filename.
 fn fixtures() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let root = common::fixtures_dir();
     let mut files = Vec::new();
     for subdir in ["yaml", "toml"] {
         let entries = fs::read_dir(root.join(subdir)).unwrap_or_else(|error| panic!("{error}"));

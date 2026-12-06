@@ -33,3 +33,6 @@ extend-enable = ["MD051", "MD052", "MD057"]
 "openspec/changes/*/specs/**/spec.md" = ["MD041"]
 # The banner is an HTML picture element, which Markdown cannot express.
 "README.md" = ["MD033"]
+# Archived OpenSpec changes are historical records; relative links may point to
+# files that were later moved or deleted.
+"openspec/changes/archive/**" = ["MD057"]
