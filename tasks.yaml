@@ -548,6 +548,19 @@ queue:
       - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
     notes:
       - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
+
+  - id: CTC-089
+    title: Keep env-populated options out of parse-error Usage lines
+    scope: "ctl-core: app, error_body"
+    outcome: >-
+      A parse error never lists an env-populated global option as required in its
+      pretty Usage line; pretty text matches ErrorBody::usage.
+    blocked_by: []
+    acceptance:
+      - When an optional global flag with an env binding (such as --socket with APP_SOCKET) is set in the environment and a subcommand misses a required argument, the pretty parse-error Usage line omits --socket <PATH>.
+      - A test in crates/core covers both pretty text and JSON ErrorBody::usage when an env-bound global flag is set.
+    notes:
+      - Clap's Parser::add_env adds env-populated arguments to matcher.args, so clap's contextual ContextKind::Usage prints them as if they were passed on the command line or required. ErrorBody::usage already builds a clean line via help::usage_line(command, selected).
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
