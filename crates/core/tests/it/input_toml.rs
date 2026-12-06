@@ -689,5 +689,6 @@ fn a_toml_value_span_holds_its_quotes() {
 #[test]
 fn a_toml_text_that_does_not_parse_lists_nothing() {
     let input = Input::new_with_format("page.toml", "a = \n", &TOML);
-    input.top_level().unwrap_err();
+    let error = input.top_level().unwrap_err();
+    assert_eq!(error.problems[0].line, Some(1), "{error}");
 }

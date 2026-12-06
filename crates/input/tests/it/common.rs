@@ -2,12 +2,18 @@
 
 use std::borrow::Cow;
 use std::fmt::Debug;
+use std::path::{Path, PathBuf};
 
 use ctl_input::Limits;
 use ctl_input::de::deserialize;
 use ctl_input::format::{Format, Reading, Refusal, Resolved};
 use ctl_input::tree::{Node, NodeKind};
 use serde::de::DeserializeOwned;
+
+/// The committed fixture directory under `crates/input/tests/fixtures/`.
+pub(crate) fn fixtures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
 
 /// `text` read strictly under the default limits.
 pub(crate) fn read(format: &dyn Format, text: &str) -> Node {

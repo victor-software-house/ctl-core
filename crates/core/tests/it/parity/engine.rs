@@ -8,7 +8,7 @@
 
 use std::fmt::Write as _;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::{env, fs};
 
 /// The variable that makes [`check`] write a missing or changed engine file
@@ -16,7 +16,7 @@ use std::{env, fs};
 const UPDATE: &str = "PARITY_UPDATE";
 
 fn parity() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/parity")
+    crate::common::parity_dir()
 }
 
 /// Where the engine files live.

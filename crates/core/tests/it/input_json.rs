@@ -36,5 +36,9 @@ fn a_file_that_is_not_utf_8_is_refused_when_it_is_opened() {
     let suite = Suite::new("input-json");
     let root = suite.scenario("utf-16");
     let path = root.file("app.json", b"\xff\xfe{\x00}\x00");
-    Input::open(&path).unwrap_err();
+    let error = Input::open(&path).unwrap_err();
+    assert!(
+        error.to_string().contains(&path.display().to_string()),
+        "{error}"
+    );
 }

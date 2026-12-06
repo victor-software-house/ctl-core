@@ -1,5 +1,8 @@
 //! Shared test harnesses for the `ctl-core` integration test binary.
 
+#[cfg(feature = "help")]
+use std::path::{Path, PathBuf};
+
 #[cfg(any(
     feature = "app",
     all(feature = "input", feature = "fixture"),
@@ -16,3 +19,9 @@ pub(crate) mod live;
 pub(crate) mod shells;
 #[cfg(all(feature = "shell-init", feature = "app", feature = "fixture"))]
 pub(crate) mod terminal;
+
+/// The committed parity corpus directory under `crates/core/tests/parity/`.
+#[cfg(feature = "help")]
+pub(crate) fn parity_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/parity")
+}

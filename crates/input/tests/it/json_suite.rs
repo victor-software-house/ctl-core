@@ -85,7 +85,7 @@ const IMPLEMENTATION_DEFINED: [(&str, Verdict); 35] = [
 ];
 
 fn suite() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/json-test-suite/test_parsing")
+    crate::common::fixtures_dir().join("json-test-suite/test_parsing")
 }
 
 /// The verdict the suite and the table give `name`, or `None` for a file with

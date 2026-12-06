@@ -198,7 +198,7 @@ impl Debug for Json {
 
 /// The fixtures under `tests/fixtures/{yaml,toml}/`, sorted by filename.
 fn fixtures() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let root = crate::common::fixtures_dir();
     let mut files = Vec::new();
     for subdir in ["yaml", "toml"] {
         let entries = fs::read_dir(root.join(subdir)).unwrap_or_else(|error| panic!("{error}"));

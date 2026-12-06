@@ -117,7 +117,7 @@ impl Error for ParseColorError {}
 mod tests {
     use indoc::indoc;
 
-    use super::ColorMode;
+    use super::{ColorMode, ParseColorError};
 
     #[test]
     fn parse_rejects_junk() {
@@ -129,6 +129,8 @@ mod tests {
         for line in doc.lines() {
             assert!(line.parse::<ColorMode>().is_ok(), "{line}");
         }
-        "rainbow".parse::<ColorMode>().unwrap_err();
+        let error = "rainbow".parse::<ColorMode>().unwrap_err();
+        assert_eq!(error, ParseColorError);
+        assert_eq!(error.to_string(), "expected auto, always, or never");
     }
 }
