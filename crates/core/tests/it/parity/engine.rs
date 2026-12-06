@@ -11,12 +11,14 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::{env, fs};
 
+use crate::common;
+
 /// The variable that makes [`check`] write a missing or changed engine file
 /// instead of reporting it.
 const UPDATE: &str = "PARITY_UPDATE";
 
 fn parity() -> PathBuf {
-    crate::common::parity_dir()
+    common::parity_dir()
 }
 
 /// Where the engine files live.

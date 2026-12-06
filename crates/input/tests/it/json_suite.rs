@@ -14,6 +14,8 @@ use ctl_input::format::{Fault, JSON, Reading};
 use ctl_input::{Format, Input, Limits};
 use serde::de::IgnoredAny;
 
+use crate::common;
+
 /// What reading a file must give.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Verdict {
@@ -85,7 +87,7 @@ const IMPLEMENTATION_DEFINED: [(&str, Verdict); 35] = [
 ];
 
 fn suite() -> PathBuf {
-    crate::common::fixtures_dir().join("json-test-suite/test_parsing")
+    common::fixtures_dir().join("json-test-suite/test_parsing")
 }
 
 /// The verdict the suite and the table give `name`, or `None` for a file with

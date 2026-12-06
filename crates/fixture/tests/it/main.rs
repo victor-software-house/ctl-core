@@ -6,7 +6,7 @@ use std::panic::catch_unwind;
 
 use ctl_fixture::{Suite, fixture, fixtures, suite};
 
-fn panic_message(payload: Box<dyn Any + Send>) -> String {
+fn panic_message(payload: &dyn Any) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
@@ -142,27 +142,31 @@ fn paths_escaping_root_or_fixture_dir_are_rejected() {
 
     assert_eq!(
         panic_message(
-            catch_unwind(|| root.file("../outside.md", "x")).expect_err("reject parent escape"),
+            &*catch_unwind(|| root.file("../outside.md", "x")).expect_err("reject parent escape"),
         ),
         "../outside.md must stay inside the fixture root"
     );
     assert_eq!(
-        panic_message(catch_unwind(|| root.file(&outside, "x")).expect_err("reject absolute path")),
+        panic_message(
+            &*catch_unwind(|| root.file(&outside, "x")).expect_err("reject absolute path"),
+        ),
         format!("{} must stay inside the fixture root", outside.display())
     );
     assert_eq!(
-        panic_message(catch_unwind(|| root.remove(".")).expect_err("reject root removal")),
+        panic_message(&*catch_unwind(|| root.remove(".")).expect_err("reject root removal")),
         format!("refusing to remove fixture root {}", root.path().display())
     );
     assert_eq!(
-        panic_message(catch_unwind(|| tree.dir("../tree")).expect_err("reject fixture dir escape")),
+        panic_message(
+            &*catch_unwind(|| tree.dir("../tree")).expect_err("reject fixture dir escape"),
+        ),
         format!(
             "../tree must stay inside fixture directory {}",
             tree.path().display()
         )
     );
     let missing = panic_message(
-        catch_unwind(|| tree.file("missing.txt")).expect_err("reject missing fixture file"),
+        &*catch_unwind(|| tree.file("missing.txt")).expect_err("reject missing fixture file"),
     );
     let missing_prefix = format!(
         "read fixture file {}:",
@@ -171,7 +175,7 @@ fn paths_escaping_root_or_fixture_dir_are_rejected() {
     assert!(missing.starts_with(&missing_prefix), "{missing}");
     assert_eq!(
         panic_message(
-            catch_unwind(|| tree.dir("notes.md")).expect_err("reject file as fixture dir"),
+            &*catch_unwind(|| tree.dir("notes.md")).expect_err("reject file as fixture dir"),
         ),
         format!(
             "fixture path {} is not a directory",
@@ -285,14 +289,14 @@ mod git_scenarios {
 
         assert_eq!(
             super::panic_message(
-                catch_unwind(|| built.sha("missing")).expect_err("reject unknown step"),
+                &*catch_unwind(|| built.sha("missing")).expect_err("reject unknown step"),
             ),
             r#"unknown scenario step "missing"; recorded steps: ["only"]"#
         );
 
         assert_eq!(
             super::panic_message(
-                catch_unwind(|| {
+                &*catch_unwind(|| {
                     let _ = GitScenario::new(suite.scenario("dup"))
                         .step("same", "one", |_| {})
                         .step("same", "two", |_| {})
