@@ -266,6 +266,7 @@ where
 fn build_describe_command<C>(app: &App<C>, root: &Command) -> Command {
     let base = copy_version(
         Command::new("describe")
+            .bin_name(format!("{} describe", app.bin))
             .about("Describe commands, input schemas, hints, and error kinds")
             .arg(
                 Arg::new("path")
@@ -333,7 +334,9 @@ where
         return None;
     }
     let skill_cmd = copy_version(
-        Command::new("skill").about("Print a deterministic SKILL.md reference for agents"),
+        Command::new("skill")
+            .bin_name(format!("{} skill", app.bin))
+            .about("Print a deterministic SKILL.md reference for agents"),
         command,
     );
     let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "skill", raw);

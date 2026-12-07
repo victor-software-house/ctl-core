@@ -47,7 +47,7 @@ pub(crate) fn parse_error(
         .parse(parse_failure(error))
 }
 
-/// Replace Clap's contextual `Usage:` line with ctl-core's canonical usage
+/// Replace Clap's contextual `Usage:` block with ctl-core's canonical usage
 /// line so env-populated options never appear as required arguments in pretty
 /// parse errors.
 fn replace_usage_line(text: &str, usage: &str) -> String {
@@ -55,14 +55,22 @@ fn replace_usage_line(text: &str, usage: &str) -> String {
         return text.to_owned();
     }
     let mut out = String::with_capacity(text.len() + usage.len());
-    for (index, line) in text.lines().enumerate() {
-        if index > 0 {
+    let mut in_usage = false;
+    let mut wrote_any = false;
+    for line in text.lines() {
+        if in_usage && line.starts_with(' ') && !line.trim().is_empty() {
+            continue;
+        }
+        if wrote_any {
             out.push('\n');
         }
+        wrote_any = true;
         if line.starts_with("Usage: ") {
             out.push_str("Usage: ");
             out.push_str(usage);
+            in_usage = true;
         } else {
+            in_usage = false;
             out.push_str(line);
         }
     }

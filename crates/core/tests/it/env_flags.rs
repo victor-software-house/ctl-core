@@ -565,8 +565,8 @@ mod env_usage {
     }
 
     #[test]
-    fn env_populated_global_option_is_omitted_from_json_parse_error_usage()
-    -> Result<(), serde_json::Error> {
+    #[expect(clippy::expect_used, reason = "test asserts valid JSON on stderr")]
+    fn env_populated_global_option_is_omitted_from_json_parse_error_usage() {
         const SCOPE: child::Scope =
             child::Scope::new("CTL_CORE_ENV_USAGE_JSON_CHILD", "env_flags::env_usage");
         let Some(output) = child::in_child(
@@ -578,15 +578,15 @@ mod env_usage {
                 .view(|cli| cli.output.view())
                 .run_from(["toy", "--json", "run"], |_cli| Ok(Done));
             assert_eq!(json_code, ExitCode::from(2));
-            return Ok(());
+            return;
         };
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let envelope: serde_json::Value = serde_json::from_str(&stderr)?;
+        let envelope: serde_json::Value =
+            serde_json::from_str(&stderr).expect("valid JSON error envelope");
         assert_eq!(envelope["error"]["usage"], "toy run [OPTIONS] <NAME>");
         assert_eq!(
             envelope["error"]["parse"]["reason"],
             "missing_required_argument"
         );
-        Ok(())
     }
 }
