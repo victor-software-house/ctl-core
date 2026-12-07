@@ -830,10 +830,10 @@ where
 
     /// Write `body` to stderr through `view`, emit a GitHub Actions
     /// `::error::` annotation when `GITHUB_ACTIONS=true` and `view` is not
-    /// JSON, and return `code`.
+    /// machine-readable, and return `code`.
     fn write_app_error(&self, view: &View, body: &ErrorBody, code: ExitCode) -> ExitCode {
         let written = view.write_error(body);
-        github_actions::maybe_emit_error_annotation(body, view.format());
+        github_actions::maybe_emit_error_annotation(body, *view);
         self.written(written, code)
     }
 

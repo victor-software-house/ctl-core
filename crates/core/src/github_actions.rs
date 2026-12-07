@@ -6,8 +6,8 @@
 //!
 //! When `GITHUB_ACTIONS=true` is set, `App` also emits a `::error::`
 //! workflow command on stderr for top-level command failures whenever the
-//! resolved output format is not JSON, leaving stdout untouched and JSON
-//! error envelopes valid.
+//! resolved output format is not machine-readable (`!view.is_machine()`),
+//! leaving stdout untouched and machine error envelopes valid.
 
 use std::error::Error as StdError;
 use std::fs::OpenOptions;
@@ -16,9 +16,9 @@ use std::path::Path;
 use std::{env, fmt};
 
 #[cfg(feature = "app")]
-use crate::format::FormatName;
-#[cfg(feature = "app")]
 use crate::model::ErrorBody;
+#[cfg(feature = "app")]
+use crate::view::View;
 
 /// Base heredoc delimiter prefix for multiline `$GITHUB_OUTPUT` entries.
 const DELIMITER_PREFIX: &str = "CTL_CORE_EOF";
@@ -90,6 +90,12 @@ fn validate_name(name: &str) -> Result<(), OutputNameError> {
         return Err(OutputNameError {
             name: name.to_owned(),
             reason: "name must not contain '='",
+        });
+    }
+    if name.contains("<<") {
+        return Err(OutputNameError {
+            name: name.to_owned(),
+            reason: "name must not contain '<<'",
         });
     }
     if name
@@ -182,7 +188,7 @@ impl OutputWriter {
     /// # Errors
     ///
     /// Returns [`OutputNameError`] when `name` is empty, has leading or
-    /// trailing whitespace, or contains `=` or control characters.
+    /// trailing whitespace, or contains `=`, `<<`, or control characters.
     pub fn set(
         &mut self,
         name: impl Into<String>,
@@ -334,13 +340,13 @@ pub fn format_error_annotation(title: Option<&str>, message: &str) -> String {
 }
 
 /// Emit a `::error::` workflow command on stderr when `GITHUB_ACTIONS=true`
-/// and the resolved output format is not JSON.
+/// and the resolved output format is not machine-readable.
 ///
-/// Stdout is never touched, and JSON error envelopes on stderr remain valid
-/// JSON.
+/// Stdout is never touched, and machine error envelopes (JSON, NDJSON, YAML,
+/// and custom machine formats) on stderr remain valid.
 #[cfg(feature = "app")]
-pub(crate) fn maybe_emit_error_annotation(body: &ErrorBody, format: FormatName) {
-    if !is_github_actions() || format == FormatName::JSON {
+pub(crate) fn maybe_emit_error_annotation(body: &ErrorBody, view: View) {
+    if !is_github_actions() || view.is_machine() {
         return;
     }
     let summary = if body.causes.is_empty() {

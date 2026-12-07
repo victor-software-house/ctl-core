@@ -5,6 +5,7 @@ use std::iter;
 
 use anyhow::bail;
 use ctl_core::fixture::Suite;
+use ctl_core::format::CSV;
 use ctl_core::github_actions::{OutputWriter, format_error_annotation, is_github_actions_value};
 use ctl_core::prelude::*;
 use indoc::{formatdoc, indoc};
@@ -42,6 +43,7 @@ impl Present for Done {
 
 fn run(args: &[&str]) -> ExitCode {
     App::<Toy>::new("toy")
+        .format(&CSV)
         .view(|cli| cli.output.view())
         .run_from(
             iter::once("toy").chain(args.iter().copied()),
@@ -119,6 +121,7 @@ fn output_writer_rejects_invalid_names() {
         " leading",
         "trailing ",
         "a=b",
+        "foo<<EOF",
         newline_name.as_str(),
         "a\rb",
         "a\0b",
@@ -223,4 +226,22 @@ fn app_json_failure_does_not_pollute_stdout_or_json_stderr_in_github_actions() {
         serde_json::from_str(&stderr).expect("stderr stays valid JSON under GITHUB_ACTIONS=true");
     assert_eq!(parsed["status"], "err");
     assert_eq!(parsed["error"]["message"], "release failed: 100% blocked");
+}
+
+#[test]
+fn app_non_json_machine_format_omits_error_annotation_in_github_actions() {
+    let Some(output) = child::in_child(
+        CHILD,
+        "app_non_json_machine_format_omits_error_annotation_in_github_actions",
+        &[("GITHUB_ACTIONS", "true")],
+    ) else {
+        assert_eq!(
+            child::case(|| run(&["--format", "csv", "fail"])),
+            ExitCode::FAILURE
+        );
+        return;
+    };
+    assert_eq!(child::case_stdout(&output), "");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(stderr, "toy: release failed: 100% blocked\n");
 }

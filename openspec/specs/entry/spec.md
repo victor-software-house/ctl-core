@@ -24,8 +24,8 @@ second wrapper for any of those steps.
 
 ### Requirement: GitHub Actions output writer and error annotations
 
-ctl-core SHALL provide `github_actions::OutputWriter` for writing single-line and collision-free multiline heredoc entries to `$GITHUB_OUTPUT`, rejecting invalid output names and separating appended entries with a newline when an existing file lacks one.
-When `GITHUB_ACTIONS=true` is set, `App` SHALL emit a `::error::` workflow command on stderr for top-level command failures whenever the resolved output format is not JSON, leaving stdout empty and JSON error envelopes valid.
+ctl-core SHALL provide `github_actions::OutputWriter` for single-line and collision-free heredoc `$GITHUB_OUTPUT` entries, rejecting invalid names and guarding unterminated files.
+When `GITHUB_ACTIONS=true`, `App` SHALL emit `::error::` annotations on stderr for non-machine failures (`!view.is_machine()`), keeping stdout empty and machine envelopes valid.
 
 #### Scenario: Multiline output with delimiter collision
 
@@ -34,10 +34,10 @@ When `GITHUB_ACTIONS=true` is set, `App` SHALL emit a `::error::` workflow comma
 
 #### Scenario: Top-level failure in GitHub Actions
 
-- **WHEN** `App` fails under `GITHUB_ACTIONS=true` in a non-JSON format
+- **WHEN** `App` fails under `GITHUB_ACTIONS=true` in a non-machine format
 - **THEN** stderr includes both the formatted error and an escaped `::error title=<bin>::<message>` annotation while stdout remains empty
 
-#### Scenario: Top-level JSON failure in GitHub Actions
+#### Scenario: Top-level machine-format failure in GitHub Actions
 
-- **WHEN** `App` fails under `GITHUB_ACTIONS=true` with `--json`
-- **THEN** stdout remains empty and stderr contains only the valid JSON error envelope with no `::error::` line
+- **WHEN** `App` fails under `GITHUB_ACTIONS=true` in a machine format such as `--json` or `--format csv`
+- **THEN** stdout remains empty and stderr contains no `::error::` line
