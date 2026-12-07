@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, str, thread};
 
-use anyhow::{Context as _, Result, anyhow};
+use anyhow::{Context as _, Result};
 use ctl_core::mcp::PROTOCOL_VERSION;
 use ctl_core::mcp::unixd::{McpDaemonConfig, ServeMode};
 use ctl_core::prelude::*;
@@ -204,7 +204,7 @@ fn dispatch_install_child(mode: &str) -> ! {
 }
 
 #[test]
-fn run_mcp_subprocess_in_process_and_stdio_bridge() -> Result<()> {
+fn run_mcp_subprocess_in_process_and_stdio_bridge() {
     const TEST: &str = "run_mcp_subprocess_in_process_and_stdio_bridge";
     if let Ok(mode) = env::var(CHILD_MODE) {
         dispatch_bridge_child(&mode);
@@ -214,17 +214,18 @@ fn run_mcp_subprocess_in_process_and_stdio_bridge() -> Result<()> {
         "{}\n",
         json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} })
     );
-    let in_proc = spawn_child_test(TEST, "in_process", "", &[], init.as_bytes())?;
+    let in_proc =
+        spawn_child_test(TEST, "in_process", "", &[], init.as_bytes()).expect("spawn in_process");
     assert!(
         in_proc.status.success(),
         "in-process mcp failed: {}",
         String::from_utf8_lossy(&in_proc.stderr)
     );
-    let in_proc_msgs = extract_json_lines(&in_proc.stdout)?;
+    let in_proc_msgs = extract_json_lines(&in_proc.stdout).expect("parse in_process stdout");
     let init_reply = in_proc_msgs
         .iter()
         .find(|msg| msg.get("id") == Some(&json!(1)))
-        .context("initialize response from in-process server")?;
+        .expect("initialize response from in-process server");
     assert_eq!(
         init_reply["result"]["protocolVersion"],
         json!(PROTOCOL_VERSION),
@@ -255,18 +256,19 @@ fn run_mcp_subprocess_in_process_and_stdio_bridge() -> Result<()> {
             "params": { "name": "status", "arguments": { "caller": "sub" } },
         })
     );
-    let sock_str = socket_path.to_str().context("utf-8 socket path")?;
-    let bridged = spawn_child_test(TEST, "stdio_bridge", sock_str, &[], live_frames.as_bytes())?;
+    let sock_str = socket_path.to_str().expect("utf-8 socket path");
+    let bridged = spawn_child_test(TEST, "stdio_bridge", sock_str, &[], live_frames.as_bytes())
+        .expect("spawn stdio_bridge");
     assert!(
         bridged.status.success(),
         "stdio bridge failed: {}",
         String::from_utf8_lossy(&bridged.stderr)
     );
-    let bridged_msgs = extract_json_lines(&bridged.stdout)?;
+    let bridged_msgs = extract_json_lines(&bridged.stdout).expect("parse stdio_bridge stdout");
     let call_reply = bridged_msgs
         .iter()
         .find(|msg| msg.get("id") == Some(&json!(2)))
-        .context("tools/call response from live daemon")?;
+        .expect("tools/call response from live daemon");
     assert_eq!(
         call_reply["result"]["structuredContent"]["caller"],
         json!("sub"),
@@ -276,22 +278,24 @@ fn run_mcp_subprocess_in_process_and_stdio_bridge() -> Result<()> {
     shutdown.request();
     server
         .join()
-        .map_err(|_| anyhow!("daemon thread panicked"))??;
+        .expect("daemon thread joined")
+        .expect("daemon exited cleanly");
 
     let missing_sock = dir.path().join("absent.sock");
     let missing = spawn_child_test(
         TEST,
         "stdio_bridge",
-        missing_sock.to_str().context("utf-8 path")?,
+        missing_sock.to_str().expect("utf-8 path"),
         &[],
         init.as_bytes(),
-    )?;
+    )
+    .expect("spawn missing stdio_bridge");
     assert!(
         !missing.status.success(),
         "stdio bridge to absent socket must fail"
     );
 
-    let args_out = spawn_child_test(TEST, "run_mcp_args", "", &[], &[])?;
+    let args_out = spawn_child_test(TEST, "run_mcp_args", "", &[], &[]).expect("spawn run_mcp");
     assert!(
         !args_out.status.success(),
         "App::run_mcp must reject harness argv (`--exact ...`)"
@@ -301,21 +305,20 @@ fn run_mcp_subprocess_in_process_and_stdio_bridge() -> Result<()> {
         args_stderr.contains("--exact"),
         "App::run_mcp stderr should blame the forwarded `--exact` argument: {args_stderr}"
     );
-    Ok(())
 }
 
 #[test]
-fn run_mcp_subprocess_install_and_uninstall_round_trip() -> Result<()> {
+fn run_mcp_subprocess_install_and_uninstall_round_trip() {
     const TEST: &str = "run_mcp_subprocess_install_and_uninstall_round_trip";
     if let Ok(mode) = env::var(CHILD_MODE) {
         dispatch_install_child(&mode);
     }
 
     let sandbox = ServiceSandbox::new();
-    let home_str = sandbox.home.to_str().context("utf-8 home")?;
-    let xdg_str = sandbox.xdg_config.to_str().context("utf-8 xdg")?;
-    let rt_str = sandbox.runtime_dir.to_str().context("utf-8 rt")?;
-    let path_str = sandbox.bin_dir.to_str().context("utf-8 bin")?;
+    let home_str = sandbox.home.to_str().expect("utf-8 home");
+    let xdg_str = sandbox.xdg_config.to_str().expect("utf-8 xdg");
+    let rt_str = sandbox.runtime_dir.to_str().expect("utf-8 rt");
+    let path_str = sandbox.bin_dir.to_str().expect("utf-8 bin");
     let isolated_env = [
         ("HOME", home_str),
         ("XDG_CONFIG_HOME", xdg_str),
@@ -323,13 +326,14 @@ fn run_mcp_subprocess_install_and_uninstall_round_trip() -> Result<()> {
         ("PATH", path_str),
     ];
 
-    let installed = spawn_child_test(TEST, "install", rt_str, &isolated_env, &[])?;
+    let installed =
+        spawn_child_test(TEST, "install", rt_str, &isolated_env, &[]).expect("spawn install");
     assert!(
         installed.status.success(),
         "mcp install failed: {}",
         String::from_utf8_lossy(&installed.stderr)
     );
-    let install_json = extract_json_object(&installed.stdout)?;
+    let install_json = extract_json_object(&installed.stdout).expect("parse install JSON");
     assert_eq!(
         install_json["status"],
         json!("installed"),
@@ -341,13 +345,14 @@ fn run_mcp_subprocess_install_and_uninstall_round_trip() -> Result<()> {
         "install JSON reports mcp socket name"
     );
 
-    let removed = spawn_child_test(TEST, "uninstall", rt_str, &isolated_env, &[])?;
+    let removed =
+        spawn_child_test(TEST, "uninstall", rt_str, &isolated_env, &[]).expect("spawn uninstall");
     assert!(
         removed.status.success(),
         "mcp uninstall failed: {}",
         String::from_utf8_lossy(&removed.stderr)
     );
-    let uninstall_json = extract_json_object(&removed.stdout)?;
+    let uninstall_json = extract_json_object(&removed.stdout).expect("parse uninstall JSON");
     assert!(
         uninstall_json["label"].is_string(),
         "uninstall JSON reports service label"
@@ -359,12 +364,12 @@ fn run_mcp_subprocess_install_and_uninstall_round_trip() -> Result<()> {
         ("XDG_RUNTIME_DIR", rt_str),
         ("PATH", path_str),
     ];
-    let failed = spawn_child_test(TEST, "uninstall", rt_str, &bad_env, &[])?;
+    let failed =
+        spawn_child_test(TEST, "uninstall", rt_str, &bad_env, &[]).expect("spawn bad uninstall");
     assert!(
         !failed.status.success(),
         "mcp uninstall with relative config dir must fail"
     );
-    Ok(())
 }
 
 struct ChildGuard(Option<Child>);
@@ -393,12 +398,12 @@ impl Drop for ChildGuard {
 }
 
 #[test]
-fn serve_daemon_until_signal_exits_cleanly_on_sigterm() -> Result<()> {
+fn serve_daemon_until_signal_exits_cleanly_on_sigterm() {
     const TEST: &str = "serve_daemon_until_signal_exits_cleanly_on_sigterm";
     if let Ok(mode) = env::var(CHILD_MODE)
         && mode == "serve_sigterm"
     {
-        let sock = env::var(CHILD_ARG).context("socket path arg")?;
+        let sock = env::var(CHILD_ARG).expect("socket path arg");
         let hits = Arc::new(AtomicUsize::new(0));
         let code = make_app().run_mcp_from(
             [
@@ -419,27 +424,29 @@ fn serve_daemon_until_signal_exits_cleanly_on_sigterm() -> Result<()> {
     let dir = short_temp_dir();
     let sock_path: PathBuf = dir.path().join("toy-mcp.sock");
     let exact = format!("mcp_unixd_cli::{TEST}");
-    let mut cmd = Command::new(env::current_exe().context("current test binary")?);
+    let mut cmd = Command::new(env::current_exe().expect("current test binary"));
     cmd.args(["--exact", &exact, "--nocapture", "--test-threads=1"])
         .env(CHILD_MODE, "serve_sigterm")
-        .env(CHILD_ARG, sock_path.to_str().context("utf-8 socket path")?)
+        .env(CHILD_ARG, sock_path.to_str().expect("utf-8 socket path"))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     for name in COLOR_ENVS {
         cmd.env_remove(name);
     }
-    let child = ChildGuard(Some(cmd.spawn().context("spawn serve_sigterm child")?));
+    let child = ChildGuard(Some(cmd.spawn().expect("spawn serve_sigterm child")));
     wait_until_live(&sock_path, Duration::from_secs(5));
 
-    let pid = child.id()?.to_string();
+    let pid = child.id().expect("child pid").to_string();
     let kill_status = Command::new("kill")
         .args(["-TERM", &pid])
         .status()
-        .context("send SIGTERM to mcp serve child")?;
+        .expect("send SIGTERM to mcp serve child");
     assert!(kill_status.success(), "kill -TERM exited cleanly");
 
-    let output = child.wait_with_output()?;
+    let output = child
+        .wait_with_output()
+        .expect("wait for serve_sigterm child");
     assert!(
         output.status.success(),
         "mcp serve did not exit cleanly on SIGTERM: {}",
@@ -449,5 +456,4 @@ fn serve_daemon_until_signal_exits_cleanly_on_sigterm() -> Result<()> {
         !sock_path.exists(),
         "mcp serve removed socket file on SIGTERM"
     );
-    Ok(())
 }
