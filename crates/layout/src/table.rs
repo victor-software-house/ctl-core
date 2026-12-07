@@ -473,20 +473,18 @@ fn mark_line_truncated(line: &Line, width: u16) -> Line {
     if width == 0 {
         return Line::new();
     }
-    let (style, link) = line.spans().last().map_or((Style::new(), None), |span| {
+    let (style, href) = line.spans().last().map_or((Style::new(), None), |span| {
         (span.style(), span.link().cloned())
     });
-    let make_span = |text: &str| match link {
-        Some(link) => Span::linked(text, style, link),
-        None => Span::new(text, style),
-    };
+    let fits_ellipsis = line.width() < width;
+    let suffix = if fits_ellipsis { ELLIPSIS } else { " " };
+    let span = href.map_or_else(
+        || Span::new(suffix, style),
+        |target| Span::linked(suffix, style, target),
+    );
     let mut marked = line.clone();
-    if line.width() < width {
-        marked.push(make_span(ELLIPSIS));
-        return marked;
-    }
-    marked.push(make_span(" "));
-    marked.truncate(width)
+    marked.push(span);
+    if fits_ellipsis { marked } else { marked.truncate(width) }
 }
 
 impl Renderable for Table {

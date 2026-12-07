@@ -24,12 +24,14 @@ use ctl_text::{Context, Renderable};
 
 mod table_options;
 mod widgets;
+#[cfg(feature = "view")]
+pub(crate) use table_options::EnvChoice;
 #[cfg(feature = "app")]
 pub(crate) use table_options::env_choice_warnings;
-pub(crate) use table_options::{EnvChoice, env_choice, process_env};
 use table_options::{env_cells, env_column_shares, env_max_cell_lines};
 #[cfg(feature = "app")]
 use table_options::{env_cells_warnings, env_column_shares_warnings, env_max_cell_lines_warnings};
+pub(crate) use table_options::{env_choice, process_env};
 use widgets::Renderer;
 
 use crate::color::ColorMode;

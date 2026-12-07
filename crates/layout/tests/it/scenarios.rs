@@ -407,7 +407,7 @@ fn max_cell_lines_truncates_exact_width_final_line_and_preserves_short_cells() {
     use ctl_layout::ctl_text::{Link, Style, Text};
 
     let one = NonZeroU16::new(1).expect("1 is non-zero");
-    let link = Link::parse("https://example.test/doc").expect("valid link");
+    let link = Link::new("https://example.test/doc").expect("valid link");
     let linked = Text::linked("abcd efgh ijkl", Style::new().bold(), link.clone());
     let table = Table::new([Column::new("k"), Column::new("v")])
         .frame(Frame::Plain)
@@ -415,7 +415,7 @@ fn max_cell_lines_truncates_exact_width_final_line_and_preserves_short_cells() {
         .max_cell_lines(Some(one))
         .row([Text::plain("short"), linked])
         .row([Text::plain("ok"), Text::plain("tiny")]);
-    let rendered = table.render(&ctl_layout::Context::new(11));
+    let rendered = table.render(&Context::new(11));
     let strings: Vec<String> = rendered.iter().map(ToString::to_string).collect();
     assert_eq!(strings, ["k      v", "short  abc…", "ok     tiny"]);
     let ellipsis_span = rendered[1]
