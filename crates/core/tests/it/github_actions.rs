@@ -126,7 +126,7 @@ fn output_writer_rejects_invalid_names() {
     for bad in invalid {
         let err = writer.set(bad, "ok").expect_err("invalid output name");
         assert_eq!(err.name(), bad);
-        assert!(!err.reason().is_empty());
+        assert_ne!(err.reason(), "");
     }
     assert!(writer.is_empty());
 }
