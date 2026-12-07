@@ -1,5 +1,27 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.3](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.2...v0.9.0-rc.3) - 2026-12-07
+
+### Changed
+
+- Add configurable table width balance (`WidthBalance::WidestFirst` and `WidthBalance::Proportional`), per-column width shares (`Column::share`, `Table::column_share`, `RenderOptions::column_shares`, `CTL_CORE_COLUMN_SHARES`), and optional wrapped body cell line caps (`Table::max_cell_lines`, `RenderOptions::max_cell_lines`, `CTL_CORE_MAX_CELL_LINES`) ([#423](https://github.com/victor-software-house/ctl-core/pull/423)).
+- Export `cli_command`, `scrub_env`, `SCRUBBED_ENV_VARS`, `FORCED_COLOR_ENV`, `assert_no_ansi_bytes`, and `run_json_under_forced_color` for spawning CLI integration tests with colour, `COLUMNS`, `GITHUB_ACTIONS`, and `CTL_CORE_*` variables scrubbed by default and verifying plain JSON output under forced colour ([#415](https://github.com/victor-software-house/ctl-core/pull/415)).
+- Add `ctl_core::github_actions::OutputWriter` for typed `$GITHUB_OUTPUT` writing (single-line and collision-free multiline heredoc entries) and emit automatic `::error::` workflow annotations on stderr for non-JSON top-level `App` failures when `GITHUB_ACTIONS=true` ([#414](https://github.com/victor-software-house/ctl-core/pull/414)).
+- Render piped or redirected stderr errors unwrapped in `Format::write_error` through `Sink::render_error` while keeping terminal and explicit-width wrapping (`CTC-090`), and add `Present::handle` so piped default output prints bare plain handles with zero ANSI escape sequences even under `CLICOLOR_FORCE`, `FORCE_COLOR`, or `--color always` (`CTC-061`) ([#412](https://github.com/victor-software-house/ctl-core/pull/412)).
+- Replace Clap's contextual `Usage:` line in pretty parse errors with `help::usage_line` so env-populated optional global flags never appear as required arguments and pretty text matches `ErrorBody::usage` ([#411](https://github.com/victor-software-house/ctl-core/pull/411)).
+- Bump `serde_json` from `1.0.154` to `1.0.157` to address `RUSTSEC-2026-0649` ([#425](https://github.com/victor-software-house/ctl-core/pull/425)).
+- Add `Keyed<T>` and `VariantKey` in `ctl-input` (re-exported through `ctl_core::input`) to deserialize and serialize externally tagged enums from a single mapping without serde's content buffer, placing every fault on its own node ([#419](https://github.com/victor-software-house/ctl-core/pull/419)).
+- Add the opt-in `man` feature to render roff `man(1)` pages from `CommandCatalog` with zero extra dependencies and serve `<cli> man [path...]`.
+  Add `View::show_paged` and TTY `$PAGER` support (default `less -FRX`) for interactive `<cli> skill` and `<cli> describe` output, while piped and machine formats write straight to stdout ([#417](https://github.com/victor-software-house/ctl-core/pull/417)).
+- Add missing-required-argument suggesters (`App::suggest_missing`, `App::suggest_missing_for`, `MissingArgContext`, `model::Suggestion`, `ParseFailure::suggestions`) and automatic running/login shell detection (`Shell::from_path`, `Shell::resolved_login`, `Shell::resolved_running`, `Shell::cli_name`, `Shell::startup_file`, `Shell::completion_line`) for `completion` without `<SHELL>` ([#421](https://github.com/victor-software-house/ctl-core/pull/421)).
+- Add `ctl_core::schema`, a declarative Draft 2020-12 JSON Schema registry and byte-drift checker behind the opt-in `schema` feature (`SchemaRegistry`, `SchemaSpec`, `Indent`, `KeyOrder`, `SchemaStatus`, `DriftReport`, `SchemaError`) ([#418](https://github.com/victor-software-house/ctl-core/pull/418)).
+- Add `usage::SpecOptions`, `usage::HiddenCommands`, `usage::spec_with`, `usage::take_with`, and `App::usage_options` so CLIs can omit hidden subcommands from `--usage-spec` output ([#420](https://github.com/victor-software-house/ctl-core/pull/420)).
+
+### Breaking
+
+- Unify `Surface` into `CommandCatalog`, exposing `for_cli`, `from_command`, `top_level`, `groups`, `arguments`, `inherited_arguments`, and `require_shorts`.
+  Drop the unused `served` module, the `surface*` and `served` features, and the `minijinja` dependency ([#416](https://github.com/victor-software-house/ctl-core/pull/416)).
+
 ## ctl-core 0.9.0-rc.2
 
 - Add `direct_invocation(surface, examples)` to `ctl/invocation.md.jinja` for CLIs invoked directly from `PATH` without a `mise run` wrapper, and rewrite the workspace `README.md`, `AGENTS.md`, and `crates/core/README.md` to reflect current workspace crates and tooling cleanly ([#405](https://github.com/victor-software-house/ctl-core/pull/405)).
