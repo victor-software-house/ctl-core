@@ -79,6 +79,8 @@ mod input_toml_alone;
 mod json_failures;
 #[cfg(feature = "render")]
 mod layout_wrap;
+#[cfg(feature = "man")]
+mod man_and_pager;
 #[cfg(feature = "mcp")]
 mod mcp;
 #[cfg(all(unix, feature = "usage", feature = "fixture"))]

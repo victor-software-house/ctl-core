@@ -145,6 +145,10 @@ describe = ["app"]
 ## `CommandCatalog` and optional `SkillProse`.
 skill = ["app"]
 
+## Zero-dependency roff `man(1)` page generator from `CommandCatalog` and the
+## built-in `man [path...]` verb.
+man = ["app"]
+
 ## Transport-agnostic Model Context Protocol (MCP) server over
 ## `CommandCatalog`, `input-document`, structured errors, and streaming
 ## `Records`.

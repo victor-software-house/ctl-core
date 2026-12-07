@@ -164,6 +164,8 @@ pub struct App<C> {
     skill_enabled: bool,
     #[cfg(feature = "skill")]
     skill_prose: SkillProse,
+    #[cfg(feature = "man")]
+    man_enabled: bool,
     #[cfg(feature = "mcp")]
     mcp_policy: McpPolicy,
     #[cfg(feature = "input-document")]
@@ -218,6 +220,8 @@ impl<C> App<C> {
             skill_enabled: true,
             #[cfg(feature = "skill")]
             skill_prose: SkillProse::new(),
+            #[cfg(feature = "man")]
+            man_enabled: true,
             #[cfg(feature = "mcp")]
             mcp_policy: McpPolicy::new(),
             #[cfg(feature = "input-document")]
@@ -699,7 +703,12 @@ where
         raw: &[OsString],
         words: &[String],
     ) -> Option<ExitCode> {
-        #[cfg(not(any(feature = "usage", feature = "describe", feature = "skill")))]
+        #[cfg(not(any(
+            feature = "usage",
+            feature = "describe",
+            feature = "skill",
+            feature = "man"
+        )))]
         let _ = (command, words);
 
         #[cfg(feature = "usage")]
@@ -728,6 +737,11 @@ where
 
         #[cfg(feature = "skill")]
         if let Some(code) = catalog_support::try_run_skill(self, command, raw, words) {
+            return Some(code);
+        }
+
+        #[cfg(feature = "man")]
+        if let Some(code) = catalog_support::try_run_man(self, command, raw, words) {
             return Some(code);
         }
 

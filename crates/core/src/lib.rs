@@ -151,10 +151,10 @@
 //!
 //! [`App::catalog`] builds a single-source [`catalog::CommandCatalog`] from
 //! the Clap command tree and optional [`catalog::CommandMeta`]. Opt-in
-//! `describe` and `skill` features serve `<cli> describe [path...]` and
-//! `<cli> skill` from that catalog, and opt-in `mcp` builds a
-//! transport-agnostic [`mcp::McpServer`] executing tools and read-only
-//! resources in-process.
+//! `describe`, `skill`, and `man` features serve `<cli> describe [path...]`,
+//! `<cli> skill`, and `<cli> man [path...]` from that catalog, and opt-in
+//! `mcp` builds a transport-agnostic [`mcp::McpServer`] executing tools and
+//! read-only resources in-process.
 #![cfg_attr(
     not(feature = "app"),
     doc = "",
@@ -263,6 +263,8 @@ pub mod completion;
 pub mod document;
 pub mod format;
 pub mod github_actions;
+#[cfg(feature = "man")]
+pub mod man;
 pub mod model;
 
 #[cfg(feature = "fixture")]

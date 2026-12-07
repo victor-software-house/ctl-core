@@ -237,17 +237,6 @@ queue:
       - Module layout avoids ctl-core/src/app/schema.rs (reserved for CTC-070 command-input schemas) and leaves default binary size budgets unchanged.
     notes:
       - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
-
-  - id: CTC-093
-    title: Add built-in roff man-page emission and TTY pager support for skill and describe
-    scope: "ctl-core: man, app/catalog, view"
-    outcome: >-
-      Any ctl CLI emits roff man pages with zero new dependencies (unblocking
-      VER-158) and pages long skill or describe output through $PAGER on interactive TTYs.
-    blocked_by: []
-    acceptance:
-      - An opt-in man writer emits valid roff man(1) pages from CommandCatalog without adding dependencies.
-      - TTY skill and describe output pipes through $PAGER (default less -FRX) when interactive and writes plain unwrapped output when piped.
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -373,6 +362,17 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-093
+    title: Add built-in roff man-page emission and TTY pager support for skill and describe
+    scope: "ctl-core: man, app/catalog, view"
+    outcome: >-
+      Any ctl CLI emits roff man pages with zero new dependencies (unblocking
+      VER-158) and pages long skill or describe output through $PAGER on interactive TTYs.
+    completed: 2026-12-06T23:07:48
+    evidence:
+      - Add opt-in man feature for zero-dep roff man(1) pages from CommandCatalog and TTY PAGER routing for skill and describe
+    disposition: completed
+
   - id: CTC-092
     title: >-
       Unify Surface into CommandCatalog, move served out, and drop MiniJinja from

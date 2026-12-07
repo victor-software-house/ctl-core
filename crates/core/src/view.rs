@@ -61,6 +61,7 @@ use crate::render::{RenderOptions, env_choice, process_env};
 use crate::theme::Theme;
 
 mod choice;
+pub(crate) mod pager;
 pub(crate) mod records;
 
 pub use choice::JsonLayout;

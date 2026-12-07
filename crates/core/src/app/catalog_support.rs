@@ -1,49 +1,63 @@
 //! Catalog, `describe`, `skill`, `--usage-spec`, and MCP builders and hooks
 //! kept out of `app.rs` so the core lifecycle file stays compact.
 
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use std::ffi::OsString;
-#[cfg(feature = "describe")]
+#[cfg(any(feature = "describe", feature = "man"))]
 use std::num::NonZeroU8;
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use std::process::ExitCode;
 
 #[cfg(feature = "mcp")]
 use anyhow::Result;
+#[cfg(any(feature = "describe", feature = "man"))]
+use clap::{Arg, ArgAction};
 #[cfg(feature = "describe")]
-use clap::{Arg, ArgAction, Args as _, FromArgMatches};
+use clap::{Args as _, FromArgMatches};
 use clap::{Command, CommandFactory, Parser};
 
 use super::App;
-#[cfg(feature = "describe")]
+#[cfg(any(feature = "describe", feature = "man"))]
 use super::CommandError;
 #[cfg(feature = "describe")]
 use crate::catalog::CatalogReport;
 #[cfg(feature = "skill")]
 use crate::catalog::skill::{SkillProse, render_skill};
 use crate::catalog::{CommandCatalog, CommandMeta};
-#[cfg(any(feature = "skill", feature = "mcp"))]
+#[cfg(any(feature = "skill", feature = "man", feature = "mcp"))]
 use crate::color::ColorMode;
 #[cfg(feature = "describe")]
 use crate::flags::OutputArgs;
 #[cfg(feature = "describe")]
 use crate::format::FormatName;
-#[cfg(any(feature = "describe", feature = "skill", feature = "mcp"))]
+#[cfg(any(
+    feature = "describe",
+    feature = "skill",
+    feature = "man",
+    feature = "mcp"
+))]
 use crate::format::PRETTY;
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use crate::help;
+#[cfg(feature = "man")]
+use crate::man;
 #[cfg(feature = "mcp")]
 use crate::mcp::{McpPolicy, McpServer};
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use crate::parser;
-#[cfg(feature = "skill")]
+#[cfg(any(feature = "skill", feature = "man"))]
 use crate::view;
 #[cfg(feature = "mcp")]
 use crate::view::Respond;
-#[cfg(any(feature = "describe", feature = "skill", feature = "mcp"))]
+#[cfg(any(
+    feature = "describe",
+    feature = "skill",
+    feature = "man",
+    feature = "mcp"
+))]
 use crate::view::View;
 
-#[cfg(feature = "describe")]
+#[cfg(any(feature = "describe", feature = "man"))]
 const USAGE_EXIT: NonZeroU8 = NonZeroU8::MIN.saturating_add(1);
 
 impl<C> App<C> {
@@ -77,6 +91,14 @@ impl<C> App<C> {
     #[must_use]
     pub fn with_skill_prose(mut self, prose: SkillProse) -> Self {
         self.skill_prose = prose;
+        self
+    }
+
+    /// Disable the built-in `<cli> man [path...]` subcommand.
+    #[cfg(feature = "man")]
+    #[must_use]
+    pub const fn without_man(mut self) -> Self {
+        self.man_enabled = false;
         self
     }
 
@@ -256,7 +278,7 @@ where
         );
         return Some(app.failed(&view, &error));
     };
-    Some(match view.show(&report) {
+    Some(match view.show_paged(&report) {
         Ok(code) => code,
         Err(error) => app.written(Err(error), ExitCode::FAILURE),
     })
@@ -280,7 +302,7 @@ fn build_describe_command<C>(app: &App<C>, root: &Command) -> Command {
     app.formats.augment(base)
 }
 
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 fn copy_version(mut target: Command, root: &Command) -> Command {
     if let Some(version) = root.get_version() {
         target = target.version(version.to_owned());
@@ -291,7 +313,7 @@ fn copy_version(mut target: Command, root: &Command) -> Command {
     target
 }
 
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 fn builtin_sub_argv(bin: &str, name: &str, raw: &[OsString]) -> (Vec<OsString>, Vec<String>) {
     let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
     sub_raw.push(OsString::from(format!("{bin} {name}")));
@@ -303,7 +325,7 @@ fn builtin_sub_argv(bin: &str, name: &str, raw: &[OsString]) -> (Vec<OsString>, 
     (sub_raw, sub_words)
 }
 
-#[cfg(any(feature = "describe", feature = "skill"))]
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 fn try_emit_builtin_help<C>(
     app: &App<C>,
     cmd: &Command,
@@ -351,7 +373,76 @@ where
     }
     let catalog = app.catalog();
     let rendered = render_skill(&catalog, &app.skill_prose);
-    Some(app.written(view::write_stdout(rendered.as_bytes()), ExitCode::SUCCESS))
+    Some(app.written(
+        view::pager::write_paged(rendered.as_bytes()),
+        ExitCode::SUCCESS,
+    ))
+}
+
+#[cfg(feature = "man")]
+pub(super) fn try_run_man<C>(
+    app: &App<C>,
+    command: &Command,
+    raw: &[OsString],
+    words: &[String],
+) -> Option<ExitCode>
+where
+    C: Parser + CommandFactory,
+{
+    if !app.man_enabled
+        || words.get(1).map(String::as_str) != Some("man")
+        || command.find_subcommand("man").is_some()
+    {
+        return None;
+    }
+    let man_cmd = copy_version(
+        Command::new("man")
+            .bin_name(format!("{} man", app.bin))
+            .about("Emit roff man(1) pages from the command catalog")
+            .arg(
+                Arg::new("path")
+                    .value_name("PATH")
+                    .help("Optional command path segments to render")
+                    .action(ArgAction::Append),
+            ),
+        command,
+    );
+    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "man", raw);
+    let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
+    if let Some(code) = try_emit_builtin_help(app, &man_cmd, &sub_words, &raw_view) {
+        return Some(code);
+    }
+    let parse_cmd = parser::apply_defaults(man_cmd.clone());
+    let matches = match parse_cmd.try_get_matches_from(&sub_raw) {
+        Ok(matches) => matches,
+        Err(error) => {
+            let view = app.configured_view(View::new(&PRETTY, ColorMode::Never));
+            return Some(app.clap_error(&error, &view, &sub_words, &man_cmd, None));
+        }
+    };
+    let path: Vec<&str> = matches
+        .get_many::<String>("path")
+        .map_or_default(|values| values.map(String::as_str).collect());
+    let catalog = app.catalog();
+    let page = if path.is_empty() {
+        man::render_root(&catalog)
+    } else if let Some(entry) = catalog.command(&path) {
+        man::render_command(&catalog, entry)
+    } else if let Some(group) = catalog.group(&path) {
+        man::render_group(&catalog, group)
+    } else {
+        let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
+        let error = anyhow::Error::new(
+            CommandError::new(format!("unknown command `{}`", path.join(" ")))
+                .exit_code(USAGE_EXIT)
+                .kind("usage"),
+        );
+        return Some(app.failed(&view, &error));
+    };
+    Some(app.written(
+        view::write_stdout(page.content.as_bytes()),
+        ExitCode::SUCCESS,
+    ))
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ The set of output formats SHALL be open through the format interface, not an enu
 
 ### Requirement: Growing structs are built by ctl-core
 
-These structs SHALL be `#[non_exhaustive]`: `model::ErrorBody`, `flags::FlagWarning`, `catalog::CommandCatalog`, `catalog::CommandEntry`, `catalog::CommandGroup`, `catalog::CommandArgument`, `catalog::TopLevelCommand`, and `input::InputError`.
+These structs SHALL be `#[non_exhaustive]`: `model::ErrorBody`, `flags::FlagWarning`, `catalog::CommandCatalog`, `catalog::CommandEntry`, `catalog::CommandGroup`, `catalog::CommandArgument`, `catalog::TopLevelCommand`, `man::ManPage`, and `input::InputError`.
 Both variants of `model::Envelope` SHALL be `#[non_exhaustive]`.
 `Envelope::ok`, `Envelope::err`, and `ErrorBody::new` SHALL build the envelope.
 

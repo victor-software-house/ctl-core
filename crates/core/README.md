@@ -79,7 +79,7 @@ The default feature is `app`; enable only the tiers your crate uses:
 | `help` | Styled help via the document renderer |
 | `app` | Full lifecycle: parse, run, present, exit, and `CommandCatalog` |
 | `usage` | mise Usage spec (`--usage-spec`) for mounted tasks |
-| `describe`, `skill`, `mcp` | Built-in `describe`, `skill`, and transport-agnostic MCP server over `CommandCatalog` |
+| `describe`, `skill`, `man`, `mcp` | Built-in `describe`, `skill`, roff `man(1)` pages, and transport-agnostic MCP server over `CommandCatalog` |
 | `unsafe-chars` | `unsafe_chars::is_unsafe` and `strip_unsafe` |
 | `schema` | JSON Schema for the JSON envelope |
 | `validate`, `input-yaml`, `input-json`, `input-toml`, `input` | Shared garde validators and strict config loaders (`input` enables `input-yaml` + `validate`) |
