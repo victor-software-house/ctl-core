@@ -625,17 +625,18 @@ fn normalize_path(path: &Path) -> PathBuf {
 }
 
 fn format_diff_line(raw: &str) -> String {
-    if let Some(body) = raw.strip_suffix('\n') {
-        if let Some(cr_body) = body.strip_suffix('\r') {
-            format!("{cr_body}<CRLF>")
-        } else {
-            body.to_owned()
-        }
-    } else if let Some(cr_body) = raw.strip_suffix('\r') {
-        format!("{cr_body}<CR><no trailing newline>")
-    } else {
-        format!("{raw}<no trailing newline>")
-    }
+    raw.strip_suffix('\n').map_or_else(
+        || {
+            raw.strip_suffix('\r').map_or_else(
+                || format!("{raw}<no trailing newline>"),
+                |cr_body| format!("{cr_body}<CR><no trailing newline>"),
+            )
+        },
+        |body| {
+            body.strip_suffix('\r')
+                .map_or_else(|| body.to_owned(), |cr_body| format!("{cr_body}<CRLF>"))
+        },
+    )
 }
 
 fn first_difference(expected: &str, actual: &str) -> (usize, String, String) {
