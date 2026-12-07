@@ -98,6 +98,19 @@ pub trait Present: Serialize {
     fn exit_code(&self) -> u8 {
         self.outcome().default_exit_code()
     }
+
+    /// The bare handle this result represents, such as a created resource's
+    /// identifier, path, or URL.
+    ///
+    /// When stdout is not a terminal and the view used a defaulted format
+    /// rather than an explicit `--format` or `--json`, [`View`] writes only
+    /// this value as one plain line with no escape sequences, whatever
+    /// `CLICOLOR_FORCE`, `FORCE_COLOR`, or `--color` hold.
+    ///
+    /// The default is `None`.
+    fn handle(&self) -> Option<&str> {
+        None
+    }
 }
 
 /// Whether a [`Present`] result succeeded. It picks the stream the output
@@ -161,7 +174,17 @@ pub struct Captured {
 #[derive(Copy, Clone, Eq, PartialEq)]
 enum FormatOrigin {
     Named,
-    Defaulted,
+    Defaulted { terminal: bool },
+}
+
+impl FormatOrigin {
+    const fn is_defaulted(self) -> bool {
+        matches!(self, Self::Defaulted { terminal: _ })
+    }
+
+    const fn is_piped_default(self) -> bool {
+        matches!(self, Self::Defaulted { terminal: false })
+    }
 }
 
 impl Captured {
@@ -273,7 +296,10 @@ static BUILTIN: [&dyn Format; 5] = [&PRETTY, &JSON, &TSV, &CSV, &MARKDOWN];
 #[derive(Clone, Copy)]
 enum Choice {
     Named(&'static dyn Format),
-    Defaulted(&'static dyn Format),
+    Defaulted {
+        format: &'static dyn Format,
+        terminal: bool,
+    },
     Requested(FormatName),
     Unset,
 }
@@ -282,7 +308,11 @@ impl Choice {
     /// The name this choice stands for, when it holds one.
     fn name(self) -> Option<FormatName> {
         match self {
-            Self::Named(format) | Self::Defaulted(format) => Some(format.name()),
+            Self::Named(format)
+            | Self::Defaulted {
+                format,
+                terminal: _,
+            } => Some(format.name()),
             Self::Requested(name) => Some(name),
             Self::Unset => None,
         }
@@ -292,19 +322,25 @@ impl Choice {
     const fn kind(self) -> &'static str {
         match self {
             Self::Named(_) => "named",
-            Self::Defaulted(_) => "defaulted",
+            Self::Defaulted {
+                format: _,
+                terminal: _,
+            } => "defaulted",
             Self::Requested(_) => "requested",
             Self::Unset => "unset",
         }
     }
 
     /// Which of the four this is, with a registered format compared by name.
-    fn key(self) -> (u8, Option<FormatName>) {
+    fn key(self) -> (u8, Option<FormatName>, bool) {
         match self {
-            Self::Named(_) => (0, self.name()),
-            Self::Defaulted(_) => (1, self.name()),
-            Self::Requested(_) => (2, self.name()),
-            Self::Unset => (3, None),
+            Self::Named(_) => (0, self.name(), false),
+            Self::Defaulted {
+                format: _,
+                terminal,
+            } => (1, self.name(), terminal),
+            Self::Requested(_) => (2, self.name(), false),
+            Self::Unset => (3, None, false),
         }
     }
 }
@@ -367,7 +403,11 @@ impl View {
     )]
     pub fn resolve(mut self, formats: &Formats, terminal: bool) -> io::Result<Self> {
         self.choice = match self.choice {
-            Choice::Named(_) | Choice::Defaulted(_) => self.choice,
+            Choice::Named(_)
+            | Choice::Defaulted {
+                format: _,
+                terminal: _,
+            } => self.choice,
             Choice::Requested(name) if self.prints_as_pretty(name) => Choice::Named(&PRETTY),
             Choice::Requested(name) => Choice::Named(
                 formats
@@ -375,9 +415,18 @@ impl View {
                     .ok_or_else(|| unregistered("the format", name))?,
             ),
             Choice::Unset if self.script => Choice::Named(&PRETTY),
-            Choice::Unset if self.stream => Choice::Defaulted(formats.stream_format()?),
-            Choice::Unset if terminal => Choice::Defaulted(formats.terminal_format()?),
-            Choice::Unset => Choice::Defaulted(formats.piped_format()?),
+            Choice::Unset if self.stream => Choice::Defaulted {
+                format: formats.stream_format()?,
+                terminal,
+            },
+            Choice::Unset if terminal => Choice::Defaulted {
+                format: formats.terminal_format()?,
+                terminal: true,
+            },
+            Choice::Unset => Choice::Defaulted {
+                format: formats.piped_format()?,
+                terminal: false,
+            },
         };
         Ok(self)
     }
@@ -402,7 +451,11 @@ impl View {
     /// and only a view with no request asks the terminal.
     fn settled(self) -> io::Result<Self> {
         match self.choice {
-            Choice::Named(_) | Choice::Defaulted(_) => Ok(self),
+            Choice::Named(_)
+            | Choice::Defaulted {
+                format: _,
+                terminal: _,
+            } => Ok(self),
             Choice::Requested(name) if self.prints_as_pretty(name) => {
                 Ok(self.with_choice_of(Choice::Named(&PRETTY)))
             }
@@ -433,7 +486,9 @@ impl View {
     fn chosen(self) -> io::Result<(&'static dyn Format, FormatOrigin)> {
         match self.choice {
             Choice::Named(format) => Ok((format, FormatOrigin::Named)),
-            Choice::Defaulted(format) => Ok((format, FormatOrigin::Defaulted)),
+            Choice::Defaulted { format, terminal } => {
+                Ok((format, FormatOrigin::Defaulted { terminal }))
+            }
             Choice::Requested(_) | Choice::Unset => {
                 Err(io::Error::other("the view's format is not resolved"))
             }
@@ -587,7 +642,7 @@ impl View {
     /// `format` that was defaulted or named: `--quiet` hides `pretty` and
     /// a default, and never a machine format that was named.
     fn hides(self, format: &dyn Format, origin: FormatOrigin) -> bool {
-        self.quiet && !self.script && (origin == FormatOrigin::Defaulted || !format.machine())
+        self.quiet && !self.script && (origin.is_defaulted() || !format.machine())
     }
 
     /// Lay out pretty output to exactly `width` terminal cells, skipping
@@ -673,19 +728,39 @@ impl View {
     pub fn capture(self, value: &impl Present) -> io::Result<Captured> {
         let present = || value.present();
         let output = Output::new(value, &present, value.outcome());
-        self.capture_output(&output, value.exit_code())
+        self.capture_output(&output, value.exit_code(), value.handle())
     }
 
     /// [`Self::capture`] for a result already behind [`Output`], so one copy
     /// of this body serves every result type.
-    fn capture_output(self, output: &Output<'_>, exit_code: u8) -> io::Result<Captured> {
+    fn capture_output(
+        self,
+        output: &Output<'_>,
+        exit_code: u8,
+        handle: Option<&str>,
+    ) -> io::Result<Captured> {
         let view = self.settled()?;
-        let (format, defaulted) = view.chosen()?;
+        let (format, origin) = view.chosen()?;
         let outcome = output.outcome();
-        if outcome == Outcome::Success && view.hides(format, defaulted) {
+        if outcome == Outcome::Success && view.hides(format, origin) {
             return Ok(Captured {
                 stream: Destination::None,
                 content: String::new(),
+                exit_code,
+            });
+        }
+        if outcome == Outcome::Success
+            && !view.stream
+            && origin.is_piped_default()
+            && let Some(raw_handle) = handle
+        {
+            let clean = ctl_text::unsafe_chars::strip_unsafe(
+                raw_handle,
+                ctl_text::unsafe_chars::Keep::None,
+            );
+            return Ok(Captured {
+                stream: Destination::Stdout,
+                content: format!("{clean}\n"),
                 exit_code,
             });
         }
@@ -729,7 +804,7 @@ impl View {
         }
         let present = || value.present();
         let output = Output::new(value.data(), &present, value.outcome());
-        let captured = self.capture_output(&output, value.exit_code())?;
+        let captured = self.capture_output(&output, value.exit_code(), value.handle())?;
         match captured.stream() {
             Destination::None => Ok(()),
             Destination::Stdout => write_stdout(captured.bytes()),

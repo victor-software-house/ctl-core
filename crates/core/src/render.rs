@@ -570,6 +570,23 @@ impl RenderOptions {
             .render(&Renderer::new(&self).widget(document))
     }
 
+    /// `document` as text in the colour decided for `stream`, wrapping to
+    /// width only when `stream` is attached to a terminal or an explicit width
+    /// was set on these options.
+    #[cfg(feature = "view")]
+    pub(crate) fn render_error_for(self, stream: ctl_term::Stream, document: &Document) -> String {
+        let console = self.console(stream);
+        let widget = Renderer::new(&self).widget(document);
+        if self.width.is_some() || console.terminal().is_attached() {
+            return console.render(&widget);
+        }
+        let terminal = console.terminal();
+        let lines = widget.render(&Context::unbounded());
+        Encoder::new(terminal.color())
+            .hyperlinks(Hyperlinks::from(terminal.hyperlinks()))
+            .encode(&lines)
+    }
+
     /// Write `document` to `stream` in the colour and at the width decided for
     /// it.
     ///

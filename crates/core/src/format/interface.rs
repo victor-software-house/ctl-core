@@ -67,7 +67,8 @@ pub trait Format: Sync {
     /// error the handler returned. The default is `{bin}: {text}` laid out as
     /// a document, as `pretty` writes it, where `text` is
     /// [`ErrorBody::text`] when the failure has one and `message` when it
-    /// does not.
+    /// does not. Lines wrap to width on an interactive terminal or explicit
+    /// width and stay unwrapped when stderr is piped or redirected.
     ///
     /// # Errors
     ///
@@ -79,7 +80,7 @@ pub trait Format: Sync {
                 .then(": ")
                 .then(error.text().unwrap_or(error.message.as_str())),
         );
-        let text = sink.render(&document);
+        let text = sink.render_error(&document);
         sink.write_all(text.as_bytes())
     }
 }

@@ -26,6 +26,8 @@ pub(super) trait Record {
     fn outcome(&self) -> Outcome;
     /// [`Present::exit_code`].
     fn exit_code(&self) -> u8;
+    /// [`Present::handle`].
+    fn handle(&self) -> Option<&str>;
 }
 
 impl<P: Present> Record for P {
@@ -43,6 +45,10 @@ impl<P: Present> Record for P {
 
     fn exit_code(&self) -> u8 {
         Present::exit_code(self)
+    }
+
+    fn handle(&self) -> Option<&str> {
+        Present::handle(self)
     }
 }
 
