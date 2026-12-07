@@ -80,6 +80,28 @@ impl Node {
         self.children.push(node);
     }
 
+    pub(crate) fn word_list(name: &str, words: &[&str]) -> Self {
+        let mut node = Self::new(name);
+        for word in words {
+            node.arg(Value::Word((*word).to_owned()));
+        }
+        node
+    }
+
+    pub(crate) fn text_list(name: &str, texts: Vec<String>) -> Self {
+        let mut node = Self::new(name);
+        for text in texts {
+            node.arg(Value::Text(text));
+        }
+        node
+    }
+
+    pub(crate) fn text_line(name: &str, text: String) -> Self {
+        let mut node = Self::new(name);
+        node.arg(Value::Text(text));
+        node
+    }
+
     fn write(&self, f: &mut Formatter<'_>, depth: usize) -> fmt::Result {
         let indent = depth * INDENT;
         write!(f, "{:indent$}", "")?;

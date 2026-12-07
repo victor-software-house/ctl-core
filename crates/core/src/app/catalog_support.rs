@@ -60,6 +60,8 @@ use crate::man;
 use crate::mcp::{McpPolicy, McpServer};
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use crate::parser;
+#[cfg(feature = "usage")]
+use crate::usage;
 #[cfg(any(feature = "skill", feature = "man"))]
 use crate::view;
 #[cfg(feature = "mcp")]
@@ -114,6 +116,16 @@ impl<C> App<C> {
     #[must_use]
     pub const fn without_man(mut self) -> Self {
         self.man_enabled = BuiltinVerb::Disabled;
+        self
+    }
+
+    /// Configure how `--usage-spec` renders the Clap command tree, for example
+    /// omitting hidden subcommands via
+    /// [`usage::HiddenCommands::Omit`].
+    #[cfg(feature = "usage")]
+    #[must_use]
+    pub fn usage_options(mut self, options: usage::SpecOptions) -> Self {
+        self.render_usage = Box::new(move |command, bin| usage::spec_with(command, bin, options));
         self
     }
 
@@ -486,5 +498,27 @@ mod tests {
                 .is_hide_set(),
             "status stays visible"
         );
+    }
+
+    #[cfg(feature = "usage")]
+    #[test]
+    fn usage_options_omits_hidden_and_exposure_hidden_subcommands() {
+        let mut command = Command::new("toy")
+            .subcommand(Command::new("status"))
+            .subcommand(Command::new("secret").hide(true))
+            .subcommand(Command::new("internal"));
+        let app = App::<()>::new("toy")
+            .command_meta(
+                CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_usage_spec()),
+            )
+            .usage_options(usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit));
+        apply_usage_visibility(&mut command, &app.command_meta);
+        let rendered = (app.render_usage)(command, "toy");
+        let cmds: Vec<&str> = rendered
+            .lines()
+            .filter_map(|line| line.strip_prefix("cmd "))
+            .filter_map(|rest| rest.split_whitespace().next())
+            .collect();
+        assert_eq!(cmds, vec!["status"]);
     }
 }

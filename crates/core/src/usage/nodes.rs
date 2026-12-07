@@ -9,6 +9,7 @@
 use clap::builder::PossibleValue;
 use clap::{Arg, ArgAction, Command, ValueHint};
 
+use super::SpecOptions;
 use super::kdl::{Document, Node, Value};
 use super::plain::plain;
 
@@ -24,8 +25,9 @@ const DEFAULT_ORDER: usize = 999;
 ///
 /// Panics when an argument conflicts with an id that is neither an argument
 /// nor a group of its command, as [`Command::get_arg_conflicts_with`] does.
-pub(crate) fn document(mut command: Command, bin: &str) -> Document {
-    let body = Body::new(&command);
+pub(crate) fn document(mut command: Command, bin: &str, options: SpecOptions) -> Document {
+    let body = Body::new(&command, options);
+    let subcommand_count = body.subcommands.len();
     let mut nodes = Vec::new();
     let mut line = |name: &str, value: Value| {
         let mut node = Node::new(name);
@@ -52,9 +54,9 @@ pub(crate) fn document(mut command: Command, bin: &str) -> Document {
     if command.is_multicall_set() {
         line("multicall", Value::Bool(true));
     }
-    let settings = parsing_settings(&command)
+    let settings = parsing_settings(&command, subcommand_count)
         .into_iter()
-        .chain(layout_settings(&command, Scope::Root));
+        .chain(layout_settings(&command, Scope::Root, subcommand_count));
     for setting in settings {
         match setting {
             Setting::True(name) => line(name, Value::Bool(true)),
@@ -88,8 +90,9 @@ enum Setting {
 /// The settings that change how a command parses, in the spec's order.
 /// `args_override_self` is written only when off, because the spec's default
 /// is on.
-fn parsing_settings(command: &Command) -> Vec<Setting> {
-    let has_subcommands = command.has_subcommands();
+fn parsing_settings(command: &Command, subcommand_count: usize) -> Vec<Setting> {
+    let has_subcommands = subcommand_count > 0;
+    let has_kept = has_subcommands || !command.has_subcommands();
     let has_version = command.get_version().is_some() || command.get_long_version().is_some();
     let mut settings = Vec::new();
     let leading = [
@@ -127,15 +130,15 @@ fn parsing_settings(command: &Command) -> Vec<Setting> {
     let trailing = [
         (
             "subcommand_negates_reqs",
-            command.is_subcommand_negates_reqs_set(),
+            has_kept && command.is_subcommand_negates_reqs_set(),
         ),
         (
             "args_conflicts_with_subcommands",
-            command.is_args_conflicts_with_subcommands_set(),
+            has_kept && command.is_args_conflicts_with_subcommands_set(),
         ),
         (
             "subcommand_precedence_over_arg",
-            command.is_subcommand_precedence_over_arg_set(),
+            has_kept && command.is_subcommand_precedence_over_arg_set(),
         ),
         (
             "allow_missing_positional",
@@ -154,20 +157,21 @@ fn parsing_settings(command: &Command) -> Vec<Setting> {
 /// The settings that change how a command's help is laid out, in the spec's
 /// order. The root records `subcommand_required` only when it has
 /// subcommands.
-fn layout_settings(command: &Command, scope: Scope) -> Vec<Setting> {
+fn layout_settings(command: &Command, scope: Scope, subcommand_count: usize) -> Vec<Setting> {
+    let has_kept = subcommand_count > 0 || !command.has_subcommands();
     let required = command.is_subcommand_required_set()
         && match scope {
-            Scope::Root => command.has_subcommands(),
-            Scope::Subcommand => true,
+            Scope::Root => subcommand_count > 0,
+            Scope::Subcommand => has_kept,
         };
     let mut settings = Vec::new();
     if required {
         settings.push(Setting::True("subcommand_required"));
     }
-    if let Some(heading) = command.get_subcommand_help_heading() {
+    if has_kept && let Some(heading) = command.get_subcommand_help_heading() {
         settings.push(Setting::Text("subcommand_help_heading", heading.to_owned()));
     }
-    if let Some(name) = command.get_subcommand_value_name() {
+    if has_kept && let Some(name) = command.get_subcommand_value_name() {
         settings.push(Setting::Text("subcommand_value_name", name.to_owned()));
     }
     let switches = [
@@ -201,7 +205,7 @@ impl Body {
     /// # Panics
     ///
     /// As [`write_conflicts`].
-    fn new(command: &Command) -> Self {
+    fn new(command: &Command, options: SpecOptions) -> Self {
         let (positionals, flags): (Vec<&Arg>, Vec<&Arg>) =
             command.get_arguments().partition(|arg| arg.is_positional());
         let flag_order = Order::of(&flags);
@@ -209,8 +213,12 @@ impl Body {
         let forwards = command
             .get_arguments()
             .any(|arg| arg.is_allow_hyphen_values_set() || arg.is_trailing_var_arg_set());
-        let subcommand_order = if command
+        let kept: Vec<&Command> = command
             .get_subcommands()
+            .filter(|subcommand| options.keeps_subcommand(subcommand))
+            .collect();
+        let subcommand_order = if kept
+            .iter()
             .all(|subcommand| subcommand.get_display_order() == DEFAULT_ORDER)
         {
             Order::Hidden
@@ -228,9 +236,9 @@ impl Body {
                 .collect(),
             groups: group_nodes(command),
             completions: completion_nodes(command),
-            subcommands: command
-                .get_subcommands()
-                .map(|subcommand| command_node(subcommand, subcommand_order))
+            subcommands: kept
+                .into_iter()
+                .map(|subcommand| command_node(subcommand, subcommand_order, options))
                 .collect(),
             unknown_flags: if forwards { "value" } else { "error" },
         }
@@ -275,15 +283,16 @@ impl Order {
 /// # Panics
 ///
 /// As [`write_conflicts`].
-fn command_node(command: &Command, order: Order) -> Node {
-    let body = Body::new(command);
+fn command_node(command: &Command, order: Order, options: SpecOptions) -> Node {
+    let body = Body::new(command, options);
+    let subcommand_count = body.subcommands.len();
     let mut node = Node::new("cmd");
     node.arg(Value::Word(command.get_name().to_owned()));
     node.enable([("hide", command.is_hide_set())]);
     order.write(&mut node, command.get_display_order());
-    let settings = layout_settings(command, Scope::Subcommand)
+    let settings = layout_settings(command, Scope::Subcommand, subcommand_count)
         .into_iter()
-        .chain(parsing_settings(command));
+        .chain(parsing_settings(command, subcommand_count));
     for setting in settings {
         match setting {
             Setting::True(name) => node.prop(name, Value::Bool(true)),
@@ -297,10 +306,10 @@ fn command_node(command: &Command, order: Order) -> Node {
         .filter(|alias| !visible.contains(alias))
         .collect();
     if !visible.is_empty() {
-        node.child(word_list("alias", &visible));
+        node.child(Node::word_list("alias", &visible));
     }
     if !hidden.is_empty() {
-        let mut aliases = word_list("alias", &hidden);
+        let mut aliases = Node::word_list("alias", &hidden);
         aliases.enable([("hide", true)]);
         node.child(aliases);
     }
@@ -329,7 +338,7 @@ fn command_node(command: &Command, order: Order) -> Node {
             node.prop(short_key, Value::Text(plain(short)));
         }
         if let Some(long) = long {
-            node.child(text_line(long_name, plain(long)));
+            node.child(Node::text_line(long_name, plain(long)));
         }
     }
     node.prop("unknown_flags", Value::Text(body.unknown_flags.to_owned()));
@@ -519,7 +528,7 @@ fn flag_node(command: &Command, arg: &Arg, order: Order) -> Node {
         node.child(aliases);
     }
     if let Some(long_help) = arg.get_long_help() {
-        node.child(text_line("long_help", plain(long_help)));
+        node.child(Node::text_line("long_help", plain(long_help)));
     }
     node.enable([
         ("required", arg.is_required_set()),
@@ -935,7 +944,7 @@ fn write_conflicts(node: &mut Node, command: &Command, arg: &Arg) {
         .filter_map(selector)
         .collect();
     if conflicts.len() > 1 || conflicts.first().is_some_and(|only| !fits_property(only)) {
-        node.child(text_list("conflicts", conflicts));
+        node.child(Node::text_list("conflicts", conflicts));
     } else if let Some(only) = conflicts.pop() {
         node.prop("conflicts", Value::Text(only));
     }
@@ -1009,7 +1018,7 @@ fn choice_node(value: &PossibleValue) -> Node {
     }
     node.enable([("hide", value.is_hide_set())]);
     for alias in value.get_name_and_aliases().skip(1) {
-        let mut alias_node = text_line("alias", alias.to_owned());
+        let mut alias_node = Node::text_line("alias", alias.to_owned());
         alias_node.enable([("hide", true)]);
         node.child(alias_node);
     }
@@ -1071,7 +1080,7 @@ fn completion_nodes(command: &Command) -> Vec<Node> {
     completions
         .into_iter()
         .map(|(name, hint)| {
-            let mut node = text_line("complete", name);
+            let mut node = Node::text_line("complete", name);
             node.prop("type", Value::Text(hint.to_owned()));
             node
         })
@@ -1099,28 +1108,6 @@ fn hint_type(hint: ValueHint) -> Option<&'static str> {
         ValueHint::EmailAddress => Some("email"),
         _ => None,
     }
-}
-
-fn word_list(name: &str, words: &[&str]) -> Node {
-    let mut node = Node::new(name);
-    for word in words {
-        node.arg(Value::Word((*word).to_owned()));
-    }
-    node
-}
-
-fn text_list(name: &str, texts: Vec<String>) -> Node {
-    let mut node = Node::new(name);
-    for text in texts {
-        node.arg(Value::Text(text));
-    }
-    node
-}
-
-fn text_line(name: &str, text: String) -> Node {
-    let mut node = Node::new(name);
-    node.arg(Value::Text(text));
-    node
 }
 
 #[cfg(test)]

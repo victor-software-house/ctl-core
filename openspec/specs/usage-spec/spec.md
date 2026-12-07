@@ -70,3 +70,21 @@ usage-lib, kdl, or winnow below 1.0.
 
 - **WHEN** `cargo tree --package ctl-core --edges normal --all-features --target all` runs
 - **THEN** it lists none of usage-lib, kdl, or a winnow version below 1.0
+
+### Requirement: Hidden subcommands can be omitted from the spec
+
+`usage::spec_with` and `App::usage_options` SHALL accept `usage::SpecOptions`
+with a `usage::HiddenCommands` policy. The default `HiddenCommands::Include`
+SHALL match `usage::spec` byte-for-byte. `HiddenCommands::Omit` SHALL omit
+hidden subcommands and their descendants at every depth and suppress
+subcommand-only settings when no visible subcommands remain.
+
+#### Scenario: Omitting top-level and nested hidden subcommands
+
+- **WHEN** `usage::spec_with` renders a command tree with `HiddenCommands::Omit`
+- **THEN** hidden subcommands at the root and under visible groups do not appear in the KDL document, and the output parses as valid KDL v2
+
+#### Scenario: Omitting every subcommand of a command
+
+- **WHEN** every subcommand of a root command is hidden and `usage::spec_with` renders with `HiddenCommands::Omit`
+- **THEN** no `cmd` nodes appear, and `subcommand_required` and `disable_help_subcommand` are omitted
