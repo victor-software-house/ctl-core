@@ -138,11 +138,10 @@ impl<C> App<C> {
     /// When `suggest` returns an empty vector, the parse error is left
     /// unchanged.
     #[must_use]
-    pub fn suggest_missing_for<T, F>(mut self, suggest: F) -> Self
-    where
-        T: 'static,
-        F: Fn(&MissingArgContext<'_>) -> Vec<Suggestion> + 'static,
-    {
+    pub fn suggest_missing_for<T: 'static>(
+        mut self,
+        suggest: impl Fn(&MissingArgContext<'_>) -> Vec<Suggestion> + 'static,
+    ) -> Self {
         self.missing_suggesters.by_type.push(TypeSuggester {
             type_id: TypeId::of::<T>(),
             suggest: Box::new(suggest),

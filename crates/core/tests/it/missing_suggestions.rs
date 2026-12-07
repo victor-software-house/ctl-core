@@ -2,7 +2,6 @@
 //! `completion <SHELL>` shell detection.
 
 use clap::{Parser, Subcommand, ValueEnum};
-use ctl_core::model::{Envelope, Suggestion};
 use ctl_core::prelude::*;
 use serde::Serialize;
 
@@ -190,7 +189,6 @@ mod completion_suggestions {
 
     use clap::{Parser, Subcommand};
     use ctl_core::completion::CompletionCommand;
-    use ctl_core::model::{Envelope, Suggestion};
     use ctl_core::prelude::*;
     use ctl_core::shell::{self, Script};
 
