@@ -47,10 +47,7 @@ impl Present for Created {
 }
 
 fn long_error() -> String {
-    format!(
-        "failed to load configuration from {}",
-        "segment/".repeat(16)
-    )
+    "failed to load configuration across alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi".to_owned()
 }
 
 fn run(args: &[&str], explicit_width: Option<u16>) -> ExitCode {

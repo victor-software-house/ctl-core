@@ -46,6 +46,7 @@ use std::fmt;
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
+use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 use serde::Serialize;
 
 use crate::color::ColorMode;
@@ -647,10 +648,7 @@ impl View {
             && origin.is_piped_default()
             && let Some(raw_handle) = handle
         {
-            let clean = ctl_text::unsafe_chars::strip_unsafe(
-                raw_handle,
-                ctl_text::unsafe_chars::Keep::Nothing,
-            );
+            let clean = strip_unsafe(raw_handle, Keep::Nothing);
             return Ok(Captured {
                 stream: Destination::Stdout,
                 content: format!("{clean}\n"),

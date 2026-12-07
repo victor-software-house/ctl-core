@@ -23,9 +23,7 @@ use ctl_layout::{
 };
 pub use ctl_layout::{Frame, RecordStyle, RowSeparation};
 use ctl_term::{ColorDepth, Encoder, Hyperlinks};
-use ctl_text::{
-    Context, Line, Measurement, Overflow, Renderable, Span as StyledSpan, Style, Text as StyledText,
-};
+use ctl_text::{Context, Line, Measurement, Overflow, Renderable, Text as StyledText};
 
 mod widgets;
 use widgets::{Divider, Verbatim};
