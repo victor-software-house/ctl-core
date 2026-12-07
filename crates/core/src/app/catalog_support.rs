@@ -17,6 +17,21 @@ use clap::{Args as _, FromArgMatches};
 use clap::{Command, CommandFactory, Parser};
 
 use super::App;
+
+/// Whether a built-in framework verb (`describe`, `skill`, `man`) is active.
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum BuiltinVerb {
+    Enabled,
+    Disabled,
+}
+
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+impl BuiltinVerb {
+    const fn is_enabled(self) -> bool {
+        matches!(self, Self::Enabled)
+    }
+}
 #[cfg(any(feature = "describe", feature = "man"))]
 use super::CommandError;
 #[cfg(feature = "describe")]
@@ -73,7 +88,7 @@ impl<C> App<C> {
     #[cfg(feature = "describe")]
     #[must_use]
     pub const fn without_describe(mut self) -> Self {
-        self.describe_enabled = false;
+        self.describe_enabled = BuiltinVerb::Disabled;
         self
     }
 
@@ -81,7 +96,7 @@ impl<C> App<C> {
     #[cfg(feature = "skill")]
     #[must_use]
     pub const fn without_skill(mut self) -> Self {
-        self.skill_enabled = false;
+        self.skill_enabled = BuiltinVerb::Disabled;
         self
     }
 
@@ -98,7 +113,7 @@ impl<C> App<C> {
     #[cfg(feature = "man")]
     #[must_use]
     pub const fn without_man(mut self) -> Self {
-        self.man_enabled = false;
+        self.man_enabled = BuiltinVerb::Disabled;
         self
     }
 
@@ -209,7 +224,7 @@ pub(super) fn try_run_describe<C>(
 where
     C: Parser + CommandFactory,
 {
-    if !app.describe_enabled
+    if !app.describe_enabled.is_enabled()
         || words.get(1).map(String::as_str) != Some("describe")
         || command.find_subcommand("describe").is_some()
     {
@@ -349,7 +364,7 @@ pub(super) fn try_run_skill<C>(
 where
     C: Parser + CommandFactory,
 {
-    if !app.skill_enabled
+    if !app.skill_enabled.is_enabled()
         || words.get(1).map(String::as_str) != Some("skill")
         || command.find_subcommand("skill").is_some()
     {
@@ -389,7 +404,7 @@ pub(super) fn try_run_man<C>(
 where
     C: Parser + CommandFactory,
 {
-    if !app.man_enabled
+    if !app.man_enabled.is_enabled()
         || words.get(1).map(String::as_str) != Some("man")
         || command.find_subcommand("man").is_some()
     {
@@ -426,9 +441,9 @@ where
     let catalog = app.catalog();
     let page = if path.is_empty() {
         man::render_root(&catalog)
-    } else if let Some(entry) = catalog.command(&path) {
+    } else if let Some(entry) = catalog.command(&path).filter(|entry| !entry.hidden) {
         man::render_command(&catalog, entry)
-    } else if let Some(group) = catalog.group(&path) {
+    } else if let Some(group) = catalog.group(&path).filter(|group| !group.hidden) {
         man::render_group(&catalog, group)
     } else {
         let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));

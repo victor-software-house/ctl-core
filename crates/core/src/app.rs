@@ -88,6 +88,8 @@ mod input;
 pub mod mcp;
 pub(crate) mod schema;
 
+#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+use catalog_support::BuiltinVerb;
 pub use command_error::CommandError;
 #[cfg(feature = "input-document")]
 pub use document::InputConflicts;
@@ -159,13 +161,13 @@ pub struct App<C> {
     command_groups: Vec<CommandGroup>,
     command_meta: Vec<CommandMeta>,
     #[cfg(feature = "describe")]
-    describe_enabled: bool,
+    describe_enabled: BuiltinVerb,
     #[cfg(feature = "skill")]
-    skill_enabled: bool,
+    skill_enabled: BuiltinVerb,
     #[cfg(feature = "skill")]
     skill_prose: SkillProse,
     #[cfg(feature = "man")]
-    man_enabled: bool,
+    man_enabled: BuiltinVerb,
     #[cfg(feature = "mcp")]
     mcp_policy: McpPolicy,
     #[cfg(feature = "input-document")]
@@ -215,13 +217,13 @@ impl<C> App<C> {
             command_groups: Vec::new(),
             command_meta: Vec::new(),
             #[cfg(feature = "describe")]
-            describe_enabled: true,
+            describe_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "skill")]
-            skill_enabled: true,
+            skill_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "skill")]
             skill_prose: SkillProse::new(),
             #[cfg(feature = "man")]
-            man_enabled: true,
+            man_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "mcp")]
             mcp_policy: McpPolicy::new(),
             #[cfg(feature = "input-document")]

@@ -42,7 +42,7 @@ struct ManCli {
     #[command(flatten)]
     output: OutputArgs,
     /// Global config path.
-    #[arg(long, short = 'c', global = true, env = "WIDGET_CONFIG")]
+    #[arg(long, short = 'g', global = true, env = "WIDGET_CONFIG")]
     config: Option<String>,
     #[command(subcommand)]
     command: ManCommand,
@@ -93,7 +93,10 @@ fn man_app() -> App<ManCli> {
             CommandMeta::new(["item", "create"])
                 .example(CommandExample::new(
                     "Create a full item",
-                    "widget item create demo --mode full",
+                    indoc! {"
+                        widget item create demo \\
+                          --mode full
+                    "},
                 ))
                 .error(ErrorKindDoc::new(
                     "conflict",
@@ -139,7 +142,7 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
         "widget \\- Manage widgets.",
         "\\fBwidget\\fR [\\fIOPTIONS\\fR] <\\fICOMMAND\\fR>",
         "\\&.leading dot and \\*(Aqquote\\*(Aq with C:\\\\path and \\-\\-flag\\-name.",
-        "\\fB\\-c\\fR, \\fB\\-\\-config\\fR \\fICONFIG\\fR",
+        "\\fB\\-g\\fR, \\fB\\-\\-config\\fR \\fICONFIG\\fR",
         "[env: WIDGET_CONFIG]",
         "\\fBstatus\\fR",
         "\\fBitem\\fR",
@@ -160,7 +163,9 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
 fn command_group_and_render_all_emit_subpages() {
     let catalog = man_app().catalog();
 
-    let group = catalog.group(&["item"]).expect("item group");
+    let Some(group) = catalog.group(&["item"]) else {
+        panic!("item group missing");
+    };
     let group_page = render_group(&catalog, group);
     assert_eq!(group_page.file_name, "widget-item.1");
     let group_lines: Vec<&str> = group_page.content.lines().collect();
@@ -176,14 +181,17 @@ fn command_group_and_render_all_emit_subpages() {
         );
     }
 
-    let entry = catalog.command(&["item", "create"]).expect("item create");
+    let Some(entry) = catalog.command(&["item", "create"]) else {
+        panic!("item create missing");
+    };
     let cmd_page = render_command(&catalog, entry);
     assert_eq!(cmd_page.file_name, "widget-item-create.1");
     let cmd_lines: Vec<&str> = cmd_page.content.lines().collect();
     for expected in [
         "\\fBwidget item create\\fR [\\fIOPTIONS\\fR] \\fINAME\\fR",
         "[default: fast] [possible values: fast, full] [env: WIDGET_MODE]",
-        "widget item create demo \\-\\-mode full",
+        "widget item create demo \\\\",
+        "  \\-\\-mode full",
         "\\fB3\\fR (\\fIconflict\\fR)",
         "\\fBwidget\\fR(1), \\fBwidget\\-item\\fR(1)",
     ] {
@@ -332,6 +340,7 @@ fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
             "root" => run_man_cli(&["man"]),
             "sub" => run_man_cli(&["man", "item", "create"]),
             "missing" => run_man_cli(&["man", "nonexistent"]),
+            "hidden" => run_man_cli(&["man", "secret"]),
             _ => ExitCode::FAILURE,
         };
         println!("{END}");
@@ -349,7 +358,9 @@ fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
 
     let sub = spawn_piped(TEST, &[("MAN_SUBTEST", "sub")]);
     assert!(sub.status.success());
-    let entry = catalog.command(&["item", "create"]).expect("item create");
+    let Some(entry) = catalog.command(&["item", "create"]) else {
+        panic!("item create missing");
+    };
     assert_eq!(
         extract_framed(&String::from_utf8_lossy(&sub.stdout)),
         render_command(&catalog, entry).content
@@ -357,6 +368,9 @@ fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
 
     let missing = spawn_piped(TEST, &[("MAN_SUBTEST", "missing")]);
     assert_eq!(missing.status.code(), Some(2));
+
+    let hidden = spawn_piped(TEST, &[("MAN_SUBTEST", "hidden")]);
+    assert_eq!(hidden.status.code(), Some(2));
 }
 
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
@@ -449,8 +463,8 @@ fn tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it() {
         &[("PAGER_CASE", "describe_json"), ("PAGER", "tr a-z A-Z")],
     );
     assert!(status.success(), "{json_tty}");
-    let parsed: serde_json::Value =
-        serde_json::from_str(&extract_framed(&json_tty)).expect("valid lowercase JSON");
+    let parsed: serde_json::Value = serde_json::from_str(&extract_framed(&json_tty))
+        .unwrap_or_else(|error| panic!("valid lowercase JSON: {error}"));
     assert_eq!(parsed["name"], "widget");
 
     let (status, fallback_tty) = spawn_on_pty(

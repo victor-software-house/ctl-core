@@ -70,10 +70,10 @@ pub(crate) fn write_paged_with(
     if target == OutputTarget::Pipe {
         return write_stdout(bytes);
     }
-    let Some(argv) = parse_pager_command(pager_env) else {
+    let Some(command) = parse_pager_command(pager_env) else {
         return write_stdout(bytes);
     };
-    let Some((program, args)) = argv.split_first() else {
+    let Some((program, args)) = command.split_first() else {
         return write_stdout(bytes);
     };
     let Ok(mut child) = Command::new(program)
@@ -83,12 +83,15 @@ pub(crate) fn write_paged_with(
     else {
         return write_stdout(bytes);
     };
-    if let Some(mut stdin) = child.stdin.take()
-        && let Err(error) = stdin.write_all(bytes)
-        && error.kind() != io::ErrorKind::BrokenPipe
-    {
-        let _ = child.wait();
-        return Err(error);
+    if let Some(mut stdin) = child.stdin.take() {
+        let result = stdin.write_all(bytes);
+        drop(stdin);
+        if let Err(error) = result
+            && error.kind() != io::ErrorKind::BrokenPipe
+        {
+            let _ = child.wait();
+            return Err(error);
+        }
     }
     let _ = child.wait();
     Ok(())

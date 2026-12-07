@@ -470,8 +470,8 @@ fn write_examples_section(out: &mut String, entry: &CommandEntry) {
         }
         let _ = writeln!(out, ".RS 4");
         let _ = writeln!(out, ".nf");
-        for line in clean_lines(&example.invocation) {
-            let _ = writeln!(out, "{}", escape_body_line(&line));
+        for line in strip_unsafe(&example.invocation, Keep::NewlineAndTab).lines() {
+            let _ = writeln!(out, "{}", escape_body_line(line.trim_end()));
         }
         let _ = writeln!(out, ".fi");
         let _ = writeln!(out, ".RE");
