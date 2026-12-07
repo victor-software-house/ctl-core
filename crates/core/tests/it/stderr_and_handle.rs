@@ -178,8 +178,14 @@ fn terminal_default_and_explicit_pretty_preserve_decorated_output() {
     let unset = View::requested(None, ColorMode::Never);
     assert_ne!(tty_view, piped_view);
     assert_ne!(requested, unset);
-    assert!(format!("{tty_view:?}").contains("defaulted"));
-    assert!(format!("{explicit_pretty_piped:?}").contains("named"));
-    assert!(format!("{requested:?}").contains("requested"));
-    assert!(format!("{unset:?}").contains("unset"));
+    let choice_kind = |view: &View| {
+        let debug = format!("{view:?}");
+        let (_, after) = debug.split_once("choice: \"").expect("choice field");
+        let (kind, _) = after.split_once('"').expect("closing quote");
+        kind.to_owned()
+    };
+    assert_eq!(
+        [&tty_view, &explicit_pretty_piped, &requested, &unset].map(choice_kind),
+        ["defaulted", "named", "requested", "unset"]
+    );
 }
