@@ -36,7 +36,7 @@ use widgets::Renderer;
 
 use crate::color::ColorMode;
 use crate::document::Document;
-pub use crate::document::TableFit;
+pub use crate::document::{CellLineLimit, TableFit};
 #[cfg(doc)]
 use crate::document::{Fields, Notice, Role, Section, Table};
 use crate::theme::Theme;
@@ -147,7 +147,7 @@ pub struct RenderOptions {
     table_balance_envs: &'static [&'static str],
     column_shares: Option<&'static [NonZeroU16]>,
     column_shares_envs: &'static [&'static str],
-    max_cell_lines: Option<Option<NonZeroU16>>,
+    max_cell_lines: Option<CellLineLimit>,
     max_cell_lines_envs: &'static [&'static str],
 }
 
@@ -310,7 +310,7 @@ impl RenderOptions {
     /// is set. This beats the environment.
     #[must_use]
     pub const fn max_cell_lines(mut self, limit: Option<NonZeroU16>) -> Self {
-        self.max_cell_lines = Some(limit);
+        self.max_cell_lines = Some(CellLineLimit::from_option(limit));
         self
     }
 
@@ -500,7 +500,7 @@ impl RenderOptions {
     fn max_cell_lines_with(self, value: impl Fn(&str) -> Option<String>) -> Option<NonZeroU16> {
         self.max_cell_lines
             .or_else(|| env_max_cell_lines(self.max_cell_lines_envs, &value))
-            .flatten()
+            .and_then(CellLineLimit::into_option)
     }
 
     fn record_style_with(self, value: impl Fn(&str) -> Option<String>) -> RecordStyle {

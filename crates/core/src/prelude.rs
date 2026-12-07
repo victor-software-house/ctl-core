@@ -66,7 +66,8 @@ pub use crate::catalog::CommandCatalog;
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
-    Document, Fields, Notice, NoticeLevel, Role, Rule, Section, Stacked, Table, TableFit, Text,
+    CellLineLimit, Document, Fields, Notice, NoticeLevel, Role, Rule, Section, Stacked, Table,
+    TableFit, Text,
 };
 #[cfg(feature = "cli")]
 pub use crate::flags::{

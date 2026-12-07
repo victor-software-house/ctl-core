@@ -447,7 +447,7 @@ impl Fields {
 
 mod table;
 
-pub use table::{Stacked, Table, TableFit};
+pub use table::{CellLineLimit, Stacked, Table, TableFit};
 
 /// A heading over a nested [`Document`].
 ///

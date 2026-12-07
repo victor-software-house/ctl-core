@@ -6,7 +6,7 @@ use std::num::NonZeroU16;
 
 use ctl_layout::{Frame, RecordStyle, RowSeparation, WidthBalance};
 
-use crate::document::TableFit;
+use crate::document::{CellLineLimit, TableFit};
 
 /// A style a user can name in an environment variable.
 pub(crate) trait EnvChoice: Copy + 'static {
@@ -129,17 +129,18 @@ pub(super) fn env_cells_warnings(
     })
 }
 
-/// Parse a whole number of lines: `0` disables the cap (`None`), positive
-/// integers cap wrapped body cells at that many lines.
-fn parse_max_cell_lines(raw: &str) -> Option<Option<NonZeroU16>> {
-    raw.trim().parse::<u16>().ok().map(NonZeroU16::new)
+/// Parse a whole number of lines: `0` disables the cap
+/// ([`CellLineLimit::Unlimited`]), positive integers cap wrapped body cells at
+/// that many lines.
+fn parse_max_cell_lines(raw: &str) -> Option<CellLineLimit> {
+    parse_cells(raw).map(|lines| CellLineLimit::from_option(NonZeroU16::new(lines)))
 }
 
 /// The first variable in `names` that holds a whole number of lines.
 pub(super) fn env_max_cell_lines(
     names: &[&str],
     value: &dyn Fn(&str) -> Option<String>,
-) -> Option<Option<NonZeroU16>> {
+) -> Option<CellLineLimit> {
     env_accepted(names, value, &|raw| parse_max_cell_lines(raw).is_some())
         .as_deref()
         .and_then(parse_max_cell_lines)
@@ -167,7 +168,7 @@ fn parse_column_shares(raw: &str) -> Option<Vec<NonZeroU16>> {
     }
     trimmed
         .split(',')
-        .map(|part| part.trim().parse::<NonZeroU16>().ok())
+        .map(|part| parse_cells(part).and_then(NonZeroU16::new))
         .collect()
 }
 

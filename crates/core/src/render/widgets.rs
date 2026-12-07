@@ -16,7 +16,8 @@ use ctl_text::{
 use super::RenderOptions;
 use crate::color::ColorMode;
 use crate::document::{
-    Block, Document, Fields, Notice, NoticeLevel, Role, Section, Table, TableFit, Text,
+    Block, CellLineLimit, Document, Fields, Notice, NoticeLevel, Role, Section, Table, TableFit,
+    Text,
 };
 
 /// Natural width of a horizontal rule in an unbounded context.
@@ -124,7 +125,11 @@ impl Renderer {
             .row_separation(self.options.resolved_row_separation())
             .column_floor(floor)
             .width_balance(self.table_balance)
-            .max_cell_lines(table.cell_line_limit().unwrap_or(self.max_cell_lines))
+            .max_cell_lines(
+                table
+                    .cell_line_limit()
+                    .map_or(self.max_cell_lines, CellLineLimit::into_option),
+            )
             .rows(table.rows().iter().map(|row| {
                 row.iter()
                     .enumerate()

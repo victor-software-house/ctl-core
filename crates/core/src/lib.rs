@@ -322,7 +322,8 @@ pub use document::Document;
 #[cfg(feature = "document")]
 #[doc(hidden)]
 pub use document::{
-    Block, Fields, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table, TableFit, Text,
+    Block, CellLineLimit, Fields, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table,
+    TableFit, Text,
 };
 #[cfg(feature = "cli")]
 #[doc(hidden)]

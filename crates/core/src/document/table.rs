@@ -40,7 +40,7 @@ pub struct Table {
     column_shares: Vec<(usize, NonZeroU16)>,
     stacked_below: Option<Stacked>,
     stacking: Option<TableFit>,
-    max_cell_lines: Option<Option<NonZeroU16>>,
+    max_cell_lines: Option<CellLineLimit>,
 }
 
 impl Table {
@@ -127,7 +127,7 @@ impl Table {
     /// wraps whole.
     #[must_use]
     pub const fn max_cell_lines(mut self, limit: Option<NonZeroU16>) -> Self {
-        self.max_cell_lines = Some(limit);
+        self.max_cell_lines = Some(CellLineLimit::from_option(limit));
         self
     }
 
@@ -230,10 +230,10 @@ impl Table {
     }
 
     /// The per-table body cell line cap set by [`Self::max_cell_lines`], if
-    /// any. `Some(None)` explicitly disables any cap inherited from render
-    /// options or the environment.
+    /// any. [`CellLineLimit::Unlimited`] explicitly disables any cap inherited
+    /// from render options or the environment.
     #[must_use]
-    pub const fn cell_line_limit(&self) -> Option<Option<NonZeroU16>> {
+    pub const fn cell_line_limit(&self) -> Option<CellLineLimit> {
         self.max_cell_lines
     }
 
@@ -253,6 +253,40 @@ impl Table {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
+    }
+}
+
+/// Wrapped body cell line cap policy for a [`Table`].
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum CellLineLimit {
+    /// Wrap every body cell without cutting lines (the default).
+    #[default]
+    Unlimited,
+    /// Keep at most this many wrapped lines per body cell, ending the final
+    /// kept line with `…` when lines are cut.
+    Lines(NonZeroU16),
+}
+
+impl CellLineLimit {
+    /// Converts `Some(n)` into [`Self::Lines`] and `None` into
+    /// [`Self::Unlimited`].
+    #[must_use]
+    pub const fn from_option(limit: Option<NonZeroU16>) -> Self {
+        match limit {
+            Some(lines) => Self::Lines(lines),
+            None => Self::Unlimited,
+        }
+    }
+
+    /// Converts [`Self::Lines`] into `Some(n)` and [`Self::Unlimited`] into
+    /// `None`.
+    #[must_use]
+    pub const fn into_option(self) -> Option<NonZeroU16> {
+        match self {
+            Self::Unlimited => None,
+            Self::Lines(lines) => Some(lines),
+        }
     }
 }
 

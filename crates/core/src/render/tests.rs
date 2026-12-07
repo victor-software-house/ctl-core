@@ -423,11 +423,11 @@ fn an_unaccepted_floor_or_fit_is_ignored_and_the_warning_names_the_variable() {
 
 #[test]
 fn the_environment_picks_balance_shares_and_max_cell_lines() {
+    static STATIC_SHARES: [NonZeroU16; 2] =
+        [NonZeroU16::new(2).unwrap(), NonZeroU16::new(1).unwrap()];
     let one = NonZeroU16::new(1).expect("1 is non-zero");
     let two = NonZeroU16::new(2).expect("2 is non-zero");
     let three = NonZeroU16::new(3).expect("3 is non-zero");
-    static STATIC_SHARES: [NonZeroU16; 2] =
-        [NonZeroU16::new(2).unwrap(), NonZeroU16::new(1).unwrap()];
 
     let open = RenderOptions::new(ColorMode::Never);
     let prop = variable("CTL_CORE_TABLE_BALANCE", "proportional");
@@ -475,13 +475,13 @@ fn the_environment_picks_balance_shares_and_max_cell_lines() {
 #[cfg(feature = "app")]
 #[test]
 fn unaccepted_table_layout_variables_warn_and_are_ignored() {
+    static SHARES: [NonZeroU16; 1] = [NonZeroU16::MIN];
     let bad = |name: &str| match name {
         "CTL_CORE_TABLE_BALANCE" => Some("equal".to_owned()),
         "CTL_CORE_COLUMN_SHARES" => Some("1,0".to_owned()),
         "CTL_CORE_MAX_CELL_LINES" => Some("-2".to_owned()),
         _ => None,
     };
-    static SHARES: [NonZeroU16; 1] = [NonZeroU16::MIN];
     let options = RenderOptions::new(ColorMode::Never);
     assert_eq!(options.table_balance_with(bad), WidthBalance::WidestFirst);
     assert_eq!(options.column_shares_with(bad), Vec::<NonZeroU16>::new());

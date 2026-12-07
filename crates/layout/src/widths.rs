@@ -256,20 +256,20 @@ fn clamp_water_fill_pass(
     widths: &[u16],
     limits: &[u16],
     shares: &[NonZeroU16],
-    remaining: u128,
-    total_share: u128,
+    remaining: u64,
+    total_share: u64,
 ) -> bool {
     let target_scaled = remaining.saturating_mul(total_share);
-    let mut clamped_scaled: u128 = 0;
+    let mut clamped_scaled: u64 = 0;
     let mut upper_hits = Vec::new();
     let mut lower_hits = Vec::new();
     for index in 0..widths.len() {
         if fixed[index].is_some() {
             continue;
         }
-        let scaled = remaining.saturating_mul(u128::from(shares[index].get()));
-        let high = u128::from(widths[index]).saturating_mul(total_share);
-        let low = u128::from(limits[index]).saturating_mul(total_share);
+        let scaled = remaining.saturating_mul(u64::from(shares[index].get()));
+        let high = u64::from(widths[index]).saturating_mul(total_share);
+        let low = u64::from(limits[index]).saturating_mul(total_share);
         if scaled >= high {
             upper_hits.push(index);
             clamped_scaled = clamped_scaled.saturating_add(high);
@@ -323,20 +323,16 @@ fn shrink_weighted_water_fill(
     let mut fixed: Vec<Option<u16>> = (0..len)
         .map(|index| (widths[index] <= limits[index]).then_some(widths[index]))
         .collect();
-    let target = u128::from(available);
+    let target = u64::from(available);
 
     loop {
-        let fixed_sum: u128 = fixed
-            .iter()
-            .filter_map(|value| *value)
-            .map(u128::from)
-            .sum();
+        let fixed_sum: u64 = fixed.iter().filter_map(|value| *value).map(u64::from).sum();
         let remaining = target.saturating_sub(fixed_sum);
-        let total_share: u128 = fixed
+        let total_share: u64 = fixed
             .iter()
             .enumerate()
             .filter(|(_, value)| value.is_none())
-            .map(|(index, _)| u128::from(shares[index].get()))
+            .map(|(index, _)| u64::from(shares[index].get()))
             .sum();
         if total_share == 0 {
             break;
@@ -345,19 +341,24 @@ fn shrink_weighted_water_fill(
             continue;
         }
 
-        let mut distributed: u128 = 0;
-        let mut remainders: Vec<(usize, u128)> = Vec::new();
+        let mut distributed: u64 = 0;
+        let mut remainders: Vec<(usize, u64)> = Vec::new();
         for index in 0..len {
             if fixed[index].is_some() {
                 continue;
             }
-            let scaled = remaining.saturating_mul(u128::from(shares[index].get()));
+            let scaled = remaining.saturating_mul(u64::from(shares[index].get()));
             let floor_val = u16::try_from(scaled / total_share).unwrap_or(u16::MAX);
             fixed[index] = Some(floor_val);
-            distributed = distributed.saturating_add(u128::from(floor_val));
+            distributed = distributed.saturating_add(u64::from(floor_val));
             remainders.push((index, scaled % total_share));
         }
-        distribute_remainders(&mut fixed, widths, &mut remainders, remaining - distributed);
+        distribute_remainders(
+            &mut fixed,
+            widths,
+            &mut remainders,
+            remaining.saturating_sub(distributed),
+        );
         break;
     }
 
@@ -380,14 +381,14 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
     let mut fixed: Vec<Option<u16>> = (0..len)
         .map(|index| (widths[index] <= limits[index]).then_some(widths[index]))
         .collect();
-    let mut remaining_slack = u128::from(u64::from(available) - min_sum);
+    let mut remaining_slack = u64::from(available).saturating_sub(min_sum);
 
     loop {
-        let total_weight: u128 = (0..len)
+        let total_weight: u64 = (0..len)
             .filter(|index| fixed[*index].is_none())
             .map(|index| {
-                u128::from(widths[index] - limits[index])
-                    .saturating_mul(u128::from(shares[index].get()))
+                u64::from(widths[index] - limits[index])
+                    .saturating_mul(u64::from(shares[index].get()))
             })
             .sum();
         if total_weight == 0 {
@@ -399,8 +400,8 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
             if fixed[index].is_some() {
                 continue;
             }
-            let cap = u128::from(widths[index] - limits[index]);
-            let weight = cap.saturating_mul(u128::from(shares[index].get()));
+            let cap = u64::from(widths[index] - limits[index]);
+            let weight = cap.saturating_mul(u64::from(shares[index].get()));
             if remaining_slack.saturating_mul(weight) >= cap.saturating_mul(total_weight) {
                 fixed[index] = Some(widths[index]);
                 remaining_slack = remaining_slack.saturating_sub(cap);
@@ -411,18 +412,18 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
             continue;
         }
 
-        let mut distributed: u128 = 0;
-        let mut remainders: Vec<(usize, u128)> = Vec::new();
+        let mut distributed: u64 = 0;
+        let mut remainders: Vec<(usize, u64)> = Vec::new();
         for index in 0..len {
             if fixed[index].is_some() {
                 continue;
             }
-            let cap = u128::from(widths[index] - limits[index]);
-            let weight = cap.saturating_mul(u128::from(shares[index].get()));
+            let cap = u64::from(widths[index] - limits[index]);
+            let weight = cap.saturating_mul(u64::from(shares[index].get()));
             let scaled = remaining_slack.saturating_mul(weight);
             let gain = u16::try_from(scaled / total_weight).unwrap_or(u16::MAX);
             fixed[index] = Some(limits[index].saturating_add(gain));
-            distributed = distributed.saturating_add(u128::from(gain));
+            distributed = distributed.saturating_add(u64::from(gain));
             remainders.push((index, scaled % total_weight));
         }
         distribute_remainders(
@@ -440,21 +441,25 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
 fn distribute_remainders(
     fixed: &mut [Option<u16>],
     upper: &[u16],
-    remainders: &mut [(usize, u128)],
-    mut leftover: u128,
+    remainders: &mut Vec<(usize, u64)>,
+    mut leftover: u64,
 ) {
-    remainders
-        .sort_by(|(idx_a, rem_a), (idx_b, rem_b)| rem_b.cmp(rem_a).then_with(|| idx_a.cmp(idx_b)));
-    for &(index, _) in &*remainders {
-        if leftover == 0 {
+    while leftover > 0 {
+        let best = remainders
+            .iter()
+            .enumerate()
+            .filter(|(_, &(index, _))| fixed[index].is_some_and(|slot| slot < upper[index]))
+            .max_by(|(_, (idx_a, rem_a)), (_, (idx_b, rem_b))| {
+                rem_a.cmp(rem_b).then_with(|| idx_b.cmp(idx_a))
+            });
+        let Some((pos, &(index, _))) = best else {
             break;
-        }
-        if let Some(slot) = fixed[index].as_mut()
-            && *slot < upper[index]
-        {
+        };
+        if let Some(slot) = fixed[index].as_mut() {
             *slot += 1;
-            leftover -= 1;
         }
+        remainders.swap_remove(pos);
+        leftover -= 1;
     }
 }
 
