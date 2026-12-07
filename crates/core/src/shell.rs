@@ -11,6 +11,10 @@
     doc = "[`view`]: crate#cargo-features"
 )]
 
+mod detect;
+
+use std::path::Path;
+
 #[cfg(feature = "view")]
 use serde::Serialize;
 
@@ -55,6 +59,71 @@ pub enum Shell {
     PowerShell,
     /// Elvish.
     Elvish,
+}
+
+impl Shell {
+    /// The canonical lowercase CLI argument name for this shell.
+    #[must_use]
+    pub const fn cli_name(self) -> &'static str {
+        match self {
+            Self::Bash => "bash",
+            Self::Zsh => "zsh",
+            Self::Fish => "fish",
+            Self::PowerShell => "powershell",
+            Self::Elvish => "elvish",
+        }
+    }
+
+    /// The conventional startup file where a user loads this shell's
+    /// completion script.
+    #[must_use]
+    pub const fn startup_file(self) -> &'static str {
+        match self {
+            Self::Bash => "~/.bashrc",
+            Self::Zsh => "~/.zshrc",
+            Self::Fish => "~/.config/fish/config.fish",
+            Self::PowerShell => "$PROFILE",
+            Self::Elvish => "~/.config/elvish/rc.elv",
+        }
+    }
+
+    /// The one-line command a user adds to [`Self::startup_file`] to load
+    /// dynamic completions for `bin`.
+    #[must_use]
+    pub fn completion_line(self, bin: &str) -> String {
+        match self {
+            Self::Bash => format!("source <({bin} completion bash)"),
+            Self::Zsh => format!("source <({bin} completion zsh)"),
+            Self::Fish => format!("{bin} completion fish | source"),
+            Self::PowerShell => {
+                format!("{bin} completion powershell | Out-String | Invoke-Expression")
+            }
+            Self::Elvish => format!("eval ({bin} completion elvish | slurp)"),
+        }
+    }
+
+    /// Identify a supported shell from an executable path or process name.
+    ///
+    /// Recognises Unix and Windows paths, login-shell `-name` prefixes, `.exe`
+    /// suffixes, and versioned names such as `zsh-5.9`. Returns `None` for
+    /// unsupported or empty paths.
+    #[must_use]
+    pub fn from_path(path: impl AsRef<Path>) -> Option<Self> {
+        detect::from_path(path.as_ref())
+    }
+
+    /// Detect the user's login shell from the `SHELL` environment variable.
+    #[must_use]
+    pub fn resolved_login() -> Option<Self> {
+        detect::resolved_login()
+    }
+
+    /// Detect the shell that spawned the current process from its parent
+    /// process, or `None` when the parent is not a supported shell.
+    #[must_use]
+    pub fn resolved_running() -> Option<Self> {
+        detect::resolved_running()
+    }
 }
 
 /// One script for one shell, the result of a shell verb such as

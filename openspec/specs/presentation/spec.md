@@ -300,3 +300,21 @@ When stdout is not a terminal and `View` uses a defaulted format rather than an 
 
 - **WHEN** stdout is a pipe and `--json` is passed for the same result
 - **THEN** stdout contains the full JSON payload rather than the bare handle
+
+### Requirement: Missing required arguments carry structured and pretty suggestions
+
+A CLI MAY register suggesters via `App::suggest_missing` or
+`App::suggest_missing_for`. On `MissingRequiredArgument`, non-empty results
+SHALL populate `ParseFailure::suggestions` in ANSI-free JSON, append a `try:`
+block to pretty stderr, and keep exit code 2; empty results SHALL leave the
+error unchanged.
+
+#### Scenario: Custom path suggester in pretty and JSON modes
+
+- **WHEN** a CLI registers `App::suggest_missing(["deploy"], "env", ...)` and runs `toy deploy` with or without `--format json`
+- **THEN** pretty stderr includes a `try:` block naming `toy deploy --env staging`, JSON stderr includes `error.parse.suggestions` with zero ESC bytes, and the command exits 2
+
+#### Scenario: Empty suggester leaves error unchanged
+
+- **WHEN** a registered suggester returns an empty list
+- **THEN** `error.parse.suggestions` is omitted from JSON and no `try:` block appears in pretty stderr

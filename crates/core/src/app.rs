@@ -87,6 +87,7 @@ mod input;
 #[cfg(feature = "mcp")]
 pub mod mcp;
 pub(crate) mod schema;
+mod suggest;
 
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use catalog_support::BuiltinVerb;
@@ -94,6 +95,7 @@ pub use command_error::CommandError;
 #[cfg(feature = "input-document")]
 pub use document::InputConflicts;
 use format_select::{exit_code, is_clap_display, requested_format};
+pub use suggest::MissingArgContext;
 
 /// The `kind` value of a parse error's JSON envelope when Clap reports a
 /// usage error.
@@ -178,6 +180,7 @@ pub struct App<C> {
     mounted_as: Option<String>,
     #[cfg(feature = "usage")]
     render_usage: RenderUsage,
+    missing_suggesters: suggest::MissingArgSuggesters,
     marker: PhantomData<C>,
 }
 
@@ -234,6 +237,7 @@ impl<C> App<C> {
             mounted_as: None,
             #[cfg(feature = "usage")]
             render_usage: Box::new(usage::spec),
+            missing_suggesters: suggest::MissingArgSuggesters::default(),
             marker: PhantomData,
         }
     }
@@ -488,17 +492,6 @@ impl<C> App<C> {
     #[must_use]
     pub fn mounted_as(mut self, task: impl Into<String>) -> Self {
         self.mounted_as = Some(task.into());
-        self
-    }
-
-    /// Replace how the Usage document is rendered, keeping the
-    /// short-circuit and the stdout write. The `render` callback receives the
-    /// declared Clap command and the requested task name, and
-    /// returns the document text.
-    #[cfg(feature = "usage")]
-    #[must_use]
-    pub fn usage_spec(mut self, render: impl Fn(Command, &str) -> String + 'static) -> Self {
-        self.render_usage = Box::new(render);
         self
     }
 }
@@ -875,7 +868,15 @@ where
         let code = exit_code(error.exit_code());
         let kind = error.kind();
         if !is_clap_display(kind) {
-            let mut body = error_body::parse_error(&self.bin, error, command, selected);
+            let body = error_body::parse_error(&self.bin, error, command, selected);
+            let mut body = suggest::attach_missing(
+                &self.missing_suggesters,
+                &self.bin,
+                error,
+                command,
+                selected,
+                body,
+            );
             if error.exit_code() == 2 {
                 body = body.kind(USAGE_KIND);
             }

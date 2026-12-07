@@ -58,12 +58,14 @@ fn error_body_schema_lists_each_part_and_requires_none_of_them() {
         "trailing_argument",
         "tips",
         "notes",
+        "suggestions",
     ] {
         assert!(
             defs["ParseFailure"]["properties"][part].is_object(),
             "{part}: {schema}"
         );
     }
+    assert_eq!(defs["Suggestion"]["required"], json!(["value", "command"]));
 }
 
 #[test]

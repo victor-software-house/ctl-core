@@ -163,3 +163,26 @@ When `COMPLETE` is `powershell` or `pwsh` and no word follows a `--` in argv, th
 
 - **WHEN** `COMPLETE=pwsh` is set and `toy` runs with no arguments
 - **THEN** stdout holds `Shell::PowerShell.script("toy")`'s text and the exit code is 0
+
+### Requirement: Missing shell on completion suggests the detected shell
+
+When `completion` runs without `<SHELL>`, ctl-core SHALL detect the running
+shell and login shell via `Shell::from_path`, `Shell::resolved_running`, and
+`Shell::resolved_login`. Recognised shells SHALL attach suggestions to
+`ParseFailure::suggestions` and a `try:` block to pretty stderr with exit
+code 2; unrecognised shells SHALL leave the error unchanged.
+
+#### Scenario: Known login shell
+
+- **WHEN** `toy completion` runs without `<SHELL>` from a non-shell parent with `SHELL=/bin/zsh`
+- **THEN** the error carries a suggestion for `toy completion zsh` labelled `login shell` and exits 2
+
+#### Scenario: Nested shell differs from login shell
+
+- **WHEN** `toy completion` runs without `<SHELL>` inside `bash` with `SHELL=/bin/zsh`
+- **THEN** the error suggests `toy completion bash` (`running shell`) followed by `toy completion zsh` (`login shell`) and exits 2
+
+#### Scenario: Unknown or unset shell
+
+- **WHEN** `toy completion` runs without `<SHELL>` with `SHELL` unset or set to `/usr/bin/nu` and no supported shell parent
+- **THEN** no suggestions appear in JSON or pretty stderr and the command exits 2
