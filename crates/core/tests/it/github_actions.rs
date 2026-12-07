@@ -1,10 +1,10 @@
 //! GitHub Actions `$GITHUB_OUTPUT` writer and automatic top-level `App`
 //! `::error::` annotations (`CTC-085`).
 
-use std::{fs, iter};
+use std::iter;
 
 use anyhow::bail;
-use ctl_core::fixture::Fixture;
+use ctl_core::fixture::Suite;
 use ctl_core::github_actions::{OutputWriter, format_error_annotation, is_github_actions_value};
 use ctl_core::prelude::*;
 use indoc::{formatdoc, indoc};
@@ -133,8 +133,9 @@ fn output_writer_rejects_invalid_names() {
 
 #[test]
 fn output_writer_appends_cleanly_to_existing_unterminated_file() {
-    let fixture = Fixture::new().file("github_output.txt", "existing=1");
-    let path = fixture.path("github_output.txt");
+    let suite = Suite::new("github-actions-output");
+    let root = suite.scenario("unterminated");
+    let path = root.file("github_output.txt", "existing=1");
 
     let mut writer = OutputWriter::new();
     writer
@@ -144,9 +145,8 @@ fn output_writer_appends_cleanly_to_existing_unterminated_file() {
         .expect("valid bool");
     writer.append_to(&path).expect("append to fixture");
 
-    let content = fs::read_to_string(&path).expect("read fixture output");
     assert_eq!(
-        content,
+        root.read("github_output.txt"),
         indoc! {"
             existing=1
             next=two
