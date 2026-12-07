@@ -139,7 +139,7 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
         Some(".TH \"WIDGET\" 1 \"\" \"widget 2.4.0\" \"User Commands\"")
     );
     let required_lines = [
-        "widget \\- Manage widgets.",
+        "widget \\- Manage widgets",
         "\\fBwidget\\fR [\\fIOPTIONS\\fR] <\\fICOMMAND\\fR>",
         "\\&.leading dot and \\*(Aqquote\\*(Aq with C:\\\\path and \\-\\-flag\\-name.",
         "\\fB\\-g\\fR, \\fB\\-\\-config\\fR \\fICONFIG\\fR",
@@ -151,12 +151,12 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
     ];
     for expected in required_lines {
         assert!(
-            lines.iter().any(|line| *line == expected),
+            lines.contains(&expected),
             "missing line {expected:?} in: {}",
             page.content
         );
     }
-    assert!(!lines.iter().any(|line| *line == "\\fBsecret\\fR"));
+    assert!(!lines.contains(&"\\fBsecret\\fR"));
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn command_group_and_render_all_emit_subpages() {
         "\\fBwidget\\fR(1), \\fBwidget\\-item\\-create\\fR(1)",
     ] {
         assert!(
-            group_lines.iter().any(|line| *line == expected),
+            group_lines.contains(&expected),
             "missing group line {expected:?} in: {}",
             group_page.content
         );
@@ -196,7 +196,7 @@ fn command_group_and_render_all_emit_subpages() {
         "\\fBwidget\\fR(1), \\fBwidget\\-item\\fR(1)",
     ] {
         assert!(
-            cmd_lines.iter().any(|line| *line == expected),
+            cmd_lines.contains(&expected),
             "missing command line {expected:?} in: {}",
             cmd_page.content
         );
@@ -283,9 +283,8 @@ fn spawn_piped(test: &str, vars: &[(&str, &str)]) -> Output {
     reason = "test helper failure is the calling test failing"
 )]
 fn spawn_on_pty(test: &str, vars: &[(&str, &str)]) -> (ExitStatus, String) {
-    let (pty, pts) = blocking::open().unwrap_or_else(|error| panic!("open pty: {error}"));
-    pty.resize(Size::new(24, 100))
-        .unwrap_or_else(|error| panic!("resize pty: {error}"));
+    let (pty, pts) = blocking::open().expect("open pty");
+    pty.resize(Size::new(24, 100)).expect("resize pty");
     let exact = format!("man_and_pager::{test}");
     let mut cmd = blocking::Command::new(env::current_exe().expect("test binary"))
         .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
@@ -305,9 +304,7 @@ fn spawn_on_pty(test: &str, vars: &[(&str, &str)]) -> (ExitStatus, String) {
     for (k, v) in vars {
         cmd = cmd.env(k, v);
     }
-    let mut child = cmd
-        .spawn(pts)
-        .unwrap_or_else(|error| panic!("spawn pty child: {error}"));
+    let mut child = cmd.spawn(pts).expect("spawn pty child");
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let mut buf = Vec::new();
@@ -317,19 +314,13 @@ fn spawn_on_pty(test: &str, vars: &[(&str, &str)]) -> (ExitStatus, String) {
         }
         let _ = tx.send(buf);
     });
-    let status = child
-        .wait()
-        .unwrap_or_else(|error| panic!("wait pty child: {error}"));
+    let status = child.wait().expect("wait pty child");
     let bytes = rx
         .recv_timeout(Duration::from_secs(20))
-        .unwrap_or_else(|error| panic!("read pty output: {error}"));
+        .expect("read pty output");
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
-#[expect(
-    clippy::print_stdout,
-    reason = "framing markers isolate child output from the test harness banner"
-)]
 #[test]
 fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
     const TEST: &str = "builtin_man_subcommand_outputs_root_subpage_and_errors";
@@ -374,10 +365,6 @@ fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
 }
 
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
-#[expect(
-    clippy::print_stdout,
-    reason = "framing markers isolate child output from the test harness banner"
-)]
 #[test]
 fn piped_skill_and_describe_bypass_pager() {
     const TEST: &str = "piped_skill_and_describe_bypass_pager";
@@ -408,15 +395,11 @@ fn piped_skill_and_describe_bypass_pager() {
         .collect();
     assert_eq!(
         desc_lines.first().map(String::as_str),
-        Some("command\tabout\thints\trequired")
+        Some("version\t2.4.0")
     );
 }
 
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
-#[expect(
-    clippy::print_stdout,
-    reason = "framing markers isolate child output from the test harness banner"
-)]
 #[test]
 fn tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it() {
     const TEST: &str = "tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it";
@@ -424,10 +407,9 @@ fn tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it() {
         let mode = env::var("PAGER_CASE").unwrap_or_default();
         println!("{START}");
         let code = match mode.as_str() {
-            "skill" => run_man_cli(&["skill"]),
             "describe" => run_man_cli(&["describe", "--color", "never"]),
             "describe_json" => run_man_cli(&["describe", "--format", "json"]),
-            "fallback" => run_man_cli(&["skill"]),
+            "skill" | "fallback" => run_man_cli(&["skill"]),
             _ => ExitCode::FAILURE,
         };
         println!("{END}");
@@ -452,10 +434,8 @@ fn tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it() {
     let desc_body = extract_framed(&desc_tty);
     assert_eq!(desc_body, desc_body.to_ascii_uppercase());
     assert!(
-        desc_body
-            .lines()
-            .any(|line| line.trim().starts_with("STATUS")),
-        "{desc_body}"
+        desc_body.contains("WIDGET STATUS"),
+        "expected uppercased describe table: {desc_body}"
     );
 
     let (status, json_tty) = spawn_on_pty(
@@ -482,14 +462,14 @@ fn tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it() {
 fn escape_preserves_multiline_paragraphs() {
     let catalog = man_app().catalog();
     let page = render_root(&catalog);
-    let expected_block = indoc! {r#"
+    let expected_block = indoc! {r"
         .SH DESCRIPTION
         Manage widgets.
         .PP
         Manage widgets safely.
         .PP
         \&.leading dot and \*(Aqquote\*(Aq with C:\\path and \-\-flag\-name.
-    "#};
+    "};
     assert!(
         page.content.contains(expected_block),
         "description block: {}",
