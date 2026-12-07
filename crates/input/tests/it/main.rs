@@ -6,6 +6,7 @@
 
 mod common;
 mod de_faults;
+mod de_keyed;
 mod de_scalars;
 mod de_shapes;
 mod de_tagged;

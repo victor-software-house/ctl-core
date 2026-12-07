@@ -6,7 +6,7 @@ use serde::de::{self, DeserializeSeed, Deserializer, Unexpected, Visitor};
 
 use super::access::{Entries, Items, Variant};
 use super::error::{Error, Place};
-use super::tagged;
+use super::{keyed, tagged};
 use crate::format::{Fault, Format, Resolved, Wanted};
 use crate::tree::{Node, NodeKind, Scalar, Tag};
 
@@ -68,8 +68,18 @@ impl<'de> NodeDe<'de> {
         self.node.tag().filter(|_| self.tagged)
     }
 
+    /// The tree node this Deserializer reads.
+    pub(super) fn node(&self) -> &'de Node {
+        self.node
+    }
+
+    /// The format resolving scalars for this node.
+    pub(super) fn format(&self) -> &'static dyn Format {
+        self.format
+    }
+
     /// What the node is, for a fault that expected another kind.
-    fn found(&self) -> String {
+    pub(super) fn found(&self) -> String {
         match self.node.kind() {
             NodeKind::Scalar(_) => "a scalar".to_owned(),
             NodeKind::Sequence(_) => "a sequence".to_owned(),
@@ -175,17 +185,17 @@ impl<'de> NodeDe<'de> {
         let mut access = Entries::new(entries, self.format);
         visitor
             .visit_map(&mut access)
-            .map_err(|error| Self::claim(error, &access))
+            .map_err(|error| Self::claim_duplicate(error, access.last_key()))
     }
 
     /// Places a field written twice, which the visitor raised on the whole
     /// mapping, on the key that repeats it.
-    fn claim(error: Error, access: &Entries<'de>) -> Error {
+    pub(super) fn claim_duplicate(error: Error, last_key: Option<&'de Node>) -> Error {
         if error.is_placed() {
             return error;
         }
         let repeated = matches!(error.fault(), Fault::DuplicateKey { key: _ });
-        match access.last_key() {
+        match last_key {
             Some(key) if repeated => error.at(|| Place::of(key)),
             _ => error,
         }
@@ -343,10 +353,16 @@ impl<'de> Deserializer<'de> for NodeDe<'de> {
 
     fn deserialize_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
-        _fields: &'static [&'static str],
+        name: &'static str,
+        fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
+        if name == keyed::NAME
+            && let [key] = fields
+        {
+            return self
+                .located(|node| visitor.visit_newtype_struct(keyed::KeyedDe::new(node, key)));
+        }
         self.deserialize_map(visitor)
     }
 
