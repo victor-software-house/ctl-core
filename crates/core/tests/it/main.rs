@@ -106,6 +106,8 @@ mod style_ansi;
 #[cfg(feature = "app")]
 mod table_fit;
 #[cfg(feature = "app")]
+mod table_layout;
+#[cfg(feature = "app")]
 mod tabular;
 #[cfg(feature = "usage")]
 mod usage_spec;

@@ -318,3 +318,22 @@ error unchanged.
 
 - **WHEN** a registered suggester returns an empty list
 - **THEN** `error.parse.suggestions` is omitted from JSON and no `try:` block appears in pretty stderr
+
+### Requirement: Table width balance, column shares, and wrapped cell line caps are configurable
+
+`RenderOptions` SHALL expose `table_balance` (`CTL_CORE_TABLE_BALANCE`),
+`column_shares` (`CTL_CORE_COLUMN_SHARES`), and `max_cell_lines`
+(`CTL_CORE_MAX_CELL_LINES`), and `document::Table` SHALL expose per-table
+`column_share` and `max_cell_lines` overrides that take precedence over
+`RenderOptions`. Wrapping without a line cap SHALL remain the default, and
+`CTL_CORE_MAX_CELL_LINES=0` or `max_cell_lines(None)` SHALL disable the cap.
+
+#### Scenario: Per-table overrides beat render options and environment
+
+- **WHEN** a table sets `column_share` or `max_cell_lines(None)` while `RenderOptions` or `CTL_CORE_*` environment variables set different values
+- **THEN** the table's settings take precedence for that table
+
+#### Scenario: Invalid table layout environment values warn and fall back
+
+- **WHEN** `CTL_CORE_TABLE_BALANCE`, `CTL_CORE_COLUMN_SHARES`, or `CTL_CORE_MAX_CELL_LINES` holds an invalid value
+- **THEN** the variable is ignored, a warning names the variable and accepted format, and the default applies

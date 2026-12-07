@@ -173,6 +173,7 @@ pub use record::Record;
 pub use rule::Rule;
 pub use stack::Stack;
 pub use table::Table;
+pub use widths::WidthBalance;
 
 /// The README's examples, compiled and run as doctests.
 #[doc =

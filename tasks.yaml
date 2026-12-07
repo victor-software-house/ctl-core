@@ -33,20 +33,6 @@ queue:
     notes:
       - 2026-11-30, plan the descriptor derive as a measured spike first (operator, 2026-11-30).
 
-  - id: CTC-069
-    title: Configure how a table shares its width
-    scope: ctl-layout, ctl-core render
-    outcome: >-
-      A CLI or a user sets how a table divides its width between columns, such as a
-      wrapped cell's line limit, a column's share and how columns balance, in place
-      of fixed rules.
-    blocked_by: []
-    acceptance:
-      - Each setting has a public API and a setting a user can change without a rebuild, as the floor and the fit have.
-      - Wrapping stays the default, and no setting cuts a cell unless the CLI or the user asks for it.
-    notes:
-      - 2026-11-29, table layout such as the wrapped cell limit, column width distribution and balance should be configurable; the ellipsis mark stays opt-in and is not recommended (operator, 2026-11-29).
-
   - id: CTC-047
     title: Run the prose check in CI
     scope: .github/workflows, mise.toml
@@ -283,6 +269,20 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-069
+    title: Configure how a table shares its width
+    scope: ctl-layout, ctl-core render
+    outcome: >-
+      A CLI or a user sets how a table divides its width between columns, such as a
+      wrapped cell's line limit, a column's share and how columns balance, in place
+      of fixed rules.
+    notes:
+      - 2026-11-29, table layout such as the wrapped cell limit, column width distribution and balance should be configurable; the ellipsis mark stays opt-in and is not recommended (operator, 2026-11-29).
+    completed: 2026-12-07T03:20:12
+    evidence:
+      - Added WidthBalance (WidestFirst/Proportional), per-column shares, optional max_cell_lines, CTL_CORE_TABLE_BALANCE / CTL_CORE_COLUMN_SHARES / CTL_CORE_MAX_CELL_LINES, specs, docs, and tests
+    disposition: completed
+
   - id: CTC-057
     title: Detect the running and login shell for shell verbs
     scope: shell, completion

@@ -322,7 +322,8 @@ pub use document::Document;
 #[cfg(feature = "document")]
 #[doc(hidden)]
 pub use document::{
-    Block, Fields, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table, TableFit, Text,
+    Block, CellLineLimit, Fields, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table,
+    TableFit, Text,
 };
 #[cfg(feature = "cli")]
 #[doc(hidden)]
@@ -351,11 +352,13 @@ pub use render::{
 #[cfg(feature = "render")]
 #[doc(hidden)]
 pub use render::{
-    DEFAULT_COLUMN_FLOOR_ENV, DEFAULT_COLUMN_FLOOR_ENVS, DEFAULT_FALLBACK_WIDTH,
-    DEFAULT_LIST_STYLE_ENV, DEFAULT_LIST_STYLE_ENVS, DEFAULT_RECORD_STYLE_ENV,
-    DEFAULT_RECORD_STYLE_ENVS, DEFAULT_ROW_SEPARATION_ENV, DEFAULT_ROW_SEPARATION_ENVS,
+    DEFAULT_COLUMN_FLOOR_ENV, DEFAULT_COLUMN_FLOOR_ENVS, DEFAULT_COLUMN_SHARES_ENV,
+    DEFAULT_COLUMN_SHARES_ENVS, DEFAULT_FALLBACK_WIDTH, DEFAULT_LIST_STYLE_ENV,
+    DEFAULT_LIST_STYLE_ENVS, DEFAULT_MAX_CELL_LINES_ENV, DEFAULT_MAX_CELL_LINES_ENVS,
+    DEFAULT_RECORD_STYLE_ENV, DEFAULT_RECORD_STYLE_ENVS, DEFAULT_ROW_SEPARATION_ENV,
+    DEFAULT_ROW_SEPARATION_ENVS, DEFAULT_TABLE_BALANCE_ENV, DEFAULT_TABLE_BALANCE_ENVS,
     DEFAULT_TABLE_FIT_ENV, DEFAULT_TABLE_FIT_ENVS, Frame, RecordStyle, RenderOptions,
-    RowSeparation,
+    RowSeparation, WidthBalance,
 };
 #[cfg(feature = "render")]
 pub use theme::Theme;

@@ -324,3 +324,104 @@ fn a_floor_of_zero_lets_an_ellipsis_column_narrow_to_one_cell() {
         "{rendered:?}"
     );
 }
+
+#[test]
+fn proportional_balance_and_column_shares_shape_narrow_tables() {
+    use std::num::NonZeroU16;
+
+    use ctl_layout::WidthBalance;
+
+    let one = NonZeroU16::new(1).expect("1 is non-zero");
+    let three = NonZeroU16::new(3).expect("3 is non-zero");
+
+    let weighted = Table::new([
+        Column::new("left").share(one),
+        Column::new("right").share(three),
+    ])
+    .frame(Frame::Plain)
+    .column_floor(4)
+    .row(cells([
+        "alpha beta gamma delta epsilon",
+        "one two three four five six seven eight nine ten",
+    ]));
+    let weighted_lines = lines(&weighted, 42);
+    let left_col_end = weighted_lines[0].find("right").expect("right header");
+    assert_eq!(
+        left_col_end, 12,
+        "1:3 share at 40 content cells gives left 10 + 2 gap: {weighted_lines:?}"
+    );
+
+    let proportional = Table::new([Column::new("mid"), Column::new("long")])
+        .frame(Frame::Plain)
+        .column_floor(4)
+        .width_balance(WidthBalance::Proportional)
+        .row(cells([
+            "word1 word2 word3 word4",
+            "alpha1 alpha2 alpha3 alpha4 alpha5 alpha6 alpha7 alpha8",
+        ]));
+    let widest_first = Table::new([Column::new("mid"), Column::new("long")])
+        .frame(Frame::Plain)
+        .column_floor(4)
+        .width_balance(WidthBalance::WidestFirst)
+        .row(cells([
+            "word1 word2 word3 word4",
+            "alpha1 alpha2 alpha3 alpha4 alpha5 alpha6 alpha7 alpha8",
+        ]));
+    let prop_lines = lines(&proportional, 40);
+    let widest_lines = lines(&widest_first, 40);
+    assert!(
+        prop_lines[0].find("long").expect("prop long")
+            < widest_lines[0].find("long").expect("widest long"),
+        "proportional trims mid so long keeps more space: prop={prop_lines:?}, widest={widest_lines:?}"
+    );
+}
+
+#[test]
+fn max_cell_lines_caps_body_cells_with_ellipsis_and_keeps_headers_intact() {
+    use std::num::NonZeroU16;
+
+    let two = NonZeroU16::new(2).expect("2 is non-zero");
+    let table = Table::new([Column::new("header one two three"), Column::new("body")])
+        .frame(Frame::Plain)
+        .column_floor(4)
+        .max_cell_lines(Some(two))
+        .row(cells([
+            "id",
+            "alpha beta gamma delta epsilon zeta eta theta",
+        ]));
+    let rendered = lines(&table, 28);
+    assert_eq!(
+        rendered,
+        [
+            "header one two three  body",
+            "id                    alpha",
+            "                      beta…",
+        ]
+    );
+}
+
+#[test]
+fn max_cell_lines_truncates_exact_width_final_line_and_preserves_short_cells() {
+    use std::num::NonZeroU16;
+
+    use ctl_layout::ctl_text::{Link, Style, Text};
+
+    let one = NonZeroU16::new(1).expect("1 is non-zero");
+    let link = Link::new("https://example.test/doc").expect("valid link");
+    let linked = Text::linked("abcd efgh ijkl", Style::new().bold(), link.clone());
+    let table = Table::new([Column::new("k"), Column::new("v")])
+        .frame(Frame::Plain)
+        .column_floor(4)
+        .max_cell_lines(Some(one))
+        .row([Text::plain("short"), linked])
+        .row([Text::plain("ok"), Text::plain("tiny")]);
+    let rendered = table.render(&Context::new(11));
+    let strings: Vec<String> = rendered.iter().map(ToString::to_string).collect();
+    assert_eq!(strings, ["k      v", "short  abc…", "ok     tiny"]);
+    let ellipsis_span = rendered[1]
+        .spans()
+        .last()
+        .expect("truncated row has last span");
+    assert_eq!(ellipsis_span.link(), Some(&link));
+    assert_eq!(ellipsis_span.style(), Style::new().bold());
+}

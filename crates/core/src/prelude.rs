@@ -66,7 +66,8 @@ pub use crate::catalog::CommandCatalog;
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
-    Document, Fields, Notice, NoticeLevel, Role, Rule, Section, Stacked, Table, TableFit, Text,
+    CellLineLimit, Document, Fields, Notice, NoticeLevel, Role, Rule, Section, Stacked, Table,
+    TableFit, Text,
 };
 #[cfg(feature = "cli")]
 pub use crate::flags::{
@@ -86,11 +87,13 @@ pub use crate::render::{
 };
 #[cfg(feature = "render")]
 pub use crate::render::{
-    DEFAULT_COLUMN_FLOOR_ENV, DEFAULT_COLUMN_FLOOR_ENVS, DEFAULT_FALLBACK_WIDTH,
-    DEFAULT_LIST_STYLE_ENV, DEFAULT_LIST_STYLE_ENVS, DEFAULT_RECORD_STYLE_ENV,
-    DEFAULT_RECORD_STYLE_ENVS, DEFAULT_ROW_SEPARATION_ENV, DEFAULT_ROW_SEPARATION_ENVS,
+    DEFAULT_COLUMN_FLOOR_ENV, DEFAULT_COLUMN_FLOOR_ENVS, DEFAULT_COLUMN_SHARES_ENV,
+    DEFAULT_COLUMN_SHARES_ENVS, DEFAULT_FALLBACK_WIDTH, DEFAULT_LIST_STYLE_ENV,
+    DEFAULT_LIST_STYLE_ENVS, DEFAULT_MAX_CELL_LINES_ENV, DEFAULT_MAX_CELL_LINES_ENVS,
+    DEFAULT_RECORD_STYLE_ENV, DEFAULT_RECORD_STYLE_ENVS, DEFAULT_ROW_SEPARATION_ENV,
+    DEFAULT_ROW_SEPARATION_ENVS, DEFAULT_TABLE_BALANCE_ENV, DEFAULT_TABLE_BALANCE_ENVS,
     DEFAULT_TABLE_FIT_ENV, DEFAULT_TABLE_FIT_ENVS, Frame, RecordStyle, RenderOptions,
-    RowSeparation,
+    RowSeparation, WidthBalance,
 };
 #[cfg(feature = "render")]
 pub use crate::theme::Theme;

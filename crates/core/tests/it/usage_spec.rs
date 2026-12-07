@@ -727,3 +727,31 @@ fn hidden_commands_omit_when_all_subcommands_hidden_drops_subcommand_settings() 
     assert!(document.get("args_conflicts_with_subcommands").is_none());
     assert!(document.get("subcommand_precedence_over_arg").is_none());
 }
+
+#[test]
+fn take_with_returns_none_without_flag_and_omits_hidden_when_requested() {
+    use clap::{Parser, Subcommand};
+
+    #[derive(Parser)]
+    #[command(name = "toy")]
+    struct ToyCli {
+        #[command(subcommand)]
+        command: ToyCmd,
+    }
+
+    #[derive(Subcommand)]
+    enum ToyCmd {
+        Visible,
+        #[command(hide = true)]
+        Hidden,
+    }
+
+    assert!(
+        usage::take_with::<ToyCli>(
+            "toy",
+            usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit),
+        )
+        .is_none()
+    );
+    assert!(usage::take::<ToyCli>("toy").is_none());
+}

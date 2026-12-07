@@ -5,8 +5,6 @@
 
 [files]
 "crates/core/src/app.rs" = 940
-"crates/core/src/document.rs" = 810
-"crates/core/src/render.rs" = 954
 "crates/core/src/usage/nodes.rs" = 1125
 
 [test_files]
