@@ -1,7 +1,9 @@
 //! Integration tests for single-daemon MCP transport over `unixd`
 //! (`feature = "mcp-unixd"`).
 
-use std::io::{self, Cursor, Write};
+use std::fs::{self, Permissions};
+use std::io::{self, Cursor, IsTerminal as _, Write};
+use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use std::{str, thread};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use ctl_core::mcp::PROTOCOL_VERSION;
 #[cfg(target_os = "macos")]
 use ctl_core::mcp::unixd::render_launchd_plist;
@@ -117,11 +119,11 @@ impl Present for TickEvent {
     }
 }
 
-fn short_temp_dir() -> TempDir {
+fn short_temp_dir() -> Result<TempDir> {
     tempfile::Builder::new()
         .prefix("cm-")
         .tempdir_in("/tmp")
-        .expect("create short tempdir in /tmp for unix socket")
+        .context("create short tempdir in /tmp for unix socket")
 }
 
 fn wait_until_live(socket: &Path, timeout: Duration) {
@@ -139,12 +141,88 @@ fn wait_until_live(socket: &Path, timeout: Duration) {
     }
 }
 
-fn parse_ndjson(raw: &[u8]) -> Vec<Value> {
-    let text = str::from_utf8(raw).expect("bridge output is valid UTF-8");
+fn parse_ndjson(raw: &[u8]) -> Result<Vec<Value>> {
+    let text = str::from_utf8(raw).context("bridge output is valid UTF-8")?;
     text.lines()
         .filter(|line| !line.trim().is_empty())
-        .map(|line| serde_json::from_str(line).expect("bridge line is valid JSON-RPC"))
+        .map(|line| serde_json::from_str(line).context("bridge line is valid JSON-RPC"))
         .collect()
+}
+
+fn encode_frames(frames: &[Value]) -> String {
+    let mut input = String::new();
+    for frame in frames {
+        input.push_str(&frame.to_string());
+        input.push('\n');
+    }
+    input
+}
+
+fn find_by_id<'a>(messages: &'a [Value], id: u64) -> Result<&'a Value> {
+    messages
+        .iter()
+        .find(|msg| msg.get("id") == Some(&json!(id)))
+        .with_context(|| format!("missing JSON-RPC response id={id}"))
+}
+
+fn run_stdio_client_session(index: usize, config: &McpDaemonConfig) -> Result<()> {
+    let caller = format!("client-{index}");
+    let frames = [
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized", "params": {} }),
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {} }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": { "name": "status", "arguments": { "caller": caller } },
+        }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "stream",
+                "arguments": { "count": 2 },
+                "_meta": { "progressToken": format!("tok-{index}") },
+            },
+        }),
+    ];
+    let input = encode_frames(&frames);
+    let out = SharedBuf::default();
+    bridge_stdio_io("toy", config, Cursor::new(input.as_bytes()), out.clone())
+        .context("stdio bridge succeeds and exits cleanly on stdin EOF")?;
+    let messages = parse_ndjson(&out.snapshot())?;
+
+    assert_eq!(
+        find_by_id(&messages, 1)?["result"]["protocolVersion"],
+        PROTOCOL_VERSION
+    );
+    let tool_names: Vec<&str> = find_by_id(&messages, 2)?["result"]["tools"]
+        .as_array()
+        .context("tools array")?
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(tool_names, vec!["status", "stream"]);
+
+    let status = find_by_id(&messages, 3)?;
+    assert_eq!(status["result"]["isError"], json!(false));
+    assert_eq!(
+        status["result"]["structuredContent"]["caller"],
+        json!(format!("client-{index}"))
+    );
+
+    let progress_count = messages
+        .iter()
+        .filter(|msg| msg.get("method") == Some(&json!("notifications/progress")))
+        .count();
+    assert_eq!(
+        progress_count, 3,
+        "header + 2 ticks streamed as SSE progress"
+    );
+    assert_eq!(find_by_id(&messages, 4)?["result"]["isError"], json!(false));
+    Ok(())
 }
 
 fn make_app() -> App<DemoCli> {
@@ -174,7 +252,7 @@ fn make_handler(
 
 #[test]
 fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
-    let dir = short_temp_dir();
+    let dir = short_temp_dir().expect("tempdir");
     let config = McpDaemonConfig::builder().runtime_dir(dir.path()).build();
     let socket_path = config.resolve_socket_path("toy");
     assert_eq!(socket_path, dir.path().join("toy").join("toy-mcp.sock"));
@@ -196,106 +274,15 @@ fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
     let clients: Vec<_> = (0..3)
         .map(|index| {
             let client_config = config.clone();
-            thread::spawn(move || {
-                let caller = format!("client-{index}");
-                let frames = [
-                    json!({
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "method": "initialize",
-                        "params": {},
-                    }),
-                    json!({
-                        "jsonrpc": "2.0",
-                        "id": 2,
-                        "method": "tools/list",
-                        "params": {},
-                    }),
-                    json!({
-                        "jsonrpc": "2.0",
-                        "id": 3,
-                        "method": "tools/call",
-                        "params": {
-                            "name": "status",
-                            "arguments": { "caller": caller },
-                        },
-                    }),
-                    json!({
-                        "jsonrpc": "2.0",
-                        "id": 4,
-                        "method": "tools/call",
-                        "params": {
-                            "name": "stream",
-                            "arguments": { "count": 2 },
-                            "_meta": { "progressToken": format!("tok-{index}") },
-                        },
-                    }),
-                ];
-                let mut input = String::new();
-                for frame in frames {
-                    input.push_str(&frame.to_string());
-                    input.push('\n');
-                }
-                let out = SharedBuf::default();
-                bridge_stdio_io(
-                    "toy",
-                    &client_config,
-                    Cursor::new(input.as_bytes()),
-                    out.clone(),
-                )
-                .expect("stdio bridge succeeds and exits cleanly on stdin EOF");
-                let messages = parse_ndjson(&out.snapshot());
-
-                let init = messages
-                    .iter()
-                    .find(|msg| msg.get("id") == Some(&json!(1)))
-                    .expect("initialize response");
-                assert_eq!(init["result"]["protocolVersion"], PROTOCOL_VERSION);
-
-                let list = messages
-                    .iter()
-                    .find(|msg| msg.get("id") == Some(&json!(2)))
-                    .expect("tools/list response");
-                let tool_names: Vec<&str> = list["result"]["tools"]
-                    .as_array()
-                    .expect("tools array")
-                    .iter()
-                    .filter_map(|tool| tool["name"].as_str())
-                    .collect();
-                assert_eq!(tool_names, vec!["status", "stream"]);
-
-                let status = messages
-                    .iter()
-                    .find(|msg| msg.get("id") == Some(&json!(3)))
-                    .expect("status tools/call response");
-                assert_eq!(status["result"]["isError"], json!(false));
-                assert_eq!(
-                    status["result"]["structuredContent"]["caller"],
-                    json!(format!("client-{index}"))
-                );
-
-                let progress_count = messages
-                    .iter()
-                    .filter(|msg| msg.get("method") == Some(&json!("notifications/progress")))
-                    .count();
-                assert_eq!(
-                    progress_count, 3,
-                    "header + 2 ticks streamed as SSE progress"
-                );
-
-                let stream_reply = messages
-                    .iter()
-                    .find(|msg| msg.get("id") == Some(&json!(4)))
-                    .expect("stream tools/call response");
-                assert_eq!(stream_reply["result"]["isError"], json!(false));
-            })
+            thread::spawn(move || run_stdio_client_session(index, &client_config))
         })
         .collect();
 
     for handle in clients {
         handle
             .join()
-            .expect("client bridge thread completed cleanly");
+            .expect("client bridge thread completed cleanly")
+            .expect("client session assertions succeeded");
     }
     assert_eq!(
         hits.load(Ordering::SeqCst),
@@ -303,18 +290,15 @@ fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
         "all three concurrent stdio clients shared one daemon instance"
     );
 
-    let follow_up = format!(
-        "{}\n",
-        json!({
-            "jsonrpc": "2.0",
-            "id": 99,
-            "method": "tools/call",
-            "params": {
-                "name": "status",
-                "arguments": { "caller": "after-eof" },
-            },
-        })
-    );
+    let follow_up = encode_frames(&[json!({
+        "jsonrpc": "2.0",
+        "id": 99,
+        "method": "tools/call",
+        "params": {
+            "name": "status",
+            "arguments": { "caller": "after-eof" },
+        },
+    })]);
     let out = SharedBuf::default();
     bridge_stdio_io(
         "toy",
@@ -323,7 +307,7 @@ fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
         out.clone(),
     )
     .expect("daemon stays alive after prior clients hit stdin EOF");
-    let after = parse_ndjson(&out.snapshot());
+    let after = parse_ndjson(&out.snapshot()).expect("valid NDJSON after EOF");
     assert_eq!(after.len(), 1);
     assert_eq!(
         after[0]["result"]["structuredContent"]["daemon_hits"],
@@ -378,7 +362,7 @@ fn daemon_config_builder_and_socket_resolution_match_router_topology() {
 
 #[test]
 fn serve_daemon_recovers_stale_socket_and_rejects_live_lock_and_long_paths() {
-    let dir = short_temp_dir();
+    let dir = short_temp_dir().expect("tempdir");
     let sock_dir = dir.path().join("toy");
     ensure_private_dir(&sock_dir).expect("create private 0700 socket directory");
     let stale_path = sock_dir.join("toy-mcp.sock");
@@ -464,6 +448,236 @@ fn app_run_mcp_from_dispatches_help_errors_and_cli_fallback() {
         .without_mcp()
         .run_mcp_from(["toy", "mcp", "--help"], make_handler(Arc::clone(&hits)));
     assert_eq!(disabled_code, ExitCode::from(2));
+}
+
+#[derive(Parser)]
+#[command(version = "0.9.0")]
+struct ShadowMcpCli {
+    #[command(flatten)]
+    output: OutputArgs,
+    #[command(subcommand)]
+    command: ShadowCommand,
+}
+
+#[derive(Subcommand)]
+enum ShadowCommand {
+    Mcp,
+}
+
+#[test]
+fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_bridge() {
+    let dir = short_temp_dir().expect("tempdir");
+    let sock_dir = dir.path().join("live");
+    ensure_private_dir(&sock_dir).expect("private dir");
+    let live_path = sock_dir.join("toy-mcp.sock");
+    let _foreign_listener = UnixListener::bind(&live_path).expect("bind live socket");
+
+    let live_cfg = McpDaemonConfig::builder().socket_path(&live_path).build();
+    let live_err = make_app()
+        .mcp_server(make_handler(Arc::new(AtomicUsize::new(0))))
+        .serve_daemon(&live_cfg, ServeMode::Managed, &Shutdown::new())
+        .expect_err("live socket without lock is rejected");
+    assert!(
+        matches!(
+            live_err,
+            McpTransportError::DaemonAlreadyRunning { path: _ }
+        ),
+        "expected DaemonAlreadyRunning, got {live_err:?}"
+    );
+
+    let empty_cfg = McpDaemonConfig::builder().socket_path("").build();
+    let empty_err = make_app()
+        .mcp_server(make_handler(Arc::new(AtomicUsize::new(0))))
+        .serve_daemon(&empty_cfg, ServeMode::Managed, &Shutdown::new())
+        .expect_err("empty socket path has no parent directory");
+    assert!(
+        matches!(
+            empty_err,
+            McpTransportError::Io {
+                context: _,
+                source: _,
+            }
+        ),
+        "expected Io error, got {empty_err:?}"
+    );
+
+    let unsafe_dir = short_temp_dir().expect("tempdir");
+    fs::set_permissions(unsafe_dir.path(), Permissions::from_mode(0o777)).expect("chmod 0777");
+    let unsafe_cfg = McpDaemonConfig::builder()
+        .socket_path(unsafe_dir.path().join("toy-mcp.sock"))
+        .build();
+    let unsafe_err = make_app()
+        .mcp_server(make_handler(Arc::new(AtomicUsize::new(0))))
+        .serve_daemon(&unsafe_cfg, ServeMode::Managed, &Shutdown::new())
+        .expect_err("world-writable parent directory is rejected");
+    assert!(
+        matches!(
+            unsafe_err,
+            McpTransportError::UnsafePath { path: _, source: _ }
+        ),
+        "expected UnsafePath, got {unsafe_err:?}"
+    );
+
+    let missing_cfg = McpDaemonConfig::builder()
+        .socket_path(dir.path().join("absent.sock"))
+        .build();
+    let req =
+        encode_frames(&[json!({ "jsonrpc": "2.0", "id": 1, "method": "ping", "params": {} })]);
+    let bridge_err = bridge_stdio_io(
+        "toy",
+        &missing_cfg,
+        Cursor::new(req.as_bytes()),
+        SharedBuf::default(),
+    )
+    .expect_err("bridge to absent socket returns Bridge error");
+    assert!(
+        matches!(bridge_err, McpTransportError::Bridge(_)),
+        "expected Bridge error, got {bridge_err:?}"
+    );
+}
+
+#[test]
+fn app_run_mcp_from_serves_idle_exit_and_reports_errors() {
+    let dir = short_temp_dir().expect("tempdir");
+    let hits = Arc::new(AtomicUsize::new(0));
+    let rt = dir.path().to_str().expect("utf8 tempdir");
+
+    // Auto serve falls back from NotActivated and exits cleanly after idle
+    // timeout.
+    let serve_code = make_app().mcp_daemon(McpDaemonConfig::new()).run_mcp_from(
+        [
+            "toy",
+            "mcp",
+            "serve",
+            "--runtime-dir",
+            rt,
+            "--idle-timeout",
+            "1",
+        ],
+        make_handler(Arc::clone(&hits)),
+    );
+    assert_eq!(serve_code, ExitCode::SUCCESS);
+
+    let overlong = format!("/{}/toy-mcp.sock", "a".repeat(MAX_SOCKET_PATH + 8));
+    let serve_err_code = make_app().run_mcp_from(
+        ["toy", "mcp", "serve", "--managed", "--socket", &overlong],
+        make_handler(Arc::clone(&hits)),
+    );
+    assert_eq!(serve_err_code, ExitCode::FAILURE);
+
+    if !io::stdin().is_terminal() {
+        assert_eq!(
+            make_app().run_mcp_from(
+                ["toy", "mcp", "--in-process"],
+                make_handler(Arc::clone(&hits)),
+            ),
+            ExitCode::SUCCESS
+        );
+        let sock = dir.path().join("eof.sock");
+        assert_eq!(
+            make_app().run_mcp_from(
+                ["toy", "mcp", "--socket", sock.to_str().expect("utf8 path")],
+                make_handler(Arc::clone(&hits)),
+            ),
+            ExitCode::SUCCESS
+        );
+    }
+}
+
+#[test]
+fn app_run_mcp_from_dispatches_install_uninstall_and_shadowing() {
+    let dir = short_temp_dir().expect("tempdir");
+    let hits = Arc::new(AtomicUsize::new(0));
+    let rt = dir.path().to_str().expect("utf8 tempdir");
+
+    for argv in [
+        vec!["toy", "mcp", "serve", "--help"],
+        vec!["toy", "mcp", "install", "--help"],
+        vec!["toy", "mcp", "uninstall", "--help"],
+    ] {
+        assert_eq!(
+            make_app().run_mcp_from(argv, make_handler(Arc::clone(&hits))),
+            ExitCode::SUCCESS
+        );
+    }
+    for sub in ["install", "uninstall"] {
+        assert_eq!(
+            make_app().run_mcp_from(
+                ["toy", "mcp", sub, "--format", "bogus"],
+                make_handler(Arc::clone(&hits)),
+            ),
+            ExitCode::from(2)
+        );
+    }
+
+    let bad_label_cfg = McpDaemonConfig::builder()
+        .service_name("invalid label")
+        .build();
+    assert_eq!(
+        make_app().mcp_daemon(bad_label_cfg.clone()).run_mcp_from(
+            [
+                "toy",
+                "mcp",
+                "install",
+                "--runtime-dir",
+                rt,
+                "--program",
+                "/usr/local/bin/toy",
+                "--bundled-plist",
+                "com.example.test.plist",
+                "--format",
+                "json",
+            ],
+            make_handler(Arc::clone(&hits)),
+        ),
+        ExitCode::FAILURE
+    );
+    assert_eq!(
+        make_app().mcp_daemon(bad_label_cfg).run_mcp_from(
+            [
+                "toy",
+                "mcp",
+                "install",
+                "--runtime-dir",
+                rt,
+                "--format",
+                "json"
+            ],
+            make_handler(Arc::clone(&hits)),
+        ),
+        ExitCode::FAILURE
+    );
+
+    let missing_svc_cfg = McpDaemonConfig::builder()
+        .service_name("ctl-core-it-missing-svc")
+        .build();
+    let _ = make_app().mcp_daemon(missing_svc_cfg).run_mcp_from(
+        [
+            "toy",
+            "mcp",
+            "uninstall",
+            "--runtime-dir",
+            rt,
+            "--format",
+            "json",
+        ],
+        make_handler(Arc::clone(&hits)),
+    );
+
+    let shadow_hits = Arc::new(AtomicUsize::new(0));
+    let shadow_counter = Arc::clone(&shadow_hits);
+    let shadow_code = App::<ShadowMcpCli>::new("shadow")
+        .view(|cli| cli.output.view())
+        .run_mcp_from(["shadow", "mcp", "--quiet"], move |cli| {
+            let ShadowCommand::Mcp = cli.command;
+            shadow_counter.fetch_add(1, Ordering::SeqCst);
+            Ok(Reply::value(StatusValue {
+                caller: "shadow".to_owned(),
+                daemon_hits: 1,
+            }))
+        });
+    assert_eq!(shadow_code, ExitCode::SUCCESS);
+    assert_eq!(shadow_hits.load(Ordering::SeqCst), 1);
 }
 
 #[cfg(target_os = "linux")]
