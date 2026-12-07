@@ -464,13 +464,13 @@ fn write_examples_section(out: &mut String, entry: &CommandEntry) {
     }
     let _ = writeln!(out, ".SH EXAMPLES");
     for example in &entry.examples {
-        if !example.description.trim().is_empty() {
+        if !example.summary.trim().is_empty() {
             let _ = writeln!(out, ".PP");
-            write_body_paragraph(out, &example.description);
+            write_body_paragraph(out, &example.summary);
         }
         let _ = writeln!(out, ".RS 4");
         let _ = writeln!(out, ".nf");
-        for line in clean_lines(&example.command) {
+        for line in clean_lines(&example.invocation) {
             let _ = writeln!(out, "{}", escape_body_line(&line));
         }
         let _ = writeln!(out, ".fi");
@@ -518,9 +518,9 @@ fn write_see_also_section(out: &mut String, refs: &[String]) {
 }
 
 fn write_body_paragraphs(out: &mut String, text: &str) {
-    let cleaned = strip_unsafe(text, Keep::LineBreaks);
+    let cleaned = strip_unsafe(text, Keep::NewlineAndTab);
     let mut first = true;
-    let mut current = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
     for raw in cleaned.lines() {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -555,7 +555,7 @@ fn write_body_paragraph(out: &mut String, text: &str) {
 }
 
 fn clean_lines(text: &str) -> Vec<String> {
-    strip_unsafe(text, Keep::LineBreaks)
+    strip_unsafe(text, Keep::NewlineAndTab)
         .lines()
         .map(|line| line.trim().to_owned())
         .filter(|line| !line.is_empty())
