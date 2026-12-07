@@ -429,8 +429,8 @@ mod tests {
     use unixd::service::InstallError;
 
     use super::*;
+    use crate::color::ColorMode;
     use crate::format::JSON;
-    use crate::term::ColorMode;
 
     #[test]
     fn transport_anyhow_assigns_structured_error_kinds_for_every_variant() {

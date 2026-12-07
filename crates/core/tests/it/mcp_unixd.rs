@@ -158,7 +158,7 @@ fn encode_frames(frames: &[Value]) -> String {
     input
 }
 
-fn find_by_id<'a>(messages: &'a [Value], id: u64) -> Result<&'a Value> {
+fn find_by_id(messages: &[Value], id: u64) -> Result<&Value> {
     messages
         .iter()
         .find(|msg| msg.get("id") == Some(&json!(id)))
@@ -194,9 +194,10 @@ fn run_stdio_client_session(index: usize, config: &McpDaemonConfig) -> Result<()
         .context("stdio bridge succeeds and exits cleanly on stdin EOF")?;
     let messages = parse_ndjson(&out.snapshot())?;
 
-    assert_eq!(
-        find_by_id(&messages, 1)?["result"]["protocolVersion"],
-        PROTOCOL_VERSION
+    let protocol = &find_by_id(&messages, 1)?["result"]["protocolVersion"];
+    anyhow::ensure!(
+        protocol == PROTOCOL_VERSION,
+        "unexpected initialize protocolVersion: {protocol}"
     );
     let tool_names: Vec<&str> = find_by_id(&messages, 2)?["result"]["tools"]
         .as_array()
@@ -204,24 +205,35 @@ fn run_stdio_client_session(index: usize, config: &McpDaemonConfig) -> Result<()
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
-    assert_eq!(tool_names, vec!["status", "stream"]);
+    anyhow::ensure!(
+        tool_names == vec!["status", "stream"],
+        "unexpected tool list: {tool_names:?}"
+    );
 
     let status = find_by_id(&messages, 3)?;
-    assert_eq!(status["result"]["isError"], json!(false));
-    assert_eq!(
-        status["result"]["structuredContent"]["caller"],
-        json!(format!("client-{index}"))
+    anyhow::ensure!(
+        status["result"]["isError"] == json!(false),
+        "status tool returned error: {status}"
+    );
+    let expected_caller = json!(format!("client-{index}"));
+    anyhow::ensure!(
+        status["result"]["structuredContent"]["caller"] == expected_caller,
+        "unexpected caller: {status}"
     );
 
     let progress_count = messages
         .iter()
         .filter(|msg| msg.get("method") == Some(&json!("notifications/progress")))
         .count();
-    assert_eq!(
-        progress_count, 3,
-        "header + 2 ticks streamed as SSE progress"
+    anyhow::ensure!(
+        progress_count == 3,
+        "expected header + 2 ticks as SSE progress, got {progress_count}"
     );
-    assert_eq!(find_by_id(&messages, 4)?["result"]["isError"], json!(false));
+    let stream_res = find_by_id(&messages, 4)?;
+    anyhow::ensure!(
+        stream_res["result"]["isError"] == json!(false),
+        "stream tool returned error: {stream_res}"
+    );
     Ok(())
 }
 
@@ -623,8 +635,6 @@ fn app_run_mcp_from_dispatches_install_uninstall_and_shadowing() {
                 rt,
                 "--program",
                 "/usr/local/bin/toy",
-                "--bundled-plist",
-                "com.example.test.plist",
                 "--format",
                 "json",
             ],
@@ -646,22 +656,6 @@ fn app_run_mcp_from_dispatches_install_uninstall_and_shadowing() {
             make_handler(Arc::clone(&hits)),
         ),
         ExitCode::FAILURE
-    );
-
-    let missing_svc_cfg = McpDaemonConfig::builder()
-        .service_name("ctl-core-it-missing-svc")
-        .build();
-    let _ = make_app().mcp_daemon(missing_svc_cfg).run_mcp_from(
-        [
-            "toy",
-            "mcp",
-            "uninstall",
-            "--runtime-dir",
-            rt,
-            "--format",
-            "json",
-        ],
-        make_handler(Arc::clone(&hits)),
     );
 
     let shadow_hits = Arc::new(AtomicUsize::new(0));
