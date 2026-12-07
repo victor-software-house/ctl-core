@@ -12,7 +12,7 @@ use crate::parser;
 
 /// Subcommand names that belong to framework meta-verbs and default to
 /// `expose.mcp = false`.
-const META_VERBS: &[&str] = &["help", "completion", "describe", "skill", "mcp"];
+const META_VERBS: &[&str] = &["help", "completion", "describe", "skill", "man", "mcp"];
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Visibility {
