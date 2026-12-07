@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub(crate) mod child;
 #[cfg(feature = "app")]
 pub(crate) mod live;
+#[cfg(feature = "mcp-unixd")]
+pub(crate) mod mcp_sandbox;
 #[cfg(all(
     feature = "fixture",
     feature = "app",

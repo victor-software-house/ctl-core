@@ -85,6 +85,8 @@ mod man_and_pager;
 mod mcp;
 #[cfg(feature = "mcp-unixd")]
 mod mcp_unixd;
+#[cfg(feature = "mcp-unixd")]
+mod mcp_unixd_cli;
 #[cfg(feature = "app")]
 mod missing_suggestions;
 #[cfg(all(unix, feature = "usage", feature = "fixture"))]
