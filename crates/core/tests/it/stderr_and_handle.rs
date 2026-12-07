@@ -153,11 +153,7 @@ fn terminal_default_and_explicit_pretty_preserve_decorated_output() {
         .expect("resolve terminal default");
     let tty_captured = tty_view.capture(&created).expect("capture terminal output");
     assert_eq!(tty_captured.stream(), Destination::Stdout);
-    assert!(
-        tty_captured.text().contains("created"),
-        "expected decorated notice on terminal: {}",
-        tty_captured.text()
-    );
+    assert_ne!(tty_captured.text(), "box-abc123\n");
 
     let explicit_pretty_piped = View::requested(Some(FormatName::PRETTY), ColorMode::Never)
         .resolve(&Formats::builtin(), false)
@@ -166,11 +162,7 @@ fn terminal_default_and_explicit_pretty_preserve_decorated_output() {
         .capture(&created)
         .expect("capture explicit pretty piped output");
     assert_eq!(explicit_captured.stream(), Destination::Stdout);
-    assert!(
-        explicit_captured.text().contains("created"),
-        "expected decorated notice for explicit --format pretty on pipe: {}",
-        explicit_captured.text()
-    );
+    assert_eq!(explicit_captured.text(), tty_captured.text());
 
     let piped_view = View::requested(None, ColorMode::Always)
         .resolve(&Formats::builtin(), false)

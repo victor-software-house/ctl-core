@@ -756,7 +756,7 @@ impl View {
         {
             let clean = ctl_text::unsafe_chars::strip_unsafe(
                 raw_handle,
-                ctl_text::unsafe_chars::Keep::None,
+                ctl_text::unsafe_chars::Keep::Nothing,
             );
             return Ok(Captured {
                 stream: Destination::Stdout,
