@@ -7,7 +7,7 @@
 //! Edition 2024 makes `set_var` unsafe, so each environment case reruns this
 //! test binary as a child with `COMPLETE` set, and the parent reads the
 //! child's stdout and stderr.
-use std::process::{Command as Process, Output};
+use std::process::Output;
 use std::{env, iter};
 
 use clap::error::ErrorKind;
@@ -16,6 +16,7 @@ use ctl_core::completion::{self, CompletionArgs, CompletionCommand};
 use ctl_core::help;
 use ctl_core::prelude::*;
 use ctl_core::shell::{self, Script, Shell};
+use ctl_fixture::cli_command;
 use serde::Serialize;
 
 use crate::common::{child, shells};
@@ -93,15 +94,10 @@ fn in_child(test: &str, vars: &[(&str, &str)]) -> Option<Output> {
         return None;
     }
     let exact = CHILD.exact_name(test);
-    let output = Process::new(env::current_exe().expect("test binary"))
+    let output = cli_command(env::current_exe().expect("test binary"))
         .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
         .env(CHILD.variable(), test)
         .env_remove(completion::VAR)
-        .env_remove("CLICOLOR")
-        .env_remove("CLICOLOR_FORCE")
-        .env_remove("FORCE_COLOR")
-        .env_remove("NO_COLOR")
-        .env_remove("COLORTERM")
         .envs(vars.iter().copied())
         .output()
         .expect("spawn child");

@@ -2,9 +2,14 @@
 //! handles, and declarative git scenarios.
 
 use std::any::Any;
+use std::env;
 use std::panic::catch_unwind;
+use std::process::Command;
 
-use ctl_fixture::{Suite, fixture, fixtures, suite};
+use ctl_fixture::{
+    FORCED_COLOR_ENV, SCRUBBED_ENV_VARS, Suite, assert_no_ansi_bytes, cli_command, fixture,
+    fixtures, run_json_under_forced_color, suite,
+};
 
 fn panic_message(payload: &dyn Any) -> String {
     payload
@@ -183,6 +188,110 @@ fn paths_escaping_root_or_fixture_dir_are_rejected() {
         )
     );
     assert!(!outside.exists());
+}
+
+#[test]
+fn cli_command_scrubs_colour_width_and_ctl_core_vars() {
+    const STAGE_VAR: &str = "CTL_FIXTURE_SUBPROCESS_STAGE";
+    const EXTRA_VAR: &str = "CTL_CORE_EXTRA_PROBE";
+    const KEEP_VAR: &str = "CTL_FIXTURE_KEEP_ME";
+
+    match env::var(STAGE_VAR).ok().as_deref() {
+        None => {
+            let mut seed = Command::new(env::current_exe().expect("test binary"));
+            seed.args([
+                "--exact",
+                "cli_command_scrubs_colour_width_and_ctl_core_vars",
+                "--nocapture",
+                "--test-threads=1",
+                "--color=never",
+            ])
+            .env(STAGE_VAR, "seed")
+            .env(EXTRA_VAR, "polluted")
+            .env(KEEP_VAR, "present");
+            for variable in SCRUBBED_ENV_VARS {
+                seed.env(variable, "polluted");
+            }
+            let output = seed.output().expect("spawn seed stage");
+            assert!(
+                output.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        Some("seed") => {
+            let output = cli_command(env::current_exe().expect("test binary"))
+                .args([
+                    "--exact",
+                    "cli_command_scrubs_colour_width_and_ctl_core_vars",
+                    "--nocapture",
+                    "--test-threads=1",
+                    "--color=never",
+                ])
+                .env(STAGE_VAR, "verify")
+                .output()
+                .expect("spawn verify stage");
+            assert!(
+                output.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        Some("verify") => {
+            for variable in SCRUBBED_ENV_VARS {
+                assert_eq!(env::var_os(variable), None, "{variable} should be scrubbed");
+            }
+            assert_eq!(env::var_os(EXTRA_VAR), None);
+            assert_eq!(env::var(KEEP_VAR).as_deref(), Ok("present"));
+        }
+        Some(other) => assert_eq!(other, "seed", "unexpected subprocess stage"),
+    }
+}
+
+#[test]
+fn assert_no_ansi_bytes_accepts_plain_and_rejects_escape_bytes() {
+    assert_no_ansi_bytes("stdout", br#"{"ok":true}"#);
+
+    let escaped = [b'o', b'k', 0x1b, b'[', b'3', b'1', b'm'];
+    let message = panic_message(
+        &*catch_unwind(|| assert_no_ansi_bytes("stdout", &escaped))
+            .expect_err("reject ANSI escape byte"),
+    );
+    assert!(
+        message.starts_with("stdout contained an ANSI escape byte (0x1b) at offset 2:"),
+        "{message}"
+    );
+}
+
+#[test]
+fn run_json_under_forced_color_enforces_plain_output() {
+    const STAGE_VAR: &str = "CTL_FIXTURE_COLOR_STAGE";
+    if env::var(STAGE_VAR).ok().as_deref() == Some("child") {
+        for (name, expected) in FORCED_COLOR_ENV {
+            assert_eq!(env::var(name).as_deref(), Ok(*expected));
+        }
+        return;
+    }
+
+    let mut command = cli_command(env::current_exe().expect("test binary"));
+    command
+        .args([
+            "--exact",
+            "run_json_under_forced_color_enforces_plain_output",
+            "--nocapture",
+            "--test-threads=1",
+            "--color=never",
+        ])
+        .env(STAGE_VAR, "child");
+    let output = run_json_under_forced_color(&mut command);
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[cfg(feature = "git")]

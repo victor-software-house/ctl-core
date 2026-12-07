@@ -9,6 +9,7 @@ Consumers take it as a dev-dependency without pulling the rest of `ctl-core`.
 
 - `fixtures!`, `fixture!`, `FixtureDir`, and `FixtureFile`, which open committed real-extension fixture files and directories under `<crate>/tests/fixtures/` without repeating `env!("CARGO_MANIFEST_DIR")`.
 - `suite!`, `Suite`, and `Root`, which own temporary directories per test and per scenario, stage committed trees with `seed`, `overlay`, `maybe_overlay`, and `copy_fixture_dir`, read files back with `read` and `read_bytes`, join bounded paths with `join`, and delete files or folders with `remove`.
+- `cli_command`, `scrub_env`, `SCRUBBED_ENV_VARS`, `FORCED_COLOR_ENV`, `assert_no_ansi_bytes`, and `run_json_under_forced_color`, which launch CLI subprocesses with ambient colour, `COLUMNS`, `GITHUB_ACTIONS`, and `CTL_CORE_*` variables removed and verify JSON output stays free of ANSI escape bytes under `CLICOLOR_FORCE=1`.
 - Behind the opt-in `git` feature, `TestRepo`, `GitScenario`, `BuiltRepo`, and `FixtureDir::git_repo`, which initialize isolated git repositories and materialize numbered real-extension commit directories or fluent step chains returning named commit SHAs.
 
 ## Example

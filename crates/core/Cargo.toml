@@ -191,6 +191,7 @@ ctl-term = { workspace = true, optional = true }
 ctl-text = { workspace = true, optional = true }
 
 [dev-dependencies]
+ctl-fixture.workspace = true
 insta.workspace = true
 garde = { workspace = true, features = ["derive"] }
 indoc.workspace = true

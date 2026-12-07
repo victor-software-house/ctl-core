@@ -43,10 +43,15 @@ use std::path::{Component, Path, PathBuf};
 
 use tempfile::{Builder, TempDir};
 
+mod command;
 #[cfg(feature = "git")]
 pub mod git;
 mod source;
 
+pub use command::{
+    FORCED_COLOR_ENV, SCRUBBED_ENV_VARS, assert_no_ansi_bytes, cli_command,
+    run_json_under_forced_color, scrub_env,
+};
 #[cfg(feature = "git")]
 pub use git::{BuiltRepo, GitScenario, TestRepo};
 #[doc(hidden)]

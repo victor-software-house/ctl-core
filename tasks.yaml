@@ -5,20 +5,9 @@ prefix: CTC
 style:
   timezone: "-03:00"
   section_order: [queue, horizon, archive]
-active: CTC-091
+active: CTC-042
 
 queue:
-  - id: CTC-091
-    title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
-    scope: crates/fixture, crates/core/tests
-    outcome: >-
-      Every ctl CLI integration suite spawns child binaries with colour, COLUMNS, and
-      ctl-core layout variables scrubbed by default through ctl-fixture.
-    blocked_by: []
-    acceptance:
-      - ctl-fixture exposes a child-command helper scrubbing CLICOLOR, CLICOLOR_FORCE, FORCE_COLOR, NO_COLOR, COLORTERM, COLUMNS, and CTL_CORE_* env vars while keeping tempfile as its sole dependency.
-      - ctl-fixture provides a helper verifying JSON stdout emits zero ESC bytes under CLICOLOR_FORCE=1, and ctl-core tests adopt it.
-
   - id: CTC-042
     title: Measure a non-generic copy of the help subcommand tree
     scope: "ctl-core: parser"
@@ -398,6 +387,17 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-091
+    title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
+    scope: crates/fixture, crates/core/tests
+    outcome: >-
+      Every ctl CLI integration suite spawns child binaries with colour, COLUMNS, and
+      ctl-core layout variables scrubbed by default through ctl-fixture.
+    completed: 2026-12-06T22:21:42
+    evidence:
+      - Exported cli_command, scrub_env, assert_no_ansi_bytes, and run_json_under_forced_color in ctl-fixture and adopted them across ctl-core integration tests.
+    disposition: completed
+
   - id: CTC-085
     title: GitHub Actions output writer and automatic top-level failure annotations
     scope: ctl-core
