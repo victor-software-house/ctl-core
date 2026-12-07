@@ -1,9 +1,12 @@
 //! Single-source `CommandCatalog`, built-in `describe`, `skill`, and
 //! `--usage-spec` visibility alignment tests.
-use clap::ValueEnum;
+use std::collections::BTreeSet;
+
+use clap::{ArgAction, ValueEnum};
 use ctl_core::catalog::skill::{SkillProse, render_skill};
 use ctl_core::catalog::{
-    CatalogReport, CommandExample, CommandHints, CommandMeta, ErrorKindDoc, Exposure,
+    ArgumentRequirement, ArgumentScope, CatalogReport, CommandExample, CommandHints, CommandMeta,
+    ErrorKindDoc, Exposure,
 };
 use ctl_core::format::{JSON, PRETTY};
 use ctl_core::prelude::*;
@@ -364,4 +367,214 @@ fn usage_spec_hides_commands_excluded_by_exposure() {
         !status_hidden.get(),
         "visible command stays unhidden in usage-spec"
     );
+}
+
+#[derive(Parser)]
+#[command(name = "toy", version = "1.2.3", about = "Control toys")]
+struct SurfaceParityCli {
+    #[arg(short, long, global = true, help = "Select a profile")]
+    profile: Option<String>,
+    #[command(subcommand)]
+    command: SurfaceParityCommands,
+}
+
+#[derive(Subcommand)]
+enum SurfaceParityCommands {
+    /// Show current state.
+    #[command(alias = "state", visible_alias = "ls")]
+    Status {
+        /// Include archived records.
+        #[arg(long, action = ArgAction::SetTrue)]
+        archived: bool,
+    },
+    /// Mutate one item.
+    Item {
+        #[command(subcommand)]
+        command: SurfaceParityItemCommand,
+    },
+    #[command(hide = true)]
+    Internal,
+}
+
+#[derive(Subcommand)]
+enum SurfaceParityItemCommand {
+    /// Create one item.
+    Add {
+        /// Item name.
+        name: String,
+    },
+}
+
+#[test]
+fn catalog_extracts_arguments_groups_top_level_and_inherited_globals() {
+    let catalog = CommandCatalog::for_cli::<SurfaceParityCli>("toy");
+    assert_eq!(catalog.name, "toy");
+    assert_eq!(catalog.version.as_deref(), Some("1.2.3"));
+    assert_eq!(catalog.about.as_deref(), Some("Control toys"));
+    assert!(
+        catalog
+            .arguments
+            .iter()
+            .any(|arg| arg.long.as_deref() == Some("profile")),
+        "root catalog arguments include --profile"
+    );
+    assert!(
+        catalog
+            .arguments
+            .iter()
+            .all(|arg| !matches!(arg.id.as_str(), "help" | "version")),
+        "generated help/version flags stay out of declared arguments"
+    );
+
+    let top = catalog.top_level();
+    let top_names: Vec<&str> = top.iter().map(|item| item.name).collect();
+    assert_eq!(
+        top_names,
+        vec!["status", "item", "internal"],
+        "top_level preserves Clap declaration order across leaves and groups"
+    );
+    assert_eq!(top[0].visible_aliases, ["ls"]);
+    assert_eq!(top[0].aliases, ["state", "ls"]);
+    assert!(!top[0].hidden);
+    assert_eq!(top[1].about, Some("Mutate one item"));
+    assert!(top[2].hidden);
+
+    let status = catalog.command(&["status"]).expect("status entry exists");
+    assert_eq!(status.visible_aliases, ["ls"]);
+    assert_eq!(status.arguments.len(), 1);
+    assert_eq!(status.arguments[0].long.as_deref(), Some("archived"));
+    assert!(!status.arguments[0].takes_values);
+    assert_eq!(
+        status.arguments[0].requirement,
+        ArgumentRequirement::Optional
+    );
+    assert_eq!(status.inherited_arguments.len(), 1);
+    assert_eq!(
+        status.inherited_arguments[0].long.as_deref(),
+        Some("profile")
+    );
+    assert_eq!(status.inherited_arguments[0].scope, ArgumentScope::Global);
+
+    let add = catalog
+        .command(&["item", "add"])
+        .expect("item add entry exists");
+    assert_eq!(add.arguments[0].index, Some(1));
+    assert_eq!(add.arguments[0].requirement, ArgumentRequirement::Required);
+    assert_eq!(add.inherited_arguments.len(), 1);
+    assert_eq!(add.inherited_arguments[0].long.as_deref(), Some("profile"));
+
+    let item_group = catalog.group(&["item"]).expect("item group exists");
+    assert_eq!(item_group.about.as_deref(), Some("Mutate one item"));
+    assert_eq!(item_group.inherited_arguments.len(), 1);
+
+    let serialized = serde_json::to_value(&catalog).expect("catalog serializes to JSON");
+    assert_eq!(serialized["name"], "toy");
+}
+
+#[derive(Parser)]
+struct ShortsCli {
+    #[arg(long, global = true)]
+    verbose: bool,
+    #[command(subcommand)]
+    command: ShortsCommand,
+}
+
+#[derive(Subcommand)]
+enum ShortsCommand {
+    Status {
+        #[arg(long)]
+        archived: bool,
+    },
+    #[command(hide = true)]
+    Internal {
+        #[arg(long)]
+        secret: bool,
+    },
+}
+
+#[derive(Parser)]
+struct ShortAliasCli {
+    #[arg(long, visible_short_alias = 'x')]
+    expanded: bool,
+}
+
+#[derive(Parser)]
+struct HiddenShortAliasCli {
+    #[arg(long, short_alias = 'x')]
+    expanded: bool,
+}
+
+#[derive(Parser)]
+struct OwnedFile {
+    #[command(flatten)]
+    format: FormatLong,
+    #[command(flatten)]
+    color: ColorLong,
+    #[arg(short = 'f', long)]
+    file: Option<String>,
+    #[arg(short = 'c', long)]
+    config: Option<String>,
+}
+
+#[derive(Parser)]
+struct DefaultOutput {
+    #[command(flatten)]
+    output: OutputArgs,
+}
+
+#[test]
+fn catalog_require_shorts_reports_missing_long_only_flags_once() {
+    let catalog = CommandCatalog::for_cli::<ShortsCli>("toy");
+    assert_eq!(
+        catalog.long_options_without_short(),
+        [
+            (String::new(), "verbose".to_owned()),
+            ("status".to_owned(), "archived".to_owned()),
+            ("internal".to_owned(), "secret".to_owned()),
+        ]
+    );
+    let error = catalog
+        .require_shorts([])
+        .expect_err("three flags are long-only");
+    assert_eq!(
+        error,
+        "long option has no short: --verbose, status --archived, internal --secret"
+    );
+    catalog
+        .require_shorts(["--verbose", "status --archived", "internal --secret"])
+        .expect("allow list covers every long-only flag");
+    let nested_err = catalog
+        .require_shorts(["--verbose", "--archived", "internal --secret"])
+        .expect_err("root allowance must not exempt nested flag");
+    assert_eq!(nested_err, "long option has no short: status --archived");
+
+    CommandCatalog::for_cli::<ShortAliasCli>("toy")
+        .require_shorts([])
+        .expect("visible short alias satisfies contract");
+
+    let hidden_err = CommandCatalog::for_cli::<HiddenShortAliasCli>("toy")
+        .require_shorts([])
+        .expect_err("hidden short alias does not satisfy contract");
+    assert_eq!(hidden_err, "long option has no short: --expanded");
+
+    let owned = CommandCatalog::for_cli::<OwnedFile>("x");
+    let owned_err = owned
+        .require_shorts([])
+        .expect_err("FormatLong and ColorLong flags are long-only");
+    let reported: BTreeSet<&str> = owned_err
+        .strip_prefix("long option has no short: ")
+        .expect("require_shorts prefix")
+        .split(", ")
+        .collect();
+    assert_eq!(
+        reported,
+        BTreeSet::from(["--format", "--json", "--color", "--no-color", "--stream"])
+    );
+    owned
+        .require_shorts(["--format", "--json", "--color", "--no-color", "--stream"])
+        .expect("allow list matches FormatLong + ColorLong");
+
+    CommandCatalog::for_cli::<DefaultOutput>("x")
+        .require_shorts(["--json", "--stream", "--no-color"])
+        .expect("OutputArgs leaves only json, stream, and no-color without shorts");
 }

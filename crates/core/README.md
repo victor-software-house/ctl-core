@@ -77,13 +77,12 @@ The default feature is `app`; enable only the tiers your crate uses:
 | `view` | Pretty, JSON, and colourless rendering over one model |
 | `cli` | Clap helpers (`OutputArgs`, `DryRunArgs`) and parser defaults |
 | `help` | Styled help via the document renderer |
-| `app` | Full lifecycle: parse, run, present, and exit |
+| `app` | Full lifecycle: parse, run, present, exit, and `CommandCatalog` |
 | `usage` | mise Usage spec (`--usage-spec`) for mounted tasks |
-| `surface-model`, `surface-serde`, `surface-templates`, `surface` | Clap-derived CLI surface model, serialization, and shared MiniJinja doc partials (`direct_invocation`, `mounted_invocation`, `command_inventory`, `version_line`) |
+| `describe`, `skill`, `mcp` | Built-in `describe`, `skill`, and transport-agnostic MCP server over `CommandCatalog` |
 | `unsafe-chars` | `unsafe_chars::is_unsafe` and `strip_unsafe` |
 | `schema` | JSON Schema for the JSON envelope |
 | `validate`, `input-yaml`, `input-json`, `input-toml`, `input` | Shared garde validators and strict config loaders (`input` enables `input-yaml` + `validate`) |
-| `served` | Template-rendered served files |
 | `shell`, `completion`, `shell-init` | Shell completion and init subcommands |
 | `error-context` | Structured Clap parse error context in the JSON error envelope's `parse` field |
 | `fixture` | Declarative temporary file trees (`ctl-fixture`) for integration tests |

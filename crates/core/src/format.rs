@@ -159,8 +159,8 @@ impl Serialize for FormatName {
 /// The names `--format` accepts, each with its help line.
 ///
 /// One list feeds the accepted values, the possible values Clap reports to
-/// help, completion, the Usage spec, and `Surface`, so none of them can list
-/// a name the parser rejects.
+/// help, completion, the Usage spec, and `CommandCatalog`, so none of them can
+/// list a name the parser rejects.
 #[cfg(feature = "cli")]
 #[derive(Clone, Debug)]
 pub(crate) struct FormatParser {
