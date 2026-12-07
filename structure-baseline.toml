@@ -8,7 +8,6 @@
 "crates/core/src/document.rs" = 810
 "crates/core/src/render.rs" = 954
 "crates/core/src/usage/nodes.rs" = 1125
-"crates/core/src/view.rs" = 812
 
 [test_files]
 "crates/core/tests/it/input.rs" = 1021
