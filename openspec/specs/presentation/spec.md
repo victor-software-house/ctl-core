@@ -271,3 +271,32 @@ JSON, TSV, CSV, and Markdown SHALL print the text and never the link.
 
 - **WHEN** `file_link` takes `my report.txt`
 - **THEN** it returns a relative-path error
+
+### Requirement: Non-TTY stderr errors stay unwrapped
+
+`Format::write_error` SHALL wrap error lines to width when stderr is attached to a terminal or when an explicit width is configured, and SHALL render unwrapped lines when stderr is piped or redirected without an explicit width.
+
+#### Scenario: Piped stderr error
+
+- **WHEN** stderr is a pipe, no explicit width is configured, and a handler returns an error longer than 80 columns
+- **THEN** stderr writes the entire error on one line with no soft line breaks
+
+#### Scenario: Explicit width error
+
+- **WHEN** a CLI configures an explicit width of 40 and a handler returns an error longer than 80 columns
+- **THEN** stderr wraps the error within 40 columns
+
+### Requirement: A command handle prints plain on piped stdout
+
+A `Present` result MAY provide a bare handle through `Present::handle`.
+When stdout is not a terminal and `View` uses a defaulted format rather than an explicitly named format, `View` SHALL write only that sanitized handle on one plain line with no escape sequences, regardless of `CLICOLOR_FORCE`, `FORCE_COLOR`, or `--color`.
+
+#### Scenario: Piped handle under forced colour
+
+- **WHEN** stdout is a pipe, `CLICOLOR_FORCE=1`, `FORCE_COLOR=3`, and `--color always` are set, no `--format` or `--json` flag is passed, and the result returns `Some("box-abc123")` from `Present::handle`
+- **THEN** stdout is `box-abc123` followed by a newline and contains no `ESC` byte
+
+#### Scenario: Explicit format on a handle result
+
+- **WHEN** stdout is a pipe and `--json` is passed for the same result
+- **THEN** stdout contains the full JSON payload rather than the bare handle

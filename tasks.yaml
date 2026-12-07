@@ -5,19 +5,20 @@ prefix: CTC
 style:
   timezone: "-03:00"
   section_order: [queue, horizon, archive]
-active: CTC-090
+active: CTC-085
 
 queue:
-  - id: CTC-090
-    title: Stop wrapping non-TTY stderr error lines at 80 columns
-    scope: "ctl-core: format, view"
-    outcome: >-
-      Piped or redirected stderr errors write unwrapped lines while interactive
-      terminals keep wrapping to terminal width.
+  - id: CTC-085
+    title: GitHub Actions output writer and automatic top-level failure annotations
+    scope: ctl-core
+    outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
     blocked_by: []
     acceptance:
-      - Format::write_error writes unwrapped text when stderr is not a terminal and wraps to width when stderr is a terminal.
-      - Child-process tests prove long error lines stay intact on piped stderr and wrap on an explicit TTY width.
+      - ctl-core exposes a shared writer for GITHUB_OUTPUT key-value and multiline delimiter entries with tests covering special characters and quoting
+      - 'App automatically emits a ::error:: annotation on top-level command failure when GITHUB_ACTIONS=true without polluting JSON stdout'
+      - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
+    notes:
+      - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
 
   - id: CTC-042
     title: Measure a non-generic copy of the help subcommand tree
@@ -190,22 +191,6 @@ queue:
       - Diagnostics render as a warning line, GitHub annotations capped at 10 per level per step, a JSON diagnostics array, and a step summary.
       - verctl uses it for release and release --dry-run.
 
-  - id: CTC-061
-    title: Print a command's handle plain when stdout is not a terminal
-    scope: view
-    outcome: >-
-      A value a caller captures from pretty output, such as a new box's id, a path or
-      a URL, never carries an escape sequence, while agent shells still see colour in
-      the decorated output.
-    blocked_by: []
-    acceptance:
-      - A View can mark its result as a handle; with stdout not a terminal, the piped default format prints only that value, plain, whatever CLICOLOR_FORCE, FORCE_COLOR or --color hold.
-      - Each CLI's handle-returning verbs use it, and a test runs one under CLICOLOR_FORCE=1 into a pipe and finds no ESC byte.
-    notes:
-      - "2026-11-17, a CLI that creates a sandbox, run under the agent shell's CLICOLOR_FORCE=1, printed the new sandbox's name in bold into a captured variable; the next copy and remove commands named a sandbox that does not exist. The fix belongs in ctl-core (operator, 2026-11-17)."
-      - 2026-11-25, CTC-062 makes tsv the piped default, so the handle rule applies to whatever format is the piped default, pretty included when a CLI keeps it for pipes (operator, 2026-11-25).
-      - 'Detection is not the gap: the CLICOLOR_FORCE convention exists to colour piped output, and agent shells set it on purpose; docker run -d and gh pr create print their id or URL bare.'
-
   - id: CTC-075
     title: Resolve deferred template v0.0.175 Rust lint baselines and ast-grep ignores
     scope: >-
@@ -264,18 +249,6 @@ queue:
       - Module layout avoids ctl-core/src/app/schema.rs (reserved for CTC-070 command-input schemas) and leaves default binary size budgets unchanged.
     notes:
       - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
-
-  - id: CTC-085
-    title: GitHub Actions output writer and automatic top-level failure annotations
-    scope: ctl-core
-    outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
-    blocked_by: []
-    acceptance:
-      - ctl-core exposes a shared writer for GITHUB_OUTPUT key-value and multiline delimiter entries with tests covering special characters and quoting
-      - 'App automatically emits a ::error:: annotation on top-level command failure when GITHUB_ACTIONS=true without polluting JSON stdout'
-      - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
-    notes:
-      - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
 
   - id: CTC-091
     title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
@@ -437,6 +410,33 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-061
+    title: Print a command's handle plain when stdout is not a terminal
+    scope: view
+    outcome: >-
+      A value a caller captures from pretty output, such as a new box's id, a path or
+      a URL, never carries an escape sequence, while agent shells still see colour in
+      the decorated output.
+    notes:
+      - "2026-11-17, a CLI that creates a sandbox, run under the agent shell's CLICOLOR_FORCE=1, printed the new sandbox's name in bold into a captured variable; the next copy and remove commands named a sandbox that does not exist. The fix belongs in ctl-core (operator, 2026-11-17)."
+      - 2026-11-25, CTC-062 makes tsv the piped default, so the handle rule applies to whatever format is the piped default, pretty included when a CLI keeps it for pipes (operator, 2026-11-25).
+      - 'Detection is not the gap: the CLICOLOR_FORCE convention exists to colour piped output, and agent shells set it on purpose; docker run -d and gh pr create print their id or URL bare.'
+    completed: 2026-12-06T21:53:28
+    evidence:
+      - PR feat/unwrapped-stderr-and-view-handle
+    disposition: completed
+
+  - id: CTC-090
+    title: Stop wrapping non-TTY stderr error lines at 80 columns
+    scope: "ctl-core: format, view"
+    outcome: >-
+      Piped or redirected stderr errors write unwrapped lines while interactive
+      terminals keep wrapping to terminal width.
+    completed: 2026-12-06T21:53:28
+    evidence:
+      - PR feat/unwrapped-stderr-and-view-handle
+    disposition: completed
+
   - id: CTC-089
     title: Keep env-populated options out of parse-error Usage lines
     scope: "ctl-core: app, error_body"

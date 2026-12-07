@@ -108,6 +108,14 @@ impl<'a> Sink<'a> {
         self.options.render_for(self.stream, document)
     }
 
+    /// `document` for an error on this sink's stream: coloured as the stream
+    /// allows, wrapping to width on a terminal or an explicit width and
+    /// unwrapped when stderr is piped or redirected.
+    #[must_use]
+    pub fn render_error(&self, document: &Document) -> String {
+        self.options.render_error_for(self.stream, document)
+    }
+
     /// The JSON layout in force: [`JsonLayout::Compact`] or
     /// [`JsonLayout::Pretty`]. `PrettyOnTerminal` is already settled, so a
     /// format never asks the terminal.

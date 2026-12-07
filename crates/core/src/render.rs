@@ -23,10 +23,10 @@ use ctl_layout::{
 };
 pub use ctl_layout::{Frame, RecordStyle, RowSeparation};
 use ctl_term::{ColorDepth, Encoder, Hyperlinks};
-use ctl_text::unsafe_chars::{Keep, strip_unsafe};
-use ctl_text::{
-    Context, Line, Measurement, Overflow, Renderable, Span as StyledSpan, Style, Text as StyledText,
-};
+use ctl_text::{Context, Line, Measurement, Overflow, Renderable, Text as StyledText};
+
+mod widgets;
+use widgets::{Divider, Verbatim};
 
 use crate::color::ColorMode;
 pub use crate::document::TableFit;
@@ -86,10 +86,6 @@ pub const DEFAULT_TABLE_FIT_ENV: &str = "CTL_CORE_TABLE_FIT";
 /// The ordered list of variables read for the table fit, holding only
 /// [`DEFAULT_TABLE_FIT_ENV`].
 pub const DEFAULT_TABLE_FIT_ENVS: &[&str] = &[DEFAULT_TABLE_FIT_ENV];
-
-/// The width of a rule in a document laid out at its natural width. A rule has
-/// no natural width of its own, so it would otherwise fill that width.
-const NATURAL_RULE_WIDTH: u16 = 40;
 
 /// A style a user can name in an environment variable.
 pub(crate) trait EnvChoice: Copy + 'static {
@@ -570,6 +566,23 @@ impl RenderOptions {
             .render(&Renderer::new(&self).widget(document))
     }
 
+    /// `document` as text in the colour decided for `stream`, wrapping to
+    /// width only when `stream` is attached to a terminal or an explicit width
+    /// was set on these options.
+    #[cfg(feature = "view")]
+    pub(crate) fn render_error_for(self, stream: ctl_term::Stream, document: &Document) -> String {
+        let console = self.console(stream);
+        let widget = Renderer::new(&self).widget(document);
+        if self.width.is_some() || console.terminal().is_attached() {
+            return console.render(&widget);
+        }
+        let terminal = console.terminal();
+        let lines = widget.render(&Context::unbounded());
+        Encoder::new(terminal.color())
+            .hyperlinks(Hyperlinks::from(terminal.hyperlinks()))
+            .encode(&lines)
+    }
+
     /// Write `document` to `stream` in the colour and at the width decided for
     /// it.
     ///
@@ -888,67 +901,6 @@ impl Document {
     )]
     pub fn render(&self, options: RenderOptions) -> String {
         Renderer::new(&options).render(self)
-    }
-}
-
-/// Preformatted lines, drawn as given at any width.
-///
-/// The unsafe characters go, newline and tab aside, and so do the newlines at
-/// the end. A tab expands to the next multiple of 8 cells from the start of
-/// its line, since a span holds no tab. Trailing spaces stay.
-#[derive(Debug)]
-struct Verbatim {
-    lines: Vec<Line>,
-}
-
-impl Verbatim {
-    fn new(value: &str) -> Self {
-        let kept = strip_unsafe(value, Keep::NewlineAndTab);
-        let kept = kept.trim_end_matches('\n');
-        let lines = if kept.is_empty() {
-            Vec::new()
-        } else {
-            kept.split('\n')
-                .map(|line| Line::from(StyledSpan::new(line, Style::new())))
-                .collect()
-        };
-        Self { lines }
-    }
-}
-
-impl Renderable for Verbatim {
-    fn measure(&self, _: &Context) -> Measurement {
-        Measurement::exact(self.lines.iter().map(Line::width).max().unwrap_or(0))
-    }
-
-    fn render(&self, _: &Context) -> Vec<Line> {
-        self.lines.clone()
-    }
-}
-
-/// A rule across the width, or across [`NATURAL_RULE_WIDTH`] cells in an
-/// unbounded context, which [`Context::is_unbounded`] reports. A rule has no
-/// natural width, so it would otherwise fill the largest width.
-#[derive(Debug)]
-struct Divider(RuleWidget);
-
-impl Divider {
-    fn context(context: &Context) -> Context {
-        if context.is_unbounded() {
-            context.at_width(NATURAL_RULE_WIDTH)
-        } else {
-            context.clone()
-        }
-    }
-}
-
-impl Renderable for Divider {
-    fn measure(&self, context: &Context) -> Measurement {
-        self.0.measure(&Self::context(context))
-    }
-
-    fn render(&self, context: &Context) -> Vec<Line> {
-        self.0.render(&Self::context(context))
     }
 }
 

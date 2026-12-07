@@ -46,6 +46,7 @@ use std::fmt;
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
+use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 use serde::Serialize;
 
 use crate::color::ColorMode;
@@ -56,11 +57,14 @@ use crate::format::{
 use crate::model::ErrorBody;
 #[cfg(feature = "app")]
 use crate::render;
-use crate::render::{EnvChoice, RenderOptions, env_choice, process_env};
+use crate::render::{RenderOptions, env_choice, process_env};
 use crate::theme::Theme;
 
+mod choice;
 pub(crate) mod records;
 
+pub use choice::JsonLayout;
+use choice::{Choice, FormatOrigin};
 pub use records::{Records, Reply, Respond};
 
 /// The environment variable that sets the JSON layout when the CLI has not:
@@ -97,6 +101,19 @@ pub trait Present: Serialize {
     /// [`Self::outcome`].
     fn exit_code(&self) -> u8 {
         self.outcome().default_exit_code()
+    }
+
+    /// The bare handle this result represents, such as a created resource's
+    /// identifier, path, or URL.
+    ///
+    /// When stdout is not a terminal and the view used a defaulted format
+    /// rather than an explicit `--format` or `--json`, [`View`] writes only
+    /// this value as one plain line with no escape sequences, whatever
+    /// `CLICOLOR_FORCE`, `FORCE_COLOR`, or `--color` hold.
+    ///
+    /// The default is `None`.
+    fn handle(&self) -> Option<&str> {
+        None
     }
 }
 
@@ -158,12 +175,6 @@ pub struct Captured {
     exit_code: u8,
 }
 
-#[derive(Copy, Clone, Eq, PartialEq)]
-enum FormatOrigin {
-    Named,
-    Defaulted,
-}
-
 impl Captured {
     /// The stream the text belongs on.
     #[must_use]
@@ -188,44 +199,6 @@ impl Captured {
     #[must_use = "return it from main, or the command exits 0"]
     pub fn exit_code(&self) -> ExitCode {
         ExitCode::from(self.exit_code)
-    }
-}
-
-/// How JSON output is broken into lines. No layout adds ANSI.
-///
-/// The layout changes only whitespace, so every layout parses to the same
-/// value.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum JsonLayout {
-    /// The whole document on one line.
-    Compact,
-    /// One value per line, indented by two spaces.
-    #[default]
-    Pretty,
-    /// [`Self::Pretty`] when stdout is a terminal, and [`Self::Compact`]
-    /// otherwise.
-    PrettyOnTerminal,
-}
-
-impl EnvChoice for JsonLayout {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("pretty", Self::Pretty),
-        ("compact", Self::Compact),
-        ("pretty-on-terminal", Self::PrettyOnTerminal),
-    ];
-}
-
-impl JsonLayout {
-    /// [`Self::Pretty`] or [`Self::Compact`]: `PrettyOnTerminal` settled by
-    /// whether stdout is a terminal, as it has always been, for a failure on
-    /// stderr too.
-    pub(crate) fn settled(self) -> Self {
-        match self {
-            Self::Pretty => Self::Pretty,
-            Self::PrettyOnTerminal if io::stdout().is_terminal() => Self::Pretty,
-            Self::Compact | Self::PrettyOnTerminal => Self::Compact,
-        }
     }
 }
 
@@ -265,49 +238,6 @@ pub struct View {
 /// The formats ctl-core itself offers, which a view that was never resolved
 /// against a registry is looked up in.
 static BUILTIN: [&dyn Format; 5] = [&PRETTY, &JSON, &TSV, &CSV, &MARKDOWN];
-
-/// How a view knows its format. A named format was chosen by a flag, a
-/// variable, a shorthand, or the caller. A defaulted one came from the
-/// registry's default, and `--quiet` hides it even when it is a machine
-/// format.
-#[derive(Clone, Copy)]
-enum Choice {
-    Named(&'static dyn Format),
-    Defaulted(&'static dyn Format),
-    Requested(FormatName),
-    Unset,
-}
-
-impl Choice {
-    /// The name this choice stands for, when it holds one.
-    fn name(self) -> Option<FormatName> {
-        match self {
-            Self::Named(format) | Self::Defaulted(format) => Some(format.name()),
-            Self::Requested(name) => Some(name),
-            Self::Unset => None,
-        }
-    }
-
-    /// The name of this kind of choice, for `Debug`.
-    const fn kind(self) -> &'static str {
-        match self {
-            Self::Named(_) => "named",
-            Self::Defaulted(_) => "defaulted",
-            Self::Requested(_) => "requested",
-            Self::Unset => "unset",
-        }
-    }
-
-    /// Which of the four this is, with a registered format compared by name.
-    fn key(self) -> (u8, Option<FormatName>) {
-        match self {
-            Self::Named(_) => (0, self.name()),
-            Self::Defaulted(_) => (1, self.name()),
-            Self::Requested(_) => (2, self.name()),
-            Self::Unset => (3, None),
-        }
-    }
-}
 
 impl View {
     /// Build a view that writes in the registered `format`, in `color`, and
@@ -367,7 +297,11 @@ impl View {
     )]
     pub fn resolve(mut self, formats: &Formats, terminal: bool) -> io::Result<Self> {
         self.choice = match self.choice {
-            Choice::Named(_) | Choice::Defaulted(_) => self.choice,
+            Choice::Named(_)
+            | Choice::Defaulted {
+                format: _,
+                terminal: _,
+            } => self.choice,
             Choice::Requested(name) if self.prints_as_pretty(name) => Choice::Named(&PRETTY),
             Choice::Requested(name) => Choice::Named(
                 formats
@@ -375,9 +309,18 @@ impl View {
                     .ok_or_else(|| unregistered("the format", name))?,
             ),
             Choice::Unset if self.script => Choice::Named(&PRETTY),
-            Choice::Unset if self.stream => Choice::Defaulted(formats.stream_format()?),
-            Choice::Unset if terminal => Choice::Defaulted(formats.terminal_format()?),
-            Choice::Unset => Choice::Defaulted(formats.piped_format()?),
+            Choice::Unset if self.stream => Choice::Defaulted {
+                format: formats.stream_format()?,
+                terminal,
+            },
+            Choice::Unset if terminal => Choice::Defaulted {
+                format: formats.terminal_format()?,
+                terminal: true,
+            },
+            Choice::Unset => Choice::Defaulted {
+                format: formats.piped_format()?,
+                terminal: false,
+            },
         };
         Ok(self)
     }
@@ -402,7 +345,11 @@ impl View {
     /// and only a view with no request asks the terminal.
     fn settled(self) -> io::Result<Self> {
         match self.choice {
-            Choice::Named(_) | Choice::Defaulted(_) => Ok(self),
+            Choice::Named(_)
+            | Choice::Defaulted {
+                format: _,
+                terminal: _,
+            } => Ok(self),
             Choice::Requested(name) if self.prints_as_pretty(name) => {
                 Ok(self.with_choice_of(Choice::Named(&PRETTY)))
             }
@@ -433,7 +380,9 @@ impl View {
     fn chosen(self) -> io::Result<(&'static dyn Format, FormatOrigin)> {
         match self.choice {
             Choice::Named(format) => Ok((format, FormatOrigin::Named)),
-            Choice::Defaulted(format) => Ok((format, FormatOrigin::Defaulted)),
+            Choice::Defaulted { format, terminal } => {
+                Ok((format, FormatOrigin::Defaulted { terminal }))
+            }
             Choice::Requested(_) | Choice::Unset => {
                 Err(io::Error::other("the view's format is not resolved"))
             }
@@ -587,7 +536,7 @@ impl View {
     /// `format` that was defaulted or named: `--quiet` hides `pretty` and
     /// a default, and never a machine format that was named.
     fn hides(self, format: &dyn Format, origin: FormatOrigin) -> bool {
-        self.quiet && !self.script && (origin == FormatOrigin::Defaulted || !format.machine())
+        self.quiet && !self.script && (origin.is_defaulted() || !format.machine())
     }
 
     /// Lay out pretty output to exactly `width` terminal cells, skipping
@@ -673,19 +622,36 @@ impl View {
     pub fn capture(self, value: &impl Present) -> io::Result<Captured> {
         let present = || value.present();
         let output = Output::new(value, &present, value.outcome());
-        self.capture_output(&output, value.exit_code())
+        self.capture_output(&output, value.exit_code(), value.handle())
     }
 
     /// [`Self::capture`] for a result already behind [`Output`], so one copy
     /// of this body serves every result type.
-    fn capture_output(self, output: &Output<'_>, exit_code: u8) -> io::Result<Captured> {
+    fn capture_output(
+        self,
+        output: &Output<'_>,
+        exit_code: u8,
+        handle: Option<&str>,
+    ) -> io::Result<Captured> {
         let view = self.settled()?;
-        let (format, defaulted) = view.chosen()?;
+        let (format, origin) = view.chosen()?;
         let outcome = output.outcome();
-        if outcome == Outcome::Success && view.hides(format, defaulted) {
+        if outcome == Outcome::Success && view.hides(format, origin) {
             return Ok(Captured {
                 stream: Destination::None,
                 content: String::new(),
+                exit_code,
+            });
+        }
+        if outcome == Outcome::Success
+            && !view.stream
+            && origin.is_piped_default()
+            && let Some(raw_handle) = handle
+        {
+            let clean = strip_unsafe(raw_handle, Keep::Nothing);
+            return Ok(Captured {
+                stream: Destination::Stdout,
+                content: format!("{clean}\n"),
                 exit_code,
             });
         }
@@ -729,7 +695,7 @@ impl View {
         }
         let present = || value.present();
         let output = Output::new(value.data(), &present, value.outcome());
-        let captured = self.capture_output(&output, value.exit_code())?;
+        let captured = self.capture_output(&output, value.exit_code(), value.handle())?;
         match captured.stream() {
             Destination::None => Ok(()),
             Destination::Stdout => write_stdout(captured.bytes()),

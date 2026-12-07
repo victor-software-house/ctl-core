@@ -93,6 +93,8 @@ mod schema_models;
 mod served;
 #[cfg(all(feature = "shell-init", feature = "app", feature = "fixture"))]
 mod shell_init;
+#[cfg(feature = "app")]
+mod stderr_and_handle;
 #[cfg(feature = "render")]
 mod style_ansi;
 #[cfg(feature = "app")]
