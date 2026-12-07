@@ -95,7 +95,10 @@ pub use crate::render::{
 #[cfg(feature = "render")]
 pub use crate::theme::Theme;
 #[cfg(feature = "usage")]
-pub use crate::usage::{mount_directives, mount_line, spec, spec_bin, take};
+pub use crate::usage::{
+    HiddenCommands, SpecOptions, mount_directives, mount_line, spec, spec_bin, spec_with, take,
+    take_with,
+};
 #[cfg(feature = "view")]
 pub use crate::view::{
     Captured, DEFAULT_JSON_LAYOUT_ENV, DEFAULT_JSON_LAYOUT_ENVS, Destination, JsonLayout, Outcome,

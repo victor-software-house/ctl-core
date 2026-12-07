@@ -361,7 +361,10 @@ pub use render::{
 pub use theme::Theme;
 #[cfg(feature = "usage")]
 #[doc(hidden)]
-pub use usage::{mount_directives, mount_line, spec, spec_bin, take};
+pub use usage::{
+    HiddenCommands, SpecOptions, mount_directives, mount_line, spec, spec_bin, spec_with, take,
+    take_with,
+};
 #[cfg(feature = "view")]
 #[doc(hidden)]
 pub use view::Present;

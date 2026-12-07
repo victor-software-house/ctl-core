@@ -34,6 +34,61 @@ use clap::Command;
 
 use crate::formatdoc;
 
+/// Whether hidden subcommands appear in a rendered Usage spec.
+///
+/// The set is closed, and the enum is deliberately not `#[non_exhaustive]`:
+/// a hidden subcommand is either written with `hide=#true` or left out.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum HiddenCommands {
+    /// Emit hidden subcommands marked `hide=#true`, matching Clap's command
+    /// tree.
+    #[default]
+    Include,
+    /// Omit hidden subcommands and their descendants from the rendered spec.
+    Omit,
+}
+
+/// Options controlling how a Clap [`Command`] is rendered as a Usage KDL spec.
+///
+/// Build one with [`Self::new`] and configure it with its setters. More
+/// options can join it in a minor release.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub struct SpecOptions {
+    hidden_commands: HiddenCommands,
+}
+
+impl SpecOptions {
+    /// Build default options: hidden subcommands are included with
+    /// `hide=#true`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            hidden_commands: HiddenCommands::Include,
+        }
+    }
+
+    /// Choose whether hidden subcommands appear in the rendered spec.
+    #[must_use]
+    pub const fn hidden_commands(mut self, policy: HiddenCommands) -> Self {
+        self.hidden_commands = policy;
+        self
+    }
+
+    /// The configured policy for hidden subcommands.
+    #[must_use]
+    pub const fn hidden_commands_policy(self) -> HiddenCommands {
+        self.hidden_commands
+    }
+
+    pub(crate) fn keeps_subcommand(self, command: &Command) -> bool {
+        match self.hidden_commands {
+            HiddenCommands::Include => true,
+            HiddenCommands::Omit => !command.is_hide_set(),
+        }
+    }
+}
+
 /// Render the Usage KDL spec of `command` as a mise task named `bin`.
 ///
 /// Both the spec's `name` and `bin` are set to `bin`, so mise shows the task
@@ -45,9 +100,24 @@ use crate::formatdoc;
 /// Panics when an argument conflicts with an id that is neither an argument
 /// nor a group of its command, as [`Command::get_arg_conflicts_with`] does.
 #[must_use]
-pub fn spec(mut command: Command, bin: &str) -> String {
+pub fn spec(command: Command, bin: &str) -> String {
+    spec_with(command, bin, SpecOptions::new())
+}
+
+/// Render the Usage KDL spec of `command` as a mise task named `bin` under
+/// `options`.
+///
+/// Use [`SpecOptions::hidden_commands`] with [`HiddenCommands::Omit`] to leave
+/// hidden subcommands out of the rendered spec.
+///
+/// # Panics
+///
+/// Panics when an argument conflicts with an id that is neither an argument
+/// nor a group of its command, as [`Command::get_arg_conflicts_with`] does.
+#[must_use]
+pub fn spec_with(mut command: Command, bin: &str, options: SpecOptions) -> String {
     command.set_bin_name(bin);
-    nodes::document(command, bin).to_string()
+    nodes::document(command, bin, options).to_string()
 }
 
 /// The `#USAGE mount` line a mise file task carries for the task named
@@ -90,8 +160,21 @@ pub fn mount_directives(task: &str) -> String {
 /// otherwise, and `None` when argv has no such flag.
 #[must_use]
 pub fn take<C: clap::CommandFactory>(default_bin: &str) -> Option<ExitCode> {
+    take_with::<C>(default_bin, SpecOptions::new())
+}
+
+/// Like [`take`], rendering the Usage spec under `options`.
+#[must_use]
+pub fn take_with<C: clap::CommandFactory>(
+    default_bin: &str,
+    options: SpecOptions,
+) -> Option<ExitCode> {
     let bin = spec_bin(env::args().skip(1), default_bin)?;
-    let written = write!(io::stdout().lock(), "{}", spec(C::command(), &bin));
+    let written = write!(
+        io::stdout().lock(),
+        "{}",
+        spec_with(C::command(), &bin, options)
+    );
     Some(if written.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 

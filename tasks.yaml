@@ -94,20 +94,6 @@ queue:
       - 2026-11-11, deny.toml line 31 bans usage-lib and check:tree rejects it (archived size-cuts change), so ctl-core writes the Nushell registration itself, as it writes the Usage KDL; lifting that ban is a separate decision with its clap-defaults size cost.
       - 2026-11-28, PowerShell and elvish ship through CTC-068. Nushell, run-time usage entries, and forkctl's own copy stay here.
 
-  - id: CTC-052
-    title: Let the usage spec leave hidden commands out
-    scope: "ctl-core: usage"
-    outcome: >-
-      A ctl CLI can publish a usage spec that lists only the commands an operator may
-      run.
-    blocked_by: []
-    acceptance:
-      - ctl-core has an option that leaves every hidden command out of the usage KDL, with a test.
-      - verctl drops its removed verbs from its usage spec once it adopts the release that ships the option.
-    notes:
-      - 2026-11-10, ctl-core main 1d6746b writes hidden commands with hide=#true (usage/nodes.rs line 282) and has no option to drop them.
-      - verctl lists its removed verbs prepare and pin in its usage spec, marked hidden, and its command-names spec says so.
-
   - id: CTC-056
     title: Suggest the missing value in a parse error
     scope: "app: parse errors"
@@ -336,6 +322,20 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-052
+    title: Let the usage spec leave hidden commands out
+    scope: "ctl-core: usage"
+    outcome: >-
+      A ctl CLI can publish a usage spec that lists only the commands an operator may
+      run.
+    notes:
+      - 2026-11-10, ctl-core main 1d6746b writes hidden commands with hide=#true (usage/nodes.rs line 282) and has no option to drop them.
+      - verctl lists its removed verbs prepare and pin in its usage spec, marked hidden, and its command-names spec says so.
+    completed: 2026-12-07T02:44:09
+    evidence:
+      - Added usage::HiddenCommands, usage::SpecOptions, usage::spec_with, usage::take_with, and App::usage_options with KDL v2 integration tests.
+    disposition: completed
+
   - id: CTC-071
     title: Read an enum variant named by a key in its own mapping
     scope: ctl-input/src/de
