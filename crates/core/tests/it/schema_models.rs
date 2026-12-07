@@ -1,6 +1,7 @@
 //! schemars output for the public enums / envelope and the declarative
 //! `ctl_core::schema` registry.
 
+use std::error::Error as _;
 use std::fs;
 use std::path::Path;
 
@@ -226,4 +227,123 @@ fn registry_rejects_duplicate_names_and_paths() {
         dup_path.write_all(root.path()),
         Err(SchemaError::DuplicatePath { path: _ })
     ));
+}
+
+#[test]
+fn schema_accessors_formatting_errors_and_line_diff_edge_cases() {
+    let suite = Suite::new("schema-edges");
+    let root = suite.scenario("edges");
+
+    let spec = SchemaSpec::of::<ColorMode>("color", "schema/color.schema.json")
+        .with_id("https://example.invalid/color.schema.json")
+        .with_title("Color")
+        .with_indent(Indent::Spaces(4))
+        .with_key_order(KeyOrder::Alphabetical);
+    assert_eq!(spec.name(), "color");
+    assert_eq!(spec.committed_path(), Path::new("schema/color.schema.json"));
+    assert_eq!(spec.id(), Some("https://example.invalid/color.schema.json"));
+    assert_eq!(spec.title(), Some("Color"));
+    assert_eq!(spec.indent(), Indent::Spaces(4));
+    assert_eq!(spec.key_order(), KeyOrder::Alphabetical);
+    assert!(format!("{spec:?}").contains("SchemaSpec"));
+
+    let mut registry = SchemaRegistry::new();
+    let _ = registry.push(spec.clone());
+    assert_eq!(registry.specs().len(), 1);
+
+    // Missing report formatting and SchemaStatus accessors.
+    let missing = registry.check_all(root.path()).unwrap();
+    assert_eq!(missing.statuses()[0].name(), "color");
+    assert_eq!(
+        missing.statuses()[0].path(),
+        root.path().join("schema/color.schema.json")
+    );
+    assert!(missing.to_string().contains("missing file"));
+
+    // Clean report formatting and SchemaStatus accessors.
+    let _ = registry.write_all(root.path()).unwrap();
+    let clean = registry.check_all(root.path()).unwrap();
+    assert!(clean.statuses()[0].is_current());
+    assert_eq!(clean.statuses()[0].name(), "color");
+    assert_eq!(
+        clean.statuses()[0].path(),
+        root.path().join("schema/color.schema.json")
+    );
+    assert!(clean.to_string().contains("all 1 schema(s) match"));
+
+    // Missing trailing newline, trailing CR, truncated file, and extra lines.
+    let rendered = spec.render_json().unwrap();
+    let no_newline = rendered.trim_end_matches('\n').to_owned();
+    root.file("schema/color.schema.json", &no_newline);
+    let report = registry.check_all(root.path()).unwrap();
+    let status = report.issues().next().unwrap();
+    assert_eq!(status.name(), "color");
+    assert_eq!(status.path(), root.path().join("schema/color.schema.json"));
+    let report_text = report.to_string();
+    assert!(report_text.contains("differs at line"));
+    assert!(report_text.contains("<no trailing newline>"));
+
+    let mut cr_only = no_newline.clone();
+    cr_only.push('\r');
+    root.file("schema/color.schema.json", &cr_only);
+    let cr_report = registry.check_all(root.path()).unwrap();
+    assert!(cr_report.to_string().contains("<CR><no trailing newline>"));
+
+    let truncated = rendered.lines().next().unwrap().to_owned();
+    root.file("schema/color.schema.json", &truncated);
+    let trunc_report = registry.check_all(root.path()).unwrap();
+    assert!(trunc_report.to_string().contains("<no trailing newline>"));
+
+    let mut short_with_nl = truncated;
+    short_with_nl.push('\n');
+    root.file("schema/color.schema.json", &short_with_nl);
+    let eof_actual = registry.check_all(root.path()).unwrap();
+    assert!(eof_actual.to_string().contains("<eof>"));
+
+    let mut extra_line = rendered;
+    extra_line.push_str("extra");
+    extra_line.push('\n');
+    root.file("schema/color.schema.json", &extra_line);
+    let eof_expected = registry.check_all(root.path()).unwrap();
+    assert!(eof_expected.to_string().contains("<eof>"));
+
+    // SchemaError Display + Error::source coverage.
+    let dup_name_err = SchemaRegistry::new()
+        .register(SchemaSpec::of::<ColorMode>("dup", "a.json"))
+        .register(SchemaSpec::of::<ColorMode>("dup", "b.json"))
+        .check_all(root.path())
+        .unwrap_err();
+    assert!(dup_name_err.to_string().contains("duplicate schema"));
+    assert!(dup_name_err.source().is_none());
+
+    let dup_path_err = SchemaRegistry::new()
+        .register(SchemaSpec::of::<ColorMode>("a", "../shared.json"))
+        .register(SchemaSpec::of::<ColorMode>("b", "../sub/../shared.json"))
+        .check_all(root.path())
+        .unwrap_err();
+    assert!(dup_path_err.to_string().contains("duplicate schema"));
+    assert!(dup_path_err.source().is_none());
+
+    let drift_err = registry.assert_no_drift(root.path()).unwrap_err();
+    assert!(drift_err.to_string().contains("schema drift detected"));
+    assert!(drift_err.source().is_none());
+
+    // Checking a directory path triggers SchemaError::Io with an io::Error
+    // source.
+    let io_dir = root.path().join("as-dir");
+    fs::create_dir_all(&io_dir).unwrap();
+    let io_err = SchemaSpec::of::<ColorMode>("dir", "as-dir")
+        .check(root.path())
+        .unwrap_err();
+    assert!(io_err.to_string().contains("I/O failure"));
+    assert!(io_err.source().is_some());
+
+    // Writing where parent is a regular file triggers SchemaError::Io on
+    // create_dir_all.
+    root.file("not-a-dir", "plain");
+    let write_io_err = SchemaSpec::of::<ColorMode>("nested", "not-a-dir/out.json")
+        .write_to(root.path())
+        .unwrap_err();
+    assert!(write_io_err.to_string().contains("I/O failure"));
+    assert!(write_io_err.source().is_some());
 }
