@@ -4,7 +4,7 @@
 //! append typed key-value and multiline delimiter entries to `$GITHUB_OUTPUT`
 //! without hand-rolling delimiter escaping or newline guards.
 //!
-//! When `GITHUB_ACTIONS=true` is set, [`crate::App`] also emits a `::error::`
+//! When `GITHUB_ACTIONS=true` is set, `App` also emits a `::error::`
 //! workflow command on stderr for top-level command failures whenever the
 //! resolved output format is not JSON, leaving stdout untouched and JSON
 //! error envelopes valid.
@@ -130,13 +130,12 @@ fn push_entry(out: &mut String, name: &str, value: &str) {
         out.push_str(value);
         out.push('\n');
         out.push_str(&delimiter);
-        out.push('\n');
     } else {
         out.push_str(name);
         out.push('=');
         out.push_str(value);
-        out.push('\n');
     }
+    out.push('\n');
 }
 
 /// A typed builder and writer for GitHub Actions `$GITHUB_OUTPUT` entries.
