@@ -512,6 +512,18 @@ impl View {
             .is_ok_and(|(format, _)| format.machine())
     }
 
+    /// Whether stderr error output is structured for machine consumers (either
+    /// JSON, or any machine format explicitly requested by the caller rather
+    /// than chosen as the piped default).
+    #[cfg(feature = "app")]
+    pub(crate) fn is_machine_error(self) -> bool {
+        self.settled()
+            .and_then(Self::chosen)
+            .is_ok_and(|(format, origin)| {
+                format.name() == FormatName::JSON || (!origin.is_defaulted() && format.machine())
+            })
+    }
+
     /// Whether a successful result is suppressed, as [`Self::quiet`] set it.
     #[must_use]
     pub const fn is_quiet(self) -> bool {

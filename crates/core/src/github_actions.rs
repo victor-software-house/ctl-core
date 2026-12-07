@@ -340,13 +340,15 @@ pub fn format_error_annotation(title: Option<&str>, message: &str) -> String {
 }
 
 /// Emit a `::error::` workflow command on stderr when `GITHUB_ACTIONS=true`
-/// and the resolved output format is not machine-readable.
+/// and stderr is not reserved for a machine error format (JSON or an
+/// explicitly requested machine format such as `--format csv`/`yaml`/`ndjson`).
 ///
-/// Stdout is never touched, and machine error envelopes (JSON, NDJSON, YAML,
-/// and custom machine formats) on stderr remain valid.
+/// Piped invocations that fall back to the default format without an explicit
+/// machine flag still receive annotations, because GitHub Actions steps run
+/// without a TTY and plain errors stay human-readable on stderr.
 #[cfg(feature = "app")]
 pub(crate) fn maybe_emit_error_annotation(body: &ErrorBody, view: &View) {
-    if !is_github_actions() || view.is_machine() {
+    if !is_github_actions() || view.is_machine_error() {
         return;
     }
     let summary = if body.causes.is_empty() {
