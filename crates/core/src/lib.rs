@@ -313,7 +313,7 @@ pub mod view;
 pub use app::InputConflicts;
 #[cfg(feature = "app")]
 #[doc(hidden)]
-pub use app::{App, BrokenPipe, CommandError};
+pub use app::{App, BrokenPipe, CommandError, MissingArgContext};
 #[doc(hidden)]
 pub use color::ColorMode;
 #[cfg(feature = "document")]
@@ -341,7 +341,7 @@ pub use format::{Format, Formats};
 #[doc(hidden)]
 pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 #[doc(hidden)]
-pub use model::{Envelope, ErrorBody, SCHEMA_VERSION};
+pub use model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion};
 #[cfg(any(feature = "view", feature = "help"))]
 #[doc(hidden)]
 pub use render::{

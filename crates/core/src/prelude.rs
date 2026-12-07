@@ -60,7 +60,7 @@ pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 #[cfg(feature = "input-document")]
 pub use crate::app::InputConflicts;
 #[cfg(feature = "app")]
-pub use crate::app::{App, BrokenPipe, CommandError};
+pub use crate::app::{App, BrokenPipe, CommandError, MissingArgContext};
 #[cfg(feature = "app")]
 pub use crate::catalog::CommandCatalog;
 pub use crate::color::ColorMode;
@@ -76,7 +76,7 @@ pub use crate::flags::{
 pub use crate::format::FormatName;
 #[cfg(feature = "view")]
 pub use crate::format::{Format, Formats};
-pub use crate::model::{Envelope, ErrorBody, SCHEMA_VERSION};
+pub use crate::model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion};
 #[cfg(feature = "cli")]
 pub use crate::parser::verify;
 #[cfg(any(feature = "view", feature = "help"))]

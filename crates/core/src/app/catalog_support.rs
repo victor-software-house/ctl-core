@@ -119,6 +119,17 @@ impl<C> App<C> {
         self
     }
 
+    /// Replace how `--usage-spec` writes the spec while keeping the
+    /// short-circuit and the stdout write. The `render` callback receives the
+    /// declared Clap command and the requested task name, and returns the
+    /// document text.
+    #[cfg(feature = "usage")]
+    #[must_use]
+    pub fn usage_spec(mut self, render: impl Fn(Command, &str) -> String + 'static) -> Self {
+        self.render_usage = Box::new(render);
+        self
+    }
+
     /// Configure how `--usage-spec` renders the Clap command tree, for example
     /// omitting hidden subcommands via
     /// [`usage::HiddenCommands::Omit`].

@@ -292,10 +292,49 @@ mod data {
             serde(default, skip_serializing_if = "Vec::is_empty")
         )]
         pub notes: Vec<String>,
+        /// Concrete suggestions for a missing required argument, each pairing
+        /// a value with the command line to run.
+        #[cfg_attr(
+            feature = "json",
+            serde(default, skip_serializing_if = "Vec::is_empty")
+        )]
+        pub suggestions: Vec<Suggestion>,
+    }
+
+    /// One concrete suggestion for a missing required argument, pairing a
+    /// candidate value with a ready-to-run command line.
+    ///
+    /// Build one with [`Suggestion::new`] and add context with
+    /// [`Suggestion::label`] and [`Suggestion::note`]. A field can join it in
+    /// a minor release.
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    #[non_exhaustive]
+    #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
+    #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+    pub struct Suggestion {
+        /// The suggested argument value, such as `zsh`.
+        pub value: String,
+        /// A ready-to-run command line incorporating `value`, such as
+        /// `toy completion zsh`.
+        pub command: String,
+        /// Short reason why this value was suggested, such as `running shell`
+        /// or `login shell`. JSON leaves the field out when it is `None`.
+        #[cfg_attr(
+            feature = "json",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        pub label: Option<String>,
+        /// Optional follow-up guidance for the user. JSON leaves the field out
+        /// when it is `None`.
+        #[cfg_attr(
+            feature = "json",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        pub note: Option<String>,
     }
 }
 
-pub use data::{Envelope, ErrorBody, InputProblem, ParseFailure};
+pub use data::{Envelope, ErrorBody, InputProblem, ParseFailure, Suggestion};
 
 impl<T> Envelope<T> {
     /// Wrap `data` in a current-version success envelope.
@@ -445,6 +484,7 @@ impl ParseFailure {
             trailing_argument: None,
             tips: Vec::new(),
             notes: Vec::new(),
+            suggestions: Vec::new(),
         }
     }
 
@@ -598,6 +638,41 @@ impl ParseFailure {
     #[must_use]
     pub fn notes(mut self, notes: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.notes = notes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Set `suggestions`, concrete suggestions for missing required arguments.
+    #[must_use]
+    pub fn suggestions(mut self, suggestions: impl IntoIterator<Item = Suggestion>) -> Self {
+        self.suggestions = suggestions.into_iter().collect();
+        self
+    }
+}
+
+impl Suggestion {
+    /// Build a suggestion from a candidate `value` and its ready-to-run
+    /// `command` line.
+    #[must_use]
+    pub fn new(value: impl Into<String>, command: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            command: command.into(),
+            label: None,
+            note: None,
+        }
+    }
+
+    /// Set `label`, a short reason explaining why this value was suggested.
+    #[must_use]
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Set `note`, optional follow-up guidance shown beneath the command.
+    #[must_use]
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = Some(note.into());
         self
     }
 }

@@ -83,6 +83,8 @@ mod layout_wrap;
 mod man_and_pager;
 #[cfg(feature = "mcp")]
 mod mcp;
+#[cfg(feature = "app")]
+mod missing_suggestions;
 #[cfg(all(unix, feature = "usage", feature = "fixture"))]
 mod mount_raw;
 #[cfg(feature = "help")]
@@ -93,6 +95,8 @@ mod parse;
 mod records;
 #[cfg(feature = "schema")]
 mod schema_models;
+#[cfg(feature = "shell")]
+mod shell_detect;
 #[cfg(all(feature = "shell-init", feature = "app", feature = "fixture"))]
 mod shell_init;
 #[cfg(feature = "app")]
