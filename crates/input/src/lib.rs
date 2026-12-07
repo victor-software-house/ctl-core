@@ -35,14 +35,55 @@
 //! all work on it, so every format, a CLI's own included, is read, placed and
 //! worded the same way.
 //!
-//! ## The Deserializer, the messages and `Tagged`
+//! ## The Deserializer, the messages, `Tagged` and `Keyed`
 //!
 //! `de::deserialize` reads a typed value from a tree, asking the format to
 //! resolve each scalar for the type its field needs.
 //! A problem is a `format::Fault` with the bytes it sits at, and
 //! `Messages` words it, in English by default and in another voice after
 //! `set_messages`.
-//! `Tagged` reads a node's tag beside its value.
+//! [`Tagged`] reads a node's tag beside its value.
+//! [`Keyed`] reads an externally tagged enum from one mapping whose
+//! [`VariantKey::KEY`] entry names the variant, without serde's content
+//! buffer, and serializes back to the same mapping with the key first.
+//!
+//! ```
+//! # #[cfg(feature = "yaml")]
+//! # {
+//! # fn run() -> Result<(), ctl_input::InputError> {
+//! use ctl_input::{Input, Keyed, VariantKey};
+//! use serde::{Deserialize, Serialize};
+//!
+//! #[derive(Debug, Deserialize, Serialize, PartialEq)]
+//! #[serde(rename_all = "lowercase")]
+//! enum Source {
+//!     Git { url: String, depth: u8 },
+//!     Empty,
+//! }
+//!
+//! impl VariantKey for Source {
+//!     const KEY: &'static str = "type";
+//! }
+//!
+//! #[derive(Debug, Deserialize, PartialEq)]
+//! struct Config {
+//!     source: Keyed<Source>,
+//! }
+//!
+//! let config: Config =
+//!     Input::new("toy.yaml", "source: {type: git, url: x, depth: '3'}\n").parse()?;
+//! assert_eq!(
+//!     config.source,
+//!     Keyed(Source::Git {
+//!         url: "x".to_owned(),
+//!         depth: 3,
+//!     })
+//! );
+//! # Ok(())
+//! # }
+//! # run().unwrap();
+//! # }
+//! ```
 //!
 //! ```
 //! # #[cfg(all(feature = "yaml", feature = "validate"))]
@@ -83,7 +124,10 @@
     doc = "[`Input`]: crate#cargo-features",
     doc = "[`Input::open`]: crate#cargo-features",
     doc = "[`Input::open_config`]: crate#cargo-features",
-    doc = "[`Input::new_with_format`]: crate#cargo-features"
+    doc = "[`Input::new_with_format`]: crate#cargo-features",
+    doc = "[`Tagged`]: crate#cargo-features",
+    doc = "[`Keyed`]: crate#cargo-features",
+    doc = "[`VariantKey::KEY`]: crate#cargo-features"
 )]
 #![doc = document_features::document_features!()]
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -122,7 +166,7 @@ pub mod tree;
 #[cfg(feature = "yaml")]
 mod yaml_format;
 
-pub use de::Tagged;
+pub use de::{Keyed, Tagged, VariantKey};
 pub use entries::{Entry, Written};
 pub use field_path::{FieldPath, Place, Step};
 pub use format::Format;

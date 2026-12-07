@@ -7,17 +7,21 @@
 //! [`Refusal`] with a [`Fault`](crate::format::Fault)
 //! and the bytes it sits at; [`Messages`](crate::Messages) words the fault.
 //!
-//! [`Tagged`] reads a node's tag beside its value.
+//! [`Tagged`] reads a node's tag beside its value, and [`Keyed`] reads an
+//! externally tagged enum from a mapping whose [`VariantKey::KEY`] entry names
+//! the variant without buffering.
 //!
 //! [`Input`](crate::Input) reads every typed value through this module.
 
 mod access;
 mod error;
+mod keyed;
 mod node;
 mod tagged;
 
 use std::marker::PhantomData;
 
+pub use keyed::{Keyed, VariantKey};
 use node::{NodeDe, Parent};
 use serde::de::DeserializeOwned;
 pub use tagged::Tagged;
