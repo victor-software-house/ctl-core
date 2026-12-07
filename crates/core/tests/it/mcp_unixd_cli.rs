@@ -2,9 +2,9 @@
 //! stdio bridging, service install/uninstall, and `SIGTERM` shutdown
 //! (`feature = "mcp-unixd"`).
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio, exit};
+use std::process::{Child, Command, Output, Stdio, exit};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -101,7 +101,7 @@ fn wait_until_live(socket: &Path, timeout: Duration) {
 }
 
 fn exit_for(code: ExitCode) -> ! {
-    exit(if code == ExitCode::SUCCESS { 0 } else { 1 })
+    exit(i32::from(code != ExitCode::SUCCESS))
 }
 
 fn spawn_child_test(
@@ -138,7 +138,10 @@ fn spawn_child_test(
 fn extract_json_lines(raw: &[u8]) -> Vec<Value> {
     let text = str::from_utf8(raw).expect("valid utf-8 stdout");
     text.lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok())
+        .filter_map(|line| {
+            let start = line.find('{')?;
+            serde_json::from_str::<Value>(line[start..].trim()).ok()
+        })
         .collect()
 }
 
@@ -158,10 +161,7 @@ fn dispatch_bridge_child(mode: &str) -> ! {
             ["toy", "mcp", "--stdio", "--socket", &arg],
             make_handler(hits),
         ),
-        "run_mcp_args" => {
-            let rc = make_app().run_mcp(make_handler(hits));
-            exit(if rc == ExitCode::SUCCESS { 1 } else { 0 });
-        }
+        "run_mcp_args" => make_app().run_mcp(make_handler(hits)),
         _ => ExitCode::FAILURE,
     };
     exit_for(code);
@@ -293,8 +293,13 @@ fn run_mcp_subprocess_in_process_and_stdio_bridge() {
 
     let args_out = spawn_child_test(TEST, "run_mcp_args", "", &[], &[]);
     assert!(
-        args_out.status.success(),
-        "App::run_mcp forwarded process argv cleanly"
+        !args_out.status.success(),
+        "App::run_mcp must reject harness argv (`--exact ...`)"
+    );
+    let args_stderr = String::from_utf8_lossy(&args_out.stderr);
+    assert!(
+        args_stderr.contains("--exact"),
+        "App::run_mcp stderr should blame the forwarded `--exact` argument: {args_stderr}"
     );
 }
 
@@ -360,6 +365,27 @@ fn run_mcp_subprocess_install_and_uninstall_round_trip() {
     );
 }
 
+struct ChildGuard(Option<Child>);
+
+impl ChildGuard {
+    fn id(&self) -> u32 {
+        self.0.as_ref().expect("child still owned").id()
+    }
+
+    fn wait_with_output(mut self) -> io::Result<Output> {
+        self.0.take().expect("child still owned").wait_with_output()
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 #[test]
 fn serve_daemon_until_signal_exits_cleanly_on_sigterm() {
     const TEST: &str = "serve_daemon_until_signal_exits_cleanly_on_sigterm";
@@ -397,7 +423,7 @@ fn serve_daemon_until_signal_exits_cleanly_on_sigterm() {
     for name in COLOR_ENVS {
         cmd.env_remove(name);
     }
-    let mut child = cmd.spawn().expect("spawn serve_sigterm child");
+    let child = ChildGuard(Some(cmd.spawn().expect("spawn serve_sigterm child")));
     wait_until_live(&sock_path, Duration::from_secs(5));
 
     let kill_status = Command::new("kill")
