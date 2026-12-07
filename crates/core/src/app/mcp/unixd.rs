@@ -452,8 +452,10 @@ where
     /// Run [`Self::serve_daemon`] until `SIGINT`, `SIGTERM`, or idle timeout.
     ///
     /// Signal handling uses `unixd`'s kernel `kqueue` (`EVFILT_SIGNAL`) on
-    /// macOS and `signalfd(2)` on Linux, and joins the watcher thread cleanly
-    /// before returning.
+    /// macOS and `signalfd(2)` on Linux. Signals are registered on the calling
+    /// thread before spawning the daemon thread so every worker thread inherits
+    /// the blocked signal mask on Linux (and process-wide `SIG_IGN` is active
+    /// on macOS) before serving begins.
     ///
     /// # Errors
     ///
@@ -464,11 +466,64 @@ where
         mode: ServeMode,
     ) -> Result<(), McpTransportError> {
         let shutdown = Shutdown::new();
-        let _signals = SignalWatcher::spawn(&shutdown).map_err(|source| McpTransportError::Io {
-            context: "watching termination signals",
-            source,
-        })?;
-        self.serve_daemon(config, mode, &shutdown)
+        let (wake_read, wake_write) =
+            UnixStream::pair().map_err(|source| McpTransportError::Io {
+                context: "creating MCP signal wakeup pipe",
+                source,
+            })?;
+        wake_read
+            .set_nonblocking(true)
+            .and_then(|()| wake_write.set_nonblocking(true))
+            .map_err(|source| McpTransportError::Io {
+                context: "configuring MCP signal wakeup pipe",
+                source,
+            })?;
+        let mut poller =
+            setup_signal_poller(&wake_read).map_err(|source| McpTransportError::Io {
+                context: "watching termination signals",
+                source,
+            })?;
+        let _wake_guard = shutdown.register_pipe(wake_write);
+
+        thread::scope(|scope| {
+            let server_shutdown = shutdown.clone();
+            let server_handle = thread::Builder::new()
+                .name("ctl-mcp-server".to_owned())
+                .spawn_scoped(scope, move || {
+                    let _signal_done = DropGuard::new(server_shutdown.clone(), |flag| {
+                        flag.request();
+                    });
+                    self.serve_daemon(config, mode, &server_shutdown)
+                })
+                .map_err(|source| McpTransportError::Io {
+                    context: "spawning MCP daemon server thread",
+                    source,
+                })?;
+
+            let mut events: Vec<Event> = Vec::with_capacity(4);
+            while !shutdown.is_requested() {
+                events.clear();
+                if poller.wait(&mut events, None).is_err() {
+                    shutdown.request();
+                    break;
+                }
+                for event in &events {
+                    if event.token == SHUTDOWN_WAKE_TOKEN
+                        || matches!(event.kind, EventKind::Signal(_))
+                    {
+                        shutdown.request();
+                        break;
+                    }
+                }
+            }
+
+            server_handle.join().unwrap_or_else(|_| {
+                Err(McpTransportError::Io {
+                    context: "joining MCP daemon server thread",
+                    source: io::Error::other("MCP daemon server thread panicked"),
+                })
+            })
+        })
     }
 }
 
@@ -528,66 +583,9 @@ fn map_lock_error(error: LockError, socket_path: &Path, lock_path: &Path) -> Mcp
     }
 }
 
-struct SignalWatcher {
-    shutdown: Shutdown,
-    handle: Option<thread::JoinHandle<()>>,
-}
-
-impl SignalWatcher {
-    fn spawn(shutdown: &Shutdown) -> io::Result<Self> {
-        let (wake_read, wake_write) = UnixStream::pair()?;
-        wake_read.set_nonblocking(true)?;
-        wake_write.set_nonblocking(true)?;
-
-        // Register SIGINT/SIGTERM synchronously on the calling thread before
-        // spawning any background thread so the blocked mask (Linux signalfd)
-        // or global ignore disposition (macOS EVFILT_SIGNAL) is active
-        // process-wide before `serve_daemon` runs.
-        let mut poller = setup_signal_poller(&wake_read)?;
-        let wake_guard = shutdown.register_pipe(wake_write);
-        let thread_shutdown = shutdown.clone();
-
-        let handle = thread::Builder::new()
-            .name("ctl-mcp-signals".to_owned())
-            .spawn(move || {
-                let _wake_read = wake_read;
-                let _wake_guard = wake_guard;
-                let mut events: Vec<Event> = Vec::with_capacity(4);
-                while !thread_shutdown.is_requested() {
-                    events.clear();
-                    if poller.wait(&mut events, None).is_err() {
-                        break;
-                    }
-                    for event in &events {
-                        if event.token == SHUTDOWN_WAKE_TOKEN
-                            || matches!(event.kind, EventKind::Signal(_))
-                        {
-                            thread_shutdown.request();
-                            return;
-                        }
-                    }
-                }
-            })?;
-
-        Ok(Self {
-            shutdown: shutdown.clone(),
-            handle: Some(handle),
-        })
-    }
-}
-
 fn setup_signal_poller(wake_read: &UnixStream) -> io::Result<Poller> {
     let mut poller = Poller::new()?;
     poller.register(wake_read.as_fd(), SHUTDOWN_WAKE_TOKEN, Interest::READ)?;
     poller.watch_signals(&[KernelSignal::Int, KernelSignal::Term])?;
     Ok(poller)
-}
-
-impl Drop for SignalWatcher {
-    fn drop(&mut self) {
-        self.shutdown.request();
-        if let Some(handle) = self.handle.take() {
-            let _ = handle.join();
-        }
-    }
 }
