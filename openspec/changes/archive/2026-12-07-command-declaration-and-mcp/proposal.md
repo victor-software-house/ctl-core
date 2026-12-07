@@ -35,6 +35,6 @@ This change belongs to [CTC-076][ledger].
 2. Binary size: `describe`, `skill`, `mcp`, and `mcp-unixd` sit behind opt-in Cargo features so existing `.text` size budgets (`cli`, `help`, `view`, `app`, `usage`, `input*`) stay unchanged when off.
 3. Release: additive features on the `0.8.0-rc` series, ready for adoption by `verctl`, `qctl`, `forkctl`, `rawr`, `kiban`, and `pm`.
 
-[input-schema]: ../archive/2026-12-06-input-schema/proposal.md
-[ledger]: ../../../tasks.yaml
+[input-schema]: ../2026-12-06-input-schema/proposal.md
+[ledger]: ../../../../tasks.yaml
 [unixd-pr94]: https://github.com/victor-software-house/unixd/pull/94

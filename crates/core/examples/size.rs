@@ -14,6 +14,8 @@
 //! cargo build --release --package ctl-core --example size --no-default-features --features app
 //! ```
 
+#[cfg(all(feature = "mcp", not(feature = "mcp-unixd")))]
+use std::env;
 #[cfg(not(feature = "view"))]
 use std::io::{self, Write as _};
 #[cfg(all(
@@ -39,6 +41,8 @@ use ctl_core::help;
     )
 ))]
 use ctl_core::input::{Input, InputError};
+#[cfg(feature = "mcp-unixd")]
+use ctl_core::mcp::unixd::McpDaemonConfig;
 use ctl_core::prelude::*;
 
 #[derive(Parser)]
@@ -120,7 +124,7 @@ fn main() -> ExitCode {
     let app = App::<Cli>::new("toy").view(|cli| cli.output.view());
     #[cfg(feature = "usage")]
     let app = app.mounted_as("toy");
-    app.run(|cli| {
+    let execute = |cli: Cli| {
         let Command::Status { name } = cli.command;
         #[cfg(any(
             feature = "input",
@@ -140,7 +144,26 @@ fn main() -> ExitCode {
             name: name.unwrap_or_default(),
             pending,
         })
-    })
+    };
+    #[cfg(feature = "mcp-unixd")]
+    {
+        let daemon = McpDaemonConfig::builder().socket_name("mcp").build();
+        app.mcp_daemon(daemon).run_mcp(execute)
+    }
+    #[cfg(all(feature = "mcp", not(feature = "mcp-unixd")))]
+    {
+        if env::var_os("TOY_MCP").is_some() {
+            return app
+                .mcp_server(execute)
+                .serve_stdio()
+                .map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
+        }
+        app.run(execute)
+    }
+    #[cfg(not(feature = "mcp"))]
+    {
+        app.run(execute)
+    }
 }
 
 /// The number of pending rows in `tasks.yaml`.

@@ -299,12 +299,15 @@ It does not choose borders, spacing, ANSI styles, width, or streams.
 
 ## Command catalog
 
-Clap is also the source for generated operator documents, `describe`, `skill`, and MCP tool metadata.
+Clap is also the source for generated operator documents, `describe`, `skill`, `man`, and MCP tool metadata.
 `CommandCatalog` extracts binary and package metadata, top-level commands, groups, leaf commands, aliases, visibility, locally declared arguments, inherited global arguments, and JSON Schemas from one Clap walk.
 
 Ancestor globals stay normalized on their declaring command and appear separately as each descendant's `inherited_arguments`.
 Consumers render operator documentation either through the built-in `skill` verb or from typed templates reading `CommandCatalog`, with no template-engine dependency in ctl-core.
-Adding or renaming a Clap command therefore updates `CommandCatalog`, `describe`, `skill`, and `require_shorts` together.
+Adding or renaming a Clap command therefore updates `CommandCatalog`, `describe`, `skill`, `man`, `mcp`, and `require_shorts` together.
+
+With the opt-in `mcp` feature, `App::mcp_server` serves `tools/list`, `resources/list`, `resources/read`, and in-process `tools/call` over `CommandCatalog` and `input-document` with zero subprocesses.
+With the opt-in `mcp-unixd` feature, `App::run_mcp` adds the built-in `<cli> mcp` command tree backed by `unixd`: `<cli> mcp` bridges newline-delimited JSON-RPC on stdin/stdout to `<runtime-dir>/<bin>/<bin>-mcp.sock`, `<cli> mcp --in-process` serves stdio directly without a socket, `<cli> mcp serve` adopts a named `mcp` socket from `launchd` or `systemd --user` (or binds a private `0600` socket under a kernel `flock` lock), and `<cli> mcp install` / `uninstall` register or remove the socket-activated service.
 
 ## Migration order
 

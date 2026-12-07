@@ -59,8 +59,6 @@ use crate::format::{FormatName, Formats, PRETTY, unknown_stream_default};
 use crate::help::CommandGroup;
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
-#[cfg(feature = "mcp")]
-use crate::mcp::McpPolicy;
 use crate::model::ErrorBody;
 use crate::render::{self, RenderOptions};
 use crate::theme::Theme;
@@ -171,7 +169,7 @@ pub struct App<C> {
     #[cfg(feature = "man")]
     man_enabled: BuiltinVerb,
     #[cfg(feature = "mcp")]
-    mcp_policy: McpPolicy,
+    mcp: catalog_support::AppMcpState,
     #[cfg(feature = "input-document")]
     input: bool,
     #[cfg(feature = "input-document")]
@@ -228,7 +226,7 @@ impl<C> App<C> {
             #[cfg(feature = "man")]
             man_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "mcp")]
-            mcp_policy: McpPolicy::new(),
+            mcp: catalog_support::AppMcpState::new(),
             #[cfg(feature = "input-document")]
             input: true,
             #[cfg(feature = "input-document")]
