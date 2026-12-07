@@ -92,6 +92,7 @@ enum Setting {
 /// is on.
 fn parsing_settings(command: &Command, subcommand_count: usize) -> Vec<Setting> {
     let has_subcommands = subcommand_count > 0;
+    let has_kept = has_subcommands || !command.has_subcommands();
     let has_version = command.get_version().is_some() || command.get_long_version().is_some();
     let mut settings = Vec::new();
     let leading = [
@@ -129,15 +130,15 @@ fn parsing_settings(command: &Command, subcommand_count: usize) -> Vec<Setting> 
     let trailing = [
         (
             "subcommand_negates_reqs",
-            command.is_subcommand_negates_reqs_set(),
+            has_kept && command.is_subcommand_negates_reqs_set(),
         ),
         (
             "args_conflicts_with_subcommands",
-            command.is_args_conflicts_with_subcommands_set(),
+            has_kept && command.is_args_conflicts_with_subcommands_set(),
         ),
         (
             "subcommand_precedence_over_arg",
-            command.is_subcommand_precedence_over_arg_set(),
+            has_kept && command.is_subcommand_precedence_over_arg_set(),
         ),
         (
             "allow_missing_positional",
@@ -157,19 +158,20 @@ fn parsing_settings(command: &Command, subcommand_count: usize) -> Vec<Setting> 
 /// order. The root records `subcommand_required` only when it has
 /// subcommands.
 fn layout_settings(command: &Command, scope: Scope, subcommand_count: usize) -> Vec<Setting> {
+    let has_kept = subcommand_count > 0 || !command.has_subcommands();
     let required = command.is_subcommand_required_set()
         && match scope {
             Scope::Root => subcommand_count > 0,
-            Scope::Subcommand => subcommand_count > 0 || !command.has_subcommands(),
+            Scope::Subcommand => has_kept,
         };
     let mut settings = Vec::new();
     if required {
         settings.push(Setting::True("subcommand_required"));
     }
-    if let Some(heading) = command.get_subcommand_help_heading() {
+    if has_kept && let Some(heading) = command.get_subcommand_help_heading() {
         settings.push(Setting::Text("subcommand_help_heading", heading.to_owned()));
     }
-    if let Some(name) = command.get_subcommand_value_name() {
+    if has_kept && let Some(name) = command.get_subcommand_value_name() {
         settings.push(Setting::Text("subcommand_value_name", name.to_owned()));
     }
     let switches = [

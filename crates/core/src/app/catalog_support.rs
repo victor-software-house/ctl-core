@@ -517,6 +517,7 @@ mod tests {
         let cmds: Vec<&str> = rendered
             .lines()
             .filter_map(|line| line.strip_prefix("cmd "))
+            .filter_map(|rest| rest.split_whitespace().next())
             .collect();
         assert_eq!(cmds, vec!["status"]);
     }

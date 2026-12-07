@@ -706,6 +706,11 @@ fn hidden_commands_omit_when_all_subcommands_hidden_drops_subcommand_settings() 
     let command = Command::new("toy")
         .subcommand_required(true)
         .disable_help_subcommand(true)
+        .subcommand_help_heading("Actions")
+        .subcommand_value_name("ACTION")
+        .subcommand_negates_reqs(true)
+        .args_conflicts_with_subcommands(true)
+        .subcommand_precedence_over_arg(true)
         .subcommand(Command::new("secret").hide(true));
     let spec = usage::spec_with(
         command,
@@ -714,12 +719,11 @@ fn hidden_commands_omit_when_all_subcommands_hidden_drops_subcommand_settings() 
     );
     let document = KdlDocument::parse_v2(&spec).expect("all-hidden omit spec parses as KDL v2");
     assert!(cmd_names(&document).is_empty(), "all hidden cmds omitted");
-    assert!(
-        document.get("subcommand_required").is_none(),
-        "subcommand_required omitted when no subcommands remain"
-    );
-    assert!(
-        document.get("disable_help_subcommand").is_none(),
-        "disable_help_subcommand omitted when no subcommands remain"
-    );
+    assert!(document.get("subcommand_required").is_none());
+    assert!(document.get("disable_help_subcommand").is_none());
+    assert!(document.get("subcommand_help_heading").is_none());
+    assert!(document.get("subcommand_value_name").is_none());
+    assert!(document.get("subcommand_negates_reqs").is_none());
+    assert!(document.get("args_conflicts_with_subcommands").is_none());
+    assert!(document.get("subcommand_precedence_over_arg").is_none());
 }
