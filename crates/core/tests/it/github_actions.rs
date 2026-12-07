@@ -43,7 +43,7 @@ impl Present for Done {
 
 fn run(args: &[&str]) -> ExitCode {
     App::<Toy>::new("toy")
-        .format(&CSV)
+        .formats(Formats::builtin().add(&CSV))
         .view(|cli| cli.output.view())
         .run_from(
             iter::once("toy").chain(args.iter().copied()),

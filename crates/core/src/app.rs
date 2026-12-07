@@ -833,7 +833,7 @@ where
     /// machine-readable, and return `code`.
     fn write_app_error(&self, view: &View, body: &ErrorBody, code: ExitCode) -> ExitCode {
         let written = view.write_error(body);
-        github_actions::maybe_emit_error_annotation(body, *view);
+        github_actions::maybe_emit_error_annotation(body, view);
         self.written(written, code)
     }
 

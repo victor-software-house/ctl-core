@@ -345,7 +345,7 @@ pub fn format_error_annotation(title: Option<&str>, message: &str) -> String {
 /// Stdout is never touched, and machine error envelopes (JSON, NDJSON, YAML,
 /// and custom machine formats) on stderr remain valid.
 #[cfg(feature = "app")]
-pub(crate) fn maybe_emit_error_annotation(body: &ErrorBody, view: View) {
+pub(crate) fn maybe_emit_error_annotation(body: &ErrorBody, view: &View) {
     if !is_github_actions() || view.is_machine() {
         return;
     }
