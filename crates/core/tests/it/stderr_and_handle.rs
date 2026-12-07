@@ -178,8 +178,8 @@ fn terminal_default_and_explicit_pretty_preserve_decorated_output() {
     let unset = View::requested(None, ColorMode::Never);
     assert_ne!(tty_view, piped_view);
     assert_ne!(requested, unset);
-    assert_ne!(
-        format!("{tty_view:?}{explicit_pretty_piped:?}{requested:?}{unset:?}"),
-        ""
-    );
+    assert!(format!("{tty_view:?}").contains("defaulted"));
+    assert!(format!("{explicit_pretty_piped:?}").contains("named"));
+    assert!(format!("{requested:?}").contains("requested"));
+    assert!(format!("{unset:?}").contains("unset"));
 }
