@@ -67,7 +67,7 @@ use crate::theme::Theme;
 #[cfg(feature = "usage")]
 use crate::usage;
 use crate::view::{self, JsonLayout, Respond, View};
-use crate::{flags, help, parser};
+use crate::{flags, github_actions, help, parser};
 
 mod arg_filter;
 pub mod catalog;
@@ -676,7 +676,7 @@ where
             Err(error) => {
                 let message = error.to_string();
                 let body = ErrorBody::new(self.bin.as_str(), message.clone()).with_text(message);
-                return self.written(raw_view.write_error(&body), ExitCode::FAILURE);
+                return self.write_app_error(&raw_view, &body, ExitCode::FAILURE);
             }
         };
         match execute(cli) {
@@ -809,7 +809,7 @@ where
     /// form of `view`, so a machine format carries no ANSI.
     #[cfg(feature = "input-document")]
     fn document_error(&self, body: ErrorBody, view: &View) -> ExitCode {
-        self.written(view.write_error(&body.kind(USAGE_KIND)), ExitCode::from(2))
+        self.write_app_error(view, &body.kind(USAGE_KIND), ExitCode::from(2))
     }
 
     /// Write `error` to stderr in `view`'s error form and return its exit
@@ -825,7 +825,16 @@ where
                 body = body.kind(kind);
             }
         }
-        self.written(view.write_error(&body), code)
+        self.write_app_error(view, &body, code)
+    }
+
+    /// Write `body` to stderr through `view`, emit a GitHub Actions
+    /// `::error::` annotation when `GITHUB_ACTIONS=true` and `view` is not
+    /// machine-readable, and return `code`.
+    fn write_app_error(&self, view: &View, body: &ErrorBody, code: ExitCode) -> ExitCode {
+        let written = view.write_error(body);
+        github_actions::maybe_emit_error_annotation(body, view);
+        self.written(written, code)
     }
 
     /// `view` with its format settled against this CLI's registry and the
@@ -854,7 +863,7 @@ where
             if error.exit_code() == 2 {
                 body = body.kind(USAGE_KIND);
             }
-            return self.written(view.write_error(&body), code);
+            return self.write_app_error(view, &body, code);
         }
         let options = view.render_options();
         #[expect(
@@ -898,35 +907,8 @@ where
     /// built, before it settled a format. When the scan finds nothing,
     /// `request` resolves as it did.
     fn parse_error_view(&self, raw: &[OsString], request: &View, color: ColorMode) -> View {
-        let mut args = raw.iter().skip(1).map(|arg| arg.to_str());
-        let mut last = None;
-        let mut streamed = request.is_stream();
-        while let Some(arg) = args.next() {
-            let Some(arg) = arg else { continue };
-            if arg == "--" {
-                break;
-            }
-            streamed |= arg == "--stream";
-            let shorthand = arg.strip_prefix("--").and_then(|long| {
-                self.formats
-                    .shorthands()
-                    .find_map(|(flag, name)| (flag == long).then_some(name))
-            });
-            if shorthand.is_some() {
-                last = shorthand;
-                break;
-            }
-            let value = if arg == "--format" {
-                args.next().flatten()
-            } else {
-                arg.strip_prefix("--format=")
-            };
-            let named =
-                value.and_then(|value| self.formats.names().find(|name| name.as_str() == value));
-            if named.is_some() {
-                last = named;
-            }
-        }
+        let (last, saw_stream) = format_select::scan_parse_error_format(&self.formats, raw);
+        let streamed = request.is_stream() || saw_stream;
         let Some(format) = last.and_then(|name| self.formats.get(name)) else {
             return self.configured_view(
                 self.resolve(&(*request).stream(streamed))

@@ -262,6 +262,7 @@ pub mod completion;
 #[cfg(feature = "document")]
 pub mod document;
 pub mod format;
+pub mod github_actions;
 pub mod model;
 
 #[cfg(feature = "fixture")]

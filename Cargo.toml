@@ -227,20 +227,20 @@ cli = { features = "cli", text = 345200 }
 help = { features = "help", text = 453830 }
 # cli plus render engine, hyperlinks, open format interface, and streaming.
 view = { features = "cli,view", text = 456569 }
-# Full App chassis with structured error envelopes.
-app = { features = "app", text = 537657 }
+# Full App chassis with structured error envelopes and GitHub Actions annotations.
+app = { features = "app", text = 550101 }
 # app plus Usage KDL spec writer.
-usage = { features = "app,usage", text = 591145 }
+usage = { features = "app,usage", text = 605173 }
 # app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation.
-input = { features = "app,input", text = 981597 }
+input = { features = "app,input", text = 1000614 }
 # app plus input-toml without YAML or garde.
-input-toml = { features = "app,input-toml", text = 669742 }
+input-toml = { features = "app,input-toml", text = 685990 }
 # app plus zero-dependency strict JSON reader without YAML or garde.
-input-json = { features = "app,input-json", text = 613962 }
-# app plus zero-dependency JSONC reader (measured on rustc 1.100.0; +352 bytes over input-json).
-input-jsonc = { features = "app,input-jsonc", text = 621766 }
+input-json = { features = "app,input-json", text = 627574 }
+# app plus zero-dependency JSONC reader (measured on rustc 1.100.0; +288 bytes over input-json).
+input-jsonc = { features = "app,input-jsonc", text = 627862 }
 # app plus aggregate input, --input/--input-format flags, and clap error-context.
-input-document = { features = "app,input,input-document", text = 1134278 }
+input-document = { features = "app,input,input-document", text = 1143078 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.
 [profile.dev]

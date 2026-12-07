@@ -1,5 +1,6 @@
 //! Format selection and exit-code helpers for [`super::App`].
 
+use std::ffi::OsString;
 use std::process::ExitCode;
 
 use clap::error::ErrorKind;
@@ -116,4 +117,42 @@ pub(super) fn is_clap_display(kind: ErrorKind) -> bool {
 
 pub(super) fn exit_code(code: i32) -> ExitCode {
     u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from)
+}
+
+/// Lexically scan `raw` (stopping at `--`) for `--stream`, a registered format
+/// shorthand, or `--format <name>` / `--format=<name>` so parse errors before
+/// those flags still honor the requested format.
+pub(super) fn scan_parse_error_format(
+    formats: &Formats,
+    raw: &[OsString],
+) -> (Option<FormatName>, bool) {
+    let mut args = raw.iter().skip(1).map(|arg| arg.to_str());
+    let mut last = None;
+    let mut saw_stream = false;
+    while let Some(arg) = args.next() {
+        let Some(arg) = arg else { continue };
+        if arg == "--" {
+            break;
+        }
+        saw_stream |= arg == "--stream";
+        let shorthand = arg.strip_prefix("--").and_then(|long| {
+            formats
+                .shorthands()
+                .find_map(|(flag, name)| (flag == long).then_some(name))
+        });
+        if shorthand.is_some() {
+            last = shorthand;
+            break;
+        }
+        let value = if arg == "--format" {
+            args.next().flatten()
+        } else {
+            arg.strip_prefix("--format=")
+        };
+        let named = value.and_then(|value| formats.names().find(|name| name.as_str() == value));
+        if named.is_some() {
+            last = named;
+        }
+    }
+    (last, saw_stream)
 }

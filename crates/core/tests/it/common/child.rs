@@ -61,7 +61,8 @@ pub(crate) fn command(scope: Scope, test: &str, vars: &[(&str, &str)]) -> Option
         .env_remove("FORCE_COLOR")
         .env_remove("NO_COLOR")
         .env_remove("COLORTERM")
-        .env_remove("COLUMNS");
+        .env_remove("COLUMNS")
+        .env_remove("GITHUB_ACTIONS");
     #[cfg(feature = "app")]
     child
         .env_remove(DEFAULT_COLUMN_BUFFER_ENV)
