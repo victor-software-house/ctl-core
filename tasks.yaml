@@ -224,19 +224,6 @@ queue:
       - rust-toolchain.toml, mise tool pins (vale or replacement, cargo-deny, lefthook, mr-boxington), and .github/workflows/release.yml verctl pin (v0.9.x) are current and CI passes.
     notes:
       - '2026-12-04: org Renovate weekly runs on 2026-11-23 and 2026-11-30 arrived 12-13 hours late after its internal Monday before-9am BRT window closed, leaving ctl-core without update PRs.'
-
-  - id: CTC-083
-    title: Own shared declarative JSON Schema registry and drift check in ctl_core::schema
-    scope: ctl-core/src/schema.rs, ctl-core/Cargo.toml
-    outcome: >-
-      Every ctl CLI generates and checks versioned JSON Schemas for its config,
-      ledger, and fragment types through one shared schemars chassis in ctl-core.
-    blocked_by: []
-    acceptance:
-      - An opt-in schema feature on ctl-core renders deterministic JSON Schema (Draft 2020-12) from schemars types and checks committed or release-asset schemas for byte drift.
-      - Module layout avoids ctl-core/src/app/schema.rs (reserved for CTC-070 command-input schemas) and leaves default binary size budgets unchanged.
-    notes:
-      - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -362,6 +349,19 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-083
+    title: Own shared declarative JSON Schema registry and drift check in ctl_core::schema
+    scope: ctl-core/src/schema.rs, ctl-core/Cargo.toml
+    outcome: >-
+      Every ctl CLI generates and checks versioned JSON Schemas for its config,
+      ledger, and fragment types through one shared schemars chassis in ctl-core.
+    notes:
+      - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
+    completed: 2026-12-06T23:39:00
+    evidence:
+      - Added ctl_core::schema (SchemaRegistry, SchemaSpec, Indent, KeyOrder, SchemaStatus, DriftReport, SchemaError) behind the opt-in schema feature with Draft 2020-12 rendering and byte-drift detection.
+    disposition: completed
+
   - id: CTC-093
     title: Add built-in roff man-page emission and TTY pager support for skill and describe
     scope: "ctl-core: man, app/catalog, view"
