@@ -5,15 +5,14 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::{
-    self, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess, Unexpected,
-    VariantAccess, Visitor,
+    self, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor,
 };
 use serde::ser::{
     self, Impossible, SerializeMap, SerializeStruct, SerializeStructVariant, Serializer,
 };
 use serde::{Deserialize, Serialize, forward_to_deserialize_any};
 
-use super::error::Error;
+use super::error::{Error, Place};
 use super::node::{NodeDe, Parent};
 use crate::format::{Format, Resolved, Wanted};
 use crate::tree::{Node, NodeKind};
@@ -186,6 +185,18 @@ impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
     type Error = Error;
 
     fn unit_variant(self) -> Result<(), Error> {
+        if let Some((_, (key, _))) = self
+            .entries
+            .iter()
+            .enumerate()
+            .find(|(index, _)| *index != self.key_index)
+        {
+            return Err(Error::expected_kind(
+                "no entries besides the variant key",
+                "an extra entry".to_owned(),
+            )
+            .at(|| Place::of(key)));
+        }
         Ok(())
     }
 
@@ -286,64 +297,14 @@ struct RestMappingDe<'de> {
     key_index: usize,
 }
 
-impl<'de> RestMappingDe<'de> {
-    fn mapping<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
+impl<'de> Deserializer<'de> for RestMappingDe<'de> {
+    type Error = Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let mut access = RestEntries::new(self.entries, self.key_index, self.format);
         visitor
             .visit_map(&mut access)
             .map_err(|error| NodeDe::claim_duplicate(error, access.last_key()))
-    }
-}
-
-macro_rules! expect_mapping_only {
-    ($($method:ident),* $(,)?) => {$(
-        fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-            Err(de::Error::invalid_type(Unexpected::Other("a mapping"), &visitor))
-        }
-    )*};
-}
-
-impl<'de> Deserializer<'de> for RestMappingDe<'de> {
-    type Error = Error;
-
-    expect_mapping_only! {
-        deserialize_bool,
-        deserialize_i8,
-        deserialize_i16,
-        deserialize_i32,
-        deserialize_i64,
-        deserialize_i128,
-        deserialize_u8,
-        deserialize_u16,
-        deserialize_u32,
-        deserialize_u64,
-        deserialize_u128,
-        deserialize_f32,
-        deserialize_f64,
-        deserialize_char,
-        deserialize_str,
-        deserialize_string,
-        deserialize_bytes,
-        deserialize_byte_buf,
-        deserialize_option,
-        deserialize_unit,
-        deserialize_seq,
-        deserialize_identifier,
-    }
-
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        self.mapping(visitor)
-    }
-
-    fn deserialize_unit_struct<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        visitor: V,
-    ) -> Result<V::Value, Error> {
-        Err(de::Error::invalid_type(
-            Unexpected::Other("a mapping"),
-            &visitor,
-        ))
     }
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
@@ -354,56 +315,9 @@ impl<'de> Deserializer<'de> for RestMappingDe<'de> {
         visitor.visit_newtype_struct(self)
     }
 
-    fn deserialize_tuple<V: Visitor<'de>>(
-        self,
-        _len: usize,
-        visitor: V,
-    ) -> Result<V::Value, Error> {
-        Err(de::Error::invalid_type(
-            Unexpected::Other("a mapping"),
-            &visitor,
-        ))
-    }
-
-    fn deserialize_tuple_struct<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        _len: usize,
-        visitor: V,
-    ) -> Result<V::Value, Error> {
-        Err(de::Error::invalid_type(
-            Unexpected::Other("a mapping"),
-            &visitor,
-        ))
-    }
-
-    fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        self.mapping(visitor)
-    }
-
-    fn deserialize_struct<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        _fields: &'static [&'static str],
-        visitor: V,
-    ) -> Result<V::Value, Error> {
-        self.mapping(visitor)
-    }
-
-    fn deserialize_enum<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        _variants: &'static [&'static str],
-        visitor: V,
-    ) -> Result<V::Value, Error> {
-        Err(de::Error::invalid_type(
-            Unexpected::Other("a mapping"),
-            &visitor,
-        ))
-    }
-
-    fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_unit()
+    forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
+        option unit unit_struct seq tuple tuple_struct map struct enum identifier ignored_any
     }
 }
 
@@ -411,25 +325,59 @@ impl<T: Serialize + VariantKey> Serialize for Keyed<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.0.serialize(KeyedSerializer {
             inner: serializer,
-            key: T::KEY,
+            mode: SerMode::Enum { key: T::KEY },
         })
     }
 }
 
-struct KeyedSerializer<S> {
-    inner: S,
-    key: &'static str,
+#[derive(Clone, Copy)]
+enum SerMode {
+    Enum {
+        key: &'static str,
+    },
+    Payload {
+        key: &'static str,
+        variant: &'static str,
+    },
 }
 
-macro_rules! unsupported_ser_primitives {
-    ($msg:expr, $($method:ident($ty:ty)),* $(,)?) => {$(
-        fn $method(self, _v: $ty) -> Result<Self::Ok, Self::Error> {
-            Err(ser::Error::custom($msg))
+struct KeyedSerializer<S> {
+    inner: S,
+    mode: SerMode,
+}
+
+impl<S: Serializer> KeyedSerializer<S> {
+    fn unsupported<R>(&self) -> Result<R, S::Error> {
+        let msg = match self.mode {
+            SerMode::Enum { key: _ } => {
+                "Keyed<T> can only serialize an externally tagged enum with unit, struct, or newtype-struct variants"
+            }
+            SerMode::Payload { key: _, variant: _ } => {
+                "Keyed<T> newtype variant payload must serialize as a struct or map"
+            }
+        };
+        Err(ser::Error::custom(msg))
+    }
+
+    fn open_map(
+        self,
+        key: &'static str,
+        variant: &'static str,
+        len: Option<usize>,
+    ) -> Result<KeyedMap<S::SerializeMap>, S::Error> {
+        let mut map = self.inner.serialize_map(len.map(|count| count + 1))?;
+        map.serialize_entry(key, variant)?;
+        Ok(KeyedMap(map))
+    }
+}
+
+macro_rules! reject_ser {
+    ($($method:ident($($arg:ident : $ty:ty),*) -> $ret:ty;)*) => {$(
+        fn $method(self, $($arg: $ty),*) -> Result<$ret, Self::Error> {
+            self.unsupported()
         }
     )*};
 }
-
-const NOT_ENUM_MSG: &str = "Keyed<T> can only serialize an externally tagged enum with unit, struct, or newtype-struct variants";
 
 impl<S: Serializer> Serializer for KeyedSerializer<S> {
     type Ok = S::Ok;
@@ -438,193 +386,50 @@ impl<S: Serializer> Serializer for KeyedSerializer<S> {
     type SerializeTuple = Impossible<S::Ok, S::Error>;
     type SerializeTupleStruct = Impossible<S::Ok, S::Error>;
     type SerializeTupleVariant = Impossible<S::Ok, S::Error>;
-    type SerializeMap = Impossible<S::Ok, S::Error>;
-    type SerializeStruct = Impossible<S::Ok, S::Error>;
-    type SerializeStructVariant = KeyedMap<S::SerializeMap>;
-
-    unsupported_ser_primitives! {
-        NOT_ENUM_MSG,
-        serialize_bool(bool),
-        serialize_i8(i8),
-        serialize_i16(i16),
-        serialize_i32(i32),
-        serialize_i64(i64),
-        serialize_i128(i128),
-        serialize_u8(u8),
-        serialize_u16(u16),
-        serialize_u32(u32),
-        serialize_u64(u64),
-        serialize_u128(u128),
-        serialize_f32(f32),
-        serialize_f64(f64),
-        serialize_char(char),
-        serialize_str(&str),
-        serialize_bytes(&[u8]),
-    }
-
-    fn serialize_none(self) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_some<T: ?Sized + Serialize>(self, _value: &T) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_unit(self) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_unit_struct(self, _name: &'static str) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_unit_variant(
-        self,
-        _name: &'static str,
-        _variant_index: u32,
-        variant: &'static str,
-    ) -> Result<Self::Ok, Self::Error> {
-        let mut map = self.inner.serialize_map(Some(1))?;
-        map.serialize_entry(self.key, variant)?;
-        map.end()
-    }
-
-    fn serialize_newtype_struct<T: ?Sized + Serialize>(
-        self,
-        _name: &'static str,
-        value: &T,
-    ) -> Result<Self::Ok, Self::Error> {
-        value.serialize(self)
-    }
-
-    fn serialize_newtype_variant<T: ?Sized + Serialize>(
-        self,
-        _name: &'static str,
-        _variant_index: u32,
-        variant: &'static str,
-        value: &T,
-    ) -> Result<Self::Ok, Self::Error> {
-        value.serialize(NewtypePayloadSerializer {
-            inner: self.inner,
-            key: self.key,
-            variant,
-        })
-    }
-
-    fn serialize_seq(self, _len: Option<usize>) -> Result<Self::SerializeSeq, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_tuple(self, _len: usize) -> Result<Self::SerializeTuple, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_tuple_struct(
-        self,
-        _name: &'static str,
-        _len: usize,
-    ) -> Result<Self::SerializeTupleStruct, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_tuple_variant(
-        self,
-        _name: &'static str,
-        _variant_index: u32,
-        _variant: &'static str,
-        _len: usize,
-    ) -> Result<Self::SerializeTupleVariant, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_map(self, _len: Option<usize>) -> Result<Self::SerializeMap, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_struct(
-        self,
-        _name: &'static str,
-        _len: usize,
-    ) -> Result<Self::SerializeStruct, Self::Error> {
-        Err(ser::Error::custom(NOT_ENUM_MSG))
-    }
-
-    fn serialize_struct_variant(
-        self,
-        _name: &'static str,
-        _variant_index: u32,
-        variant: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeStructVariant, Self::Error> {
-        let mut map = self.inner.serialize_map(Some(len + 1))?;
-        map.serialize_entry(self.key, variant)?;
-        Ok(KeyedMap(map))
-    }
-}
-
-struct NewtypePayloadSerializer<S> {
-    inner: S,
-    key: &'static str,
-    variant: &'static str,
-}
-
-const NOT_STRUCT_PAYLOAD_MSG: &str =
-    "Keyed<T> newtype variant payload must serialize as a struct or map";
-
-impl<S: Serializer> Serializer for NewtypePayloadSerializer<S> {
-    type Ok = S::Ok;
-    type Error = S::Error;
-    type SerializeSeq = Impossible<S::Ok, S::Error>;
-    type SerializeTuple = Impossible<S::Ok, S::Error>;
-    type SerializeTupleStruct = Impossible<S::Ok, S::Error>;
-    type SerializeTupleVariant = Impossible<S::Ok, S::Error>;
     type SerializeMap = KeyedMap<S::SerializeMap>;
     type SerializeStruct = KeyedMap<S::SerializeMap>;
-    type SerializeStructVariant = Impossible<S::Ok, S::Error>;
+    type SerializeStructVariant = KeyedMap<S::SerializeMap>;
 
-    unsupported_ser_primitives! {
-        NOT_STRUCT_PAYLOAD_MSG,
-        serialize_bool(bool),
-        serialize_i8(i8),
-        serialize_i16(i16),
-        serialize_i32(i32),
-        serialize_i64(i64),
-        serialize_i128(i128),
-        serialize_u8(u8),
-        serialize_u16(u16),
-        serialize_u32(u32),
-        serialize_u64(u64),
-        serialize_u128(u128),
-        serialize_f32(f32),
-        serialize_f64(f64),
-        serialize_char(char),
-        serialize_str(&str),
-        serialize_bytes(&[u8]),
-    }
-
-    fn serialize_none(self) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
+    reject_ser! {
+        serialize_bool(_v: bool) -> Self::Ok;
+        serialize_i8(_v: i8) -> Self::Ok;
+        serialize_i16(_v: i16) -> Self::Ok;
+        serialize_i32(_v: i32) -> Self::Ok;
+        serialize_i64(_v: i64) -> Self::Ok;
+        serialize_i128(_v: i128) -> Self::Ok;
+        serialize_u8(_v: u8) -> Self::Ok;
+        serialize_u16(_v: u16) -> Self::Ok;
+        serialize_u32(_v: u32) -> Self::Ok;
+        serialize_u64(_v: u64) -> Self::Ok;
+        serialize_u128(_v: u128) -> Self::Ok;
+        serialize_f32(_v: f32) -> Self::Ok;
+        serialize_f64(_v: f64) -> Self::Ok;
+        serialize_char(_v: char) -> Self::Ok;
+        serialize_str(_v: &str) -> Self::Ok;
+        serialize_bytes(_v: &[u8]) -> Self::Ok;
+        serialize_none() -> Self::Ok;
+        serialize_unit() -> Self::Ok;
+        serialize_unit_struct(_name: &'static str) -> Self::Ok;
+        serialize_seq(_len: Option<usize>) -> Self::SerializeSeq;
+        serialize_tuple(_len: usize) -> Self::SerializeTuple;
+        serialize_tuple_struct(_name: &'static str, _len: usize) -> Self::SerializeTupleStruct;
+        serialize_tuple_variant(_name: &'static str, _idx: u32, _var: &'static str, _len: usize) -> Self::SerializeTupleVariant;
     }
 
     fn serialize_some<T: ?Sized + Serialize>(self, _value: &T) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
-    }
-
-    fn serialize_unit(self) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
-    }
-
-    fn serialize_unit_struct(self, _name: &'static str) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
+        self.unsupported()
     }
 
     fn serialize_unit_variant(
         self,
         _name: &'static str,
         _variant_index: u32,
-        _variant: &'static str,
+        variant: &'static str,
     ) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
+        match self.mode {
+            SerMode::Enum { key } => self.open_map(key, variant, Some(0))?.0.end(),
+            SerMode::Payload { key: _, variant: _ } => self.unsupported(),
+        }
     }
 
     fn serialize_newtype_struct<T: ?Sized + Serialize>(
@@ -639,42 +444,23 @@ impl<S: Serializer> Serializer for NewtypePayloadSerializer<S> {
         self,
         _name: &'static str,
         _variant_index: u32,
-        _variant: &'static str,
-        _value: &T,
+        variant: &'static str,
+        value: &T,
     ) -> Result<Self::Ok, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
-    }
-
-    fn serialize_seq(self, _len: Option<usize>) -> Result<Self::SerializeSeq, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
-    }
-
-    fn serialize_tuple(self, _len: usize) -> Result<Self::SerializeTuple, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
-    }
-
-    fn serialize_tuple_struct(
-        self,
-        _name: &'static str,
-        _len: usize,
-    ) -> Result<Self::SerializeTupleStruct, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
-    }
-
-    fn serialize_tuple_variant(
-        self,
-        _name: &'static str,
-        _variant_index: u32,
-        _variant: &'static str,
-        _len: usize,
-    ) -> Result<Self::SerializeTupleVariant, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
+        match self.mode {
+            SerMode::Enum { key } => value.serialize(Self {
+                inner: self.inner,
+                mode: SerMode::Payload { key, variant },
+            }),
+            SerMode::Payload { key: _, variant: _ } => self.unsupported(),
+        }
     }
 
     fn serialize_map(self, len: Option<usize>) -> Result<Self::SerializeMap, Self::Error> {
-        let mut map = self.inner.serialize_map(len.map(|count| count + 1))?;
-        map.serialize_entry(self.key, self.variant)?;
-        Ok(KeyedMap(map))
+        match self.mode {
+            SerMode::Payload { key, variant } => self.open_map(key, variant, len),
+            SerMode::Enum { key: _ } => self.unsupported(),
+        }
     }
 
     fn serialize_struct(
@@ -682,19 +468,23 @@ impl<S: Serializer> Serializer for NewtypePayloadSerializer<S> {
         _name: &'static str,
         len: usize,
     ) -> Result<Self::SerializeStruct, Self::Error> {
-        let mut map = self.inner.serialize_map(Some(len + 1))?;
-        map.serialize_entry(self.key, self.variant)?;
-        Ok(KeyedMap(map))
+        match self.mode {
+            SerMode::Payload { key, variant } => self.open_map(key, variant, Some(len)),
+            SerMode::Enum { key: _ } => self.unsupported(),
+        }
     }
 
     fn serialize_struct_variant(
         self,
         _name: &'static str,
         _variant_index: u32,
-        _variant: &'static str,
-        _len: usize,
+        variant: &'static str,
+        len: usize,
     ) -> Result<Self::SerializeStructVariant, Self::Error> {
-        Err(ser::Error::custom(NOT_STRUCT_PAYLOAD_MSG))
+        match self.mode {
+            SerMode::Enum { key } => self.open_map(key, variant, Some(len)),
+            SerMode::Payload { key: _, variant: _ } => self.unsupported(),
+        }
     }
 }
 

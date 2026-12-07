@@ -1,6 +1,8 @@
 //! `Keyed` reads and writes externally tagged enums from one mapping without
 //! serde's content buffer.
 
+use std::collections::BTreeMap;
+
 use ctl_input::de::{Keyed, Tagged, VariantKey};
 use ctl_input::format::{Fault, JSON, TOML, YAML};
 use indoc::indoc;
@@ -32,9 +34,13 @@ struct GitSpec {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+struct TransparentGit(GitSpec);
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum WrappedSource {
-    Git(GitSpec),
+    Git(TransparentGit),
+    Map(BTreeMap<String, u8>),
     Empty,
 }
 
@@ -76,7 +82,7 @@ fn struct_variant_reads_toml_and_json() {
 }
 
 #[test]
-fn unit_variant_needs_no_other_entry() {
+fn unit_variant_accepts_key_alone_and_rejects_extra_entries() {
     let expected = Doc {
         source: Keyed(Source::Empty),
     };
@@ -99,19 +105,30 @@ fn unit_variant_needs_no_other_entry() {
         typed::<Doc>(&JSON, r#"{"source": {"type": "empty"}}"#).unwrap(),
         expected
     );
+
+    let extra_text = "source: {type: empty, url: x}";
+    let refusal = refused::<Doc>(&YAML, extra_text);
+    assert_eq!(
+        refusal.fault(),
+        &Fault::ExpectedKind {
+            expected: "no entries besides the variant key".to_owned(),
+            found: "an extra entry".to_owned(),
+        }
+    );
+    assert_eq!(at(extra_text, &refusal), "url");
 }
 
 #[test]
-fn newtype_struct_variant_reads_remaining_entries() {
+fn newtype_struct_and_map_variants_read_remaining_entries() {
     #[derive(Debug, Deserialize, PartialEq, Eq)]
     struct WrappedDoc {
         source: Keyed<WrappedSource>,
     }
     let expected = WrappedDoc {
-        source: Keyed(WrappedSource::Git(GitSpec {
+        source: Keyed(WrappedSource::Git(TransparentGit(GitSpec {
             url: "x".to_owned(),
             depth: 3,
-        })),
+        }))),
     };
     assert_eq!(
         typed::<WrappedDoc>(&YAML, "source: {type: git, url: x, depth: '3'}").unwrap(),
@@ -124,6 +141,17 @@ fn newtype_struct_variant_reads_remaining_entries() {
         )
         .unwrap(),
         expected
+    );
+
+    let map_doc = typed::<WrappedDoc>(&YAML, "source: {type: map, a: '1', b: 2}").unwrap();
+    assert_eq!(
+        map_doc,
+        WrappedDoc {
+            source: Keyed(WrappedSource::Map(BTreeMap::from([
+                ("a".to_owned(), 1),
+                ("b".to_owned(), 2),
+            ]))),
+        }
     );
 }
 
@@ -248,26 +276,38 @@ fn unknown_fields_follow_deny_unknown_fields_and_sit_on_their_key() {
 }
 
 #[test]
-fn newtype_over_scalar_and_non_mapping_nodes_fail_on_the_mapping() {
-    #[derive(Debug, Deserialize)]
+fn unsupported_shapes_refuse_on_the_mapping() {
+    #[derive(Debug, Deserialize, Serialize)]
     #[serde(rename_all = "lowercase")]
-    enum ScalarNewtype {
-        Count(#[expect(dead_code, reason = "only the refusal is read")] u8),
+    enum BadShapes {
+        Count(u8),
+        Pair(u8, u8),
     }
 
-    impl VariantKey for ScalarNewtype {
+    impl VariantKey for BadShapes {
         const KEY: &'static str = "type";
     }
 
     #[derive(Debug, Deserialize)]
-    struct ScalarDoc {
+    struct BadDoc {
         #[expect(dead_code, reason = "only the refusal is read")]
-        source: Keyed<ScalarNewtype>,
+        source: Keyed<BadShapes>,
     }
 
-    let text = "source: {type: count}";
-    let refusal = refused::<ScalarDoc>(&YAML, text);
-    assert_eq!(at(text, &refusal), "{type: count}");
+    let scalar_newtype_text = "source: {type: count}";
+    let refusal = refused::<BadDoc>(&YAML, scalar_newtype_text);
+    assert_eq!(at(scalar_newtype_text, &refusal), "{type: count}");
+
+    let tuple_variant_text = "source: {type: pair}";
+    let tuple_refusal = refused::<BadDoc>(&YAML, tuple_variant_text);
+    assert_eq!(
+        tuple_refusal.fault(),
+        &Fault::ExpectedKind {
+            expected: "a struct, newtype, or unit variant".to_owned(),
+            found: "a tuple variant".to_owned(),
+        }
+    );
+    assert_eq!(at(tuple_variant_text, &tuple_refusal), "{type: pair}");
 
     let scalar_node = "source: git";
     let kind_refusal = refused::<Doc>(&YAML, scalar_node);
@@ -279,6 +319,39 @@ fn newtype_over_scalar_and_non_mapping_nodes_fail_on_the_mapping() {
         }
     );
     assert_eq!(at(scalar_node, &kind_refusal), "git");
+
+    #[derive(Debug, Deserialize, Serialize)]
+    struct NotAnEnum {
+        x: u8,
+    }
+    impl VariantKey for NotAnEnum {
+        const KEY: &'static str = "type";
+    }
+    let non_enum = refused::<Keyed<NotAnEnum>>(&YAML, "type: a\n");
+    assert_eq!(
+        non_enum.fault(),
+        &Fault::InvalidValue {
+            detail: "Keyed<T> requires an externally tagged enum".to_owned(),
+        }
+    );
+    assert_eq!(
+        serde_json::to_string(&Keyed(NotAnEnum { x: 1 }))
+            .unwrap_err()
+            .to_string(),
+        "Keyed<T> can only serialize an externally tagged enum with unit, struct, or newtype-struct variants"
+    );
+    assert_eq!(
+        serde_json::to_string(&Keyed(BadShapes::Count(1)))
+            .unwrap_err()
+            .to_string(),
+        "Keyed<T> newtype variant payload must serialize as a struct or map"
+    );
+    assert_eq!(
+        serde_json::to_string(&Keyed(BadShapes::Pair(1, 2)))
+            .unwrap_err()
+            .to_string(),
+        "Keyed<T> can only serialize an externally tagged enum with unit, struct, or newtype-struct variants"
+    );
 }
 
 #[test]
@@ -328,6 +401,14 @@ fn another_deserializer_fails_naming_ctl_input() {
         Some("Keyed<T> can only be deserialized through ctl-input")
     );
 
+    let seq_err = serde_json::from_str::<Keyed<Source>>("[]")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        seq_err.split(" at line ").next(),
+        Some("Keyed<T> can only be deserialized through ctl-input")
+    );
+
     let scalar_err = serde_json::from_str::<Keyed<Source>>("42")
         .unwrap_err()
         .to_string();
@@ -352,14 +433,25 @@ fn serialization_writes_key_first_and_round_trips() {
     assert_eq!(empty_json, r#"{"type":"empty"}"#);
     assert_eq!(typed::<Keyed<Source>>(&JSON, &empty_json).unwrap(), empty);
 
-    let wrapped = Keyed(WrappedSource::Git(GitSpec {
+    let wrapped = Keyed(WrappedSource::Git(TransparentGit(GitSpec {
         url: "x".to_owned(),
         depth: 3,
-    }));
+    })));
     let wrapped_json = serde_json::to_string(&wrapped).unwrap();
     assert_eq!(wrapped_json, r#"{"type":"git","url":"x","depth":3}"#);
     assert_eq!(
         typed::<Keyed<WrappedSource>>(&JSON, &wrapped_json).unwrap(),
         wrapped
+    );
+
+    let mapped = Keyed(WrappedSource::Map(BTreeMap::from([
+        ("a".to_owned(), 1),
+        ("b".to_owned(), 2),
+    ])));
+    let mapped_json = serde_json::to_string(&mapped).unwrap();
+    assert_eq!(mapped_json, r#"{"type":"map","a":1,"b":2}"#);
+    assert_eq!(
+        typed::<Keyed<WrappedSource>>(&JSON, &mapped_json).unwrap(),
+        mapped
     );
 }
