@@ -1,5 +1,4 @@
 ---
-"ctl-layout": patch
 "ctl-core": patch
 ---
 
