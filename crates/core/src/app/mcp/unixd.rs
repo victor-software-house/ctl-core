@@ -560,10 +560,6 @@ pub fn bridge_stdio_io<R: BufRead, W: Write + Send + 'static>(
 }
 
 fn map_lock_error(error: LockError, socket_path: &Path, lock_path: &Path) -> McpTransportError {
-    #[expect(
-        clippy::wildcard_enum_match_arm,
-        reason = "unixd_os::lock::LockError is #[non_exhaustive]"
-    )]
     match error {
         LockError::AlreadyHeld => McpTransportError::DaemonAlreadyRunning {
             path: socket_path.to_path_buf(),

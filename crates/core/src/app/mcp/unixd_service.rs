@@ -245,10 +245,6 @@ const fn default_platform_mechanism() -> ServiceMechanism {
 
 #[cfg(target_os = "macos")]
 const fn bundled_status_label(status: ServiceStatus) -> &'static str {
-    #[expect(
-        clippy::wildcard_enum_match_arm,
-        reason = "unixd_service::ServiceStatus is #[non_exhaustive]"
-    )]
     match status {
         ServiceStatus::Enabled => "enabled",
         ServiceStatus::RequiresApproval => "requires_approval",

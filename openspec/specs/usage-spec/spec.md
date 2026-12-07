@@ -88,3 +88,12 @@ subcommand-only settings when no visible subcommands remain.
 
 - **WHEN** every subcommand of a root command is hidden and `usage::spec_with` renders with `HiddenCommands::Omit`
 - **THEN** no `cmd` nodes appear, and `subcommand_required` and `disable_help_subcommand` are omitted
+
+### Requirement: Usage spec shares CommandCatalog visibility
+
+When `CommandCatalog` is present, `--usage-spec` SHALL omit any command whose `Exposure.usage_spec` is `false` (which defaults to `false` whenever the Clap command is marked hidden) and read descriptions, defaults, and choices from the same `CommandCatalog` metadata used by `describe`, `skill`, and `mcp`.
+
+#### Scenario: Hidden internal command stays absent from usage-spec and describe
+
+- **WHEN** a command is marked hidden in Clap (defaulting `Exposure.usage_spec` and `Exposure.describe` to `false`)
+- **THEN** neither `<cli> --usage-spec` nor `<cli> describe --format json` lists it

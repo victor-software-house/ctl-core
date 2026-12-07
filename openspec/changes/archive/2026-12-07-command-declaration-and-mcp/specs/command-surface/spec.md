@@ -33,4 +33,4 @@ When feature `skill` is enabled and not disabled by `App::without_skill()`, `App
 - **WHEN** a CLI adds a `--strict` flag to `check` and runs `<cli> skill`
 - **THEN** the emitted `SKILL.md` lists `--strict` under `check` with its Clap help text without editing any Markdown template
 
-[ledger]: ../../../../../tasks.yaml
+[ledger]: ../../../../../../tasks.yaml

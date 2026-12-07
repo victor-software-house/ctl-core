@@ -241,14 +241,14 @@ input-json = { features = "app,input-json", text = 646070 }
 input-jsonc = { features = "app,input-jsonc", text = 646358 }
 # app plus aggregate input, --input/--input-format flags, and clap error-context.
 input-document = { features = "app,input,input-document", text = 1160934 }
-# app plus built-in `describe` command over CommandCatalog.
-describe = { features = "app,describe", text = 650000 }
-# app plus built-in `skill` command over CommandCatalog.
-skill = { features = "app,skill", text = 650000 }
-# app plus transport-agnostic in-process MCP server (pulls input-document + input-json).
-mcp = { features = "app,mcp", text = 950000 }
-# mcp plus single-daemon unixd transport, stdio bridge, and service installer.
-mcp-unixd = { features = "app,mcp-unixd", text = 1100000 }
+# app plus built-in `describe` command over CommandCatalog (measured on rustc 1.100.0).
+describe = { features = "app,describe", text = 725493 }
+# app plus built-in `skill` command over CommandCatalog (measured on rustc 1.100.0).
+skill = { features = "app,skill", text = 715393 }
+# app plus transport-agnostic in-process MCP server (pulls input-document + input-json; measured on rustc 1.100.0).
+mcp = { features = "app,mcp", text = 848054 }
+# mcp plus single-daemon unixd transport, stdio bridge, and service installer (measured on rustc 1.100.0).
+mcp-unixd = { features = "app,mcp-unixd", text = 1095942 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.
 [profile.dev]

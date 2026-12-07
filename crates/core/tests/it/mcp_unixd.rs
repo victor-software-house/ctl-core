@@ -4,7 +4,6 @@
 use std::io::{self, Cursor, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -154,7 +153,7 @@ fn make_app() -> App<DemoCli> {
 
 fn make_handler(
     hits: Arc<AtomicUsize>,
-) -> impl Fn(DemoCli) -> Result<Reply> + Send + Sync + 'static {
+) -> impl Fn(DemoCli) -> Result<Reply<'static>> + Send + Sync + 'static {
     move |cli| match cli.command {
         DemoCommand::Status { caller } => {
             let daemon_hits = hits.fetch_add(1, Ordering::SeqCst) + 1;
@@ -165,7 +164,7 @@ fn make_handler(
         }
         DemoCommand::Stream { count } => {
             let iter = (0..count).map(|index| Ok(TickEvent::Tick { index }));
-            Ok(Reply::records(Records::new(
+            Ok(Reply::from(Records::new(
                 TickEvent::Start { total: count },
                 iter,
             )))

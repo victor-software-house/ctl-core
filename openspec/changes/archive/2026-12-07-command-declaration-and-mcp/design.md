@@ -92,9 +92,9 @@ Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────
 
 - **Dedicated HTTP port per `ctl` binary:** multiplies localhost listeners, causes port conflicts across tools, and weakens per-UID isolation compared with `0600` Unix sockets plus one shared `unixd-mcp` router.
 
-[ledger]: ../../../tasks.yaml
-[app-rs]: ../../../crates/core/src/app.rs
-[input-schema]: ../archive/2026-12-06-input-schema/proposal.md
-[structured-errors]: ../archive/2026-12-06-structured-errors/proposal.md
-[stream-records]: ../archive/2026-12-06-stream-records/proposal.md
+[ledger]: ../../../../tasks.yaml
+[app-rs]: ../../../../crates/core/src/app.rs
+[input-schema]: ../2026-12-06-input-schema/proposal.md
+[structured-errors]: ../2026-12-06-structured-errors/proposal.md
+[stream-records]: ../2026-12-06-stream-records/proposal.md
 [unixd-pr94]: https://github.com/victor-software-house/unixd/pull/94
