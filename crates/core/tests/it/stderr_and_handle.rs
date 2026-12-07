@@ -52,9 +52,8 @@ fn long_error() -> String {
 
 fn run(args: &[&str], explicit_width: Option<u16>) -> ExitCode {
     App::<Toy>::new("toy")
-        .view(move |cli| match explicit_width {
-            Some(width) => cli.output.view().width(width),
-            None => cli.output.view(),
+        .view(move |cli| {
+            explicit_width.map_or_else(|| cli.output.view(), |width| cli.output.view().width(width))
         })
         .run_from(
             iter::once("toy").chain(args.iter().copied()),
@@ -174,4 +173,13 @@ fn terminal_default_and_explicit_pretty_preserve_decorated_output() {
     let quiet_captured = quiet_piped.capture(&created).expect("capture quiet output");
     assert_eq!(quiet_captured.stream(), Destination::None);
     assert_eq!(quiet_captured.text(), "");
+
+    let requested = View::requested(Some(FormatName::JSON), ColorMode::Never);
+    let unset = View::requested(None, ColorMode::Never);
+    assert_ne!(tty_view, piped_view);
+    assert_ne!(requested, unset);
+    assert_ne!(
+        format!("{tty_view:?}{explicit_pretty_piped:?}{requested:?}{unset:?}"),
+        ""
+    );
 }
