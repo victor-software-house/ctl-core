@@ -1,9 +1,8 @@
 //! Integration tests for single-daemon MCP transport over `unixd`
 //! (`feature = "mcp-unixd"`).
 
-use std::fs::{self, Permissions};
 use std::io::{self, Cursor, Write};
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -117,6 +116,12 @@ impl Present for TickEvent {
             }
         }
     }
+}
+
+fn stopped_shutdown() -> Shutdown {
+    let shutdown = Shutdown::new();
+    shutdown.request();
+    shutdown
 }
 
 fn short_temp_dir() -> Result<TempDir> {
@@ -402,7 +407,7 @@ fn serve_daemon_recovers_stale_socket_and_rejects_live_lock_and_long_paths() {
 
     let second_err = make_app()
         .mcp_server(make_handler(Arc::clone(&hits)))
-        .serve_daemon(&config, ServeMode::Managed, &Shutdown::new())
+        .serve_daemon(&config, ServeMode::Managed, &stopped_shutdown())
         .expect_err("second daemon on same socket fails with DaemonAlreadyRunning");
     assert!(
         matches!(
@@ -422,7 +427,7 @@ fn serve_daemon_recovers_stale_socket_and_rejects_live_lock_and_long_paths() {
     let long_cfg = McpDaemonConfig::builder().socket_path(overlong).build();
     let long_err = make_app()
         .mcp_server(make_handler(hits))
-        .serve_daemon(&long_cfg, ServeMode::Managed, &Shutdown::new())
+        .serve_daemon(&long_cfg, ServeMode::Managed, &stopped_shutdown())
         .expect_err("overlong socket path is refused before binding");
     assert!(
         matches!(
@@ -487,7 +492,7 @@ fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_
     let live_cfg = McpDaemonConfig::builder().socket_path(&live_path).build();
     let live_err = make_app()
         .mcp_server(make_handler(Arc::new(AtomicUsize::new(0))))
-        .serve_daemon(&live_cfg, ServeMode::Managed, &Shutdown::new())
+        .serve_daemon(&live_cfg, ServeMode::Managed, &stopped_shutdown())
         .expect_err("live socket without lock is rejected");
     assert!(
         matches!(
@@ -500,7 +505,7 @@ fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_
     let empty_cfg = McpDaemonConfig::builder().socket_path("").build();
     let empty_err = make_app()
         .mcp_server(make_handler(Arc::new(AtomicUsize::new(0))))
-        .serve_daemon(&empty_cfg, ServeMode::Managed, &Shutdown::new())
+        .serve_daemon(&empty_cfg, ServeMode::Managed, &stopped_shutdown())
         .expect_err("empty socket path has no parent directory");
     assert!(
         matches!(
@@ -513,15 +518,16 @@ fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_
         "expected Io error, got {empty_err:?}"
     );
 
-    let unsafe_dir = short_temp_dir().expect("tempdir");
-    fs::set_permissions(unsafe_dir.path(), Permissions::from_mode(0o777)).expect("chmod 0777");
+    let real_target = short_temp_dir().expect("tempdir");
+    let link_parent = dir.path().join("symlink-parent");
+    symlink(real_target.path(), &link_parent).expect("create symlink parent directory");
     let unsafe_cfg = McpDaemonConfig::builder()
-        .socket_path(unsafe_dir.path().join("toy-mcp.sock"))
+        .socket_path(link_parent.join("toy-mcp.sock"))
         .build();
     let unsafe_err = make_app()
         .mcp_server(make_handler(Arc::new(AtomicUsize::new(0))))
-        .serve_daemon(&unsafe_cfg, ServeMode::Managed, &Shutdown::new())
-        .expect_err("world-writable parent directory is rejected");
+        .serve_daemon(&unsafe_cfg, ServeMode::Managed, &stopped_shutdown())
+        .expect_err("symlink parent directory is rejected");
     assert!(
         matches!(
             unsafe_err,

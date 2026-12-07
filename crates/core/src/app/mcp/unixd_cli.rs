@@ -126,7 +126,7 @@ where
                     context: "serving in-process stdio MCP",
                     source,
                 };
-                report_transport_error(&bin, raw_view, err)
+                report_transport_error(&bin, raw_view, &err)
             }
         };
     }
@@ -134,7 +134,7 @@ where
     let config = apply_path_overrides(&app.mcp.daemon, matches);
     match bridge_stdio(&app.bin, &config) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => app.failed(raw_view, &transport_anyhow(error)),
+        Err(error) => app.failed(raw_view, &transport_anyhow(&error)),
     }
 }
 
@@ -157,7 +157,7 @@ where
     let server = app.mcp_server(execute);
     match server.serve_daemon_until_signal(&config, mode) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => report_transport_error(&bin, raw_view, error),
+        Err(error) => report_transport_error(&bin, raw_view, &error),
     }
 }
 
@@ -186,7 +186,7 @@ where
             Err(source) => {
                 return app.failed(
                     &view,
-                    &transport_anyhow(McpTransportError::Io {
+                    &transport_anyhow(&McpTransportError::Io {
                         context: "resolving current executable path",
                         source,
                     }),
@@ -199,7 +199,7 @@ where
             Ok(code) => code,
             Err(error) => app.written(Err(error), ExitCode::FAILURE),
         },
-        Err(error) => app.failed(&view, &transport_anyhow(error)),
+        Err(error) => app.failed(&view, &transport_anyhow(&error)),
     }
 }
 
@@ -226,7 +226,7 @@ where
             Ok(code) => code,
             Err(error) => app.written(Err(error), ExitCode::FAILURE),
         },
-        Err(error) => app.failed(&view, &transport_anyhow(error)),
+        Err(error) => app.failed(&view, &transport_anyhow(&error)),
     }
 }
 
@@ -270,8 +270,8 @@ fn apply_install_overrides(base: &McpDaemonConfig, matches: &ArgMatches) -> McpD
     config
 }
 
-fn transport_anyhow(error: McpTransportError) -> anyhow::Error {
-    let kind = match &error {
+fn transport_anyhow(error: &McpTransportError) -> anyhow::Error {
+    let kind = match error {
         McpTransportError::ApprovalRequired { label: _ } => "approval_required",
         McpTransportError::DaemonAlreadyRunning { path: _ } => "daemon_running",
         McpTransportError::SocketPathTooLong { path: _, limit: _ }
@@ -285,10 +285,10 @@ fn transport_anyhow(error: McpTransportError) -> anyhow::Error {
         } => "transport",
     };
     let wrapped = CommandError::new(error.to_string()).kind(kind);
-    anyhow::Error::new(error).context(wrapped)
+    anyhow::Error::new(wrapped)
 }
 
-fn report_transport_error(bin: &str, view: &View, error: McpTransportError) -> ExitCode {
+fn report_transport_error(bin: &str, view: &View, error: &McpTransportError) -> ExitCode {
     let anyhow_err = transport_anyhow(error);
     let mut body = error_body::handler_error(bin, &anyhow_err);
     if let Some(failure) = CommandError::find(&anyhow_err)
@@ -485,7 +485,7 @@ mod tests {
         ];
 
         for (error, expected_kind) in cases {
-            let wrapped = transport_anyhow(error);
+            let wrapped = transport_anyhow(&error);
             let found = CommandError::find(&wrapped).expect("wrapped error carries CommandError");
             assert_eq!(found.kind_name(), Some(expected_kind));
         }
@@ -497,7 +497,7 @@ mod tests {
         let code = report_transport_error(
             "toy",
             &view,
-            McpTransportError::DaemonAlreadyRunning {
+            &McpTransportError::DaemonAlreadyRunning {
                 path: PathBuf::from("/tmp/toy-mcp.sock"),
             },
         );
