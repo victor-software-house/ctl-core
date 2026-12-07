@@ -23,10 +23,7 @@ deny_bans:
     wrappers:
     - kdl
 deny_ignore: []
-deny_licenses:
--   license: BSD-3-Clause
-    reason: encoding_rs, which serde-saphyr's deserialize feature pulls in for the
-        input feature
+deny_licenses: []
 feature_sets: []
 generated_paths: []
 github_owner: victor-software-house
