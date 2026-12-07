@@ -1,12 +1,12 @@
 //! Integration tests for single-daemon MCP transport over `unixd`
 //! (`feature = "mcp-unixd"`).
 
-use std::io::Cursor;
+use std::io::{self, Cursor, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use std::{str, thread};
 
@@ -28,6 +28,34 @@ use unixd::Shutdown;
 use unixd::os::private::ensure_private_dir;
 use unixd::os::runtime::MAX_SOCKET_PATH;
 use unixd::os::socket::{SocketProbe, probe_socket};
+#[cfg(target_os = "linux")]
+use unixd::service::InstallOptions;
+
+#[derive(Clone, Default)]
+struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+
+impl SharedBuf {
+    fn snapshot(&self) -> Vec<u8> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl Write for SharedBuf {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
 
 #[derive(Parser)]
 #[command(version = "0.9.0", about = "Demo unixd MCP CLI")]
@@ -209,15 +237,15 @@ fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
                     input.push_str(&frame.to_string());
                     input.push('\n');
                 }
-                let mut out = Vec::new();
+                let out = SharedBuf::default();
                 bridge_stdio_io(
                     "toy",
                     &client_config,
                     Cursor::new(input.as_bytes()),
-                    &mut out,
+                    out.clone(),
                 )
                 .expect("stdio bridge succeeds and exits cleanly on stdin EOF");
-                let messages = parse_ndjson(&out);
+                let messages = parse_ndjson(&out.snapshot());
 
                 let init = messages
                     .iter()
@@ -288,10 +316,15 @@ fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
             },
         })
     );
-    let mut out = Vec::new();
-    bridge_stdio_io("toy", &config, Cursor::new(follow_up.as_bytes()), &mut out)
-        .expect("daemon stays alive after prior clients hit stdin EOF");
-    let after = parse_ndjson(&out);
+    let out = SharedBuf::default();
+    bridge_stdio_io(
+        "toy",
+        &config,
+        Cursor::new(follow_up.as_bytes()),
+        out.clone(),
+    )
+    .expect("daemon stays alive after prior clients hit stdin EOF");
+    let after = parse_ndjson(&out.snapshot());
     assert_eq!(after.len(), 1);
     assert_eq!(
         after[0]["result"]["structuredContent"]["daemon_hits"],
@@ -469,6 +502,29 @@ fn systemd_unit_set_renders_named_mcp_socket_and_serve_args() {
             .lines()
             .any(|line| line == r#"ExecStart="/usr/local/bin/toy" "mcp" "serve""#),
         "systemd service unit invokes `<bin> mcp serve`: {service_unit}"
+    );
+
+    // Even when a caller overrides `InstallOptions::socket_name` to match the
+    // MCP socket name, the MCP socket still binds at the resolved MCP path
+    // without colliding with `Service::socket_path()`.
+    let colliding = McpDaemonConfig::builder()
+        .runtime_dir("/run/user/1000")
+        .install_options(InstallOptions::new().with_socket_name("mcp"))
+        .build();
+    let (colliding_sockets, _) =
+        render_systemd_unit_set("toy", Path::new("/usr/local/bin/toy"), &colliding)
+            .expect("colliding install_options.socket_name still renders cleanly");
+    let colliding_mcp = colliding_sockets
+        .iter()
+        .find(|(_, body)| body.lines().any(|line| line == "FileDescriptorName=mcp"))
+        .expect("named mcp socket remains present");
+    assert!(
+        colliding_mcp
+            .1
+            .lines()
+            .any(|line| line == "ListenStream=/run/user/1000/toy/toy-mcp.sock"),
+        "named mcp socket always matches resolve_socket_path: {}",
+        colliding_mcp.1
     );
 }
 

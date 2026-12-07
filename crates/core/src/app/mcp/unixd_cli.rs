@@ -169,7 +169,10 @@ fn run_install<C>(
     error_view: &View,
     sub_words: &[String],
     selected: Option<&ArgMatches>,
-) -> ExitCode {
+) -> ExitCode
+where
+    C: Parser + CommandFactory,
+{
     let view = match resolve_sub_view(app, mcp_cmd, sub, raw_view, error_view, sub_words, selected)
     {
         Ok(view) => view,
@@ -208,7 +211,10 @@ fn run_uninstall<C>(
     error_view: &View,
     sub_words: &[String],
     selected: Option<&ArgMatches>,
-) -> ExitCode {
+) -> ExitCode
+where
+    C: Parser + CommandFactory,
+{
     let view = match resolve_sub_view(app, mcp_cmd, sub, raw_view, error_view, sub_words, selected)
     {
         Ok(view) => view,
@@ -232,7 +238,10 @@ fn resolve_sub_view<C>(
     error_view: &View,
     sub_words: &[String],
     selected: Option<&ArgMatches>,
-) -> Result<View, ExitCode> {
+) -> Result<View, ExitCode>
+where
+    C: Parser + CommandFactory,
+{
     let requested = requested_format(mcp_cmd, sub, &app.formats)
         .map_err(|error| app.clap_error(&error, error_view, sub_words, mcp_cmd, selected))?;
     let output_args = OutputArgs::from_arg_matches(sub)

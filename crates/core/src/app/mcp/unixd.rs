@@ -21,7 +21,6 @@ use std::mem::DropGuard;
 use std::os::fd::AsFd as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -40,7 +39,7 @@ use unixd::os::lock::{InstanceLock, LockError};
 use unixd::os::private::{PathError, ensure_private_dir, remove_if_present};
 use unixd::os::runtime::{MAX_SOCKET_PATH, RuntimeDir};
 use unixd::os::socket::{SocketProbe, bind_private_socket, probe_socket};
-use unixd::service::{self, InstallError, InstallOptions, Service};
+use unixd::service::{self, DEFAULT_SOCKET_NAME, InstallError, InstallOptions, Service};
 use unixd::{ActivationError, Protocol, Shutdown};
 
 use super::McpServer;
@@ -84,19 +83,22 @@ pub enum ServeMode {
 /// Construct with [`Self::new`] / [`Self::default`] for defaults or
 /// [`Self::builder`] for typed compile-time-checked overrides.
 #[derive(Clone, Debug, Eq, PartialEq, Builder)]
-#[builder(derive(Debug), on(String, into), on(PathBuf, into))]
+#[builder(derive(Debug))]
 pub struct McpDaemonConfig {
     /// Explicit full Unix socket path instead of deriving
     /// `<runtime-dir>/<bin>/<bin>-mcp.sock`.
+    #[builder(into)]
     socket_path: Option<PathBuf>,
     /// Explicit runtime root directory so the socket resolves to
     /// `<runtime_dir>/<bin>/<bin>-mcp.sock` (matching `unixd::mcp::McpRouter`).
+    #[builder(into)]
     runtime_dir: Option<PathBuf>,
     /// Logical socket name used with `launch_activate_socket` and systemd
     /// `FileDescriptorName=` (defaults to [`DEFAULT_MCP_SOCKET_NAME`]).
-    #[builder(default = DEFAULT_MCP_SOCKET_NAME)]
+    #[builder(into, default = String::from(DEFAULT_MCP_SOCKET_NAME))]
     socket_name: String,
     /// `unixd-service` name override (defaults to `<bin>-mcp`).
+    #[builder(into)]
     service_name: Option<String>,
     /// Protocol version used in the `unixd-service` label.
     #[builder(default = Protocol::new(1))]
@@ -119,6 +121,7 @@ pub struct McpDaemonConfig {
     /// Bundled agent plist name (`Contents/Library/LaunchAgents/<name>`) for
     /// macOS Developer ID signed `.app` bundles using
     /// `SMAppService.agent(plistName:)`.
+    #[builder(into)]
     bundled_plist_name: Option<String>,
 }
 
@@ -211,18 +214,17 @@ impl McpDaemonConfig {
     pub(super) fn resolved_install_options(&self, bin: &str) -> InstallOptions {
         let mut options = self.install_options.clone();
         let mcp_socket = self.resolve_socket_path(bin);
-        if options.socket_name != self.socket_name {
-            options
-                .extra_sockets
-                .entry(self.socket_name.clone())
-                .or_insert(mcp_socket);
+        if options.socket_name == self.socket_name {
+            options.socket_name = if self.socket_name == DEFAULT_SOCKET_NAME {
+                "primary".to_owned()
+            } else {
+                DEFAULT_SOCKET_NAME.to_owned()
+            };
         }
         options
-    }
-
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    pub(super) fn primary_socket_is_mcp(&self) -> bool {
-        self.install_options.socket_name == self.socket_name
+            .extra_sockets
+            .insert(self.socket_name.clone(), mcp_socket);
+        options
     }
 
     pub(super) fn override_socket_path(&mut self, path: PathBuf) {
@@ -492,7 +494,7 @@ pub fn bridge_stdio(bin: &str, config: &McpDaemonConfig) -> Result<(), McpTransp
 ///
 /// Returns [`McpTransportError::Bridge`] if reading, writing, connecting, or
 /// HTTP/SSE framing fails.
-pub fn bridge_stdio_io<R: BufRead, W: Write>(
+pub fn bridge_stdio_io<R: BufRead, W: Write + Send + 'static>(
     bin: &str,
     config: &McpDaemonConfig,
     reader: R,
@@ -537,24 +539,19 @@ impl SignalWatcher {
         wake_read.set_nonblocking(true)?;
         wake_write.set_nonblocking(true)?;
 
+        // Register SIGINT/SIGTERM synchronously on the calling thread before
+        // spawning any background thread so the blocked mask (Linux signalfd)
+        // or global ignore disposition (macOS EVFILT_SIGNAL) is active
+        // process-wide before `serve_daemon` runs.
+        let mut poller = setup_signal_poller(&wake_read)?;
         let wake_guard = shutdown.register_pipe(wake_write);
         let thread_shutdown = shutdown.clone();
-        let (ready_tx, ready_rx) = mpsc::sync_channel::<io::Result<()>>(1);
 
         let handle = thread::Builder::new()
             .name("ctl-mcp-signals".to_owned())
             .spawn(move || {
+                let _wake_read = wake_read;
                 let _wake_guard = wake_guard;
-                let mut poller = match setup_signal_poller(&wake_read) {
-                    Ok(poller) => {
-                        let _ = ready_tx.send(Ok(()));
-                        poller
-                    }
-                    Err(error) => {
-                        let _ = ready_tx.send(Err(error));
-                        return;
-                    }
-                };
                 let mut events: Vec<Event> = Vec::with_capacity(4);
                 while !thread_shutdown.is_requested() {
                     events.clear();
@@ -572,22 +569,10 @@ impl SignalWatcher {
                 }
             })?;
 
-        match ready_rx.recv() {
-            Ok(Ok(())) => Ok(Self {
-                shutdown: shutdown.clone(),
-                handle: Some(handle),
-            }),
-            Ok(Err(error)) => {
-                let _ = handle.join();
-                Err(error)
-            }
-            Err(_) => {
-                let _ = handle.join();
-                Err(io::Error::other(
-                    "signal watcher exited before initializing",
-                ))
-            }
-        }
+        Ok(Self {
+            shutdown: shutdown.clone(),
+            handle: Some(handle),
+        })
     }
 }
 

@@ -223,9 +223,6 @@ pub fn render_launchd_plist(
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn render_primary_socket(svc: &Service, bin: &str, config: &McpDaemonConfig) -> PathBuf {
     let mcp_socket = config.resolve_socket_path(bin);
-    if config.primary_socket_is_mcp() {
-        return mcp_socket;
-    }
     svc.socket_path().unwrap_or_else(|_| {
         mcp_socket.parent().map_or_else(
             || PathBuf::from(format!("{}.sock", svc.label())),
