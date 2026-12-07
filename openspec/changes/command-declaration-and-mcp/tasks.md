@@ -23,7 +23,7 @@ Compile, format, lint, size-budget, and test tasks run on the build host or PR C
   Verify: `mise run check:size`, `mise run specs`, `mise run specs:budget`, and CI verify pass.
 
 [ledger]: ../../../tasks.yaml
-[input-schema]: ../input-schema/proposal.md
+[input-schema]: ../archive/2026-12-06-input-schema/proposal.md
 [unixd-pr94]: https://github.com/victor-software-house/unixd/pull/94
 [cargo-toml]: ../../../Cargo.toml
 [presentation]: ../../../docs/presentation.md
