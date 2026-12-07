@@ -94,7 +94,7 @@ Agent (stdio MCP) ─► <tool> mcp [--stdio] (stateless bridge) ─────
 
 [ledger]: ../../../tasks.yaml
 [app-rs]: ../../../crates/core/src/app.rs
-[input-schema]: ../input-schema/proposal.md
-[structured-errors]: ../structured-errors/proposal.md
-[stream-records]: ../stream-records/proposal.md
+[input-schema]: ../archive/2026-12-06-input-schema/proposal.md
+[structured-errors]: ../archive/2026-12-06-structured-errors/proposal.md
+[stream-records]: ../archive/2026-12-06-stream-records/proposal.md
 [unixd-pr94]: https://github.com/victor-software-house/unixd/pull/94

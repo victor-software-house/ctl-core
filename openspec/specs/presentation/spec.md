@@ -50,8 +50,8 @@ default to no separation.
 
 ### Requirement: JSON layout is a public option and never carries ANSI
 
-ctl-core SHALL print JSON in the layout set on `View`, and SHALL use `Pretty`
-when none is set.
+The `json` format SHALL print a whole document in the layout set on `View`, and SHALL use `Pretty` when none is set.
+Under `--stream` it SHALL write each record compact on one line, whatever the layout.
 It SHALL never write an escape sequence into JSON output.
 
 #### Scenario: Pretty JSON
@@ -63,6 +63,11 @@ It SHALL never write an escape sequence into JSON output.
 
 - **WHEN** a consumer prints JSON with `--color always` and `CLICOLOR_FORCE=1`
 - **THEN** the output contains no `ESC` byte
+
+#### Scenario: A stream ignores the layout
+
+- **WHEN** a consumer sets the `Pretty` layout and runs a command with `--stream --json`
+- **THEN** each record is on one line
 
 ### Requirement: Identifiers have their own role
 
@@ -100,14 +105,13 @@ after a usage error.
 
 ### Requirement: Undetected width uses a fallback width
 
-ctl-core SHALL lay out to the fallback width when neither the stream being
-written nor `COLUMNS` gives a width.
+ctl-core SHALL lay out `pretty` output to the fallback width when neither the stream being written nor `COLUMNS` gives a width.
 It SHALL let a consumer change or disable the fallback width.
 The fallback SHALL NOT change the minimum applied to a detected width.
 
 #### Scenario: Everything piped
 
-- **WHEN** stdout is a pipe and `COLUMNS` is unset
+- **WHEN** stdout is a pipe, `COLUMNS` is unset, and the format is `pretty`
 - **THEN** no rendered line of a schema-4 `qctl show` is wider than 80 columns
 
 #### Scenario: Fallback disabled
@@ -161,3 +165,109 @@ ctl-core SHALL draw the separators of a notice in the style the theme gives
 
 - **WHEN** a theme gives `Role::Plain` an underline and a document holds a warning notice, rendered with colour at width 60
 - **THEN** the ` · ` after the label is written inside an underline sequence
+
+### Requirement: The column floor is a public option
+
+ctl-core SHALL take the column floor from `RenderOptions`, `View`, and `App`, then from `CTL_CORE_COLUMN_FLOOR`, then 8 cells.
+A floor of 0 SHALL leave each column at the limit its overflow sets, header included.
+
+#### Scenario: Floor from the environment
+
+- **WHEN** `CTL_CORE_COLUMN_FLOOR=12` is set and a consumer sets no floor
+- **THEN** no column with values wider than 12 cells renders narrower than 12 cells
+
+#### Scenario: Floor off
+
+- **WHEN** a consumer sets a floor of 0
+- **THEN** an ellipsis column with a 5-cell header can narrow to 1 cell, as before this change
+
+### Requirement: The table fit is a public option
+
+ctl-core SHALL take the table fit from the table, then `RenderOptions`, `View`, and `App`, then `CTL_CORE_TABLE_FIT`, then `stack`.
+Under `wrap`, a table that cannot fit at its floors SHALL keep its grid at its floors and run past the width, framed or not.
+
+#### Scenario: Wrap from the environment
+
+- **WHEN** `CTL_CORE_TABLE_FIT=wrap` is set and a six-column list with 8-cell floors renders at width 40
+- **THEN** the grid is drawn, with every column at its floor
+
+#### Scenario: A framed grid under wrap
+
+- **WHEN** `CTL_CORE_TABLE_FIT=wrap` is set and a framed six-column grid with 8-cell floors renders at width 40
+- **THEN** the framed grid is drawn with every column at its floor, wider than 40 cells, and its frame aligned
+
+#### Scenario: An unaccepted value
+
+- **WHEN** `CTL_CORE_TABLE_FIT=fold` is set
+- **THEN** the run prints a warning that names the variable and the accepted values `stack` and `wrap`
+
+### Requirement: A JSON error keeps a field per part
+
+The JSON error envelope SHALL carry each part of a failure in its own field: `message` as one sentence, `causes`, `problems`, `usage` and `parse`, each left out when empty.
+No field SHALL carry a part that has a field of its own, and no field SHALL contain ANSI.
+
+#### Scenario: An unknown argument
+
+- **WHEN** a CLI built with `app` runs `toy show --bogus --format json`
+- **THEN** stderr is one envelope whose `message` is one sentence, whose `parse.reason` is `unknown_argument`, and whose `usage` is `toy show [OPTIONS] <ID>`
+
+#### Scenario: The parts clap's error-context gives
+
+- **WHEN** the same CLI is built with ctl-core's `error-context` feature and runs the same command
+- **THEN** `parse.argument` is `--bogus` and `parse.tips` holds clap's tip, and `message` holds neither
+
+#### Scenario: Missing arguments
+
+- **WHEN** a CLI built with ctl-core's `error-context` runs `toy copy a` and `copy` needs `<FROM>` and `<TO>`
+- **THEN** `parse.missing` is `["<TO>"]`, and pretty prints clap's list as it did before
+
+#### Scenario: A refused input
+
+- **WHEN** an input with two problems is refused under `--format json`
+- **THEN** `problems` holds two objects, each with its `input`, `line`, `column`, `field` and `message`, and `message` names the input and the two problems
+
+#### Scenario: A handler error with causes
+
+- **WHEN** a handler returns an error `reading config` caused by `no such file`
+- **THEN** `message` is `reading config` and `causes` is `["no such file"]`
+
+### Requirement: Pretty errors read as before
+
+The `pretty` error SHALL print the text a person reads, kept beside the parts, so its output is byte-identical to what it printed before this change, in a build with ctl-core's `error-context` and in one without.
+
+#### Scenario: A handler error in pretty
+
+- **WHEN** the same handler error is written by `pretty`
+- **THEN** stderr reads `toy: reading config: no such file`, as it does today
+
+### Requirement: A document span can carry a link
+
+`document::Text::link` SHALL add a span that points to a `Link`, and `file_link` SHALL build the link from an absolute path.
+Only the pretty output SHALL write the link, and only as the terminal-output spec allows.
+`Document::render` SHALL write links under `ColorMode::Always` and none under any other mode.
+JSON, TSV, CSV, and Markdown SHALL print the text and never the link.
+
+#### Scenario: Colour forced
+
+- **WHEN** a paragraph holds the text see, then a linked `the notes`, and renders with `ColorMode::Always`
+- **THEN** `the notes` sits between the open and close sequences
+
+#### Scenario: Colour off
+
+- **WHEN** the same paragraph renders with `ColorMode::Never`
+- **THEN** the output is `see the notes` and holds no ESC byte
+
+#### Scenario: A wrapped link
+
+- **WHEN** a linked paragraph wraps at width 16 with `ColorMode::Always`
+- **THEN** each line is opened and closed, and the text without the sequences equals the `Never` output
+
+#### Scenario: JSON
+
+- **WHEN** a model with a linked cell is written as JSON
+- **THEN** the output holds the value and no link
+
+#### Scenario: A relative file path
+
+- **WHEN** `file_link` takes `my report.txt`
+- **THEN** it returns a relative-path error

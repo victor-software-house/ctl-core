@@ -5,59 +5,21 @@ prefix: CTC
 style:
   timezone: "-03:00"
   section_order: [queue, horizon, archive]
-active: CTC-077
+active: CTC-089
 
 queue:
-  - id: CTC-077
-    title: Add JSONC input format and uniform .config/ discovery with TOML default
-    scope: "ctl-input, ctl-core"
+  - id: CTC-089
+    title: Keep env-populated options out of parse-error Usage lines
+    scope: "ctl-core: app, error_body"
     outcome: >-
-      ctl-input reads TOML, YAML, zero-dependency JSONC, and JSON with TOML
-      first and JSONC before JSON in Formats::builtin(), discovers
-      .config/<stem>.<ext> across every format while refusing conflicts, and
-      resolves .config/input.<ext> limits without requiring YAML.
+      A parse error never lists an env-populated global option as required in its
+      pretty Usage line; pretty text matches ErrorBody::usage.
     blocked_by: []
     acceptance:
-      - ctl-input exposes JSONC (jsonc feature) and ctl-core exposes input-jsonc; input enables all four formats with validate.
-      - Formats::builtin() orders TOML first and JSONC before JSON (toml, yaml, jsonc, json), and CONFIG_DIR is ".config".
-      - Formats::discover / open_config and Input::discover_config / open_config resolve .config/<stem>.<ext>, refuse multiple matches, and report NotFound naming .config/<stem>.toml when absent.
-      - REPO_FILE moves to .config/input.toml, and use_repo_limits works across every enabled format with Loosened reporting the discovered file path.
-    plan: openspec/changes/jsonc-and-config-discovery/proposal.md
-
-  - id: CTC-008
-    title: Own the declared-input layer every ctl CLI parses config with
-    scope: ctl-core
-    outcome: >-
-      One implementation of "read it, parse the shape, validate it once,
-      complain in the repo's own words" — instead of one per CLI, drifting.
-    blocked_by: []
-    acceptance:
-      - 'The shared validators live here: a path that must stay inside the repository, a single file name, a list that needs at least one entry, a value that cannot be empty.'
-      - Each one is a garde `custom` rule generic over the context, so it works in a schema validated against nothing and in one validated against the whole document.
-      - A complaint says what a person changes ("must declare at least one label"), never a stock validator's wording ("length is lower than 1").
-      - 'One entry point loads a file: read, serde for shape, garde once at the boundary, nothing downstream re-checking.'
-      - verctl drops its own src/schema.rs after pinning that ctl-core version, and no copy is left behind.
-      - The declare-your-own-target template renderer is available to any ctl CLI, not only verctl.
-      - qctl drops its own YAML parsing for config after pinning that ctl-core version.
-      - The loader parses YAML with serde-saphyr, with strict booleans, and duplicate keys and merge keys refused; qctl, verctl, and forkctl read every YAML input through it.
-      - A schema error names its file and line, placed through the yamled location index, and every error in a file is reported, not only the first.
-      - The loader splits Markdown frontmatter, so verctl reads changeset fragments through it and drops gray_matter.
+      - When an optional global flag with an env binding (such as --socket with APP_SOCKET) is set in the environment and a subcommand misses a required argument, the pretty parse-error Usage line omits --socket <PATH>.
+      - A test in crates/core covers both pretty text and JSON ErrorBody::usage when an env-bound global flag is set.
     notes:
-      - "2026-08-18: verctl built this while shipping served files (VER-018, and VER-022 is the matching row there). It is already shared between two unrelated schemas in that repo — a TOML config file and a Jinja template's own exports — which is the evidence it is not verctl-shaped. Do this row before VER-022 so that one is a move rather than a fork. Related: qctl's schemars work and VER-021 want JSON Schema generated from these same types, so keep the types derive-friendly."
-      - '2026-09-24: verctl parses YAML with yaml_serde 0.10.7 and qctl with serde_yml 0.0.12, so two ctl CLIs already disagree on the parser. Pick one crate here, by our own evaluation, and move both.'
-      - "2026-09-24: verctl's config is YAML (.ctl/ver.yaml) since verctl 0.1.0. The TOML file in the 2026-08-18 note is gone."
-      - '2026-09-28: YAML stack decided by evaluation on the build host. serde-saphyr 1.3.0 against yaml_serde 0.10.7: both keep dates as strings and reject 2026-02-31 through a JSON Schema date format; yaml_serde silently keeps the last duplicate key when read into serde_json::Value, turns .inf into null, and gives no line for a missing field; serde-saphyr reports a line for every error and rejects both once strict_booleans, merge_keys: Error, and with_snippet: false are set. Edits move to yamled (github.com/victor-software-house/yamled), a pure-Rust format-preserving editor on granit-parser spans, because yamlpatch requires yaml_serde. That drops yaml_serde, yamlpath, yamlpatch, tree-sitter, serde_yml, gray_matter, and yaml-rust2 from the family.'
-      - "2026-09-29: first slice in ctl-core. The validate feature carries verctl's four garde rules; the input feature (Input::load, check, parse, frontmatter) reads YAML through serde-saphyr with strict booleans and duplicate and merge keys refused, and places every garde problem on its file and line through yamled 0.0.1 with default features off. Plan: openspec/changes/archive/2026-10-11-declared-input/proposal.md. Left on this row: verctl, qctl, and forkctl move onto input; verctl drops src/schema.rs and gray_matter; the template renderer moves here."
-
-  - id: CTC-020
-    title: Take template v0.0.5 and lock only the platforms in use
-    scope: .copier-answers.yml at templates v0.0.5, mise.toml [settings], and every mise lock
-    outcome: mise install on linux-x64 or macos-arm64 leaves every lock unchanged, because mise.toml declares lockfile_platforms and every lock records exactly those two platforms.
-    blocked_by: []
-    acceptance:
-      - copier update to v0.0.5 leaves no conflict marker, and mise.toml sets lockfile_platforms = ["linux-x64", "macos-arm64"].
-      - Every lock is regenerated whole with mise lock --platform linux-x64,macos-arm64, and its linux-x64 and macos-arm64 entries match main.
-      - On a fresh linux-x64 machine, mise install leaves git status clean, and mise run verify passes.
+      - Clap's Parser::add_env adds env-populated arguments to matcher.args, so clap's contextual ContextKind::Usage prints them as if they were passed on the command line or required. ErrorBody::usage already builds a clean line via help::usage_line(command, selected).
 
   - id: CTC-042
     title: Measure a non-generic copy of the help subcommand tree
@@ -70,66 +32,6 @@ queue:
       - '2026-11-09, in rawr the copy cost 1,644 bytes of .text: Command::subcommands over copy_for_help, 1,229, and Vec<Command>::from_iter, 415.'
       - A loop that pushes each copy, with no generic iterator, may cost less. Nobody has measured it.
       - Design decision 16 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md holds the attribution.
-
-  - id: CTC-062
-    title: "Open the output layer: formats any CLI adds or replaces"
-    scope: "ctl-core: format, view, flags/output, app"
-    outcome: >-
-      ctl-core defines how a result becomes output through a public format interface,
-      and ships pretty, json, tsv, csv and markdown as implementations of it.
-    blocked_by: []
-    acceptance:
-      - A CLI adds or replaces a format through the public interface with no change to ctl-core, and its name shows in --format help, completion and the usage spec.
-      - The built-in formats are pretty, json, tsv, csv and markdown; --json is -f json, and naming two different formats is a usage error.
-      - With no --format, output is pretty when stdout is a terminal and tsv otherwise, and a CLI can change either default.
-      - --quiet hides pretty output and a default machine format's output, and never hides a machine format named by a flag, a shorthand or a variable.
-      - No machine format writes an ESC byte with CLICOLOR_FORCE=1.
-      - The qctl, verctl, forkctl, hakkiri and rgbctl migrations are written down in the change, and each one has a PR once the candidate is released.
-    plan: openspec/changes/open-output/proposal.md
-    notes:
-      - 2026-11-23, the output layer is an open interface whose built-ins are instances of it, not a closed set (operator, 2026-11-23).
-      - 2026-11-24, tsv rows are the piped default, and the public ctl CLIs migrate after the candidate is released (operator, 2026-11-24).
-      - 2026-11-25, --quiet always hides pretty and a default machine format, and never hides a machine format that was named (operator, 2026-11-25).
-      - 2026-11-25, this change's pull request stacks on CTC-061's (operator, 2026-11-25).
-      - 2026-11-25, records and --stream moved to their own change, CTC-063, to keep each change within the repository's word budgets.
-      - 2026-11-25, PR 316 and PR 318 merged the format interface and the five built-ins; the row stays queued until the maintainer releases the candidate and the Version PR lists the changesets.
-
-  - id: CTC-063
-    title: Stream records as they are produced, in every format
-    scope: "ctl-core: view, format, flags/output, app"
-    outcome: >-
-      A command can return a stream of typed records, and --stream writes each one
-      when it is produced, in the order produced, in every format.
-    blocked_by:
-      - CTC-062
-    acceptance:
-      - Under --stream every format, built-in or a CLI's own, writes each record as it is produced and in that order; json writes one object per line with a type field, header record first.
-      - --stream alone uses the stream default, json, which a CLI can change, and a single value under --stream is a stream of one record.
-      - Without --stream, records are written as one document, a JSON array in json; a failure after written records still reaches stderr with its exit code.
-      - There is no jsonl format or flag.
-    plan: openspec/changes/stream-records/proposal.md
-    notes:
-      - 2026-11-25, --format picks the encoding and --stream the delivery; no jsonl format or flag, and no socket sink (operator, 2026-11-25).
-      - 2026-11-25, every format streams, writing records in the order they are produced, and a CLI's own format streams through the same interface (operator, 2026-11-25).
-      - 2026-11-25, --stream alone uses a stream default, json, and a single value under --stream is a stream of one record (operator, 2026-11-25).
-      - 2026-11-25, PR 321 and PR 323 merged records, --stream and the stream form of every built-in; the row stays queued until the maintainer releases the candidate and the Version PR lists the changeset.
-
-  - id: CTC-064
-    title: "Fit every table: wrap down to a floor, then stack rows"
-    scope: ctl-layout, ctl-core render
-    outcome: >-
-      A table that does not fit the width wraps its cells down to a floor per column
-      and otherwise draws each row as a stacked record; it never crops and never
-      narrows a column below the floor.
-    blocked_by: []
-    acceptance:
-      - No column of a grid table renders narrower than its header width or 8 cells, whichever is larger, unless its widest cell is narrower.
-      - A table whose floors do not fit the width draws each row as a stacked record, with no consumer code.
-      - The floor and the stacking fallback each have a public override and a disable path.
-    plan: openspec/changes/table-fit/proposal.md
-    notes:
-      - 2026-11-24, wrap, then stack is the default rule for every table (operator, 2026-11-24).
-      - 2026-11-25, PR 324 merged column floors and stacking by fit, and every task of the table-fit change is done; the row stays queued until the maintainer releases the candidate.
 
   - id: CTC-072
     title: Measure a runtime type descriptor against serde and schemars
@@ -157,20 +59,6 @@ queue:
     notes:
       - 2026-11-30, serde's tag attribute buffers, so input types drop it and use this form; the template lint bans tag on Deserialize types (operator, 2026-11-30).
 
-  - id: CTC-070
-    title: Give each command's input document a JSON Schema
-    scope: ctl-core/src/app/document
-    outcome: >-
-      A CLI gets the JSON Schema of any command's input document from ctl-core, built
-      by the rule that reads the document, with types, choices, help and defaults.
-    blocked_by: []
-    acceptance:
-      - Every task in the input-schema change is checked off with evidence.
-    plan: openspec/changes/input-schema/proposal.md
-    notes:
-      - 2026-11-30, the schema comes from ctl-core so every ctl CLI gets it, and rawr embeds it in its Rex actions (operator, 2026-11-30).
-      - 2026-11-30, review of stack 358 added exclusive arguments to the conflicts marker and named the conditional, default and override rules the schema leaves out.
-
   - id: CTC-069
     title: Configure how a table shares its width
     scope: ctl-layout, ctl-core render
@@ -184,64 +72,6 @@ queue:
       - Wrapping stays the default, and no setting cuts a cell unless the CLI or the user asks for it.
     notes:
       - 2026-11-29, table layout such as the wrapped cell limit, column width distribution and balance should be configurable; the ellipsis mark stays opt-in and is not recommended (operator, 2026-11-29).
-
-  - id: CTC-065
-    title: "Open the input layer: formats any CLI adds or replaces"
-    scope: src/input.rs, src/input/
-    outcome: >-
-      A CLI reads declared input and its argument document through an open set of
-      input formats, with yaml, json and toml built in.
-    blocked_by: []
-    acceptance:
-      - input::Format is a public trait, and a CLI registers its own format beside the built-ins without changing ctl-core.
-      - Config loading and the argument document read through the same registry, and every problem keeps its file and line.
-    notes:
-      - 2026-11-25, split from CTC-043 when the operator chose an open set of input formats (operator, 2026-11-25).
-      - 2026-11-26, this row also carries out CTC-038, the move of declared input into a ctl-input leaf crate (operator, 2026-11-26).
-    plan: openspec/changes/open-input/proposal.md
-
-  - id: CTC-067
-    title: Report each part of a failure as its own JSON field
-    scope: ctl-core/src/model.rs, ctl-core/src/app.rs, ctl-core/src/format/interface.rs
-    outcome: >-
-      A caller reads a parse error, a refused input or a handler error from the JSON
-      envelope field by field, never by parsing one message.
-    blocked_by: []
-    acceptance:
-      - A JSON parse error carries parse.reason and usage, and with error-context the argument, value, suggestions and tips, each in its own field.
-      - A refused input carries one problems object per problem, with its input, line, column, field and message.
-      - A handler error carries its outermost message and its causes as a list.
-      - pretty renders the same parts as before.
-    plan: openspec/changes/structured-errors/proposal.md
-    notes:
-      - 2026-11-26, JSON output keeps a field per part and never flattens parts into one message (operator, 2026-11-26).
-
-  - id: CTC-043
-    title: >-
-      Take every command's input as JSON or YAML, from a file or stdin, as output
-      takes --format
-    scope: src/input.rs, the App chassis
-    outcome: >-
-      Any ctl CLI accepts a command's arguments as one structured document, with the same choice of formats its output offers.
-    blocked_by: [CTC-065, CTC-067]
-    acceptance:
-      - A command built on ctl-core reads its arguments from --input FILE or --input -, in JSON or YAML chosen by --input-format or the file extension, validated by the same rules as its flags.
-      - Flags and an input document combine by one stated precedence, and an unknown field fails naming it, as the output side reports errors.
-      - qctl, verctl and forkctl each accept it for at least one command, with a golden test.
-    notes:
-      - "2026-11-07, operator, while adding rows to a private repository's queue with long qctl flag lists: qctl should take nicer input formats, such as JSON or from files; that is partly or even mostly a ctl-core thing; we need to support JSON inputs and from files, the same way as multiple output formats are."
-      - CTC-008 owns the declared-input layer for config files; this row extends input to command arguments.
-      - 2026-11-09, it ships as a patch after 0.7.0 (operator).
-      - 2026-11-24, this row ships in the 0.8.0 candidate right after the open output layer (operator, 2026-11-24).
-      - 2026-11-25, the input document's top-level keys are the selected command's long flag and positional names, fed to clap below the command line, so clap's own parsers and rules check them; an unknown key fails with its file and line (operator, 2026-11-25).
-      - 2026-11-25, precedence is flag, then variable, then the input document, then the default (operator, 2026-11-25).
-      - 2026-11-25, the flags are --input FILE or - and --input-format, with no short forms, read from <PREFIX>_INPUT and <PREFIX>_INPUT_FORMAT (operator, 2026-11-25).
-      - 2026-11-25, App adds the input flags to every command, as it adds --format, and a CLI removes them with one builder call (operator, 2026-11-25).
-      - 2026-11-25, input formats are an open set a CLI can extend, as output formats are, with yaml, json and toml built in; this breaks input::Format, so it ships in the 0.8.0 candidates (operator, 2026-11-25).
-      - 2026-11-25, App adds --input only when app and an input format feature are both on, so the app tier keeps its size (operator, 2026-11-25).
-      - 2026-11-26, the document joins clap as synthesized arguments after the selected subcommand, a key that loses to a higher layer is dropped unless the CLI asks to fail, the input features turn on clap error-context, and the document supplies positionals only when the command line gives none (operator, 2026-11-26).
-      - 2026-11-26, the flags move behind an opt-in input-document feature with its own size tier, since the document code and error-context measured about 45 KB over input (operator, 2026-11-26).
-    plan: openspec/changes/input-document/proposal.md
 
   - id: CTC-047
     title: Run the prose check in CI
@@ -270,22 +100,6 @@ queue:
       - 'Moved from task 8.1 of openspec/changes/archive/2026-11-10-terminal-render-engine/tasks.md when the change was archived. verctl #267, qctl #179 and forkctl #165 did the same for the other three consumers.'
       - 2026-11-10, rawr's main pins ctl-core =0.6.28 with clap's default features on.
       - Design decision 16 measured 80,672 bytes of .text saved in rawr with ctl-core 4bc7862.
-
-  - id: CTC-049
-    title: Place a problem under a flattened map on its own line
-    scope: "ctl-core: input"
-    outcome: >-
-      A garde problem inside a map that serde flattens into its parent names the path
-      the file holds and lands on that line.
-    blocked_by: []
-    acceptance:
-      - A garde problem whose path passes through a `#[serde(flatten)]` map field lands on the line of its own key in the file, such as the `files:` line under `assets.linux-x64`, not on the parent mapping.
-      - The printed field is the path the file holds, `assets.linux-x64.files`, with no segment for the Rust field that the map flattens.
-      - A field path with no flattened segment prints and lands exactly as before, and the problem-report snapshot shows no other change.
-    notes:
-      - 'Triggered by verctl #313 (VER-107). There a target under `assets` is a `#[serde(flatten)]` map entry, so garde reports `assets.targets.linux-x64.files` and `places` lands on the `assets:` line, because the file has no `targets` key.'
-      - garde_derive 0.23 parses `#[garde(rename)]` into an alias it never emits, so a struct cannot drop the segment itself, and a hand-written Validate would replace the declared rules.
-    plan: openspec/changes/flattened-field-place/proposal.md
 
   - id: CTC-051
     title: Complete bash, zsh, fish, elvish, PowerShell, and Nushell, with run-time candidates
@@ -319,22 +133,6 @@ queue:
     notes:
       - 2026-11-10, ctl-core main 1d6746b writes hidden commands with hide=#true (usage/nodes.rs line 282) and has no option to drop them.
       - verctl lists its removed verbs prepare and pin in its usage spec, marked hidden, and its command-names spec says so.
-
-  - id: CTC-055
-    title: List the top-level entries of a YAML or TOML text
-    scope: input
-    outcome: >-
-      Input::top_level gives each top-level entry's key, the byte range and style of
-      its value and its string, for a caller that reads a mapping it did not write.
-    blocked_by: []
-    acceptance:
-      - A test lists the entries of a YAML text with every way a value is written, an anchor, an alias and a tag, and one of a TOML text, with the exact value ranges.
-      - A YAML text with a repeated key, a merge key, .inf, -.inf and .NaN lists every entry, where parse refuses each, and a number, boolean or null key is listed by its text, with tests.
-      - A key that is a sequence, mapping or alias is left out, a root that is no mapping gives none, and a text past a limit gives the error parse gives.
-    plan: openspec/changes/top-level-entries/proposal.md
-    notes:
-      - "2026-11-11, hakkiri HKR-049 needs it for front matter: yamled 0.0.13 lists a mapping's entries, serde-saphyr types each value, and the TOML tree holds the spans."
-      - '2026-11-12, found by the hakkiri HKR-049 front matter probe against Vale 66bbb85: top_level gave the parse error for a repeated key, a merge key or a .inf or .NaN value, and left out a number or null key, where Vale lints the values of all of them. It reads under its own serde-saphyr options now, and lists a scalar key by its text.'
 
   - id: CTC-056
     title: Suggest the missing value in a parse error
@@ -394,18 +192,6 @@ queue:
       - Diagnostics render as a warning line, GitHub annotations capped at 10 per level per step, a JSON diagnostics array, and a step summary.
       - verctl uses it for release and release --dry-run.
 
-  - id: CTC-060
-    title: Read a YAML tag through the declared input
-    scope: input
-    outcome: "A CLI reads the tag of a config value through ctl_core::input::Tagged, so a value such as `code_span_size: !override 0` keeps its tag beside the value, an untagged enum included."
-    blocked_by: []
-    acceptance:
-      - ctl_core::input::Tagged re-exports serde-saphyr Tagged, and Input::parse reads `!override [Acme]` into Tagged<an untagged enum> as the list Acme with the tag !override, with a test.
-      - ctl-core requires vsh-serde-saphyr 0.0.4, the fork release whose Tagged gives the inner type the plain node.
-    notes:
-      - '2026-11-13, hakkiri HKR-069 marks a forced setting with the YAML tag !override; serde-saphyr 0.0.3 read a tagged node into an untagged enum as the map {override: value}, so the fork patch tagged-plain-value fixed it in vsh-serde-saphyr 0.0.4.'
-    plan: openspec/changes/input-tagged/proposal.md
-
   - id: CTC-061
     title: Print a command's handle plain when stdout is not a terminal
     scope: view
@@ -421,62 +207,6 @@ queue:
       - "2026-11-17, a CLI that creates a sandbox, run under the agent shell's CLICOLOR_FORCE=1, printed the new sandbox's name in bold into a captured variable; the next copy and remove commands named a sandbox that does not exist. The fix belongs in ctl-core (operator, 2026-11-17)."
       - 2026-11-25, CTC-062 makes tsv the piped default, so the handle rule applies to whatever format is the piped default, pretty included when a CLI keeps it for pipes (operator, 2026-11-25).
       - 'Detection is not the gap: the CLICOLOR_FORCE convention exists to colour piped output, and agent shells set it on purpose; docker run -d and gh pr create print their id or URL bare.'
-
-  - id: CTC-066
-    title: Read JSON input with an own strict reader
-    scope: ctl-input/src/json_format.rs, ctl-input/src/json/
-    outcome: >-
-      A CLI built with input-json reads .json declared input, placed and checked as
-      YAML and TOML are.
-    blocked_by: []
-    acceptance:
-      - Input::open reads a .json file under input-json, and every problem keeps its file, line and column.
-      - The reader passes JSONTestSuite at commit 1ef36fa with a recorded verdict for each implementation-defined file.
-      - The input tier and every other existing size tier are unchanged with input-json off.
-    plan: openspec/changes/json-input/proposal.md
-    notes:
-      - 2026-11-26, the operator chose an own reader after comparing serde_json and the crates that report positions, and an opt-in input-json feature (operator, 2026-11-26).
-
-  - id: CTC-068
-    title: Complete PowerShell and elvish in the completion verb
-    scope: "ctl-core: completion, shell"
-    outcome: >-
-      Every ctl CLI prints completion for PowerShell and elvish, beside bash, zsh,
-      and fish.
-    blocked_by: []
-    acceptance:
-      - completion <SHELL> prints the clap_complete registration for powershell (also pwsh) and elvish, each a reviewed snapshot that passes its shell's syntax check.
-      - init <SHELL> still takes only bash, zsh, and fish, and init pwsh fails with Clap's invalid-value error.
-      - mise.test.toml pins PowerShell and elvish, and a test fails when either is missing.
-    plan: openspec/changes/completion-powershell-elvish/proposal.md
-    notes:
-      - Nushell, run-time usage entries, and forkctl's own copy stay with CTC-051.
-
-  - id: CTC-073
-    title: "Link spans: clickable OSC 8 hyperlinks in the engine"
-    scope: ctl-text, ctl-term, ctl-core
-    outcome: >-
-      A CLI on ctl-core prints a path or URL as a link a terminal can click, and
-      every captured or structured output stays free of escapes.
-    blocked_by: []
-    acceptance:
-      - A span carries a validated http, https, or file link that wrapping and cutting keep and no width counts.
-      - A stream shows links only where colour is on, then for FORCE_HYPERLINK or the terminal allow-list, and the encoder is the only writer.
-      - A document span can carry a link that only pretty output with colour writes.
-    plan: openspec/changes/hyperlinks/proposal.md
-    notes:
-      - 2026-11-30, split out of CTC-035; panels, trees, and columns stay there (operator, 2026-11-30).
-
-  - id: CTC-074
-    title: Support flags and multiple environment guards in shell_init::Hook
-    scope: "ctl-core: shell_init"
-    outcome: >-
-      Hook can invoke flag or multi-word arguments and guard execution on set,
-      equals, and unset environment checks across bash, zsh, and fish.
-    blocked_by: []
-    acceptance:
-      - Hook::command, Hook::arg, Hook::require_set, Hook::require_equals, and Hook::require_unset pass snapshot, shellcheck, and pseudo-terminal tests across bash, zsh, and fish while Hook::new stays unchanged.
-    plan: openspec/changes/shell-init-guards/proposal.md
 
   - id: CTC-075
     title: Resolve deferred template v0.0.175 Rust lint baselines and ast-grep ignores
@@ -500,7 +230,7 @@ queue:
     outcome: >-
       Every CLI built on ctl-core derives describe, skill, Usage KDL, and
       single-daemon MCP tools over unixd from one command declaration with zero drift
-    blocked_by: [CTC-043, CTC-063, CTC-067, CTC-070]
+    blocked_by: []
     acceptance:
       - App::catalog feeds describe, skill, usage-spec, and MCP tools from one source reusing CTC-070 input schemas
       - Opt-in mcp and mcp-unixd features expose declared commands over a single socket-activated unixd daemon and stateless stdio bridge without changing default .text budgets
@@ -549,18 +279,52 @@ queue:
     notes:
       - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
 
-  - id: CTC-089
-    title: Keep env-populated options out of parse-error Usage lines
-    scope: "ctl-core: app, error_body"
+  - id: CTC-090
+    title: Stop wrapping non-TTY stderr error lines at 80 columns
+    scope: "ctl-core: format, view"
     outcome: >-
-      A parse error never lists an env-populated global option as required in its
-      pretty Usage line; pretty text matches ErrorBody::usage.
+      Piped or redirected stderr errors write unwrapped lines while interactive
+      terminals keep wrapping to terminal width.
     blocked_by: []
     acceptance:
-      - When an optional global flag with an env binding (such as --socket with APP_SOCKET) is set in the environment and a subcommand misses a required argument, the pretty parse-error Usage line omits --socket <PATH>.
-      - A test in crates/core covers both pretty text and JSON ErrorBody::usage when an env-bound global flag is set.
-    notes:
-      - Clap's Parser::add_env adds env-populated arguments to matcher.args, so clap's contextual ContextKind::Usage prints them as if they were passed on the command line or required. ErrorBody::usage already builds a clean line via help::usage_line(command, selected).
+      - Format::write_error writes unwrapped text when stderr is not a terminal and wraps to width when stderr is a terminal.
+      - Child-process tests prove long error lines stay intact on piped stderr and wrap on an explicit TTY width.
+
+  - id: CTC-091
+    title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
+    scope: crates/fixture, crates/core/tests
+    outcome: >-
+      Every ctl CLI integration suite spawns child binaries with colour, COLUMNS, and
+      ctl-core layout variables scrubbed by default through ctl-fixture.
+    blocked_by: []
+    acceptance:
+      - ctl-fixture exposes a child-command helper scrubbing CLICOLOR, CLICOLOR_FORCE, FORCE_COLOR, NO_COLOR, COLORTERM, COLUMNS, and CTL_CORE_* env vars while keeping tempfile as its sole dependency.
+      - ctl-fixture provides a helper verifying JSON stdout emits zero ESC bytes under CLICOLOR_FORCE=1, and ctl-core tests adopt it.
+
+  - id: CTC-092
+    title: >-
+      Unify Surface into CommandCatalog, move served out, and drop MiniJinja from
+      ctl-core
+    scope: "ctl-core: app/catalog, surface, served"
+    outcome: >-
+      One Clap command walker drives help, usage-spec, completion, describe, skill,
+      mcp, and man pages, served moves out of ctl-core, and minijinja leaves ctl-core
+      dependencies.
+    blocked_by: []
+    acceptance:
+      - CommandCatalog covers every consumer need of Surface with serializable metadata, zero duplicate Clap walkers verified by IntelliJ inspection, and minijinja is removed from ctl-core Cargo.toml.
+      - verctl adopts the moved served module before ctl-core drops served.
+
+  - id: CTC-093
+    title: Add built-in roff man-page emission and TTY pager support for skill and describe
+    scope: "ctl-core: man, app/catalog, view"
+    outcome: >-
+      Any ctl CLI emits roff man pages with zero new dependencies (unblocking
+      VER-158) and pages long skill or describe output through $PAGER on interactive TTYs.
+    blocked_by: []
+    acceptance:
+      - An opt-in man writer emits valid roff man(1) pages from CommandCatalog without adding dependencies.
+      - TTY skill and describe output pipes through $PAGER (default less -FRX) when interactive and writes plain unwrapped output when piped.
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -612,20 +376,6 @@ horizon:
     open: Starts after CTC-034 ships the engine.
     notes:
       - Phase 4 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md, decision 14. Its own crate because pulldown-cmark is a dependency no other leaf needs.
-
-  - id: CTC-038
-    title: Move declared input to a ctl-input leaf
-    scope: ctl-input/
-    outcome: >-
-      serde-saphyr, yamled, garde and toml sit in a ctl-input crate that ctl-core
-      re-exports behind its input features.
-    kind: deferred
-    open: >-
-      Needs a consumer that reads declared input without the CLI chassis, or a
-      measured build gain.
-    notes:
-      - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md.
-      - 2026-11-26, CTC-065 carries out this move as part of opening the input formats.
 
   - id: CTC-039
     title: Move served files and the operator surface to a ctl-surface leaf
@@ -700,6 +450,278 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-038
+    title: Move declared input to a ctl-input leaf
+    scope: ctl-input/
+    outcome: >-
+      serde-saphyr, yamled, garde and toml sit in a ctl-input crate that ctl-core
+      re-exports behind its input features.
+    notes:
+      - From decision 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md.
+      - 2026-11-26, CTC-065 carries out this move as part of opening the input formats.
+    completed: 2026-12-06T21:34:39
+    evidence:
+      - Completed in CTC-065 (#333/#336) and moved under crates/input in CTC-079 (#389).
+    disposition: completed
+
+  - id: CTC-020
+    title: Take template v0.0.5 and lock only the platforms in use
+    scope: .copier-answers.yml at templates v0.0.5, mise.toml [settings], and every mise lock
+    outcome: mise install on linux-x64 or macos-arm64 leaves every lock unchanged, because mise.toml declares lockfile_platforms and every lock records exactly those two platforms.
+    completed: 2026-12-06T21:34:39
+    evidence:
+      - Superseded by template v0.0.217 (#408) with lockfile_platforms already configured.
+    disposition: dropped
+
+  - id: CTC-008
+    title: Own the declared-input layer every ctl CLI parses config with
+    scope: ctl-core
+    outcome: >-
+      One implementation of "read it, parse the shape, validate it once,
+      complain in the repo's own words" — instead of one per CLI, drifting.
+    notes:
+      - "2026-08-18: verctl built this while shipping served files (VER-018, and VER-022 is the matching row there). It is already shared between two unrelated schemas in that repo — a TOML config file and a Jinja template's own exports — which is the evidence it is not verctl-shaped. Do this row before VER-022 so that one is a move rather than a fork. Related: qctl's schemars work and VER-021 want JSON Schema generated from these same types, so keep the types derive-friendly."
+      - '2026-09-24: verctl parses YAML with yaml_serde 0.10.7 and qctl with serde_yml 0.0.12, so two ctl CLIs already disagree on the parser. Pick one crate here, by our own evaluation, and move both.'
+      - "2026-09-24: verctl's config is YAML (.ctl/ver.yaml) since verctl 0.1.0. The TOML file in the 2026-08-18 note is gone."
+      - '2026-09-28: YAML stack decided by evaluation on the build host. serde-saphyr 1.3.0 against yaml_serde 0.10.7: both keep dates as strings and reject 2026-02-31 through a JSON Schema date format; yaml_serde silently keeps the last duplicate key when read into serde_json::Value, turns .inf into null, and gives no line for a missing field; serde-saphyr reports a line for every error and rejects both once strict_booleans, merge_keys: Error, and with_snippet: false are set. Edits move to yamled (github.com/victor-software-house/yamled), a pure-Rust format-preserving editor on granit-parser spans, because yamlpatch requires yaml_serde. That drops yaml_serde, yamlpath, yamlpatch, tree-sitter, serde_yml, gray_matter, and yaml-rust2 from the family.'
+      - "2026-09-29: first slice in ctl-core. The validate feature carries verctl's four garde rules; the input feature (Input::load, check, parse, frontmatter) reads YAML through serde-saphyr with strict booleans and duplicate and merge keys refused, and places every garde problem on its file and line through yamled 0.0.1 with default features off. Plan: openspec/changes/archive/2026-10-11-declared-input/proposal.md. Left on this row: verctl, qctl, and forkctl move onto input; verctl drops src/schema.rs and gray_matter; the template renderer moves here."
+    completed: 2026-12-06T21:34:39
+    evidence:
+      - Declared-input layer (serde-saphyr YAML, TOML, JSON, JSONC, garde validators, frontmatter, and served renderer) shipped in ctl-input and ctl-core 0.8.0; consumer migrations live in each consumer ledger.
+    disposition: completed
+
+  - id: CTC-074
+    title: Support flags and multiple environment guards in shell_init::Hook
+    scope: "ctl-core: shell_init"
+    outcome: >-
+      Hook can invoke flag or multi-word arguments and guard execution on set,
+      equals, and unset environment checks across bash, zsh, and fish.
+    plan: openspec/changes/archive/2026-12-06-shell-init-guards/proposal.md
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-shell-init-guards/
+    disposition: completed
+
+  - id: CTC-073
+    title: "Link spans: clickable OSC 8 hyperlinks in the engine"
+    scope: ctl-text, ctl-term, ctl-core
+    outcome: >-
+      A CLI on ctl-core prints a path or URL as a link a terminal can click, and
+      every captured or structured output stays free of escapes.
+    plan: openspec/changes/archive/2026-12-06-hyperlinks/proposal.md
+    notes:
+      - 2026-11-30, split out of CTC-035; panels, trees, and columns stay there (operator, 2026-11-30).
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-hyperlinks/
+    disposition: completed
+
+  - id: CTC-068
+    title: Complete PowerShell and elvish in the completion verb
+    scope: "ctl-core: completion, shell"
+    outcome: >-
+      Every ctl CLI prints completion for PowerShell and elvish, beside bash, zsh,
+      and fish.
+    plan: openspec/changes/archive/2026-12-06-completion-powershell-elvish/proposal.md
+    notes:
+      - Nushell, run-time usage entries, and forkctl's own copy stay with CTC-051.
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-completion-powershell-elvish/
+    disposition: completed
+
+  - id: CTC-066
+    title: Read JSON input with an own strict reader
+    scope: ctl-input/src/json_format.rs, ctl-input/src/json/
+    outcome: >-
+      A CLI built with input-json reads .json declared input, placed and checked as
+      YAML and TOML are.
+    plan: openspec/changes/archive/2026-12-06-json-input/proposal.md
+    notes:
+      - 2026-11-26, the operator chose an own reader after comparing serde_json and the crates that report positions, and an opt-in input-json feature (operator, 2026-11-26).
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-json-input/
+    disposition: completed
+
+  - id: CTC-060
+    title: Read a YAML tag through the declared input
+    scope: input
+    outcome: "A CLI reads the tag of a config value through ctl_core::input::Tagged, so a value such as `code_span_size: !override 0` keeps its tag beside the value, an untagged enum included."
+    notes:
+      - '2026-11-13, hakkiri HKR-069 marks a forced setting with the YAML tag !override; serde-saphyr 0.0.3 read a tagged node into an untagged enum as the map {override: value}, so the fork patch tagged-plain-value fixed it in vsh-serde-saphyr 0.0.4.'
+    plan: openspec/changes/archive/2026-12-06-input-tagged/proposal.md
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-input-tagged/
+    disposition: completed
+
+  - id: CTC-055
+    title: List the top-level entries of a YAML or TOML text
+    scope: input
+    outcome: >-
+      Input::top_level gives each top-level entry's key, the byte range and style of
+      its value and its string, for a caller that reads a mapping it did not write.
+    plan: openspec/changes/archive/2026-12-06-top-level-entries/proposal.md
+    notes:
+      - "2026-11-11, hakkiri HKR-049 needs it for front matter: yamled 0.0.13 lists a mapping's entries, serde-saphyr types each value, and the TOML tree holds the spans."
+      - '2026-11-12, found by the hakkiri HKR-049 front matter probe against Vale 66bbb85: top_level gave the parse error for a repeated key, a merge key or a .inf or .NaN value, and left out a number or null key, where Vale lints the values of all of them. It reads under its own serde-saphyr options now, and lists a scalar key by its text.'
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-top-level-entries/
+    disposition: completed
+
+  - id: CTC-049
+    title: Place a problem under a flattened map on its own line
+    scope: "ctl-core: input"
+    outcome: >-
+      A garde problem inside a map that serde flattens into its parent names the path
+      the file holds and lands on that line.
+    notes:
+      - 'Triggered by verctl #313 (VER-107). There a target under `assets` is a `#[serde(flatten)]` map entry, so garde reports `assets.targets.linux-x64.files` and `places` lands on the `assets:` line, because the file has no `targets` key.'
+      - garde_derive 0.23 parses `#[garde(rename)]` into an alias it never emits, so a struct cannot drop the segment itself, and a hand-written Validate would replace the declared rules.
+    plan: openspec/changes/archive/2026-12-06-flattened-field-place/proposal.md
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-flattened-field-place/
+    disposition: completed
+
+  - id: CTC-043
+    title: >-
+      Take every command's input as JSON or YAML, from a file or stdin, as output
+      takes --format
+    scope: src/input.rs, the App chassis
+    outcome: >-
+      Any ctl CLI accepts a command's arguments as one structured document, with the same choice of formats its output offers.
+    notes:
+      - "2026-11-07, operator, while adding rows to a private repository's queue with long qctl flag lists: qctl should take nicer input formats, such as JSON or from files; that is partly or even mostly a ctl-core thing; we need to support JSON inputs and from files, the same way as multiple output formats are."
+      - CTC-008 owns the declared-input layer for config files; this row extends input to command arguments.
+      - 2026-11-09, it ships as a patch after 0.7.0 (operator).
+      - 2026-11-24, this row ships in the 0.8.0 candidate right after the open output layer (operator, 2026-11-24).
+      - 2026-11-25, the input document's top-level keys are the selected command's long flag and positional names, fed to clap below the command line, so clap's own parsers and rules check them; an unknown key fails with its file and line (operator, 2026-11-25).
+      - 2026-11-25, precedence is flag, then variable, then the input document, then the default (operator, 2026-11-25).
+      - 2026-11-25, the flags are --input FILE or - and --input-format, with no short forms, read from <PREFIX>_INPUT and <PREFIX>_INPUT_FORMAT (operator, 2026-11-25).
+      - 2026-11-25, App adds the input flags to every command, as it adds --format, and a CLI removes them with one builder call (operator, 2026-11-25).
+      - 2026-11-25, input formats are an open set a CLI can extend, as output formats are, with yaml, json and toml built in; this breaks input::Format, so it ships in the 0.8.0 candidates (operator, 2026-11-25).
+      - 2026-11-25, App adds --input only when app and an input format feature are both on, so the app tier keeps its size (operator, 2026-11-25).
+      - 2026-11-26, the document joins clap as synthesized arguments after the selected subcommand, a key that loses to a higher layer is dropped unless the CLI asks to fail, the input features turn on clap error-context, and the document supplies positionals only when the command line gives none (operator, 2026-11-26).
+      - 2026-11-26, the flags move behind an opt-in input-document feature with its own size tier, since the document code and error-context measured about 45 KB over input (operator, 2026-11-26).
+    plan: openspec/changes/archive/2026-12-06-input-document/proposal.md
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-input-document/
+    disposition: completed
+
+  - id: CTC-067
+    title: Report each part of a failure as its own JSON field
+    scope: ctl-core/src/model.rs, ctl-core/src/app.rs, ctl-core/src/format/interface.rs
+    outcome: >-
+      A caller reads a parse error, a refused input or a handler error from the JSON
+      envelope field by field, never by parsing one message.
+    plan: openspec/changes/archive/2026-12-06-structured-errors/proposal.md
+    notes:
+      - 2026-11-26, JSON output keeps a field per part and never flattens parts into one message (operator, 2026-11-26).
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-structured-errors/
+    disposition: completed
+
+  - id: CTC-065
+    title: "Open the input layer: formats any CLI adds or replaces"
+    scope: src/input.rs, src/input/
+    outcome: >-
+      A CLI reads declared input and its argument document through an open set of
+      input formats, with yaml, json and toml built in.
+    notes:
+      - 2026-11-25, split from CTC-043 when the operator chose an open set of input formats (operator, 2026-11-25).
+      - 2026-11-26, this row also carries out CTC-038, the move of declared input into a ctl-input leaf crate (operator, 2026-11-26).
+    plan: openspec/changes/archive/2026-12-06-open-input/proposal.md
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-open-input/
+    disposition: completed
+
+  - id: CTC-070
+    title: Give each command's input document a JSON Schema
+    scope: ctl-core/src/app/document
+    outcome: >-
+      A CLI gets the JSON Schema of any command's input document from ctl-core, built
+      by the rule that reads the document, with types, choices, help and defaults.
+    plan: openspec/changes/archive/2026-12-06-input-schema/proposal.md
+    notes:
+      - 2026-11-30, the schema comes from ctl-core so every ctl CLI gets it, and rawr embeds it in its Rex actions (operator, 2026-11-30).
+      - 2026-11-30, review of stack 358 added exclusive arguments to the conflicts marker and named the conditional, default and override rules the schema leaves out.
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-input-schema/
+    disposition: completed
+
+  - id: CTC-064
+    title: "Fit every table: wrap down to a floor, then stack rows"
+    scope: ctl-layout, ctl-core render
+    outcome: >-
+      A table that does not fit the width wraps its cells down to a floor per column
+      and otherwise draws each row as a stacked record; it never crops and never
+      narrows a column below the floor.
+    plan: openspec/changes/archive/2026-12-06-table-fit/proposal.md
+    notes:
+      - 2026-11-24, wrap, then stack is the default rule for every table (operator, 2026-11-24).
+      - 2026-11-25, PR 324 merged column floors and stacking by fit, and every task of the table-fit change is done; the row stays queued until the maintainer releases the candidate.
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-table-fit/
+    disposition: completed
+
+  - id: CTC-063
+    title: Stream records as they are produced, in every format
+    scope: "ctl-core: view, format, flags/output, app"
+    outcome: >-
+      A command can return a stream of typed records, and --stream writes each one
+      when it is produced, in the order produced, in every format.
+    plan: openspec/changes/archive/2026-12-06-stream-records/proposal.md
+    notes:
+      - 2026-11-25, --format picks the encoding and --stream the delivery; no jsonl format or flag, and no socket sink (operator, 2026-11-25).
+      - 2026-11-25, every format streams, writing records in the order they are produced, and a CLI's own format streams through the same interface (operator, 2026-11-25).
+      - 2026-11-25, --stream alone uses a stream default, json, and a single value under --stream is a stream of one record (operator, 2026-11-25).
+      - 2026-11-25, PR 321 and PR 323 merged records, --stream and the stream form of every built-in; the row stays queued until the maintainer releases the candidate and the Version PR lists the changeset.
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-stream-records/
+    disposition: completed
+
+  - id: CTC-062
+    title: "Open the output layer: formats any CLI adds or replaces"
+    scope: "ctl-core: format, view, flags/output, app"
+    outcome: >-
+      ctl-core defines how a result becomes output through a public format interface,
+      and ships pretty, json, tsv, csv and markdown as implementations of it.
+    plan: openspec/changes/archive/2026-12-06-open-output/proposal.md
+    notes:
+      - 2026-11-23, the output layer is an open interface whose built-ins are instances of it, not a closed set (operator, 2026-11-23).
+      - 2026-11-24, tsv rows are the piped default, and the public ctl CLIs migrate after the candidate is released (operator, 2026-11-24).
+      - 2026-11-25, --quiet always hides pretty and a default machine format, and never hides a machine format that was named (operator, 2026-11-25).
+      - 2026-11-25, this change's pull request stacks on CTC-061's (operator, 2026-11-25).
+      - 2026-11-25, records and --stream moved to their own change, CTC-063, to keep each change within the repository's word budgets.
+      - 2026-11-25, PR 316 and PR 318 merged the format interface and the five built-ins; the row stays queued until the maintainer releases the candidate and the Version PR lists the changesets.
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-open-output/
+    disposition: completed
+
+  - id: CTC-077
+    title: Add JSONC input format and uniform .config/ discovery with TOML default
+    scope: "ctl-input, ctl-core"
+    outcome: >-
+      ctl-input reads TOML, YAML, zero-dependency JSONC, and JSON with TOML
+      first and JSONC before JSON in Formats::builtin(), discovers
+      .config/<stem>.<ext> across every format while refusing conflicts, and
+      resolves .config/input.<ext> limits without requiring YAML.
+    plan: openspec/changes/archive/2026-12-06-jsonc-and-config-discovery/proposal.md
+    completed: 2026-12-06T21:34:38
+    evidence:
+      - openspec/changes/archive/2026-12-06-jsonc-and-config-discovery/
+    disposition: completed
+
   - id: CTC-087
     title: Add expressive declarative fixture macros and staging helpers to ctl-fixture
     scope: crates/fixture
