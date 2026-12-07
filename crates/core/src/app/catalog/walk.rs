@@ -21,16 +21,16 @@ enum Visibility {
 }
 
 impl Visibility {
-    const fn from_hidden(hidden: bool) -> Self {
-        if hidden { Self::Hidden } else { Self::Visible }
+    fn from_command(command: &Command) -> Self {
+        if command.is_hide_set() { Self::Hidden } else { Self::Visible }
     }
 
     const fn is_hidden(self) -> bool {
         matches!(self, Self::Hidden)
     }
 
-    const fn merge(self, hidden: bool) -> Self {
-        if self.is_hidden() || hidden { Self::Hidden } else { Self::Visible }
+    const fn merge(self, other: Self) -> Self {
+        if self.is_hidden() || other.is_hidden() { Self::Hidden } else { Self::Visible }
     }
 }
 
@@ -90,14 +90,14 @@ pub(super) fn build_catalog(
             &ctx,
             &built,
             &[],
-            Visibility::from_hidden(built.is_hide_set()),
+            Visibility::from_command(&built),
             root_arguments.clone(),
             Vec::new(),
         );
         ctx.commands.push(entry);
     } else {
         let mut path = Vec::new();
-        let root_vis = Visibility::from_hidden(built.is_hide_set());
+        let root_vis = Visibility::from_command(&built);
         for child in root_children {
             path.push(child.get_name().to_owned());
             walk_subcommand(&mut ctx, child, &mut path, root_vis, &inherited_globals);
@@ -124,7 +124,7 @@ fn walk_subcommand(
     inherited_arguments: &[CommandArgument],
 ) {
     let key = path.join(" ");
-    let visibility = parent_vis.merge(level.is_hide_set());
+    let visibility = parent_vis.merge(Visibility::from_command(level));
     let arguments = declared_arguments_for(level, &key, &ctx.declared_arguments);
     let children = declared_subcommands(level, &key, &ctx.declared_arguments);
 
@@ -225,7 +225,7 @@ fn build_entry(
         errors: meta.map_or_else(Vec::new, |item| item.errors.clone()),
         examples: meta.map_or_else(Vec::new, |item| item.examples.clone()),
         expose: meta
-            .and_then(|item| item.exposure())
+            .and_then(CommandMeta::exposure)
             .unwrap_or(default_expose),
         mcp_name: meta
             .and_then(|item| item.mcp_name.clone())
