@@ -11,6 +11,10 @@ use crate::common::child;
 
 const CHILD: child::Scope = child::Scope::new("CTL_CORE_TABLE_LAYOUT_CHILD", "table_layout");
 
+#[expect(
+    clippy::expect_used,
+    reason = "test helper constructs non-zero column shares and line caps"
+)]
 fn nz(value: u16) -> NonZeroU16 {
     NonZeroU16::new(value).expect("non-zero test value")
 }
@@ -123,6 +127,10 @@ fn max_cell_lines_defaults_to_full_wrap_and_table_can_override_options() {
     );
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "child test helper panics on stdout write failure"
+)]
 fn written(document: &str) {
     io::stdout()
         .write_all(document.as_bytes())
