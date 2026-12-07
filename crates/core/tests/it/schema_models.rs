@@ -224,10 +224,6 @@ fn registry_rejects_duplicate_names_and_paths() {
         ));
     assert!(matches!(
         dup_path.write_all(root.path()),
-        Err(SchemaError::DuplicatePath {
-            first: _,
-            second: _,
-            path: _,
-        })
+        Err(SchemaError::DuplicatePath { path: _ })
     ));
 }
