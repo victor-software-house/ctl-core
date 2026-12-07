@@ -565,7 +565,6 @@ mod env_usage {
     }
 
     #[test]
-    #[expect(clippy::expect_used, reason = "test asserts valid JSON on stderr")]
     fn env_populated_global_option_is_omitted_from_json_parse_error_usage() {
         const SCOPE: child::Scope =
             child::Scope::new("CTL_CORE_ENV_USAGE_JSON_CHILD", "env_flags::env_usage");
