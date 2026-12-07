@@ -5,20 +5,19 @@ prefix: CTC
 style:
   timezone: "-03:00"
   section_order: [queue, horizon, archive]
-active: CTC-085
+active: CTC-091
 
 queue:
-  - id: CTC-085
-    title: GitHub Actions output writer and automatic top-level failure annotations
-    scope: ctl-core
-    outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
+  - id: CTC-091
+    title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
+    scope: crates/fixture, crates/core/tests
+    outcome: >-
+      Every ctl CLI integration suite spawns child binaries with colour, COLUMNS, and
+      ctl-core layout variables scrubbed by default through ctl-fixture.
     blocked_by: []
     acceptance:
-      - ctl-core exposes a shared writer for GITHUB_OUTPUT key-value and multiline delimiter entries with tests covering special characters and quoting
-      - 'App automatically emits a ::error:: annotation on top-level command failure when GITHUB_ACTIONS=true without polluting JSON stdout'
-      - CLIs adopt the shared CI output helper in place of per-repository GITHUB_OUTPUT formatting and workflow error-echo guards
-    notes:
-      - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
+      - ctl-fixture exposes a child-command helper scrubbing CLICOLOR, CLICOLOR_FORCE, FORCE_COLOR, NO_COLOR, COLORTERM, COLUMNS, and CTL_CORE_* env vars while keeping tempfile as its sole dependency.
+      - ctl-fixture provides a helper verifying JSON stdout emits zero ESC bytes under CLICOLOR_FORCE=1, and ctl-core tests adopt it.
 
   - id: CTC-042
     title: Measure a non-generic copy of the help subcommand tree
@@ -250,17 +249,6 @@ queue:
     notes:
       - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
 
-  - id: CTC-091
-    title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
-    scope: crates/fixture, crates/core/tests
-    outcome: >-
-      Every ctl CLI integration suite spawns child binaries with colour, COLUMNS, and
-      ctl-core layout variables scrubbed by default through ctl-fixture.
-    blocked_by: []
-    acceptance:
-      - ctl-fixture exposes a child-command helper scrubbing CLICOLOR, CLICOLOR_FORCE, FORCE_COLOR, NO_COLOR, COLORTERM, COLUMNS, and CTL_CORE_* env vars while keeping tempfile as its sole dependency.
-      - ctl-fixture provides a helper verifying JSON stdout emits zero ESC bytes under CLICOLOR_FORCE=1, and ctl-core tests adopt it.
-
   - id: CTC-092
     title: >-
       Unify Surface into CommandCatalog, move served out, and drop MiniJinja from
@@ -410,6 +398,17 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-085
+    title: GitHub Actions output writer and automatic top-level failure annotations
+    scope: ctl-core
+    outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
+    notes:
+      - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
+    completed: 2026-12-06T22:08:58
+    evidence:
+      - PR feat/github-actions-integration
+    disposition: completed
+
   - id: CTC-061
     title: Print a command's handle plain when stdout is not a terminal
     scope: view

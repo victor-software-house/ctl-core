@@ -27,6 +27,8 @@ mod flag_warnings;
 mod format_tokens;
 #[cfg(feature = "app")]
 mod formats;
+#[cfg(all(feature = "app", feature = "fixture"))]
+mod github_actions;
 #[cfg(feature = "app")]
 mod help_sections;
 #[cfg(feature = "view")]
