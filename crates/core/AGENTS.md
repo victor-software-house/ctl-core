@@ -235,7 +235,7 @@ Buffer zero disables subtraction; an empty environment slice disables lookup.
 Explicit widths remain exact.
 Public option-aware help entry points keep direct help callers under the same policy.
 
-The record style, list frame, row separation, column floor, table fit, and JSON layout read `CTL_CORE_RECORD_STYLE`, `CTL_CORE_LIST_STYLE`, `CTL_CORE_ROW_SEPARATION`, `CTL_CORE_COLUMN_FLOOR`, `CTL_CORE_TABLE_FIT`, and `CTL_CORE_JSON_LAYOUT` when the consumer has not set them.
+The record style, list frame, row separation, column floor, table fit, table width balance, column shares, wrapped cell line cap, and JSON layout read `CTL_CORE_RECORD_STYLE`, `CTL_CORE_LIST_STYLE`, `CTL_CORE_ROW_SEPARATION`, `CTL_CORE_COLUMN_FLOOR`, `CTL_CORE_TABLE_FIT`, `CTL_CORE_TABLE_BALANCE`, `CTL_CORE_COLUMN_SHARES`, `CTL_CORE_MAX_CELL_LINES`, and `CTL_CORE_JSON_LAYOUT` when the consumer has not set them.
 Each name list is replaceable, and an empty slice disables lookup.
 
 The column floor is 8 cells.
@@ -245,6 +245,10 @@ No column of a table narrows below the larger of its header width and the floor,
 A table whose floors and frame do not fit the width stacks each row as a record.
 `Table::stacking(TableFit::Wrap)`, `RenderOptions::table_fit(TableFit::Wrap)`, or `CTL_CORE_TABLE_FIT=wrap` keeps the grid at its floors instead.
 A table with `stacked_below` has no floor and keeps its own form.
+
+When a table narrows, `WidthBalance::WidestFirst` (`widest-first`, the default) shrinks the widest columns first weighted by column share, while `WidthBalance::Proportional` (`proportional`) shares slack above column limits in proportion to `(natural - limit) * share`.
+Per-column shares default to `1` and can be set via `Table::column_share`, `RenderOptions::column_shares`, or `CTL_CORE_COLUMN_SHARES` (comma-separated positive integers).
+Wrapped body cells never cut by default; `Table::max_cell_lines`, `RenderOptions::max_cell_lines`, or `CTL_CORE_MAX_CELL_LINES` (`0` disables the cap) caps wrapped body lines and ends the final kept line with `…`.
 
 ## View contract
 

@@ -1,12 +1,14 @@
 //! A table of rows and columns.
 
-use ctl_text::{Context, Line, Measurement, Overflow, Renderable, Text};
+use std::num::NonZeroU16;
+
+use ctl_text::{Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text};
 
 use crate::column::Column;
 use crate::frame::{Frame, RowSeparation};
 use crate::glyphs::Glyphs;
 use crate::lines::{literal, push_cell, rule_line};
-use crate::widths::{Extent, Framing, column_floor, solve};
+use crate::widths::{Extent, Framing, WidthBalance, column_floor, solve};
 
 /// Cells between two columns of an unframed table.
 const GAP: u16 = 2;
@@ -64,6 +66,8 @@ pub struct Table {
     frame: Frame,
     separation: RowSeparation,
     column_floor: u16,
+    balance: WidthBalance,
+    max_cell_lines: Option<NonZeroU16>,
 }
 
 impl Table {
@@ -95,6 +99,8 @@ impl Table {
             frame: Frame::default(),
             separation: RowSeparation::default(),
             column_floor: DEFAULT_COLUMN_FLOOR,
+            balance: WidthBalance::default(),
+            max_cell_lines: None,
         }
     }
 
@@ -126,6 +132,27 @@ impl Table {
     #[must_use]
     pub fn column_floor(mut self, cells: u16) -> Self {
         self.column_floor = cells;
+        self
+    }
+
+    /// Sets how shrinkable columns share available width when natural widths
+    /// exceed the available width, replacing the default
+    /// [`WidthBalance::WidestFirst`].
+    #[must_use]
+    pub const fn width_balance(mut self, balance: WidthBalance) -> Self {
+        self.balance = balance;
+        self
+    }
+
+    /// Limits each body cell to at most `limit` wrapped lines.
+    ///
+    /// Wrapping without a cap (`None`) is the default so nothing is lost. When
+    /// set to `Some(limit)`, a body cell whose wrapped text exceeds `limit`
+    /// lines keeps `limit` lines and ends the final kept line with `…`. Header
+    /// cells stay whole.
+    #[must_use]
+    pub const fn max_cell_lines(mut self, limit: Option<NonZeroU16>) -> Self {
+        self.max_cell_lines = limit;
         self
     }
 
@@ -164,7 +191,7 @@ impl Table {
     /// The widths that `extents` solve to at `context`'s width.
     fn layout(&self, extents: Vec<Extent>, context: &Context) -> Layout {
         let available = context.width().saturating_sub(self.frame_width());
-        let widths = solve(&extents, available, self.frame.framing());
+        let widths = solve(&extents, available, self.frame.framing(), self.balance);
         Layout { extents, widths }
     }
 
@@ -258,6 +285,7 @@ impl Table {
                     minimum: 0,
                     floor: 0,
                     column_floor: 0,
+                    share: column.share,
                 };
                 let mut header = 0;
                 let cells = self
@@ -299,14 +327,22 @@ impl Table {
 
     /// Rows of cells rendered at `widths`.
     fn render_cells(&self, widths: &[u16], context: &Context) -> Vec<Vec<Vec<Line>>> {
+        let has_header = self.header.is_some();
         self.grid()
-            .map(|row| {
+            .enumerate()
+            .map(|(row_index, row)| {
+                let is_header = has_header && row_index == 0;
                 row.iter()
                     .zip(widths)
                     .zip(&self.columns)
                     .map(|((cell, width), column)| {
                         let context = context.at_width(*width);
-                        cell.render_as(&context, self.cell_overflow(column))
+                        let lines = cell.render_as(&context, self.cell_overflow(column));
+                        if !is_header && let Some(limit) = self.max_cell_lines {
+                            cap_cell_lines(lines, limit, *width)
+                        } else {
+                            lines
+                        }
                     })
                     .collect()
             })
@@ -419,6 +455,38 @@ fn narrowed(cells: &[Vec<Vec<Line>>], widths: &[u16], extents: &[Extent]) -> Vec
                 .min(*width)
         })
         .collect()
+}
+
+fn cap_cell_lines(mut lines: Vec<Line>, limit: NonZeroU16, width: u16) -> Vec<Line> {
+    let keep = usize::from(limit.get());
+    if lines.len() <= keep {
+        return lines;
+    }
+    lines.truncate(keep);
+    if let Some(last) = lines.last_mut() {
+        *last = mark_line_truncated(last, width);
+    }
+    lines
+}
+
+fn mark_line_truncated(line: &Line, width: u16) -> Line {
+    if width == 0 {
+        return Line::new();
+    }
+    let (style, link) = line.spans().last().map_or((Style::new(), None), |span| {
+        (span.style(), span.link().cloned())
+    });
+    let make_span = |text: &str| match link {
+        Some(link) => Span::linked(text, style, link),
+        None => Span::new(text, style),
+    };
+    let mut marked = line.clone();
+    if line.width() < width {
+        marked.push(make_span(ELLIPSIS));
+        return marked;
+    }
+    marked.push(make_span(" "));
+    marked.truncate(width)
 }
 
 impl Renderable for Table {

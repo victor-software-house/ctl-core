@@ -166,3 +166,32 @@ A table with no rows SHALL draw its grid, header only, and SHALL NOT stack.
 
 - **WHEN** a table with headers and no rows renders at a width where its floors do not fit
 - **THEN** it draws its grid, header only, and never stacks
+
+### Requirement: A table supports configurable width balance and per-column shares
+
+`Table::width_balance` SHALL choose between `WidthBalance::WidestFirst` (the
+default) and `WidthBalance::Proportional`, and `Column::share` SHALL set a
+column's relative positive integer weight (default `1`) when columns narrow to
+fit available width.
+
+#### Scenario: Weighted column shares
+
+- **WHEN** a two-column table gives column 0 share `1` and column 1 share `3` and narrows to 40 content cells
+- **THEN** column 0 receives 10 cells and column 1 receives 30 cells, clamped to each column's limit and natural width
+
+#### Scenario: Proportional width balance
+
+- **WHEN** a table with unequal shrinkable columns renders under `WidthBalance::Proportional`
+- **THEN** available width above column limits is distributed in proportion to each column's weighted flexible range `(natural - limit) * share`
+
+### Requirement: A table supports an optional wrapped body cell line cap
+
+By default every wrapped cell SHALL render all its lines without cutting. When
+`Table::max_cell_lines` is set to `Some(limit)`, any body cell that wraps past
+`limit` lines SHALL keep `limit` lines and end the last kept line with `…`
+fitting inside the column width, while header cells stay intact.
+
+#### Scenario: Capped body cell keeps header intact
+
+- **WHEN** a table sets `max_cell_lines(Some(2))` and a body cell wraps to 4 lines
+- **THEN** the body cell renders 2 lines ending with `…` inside the column width and the header row stays uncut

@@ -1,16 +1,37 @@
 //! Choosing the width of each column of a table.
 
+use std::cmp::Ordering;
+use std::num::NonZeroU16;
+
+/// How a [`Table`](crate::Table) distributes width across shrinkable columns
+/// when its natural widths exceed the available width.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum WidthBalance {
+    /// Narrow the widest columns first so short columns stay intact.
+    ///
+    /// When columns carry different [`Column::share`](crate::Column::share)
+    /// weights, widths are balanced in proportion to each column's share via
+    /// water-filling between each column's limit and natural width.
+    #[default]
+    WidestFirst,
+    /// Distribute available width above column limits in proportion to each
+    /// column's weighted shrinkable range `(natural - limit) * share`.
+    Proportional,
+}
+
 /// What one column can be. `natural` is the width it takes with nothing
 /// wrapped, `minimum` the narrowest it can be without breaking a word, and
 /// `floor` the narrowest it can be at all, the widest cluster. `column_floor`
 /// is the width no column goes below, whatever its overflow: see
-/// [`column_floor`].
+/// [`column_floor`]. `share` is the column's relative weight when narrowing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Extent {
     pub(crate) natural: u16,
     pub(crate) minimum: u16,
     pub(crate) floor: u16,
     pub(crate) column_floor: u16,
+    pub(crate) share: NonZeroU16,
 }
 
 impl Extent {
@@ -50,10 +71,8 @@ pub(crate) enum Framing {
 ///
 /// 1. A column starts at its natural width.
 /// 2. If the natural widths fit, they stay.
-/// 3. Otherwise the widest column that can still shrink gives up cells, so wide
-///    columns come down toward the next widest. A column never goes below its
-///    limit, the larger of its minimum and its column floor. A tie gives up the
-///    rightmost first, so equal columns stay within one cell of each other.
+/// 3. Otherwise columns shrink according to `balance` and each column's share
+///    without going below their limit, the larger of minimum and column floor.
 /// 4. If those limits still do not fit, an unframed table stops, and its
 ///    columns run past the width at their limits. A framed table goes on to the
 ///    fold limits, the larger of the widest cluster and the column floor,
@@ -62,13 +81,19 @@ pub(crate) enum Framing {
 ///
 /// These are the widths cells render at. The table then narrows each column
 /// to its widest rendered line, step 6 of [`Table`](crate::Table).
-pub(crate) fn solve(extents: &[Extent], available: u16, framing: Framing) -> Vec<u16> {
+pub(crate) fn solve(
+    extents: &[Extent],
+    available: u16,
+    framing: Framing,
+    balance: WidthBalance,
+) -> Vec<u16> {
     let mut widths: Vec<u16> = extents.iter().map(|extent| extent.natural).collect();
+    let shares: Vec<NonZeroU16> = extents.iter().map(|extent| extent.share).collect();
     let minimums: Vec<u16> = extents
         .iter()
         .map(|extent| extent.limit(Framing::Unframed))
         .collect();
-    shrink(&mut widths, &minimums, available);
+    shrink(&mut widths, &minimums, &shares, available, balance);
     match framing {
         Framing::Framed => {
             let floors: Vec<u16> = extents
@@ -76,7 +101,7 @@ pub(crate) fn solve(extents: &[Extent], available: u16, framing: Framing) -> Vec
                 .map(|extent| extent.limit(Framing::Framed))
                 .collect();
             let limits = folding_limits(&widths, &floors, available);
-            shrink(&mut widths, &limits, available);
+            shrink(&mut widths, &limits, &shares, available, balance);
         }
         Framing::Unframed => {}
     }
@@ -118,6 +143,29 @@ fn excess(widths: &[u16], available: u16) -> u64 {
         .saturating_sub(u64::from(available))
 }
 
+fn shrink(
+    widths: &mut [u16],
+    limits: &[u16],
+    shares: &[NonZeroU16],
+    available: u16,
+    balance: WidthBalance,
+) {
+    if excess(widths, available) == 0 {
+        return;
+    }
+    match balance {
+        WidthBalance::WidestFirst if shares.iter().all(|share| share.get() == 1) => {
+            shrink_unweighted(widths, limits, available);
+        }
+        WidthBalance::WidestFirst => {
+            shrink_weighted_water_fill(widths, limits, shares, available);
+        }
+        WidthBalance::Proportional => {
+            shrink_proportional(widths, limits, shares, available);
+        }
+    }
+}
+
 /// Takes cells from the widest columns until `widths` fit in `available` or
 /// no column is above its limit.
 ///
@@ -125,7 +173,7 @@ fn excess(widths: &[u16], available: u16) -> u64 {
 /// the next width in one step: the next widest column's, or a member's limit.
 /// When fewer cells are missing than that step takes, the group gives up the
 /// same share each, and the rightmost members one more.
-fn shrink(widths: &mut [u16], limits: &[u16], available: u16) {
+fn shrink_unweighted(widths: &mut [u16], limits: &[u16], available: u16) {
     let mut missing = excess(widths, available);
     while missing > 0 {
         let candidates: Vec<(usize, u16)> = widths
@@ -174,12 +222,254 @@ fn shrink(widths: &mut [u16], limits: &[u16], available: u16) {
     }
 }
 
+/// Sets every column to its limit when limits already exceed `available`,
+/// returning `true` when done.
+fn clamp_to_limits(widths: &mut [u16], limits: &[u16], available: u16) -> bool {
+    let min_sum: u64 = limits
+        .iter()
+        .zip(widths.iter())
+        .map(|(limit, width)| u64::from((*limit).min(*width)))
+        .sum();
+    if min_sum < u64::from(available) {
+        return false;
+    }
+    for (width, limit) in widths.iter_mut().zip(limits) {
+        *width = (*width).min(*limit);
+    }
+    true
+}
+
+fn apply_assigned(widths: &mut [u16], fixed: Vec<Option<u16>>) {
+    for (width, assigned) in widths.iter_mut().zip(fixed) {
+        if let Some(value) = assigned {
+            *width = value;
+        }
+    }
+}
+
+/// Evaluates `remaining * share_i / total_share` against `[limits[i],
+/// widths[i]]` for every unfixed column and fixes whichever side clamping
+/// forces. Returns `true` if any column was fixed (meaning another
+/// water-filling pass is needed).
+fn clamp_water_fill_pass(
+    fixed: &mut [Option<u16>],
+    widths: &[u16],
+    limits: &[u16],
+    shares: &[NonZeroU16],
+    remaining: u128,
+    total_share: u128,
+) -> bool {
+    let target_scaled = remaining.saturating_mul(total_share);
+    let mut clamped_scaled: u128 = 0;
+    let mut upper_hits = Vec::new();
+    let mut lower_hits = Vec::new();
+    for index in 0..widths.len() {
+        if fixed[index].is_some() {
+            continue;
+        }
+        let scaled = remaining.saturating_mul(u128::from(shares[index].get()));
+        let high = u128::from(widths[index]).saturating_mul(total_share);
+        let low = u128::from(limits[index]).saturating_mul(total_share);
+        if scaled >= high {
+            upper_hits.push(index);
+            clamped_scaled = clamped_scaled.saturating_add(high);
+        } else if scaled <= low {
+            lower_hits.push(index);
+            clamped_scaled = clamped_scaled.saturating_add(low);
+        } else {
+            clamped_scaled = clamped_scaled.saturating_add(scaled);
+        }
+    }
+    if upper_hits.is_empty() && lower_hits.is_empty() {
+        return false;
+    }
+    match clamped_scaled.cmp(&target_scaled) {
+        Ordering::Less => {
+            for index in upper_hits {
+                fixed[index] = Some(widths[index]);
+            }
+        }
+        Ordering::Greater => {
+            for index in lower_hits {
+                fixed[index] = Some(limits[index]);
+            }
+        }
+        Ordering::Equal => {
+            for index in upper_hits {
+                fixed[index] = Some(widths[index]);
+            }
+            for index in lower_hits {
+                fixed[index] = Some(limits[index]);
+            }
+        }
+    }
+    true
+}
+
+/// Weighted water-filling: finds `w_i = clamp(lambda * share_i, limits[i],
+/// widths[i])` whose sum equals `available` (or sets every column to its limit
+/// when limits already exceed `available`).
+fn shrink_weighted_water_fill(
+    widths: &mut [u16],
+    limits: &[u16],
+    shares: &[NonZeroU16],
+    available: u16,
+) {
+    if clamp_to_limits(widths, limits, available) {
+        return;
+    }
+
+    let len = widths.len();
+    let mut fixed: Vec<Option<u16>> = (0..len)
+        .map(|index| (widths[index] <= limits[index]).then_some(widths[index]))
+        .collect();
+    let target = u128::from(available);
+
+    loop {
+        let fixed_sum: u128 = fixed
+            .iter()
+            .filter_map(|value| *value)
+            .map(u128::from)
+            .sum();
+        let remaining = target.saturating_sub(fixed_sum);
+        let total_share: u128 = fixed
+            .iter()
+            .enumerate()
+            .filter(|(_, value)| value.is_none())
+            .map(|(index, _)| u128::from(shares[index].get()))
+            .sum();
+        if total_share == 0 {
+            break;
+        }
+        if clamp_water_fill_pass(&mut fixed, widths, limits, shares, remaining, total_share) {
+            continue;
+        }
+
+        let mut distributed: u128 = 0;
+        let mut remainders: Vec<(usize, u128)> = Vec::new();
+        for index in 0..len {
+            if fixed[index].is_some() {
+                continue;
+            }
+            let scaled = remaining.saturating_mul(u128::from(shares[index].get()));
+            let floor_val = u16::try_from(scaled / total_share).unwrap_or(u16::MAX);
+            fixed[index] = Some(floor_val);
+            distributed = distributed.saturating_add(u128::from(floor_val));
+            remainders.push((index, scaled % total_share));
+        }
+        distribute_remainders(&mut fixed, widths, &mut remainders, remaining - distributed);
+        break;
+    }
+
+    apply_assigned(widths, fixed);
+}
+
+/// Distributes available width above column limits in proportion to each
+/// column's weighted flexible range `(widths[i] - limits[i]) * shares[i]`.
+fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16], available: u16) {
+    if clamp_to_limits(widths, limits, available) {
+        return;
+    }
+
+    let min_sum: u64 = limits
+        .iter()
+        .zip(widths.iter())
+        .map(|(limit, width)| u64::from((*limit).min(*width)))
+        .sum();
+    let len = widths.len();
+    let mut fixed: Vec<Option<u16>> = (0..len)
+        .map(|index| (widths[index] <= limits[index]).then_some(widths[index]))
+        .collect();
+    let mut remaining_slack = u128::from(u64::from(available) - min_sum);
+
+    loop {
+        let total_weight: u128 = (0..len)
+            .filter(|index| fixed[*index].is_none())
+            .map(|index| {
+                u128::from(widths[index] - limits[index])
+                    .saturating_mul(u128::from(shares[index].get()))
+            })
+            .sum();
+        if total_weight == 0 {
+            break;
+        }
+
+        let mut capped = false;
+        for index in 0..len {
+            if fixed[index].is_some() {
+                continue;
+            }
+            let cap = u128::from(widths[index] - limits[index]);
+            let weight = cap.saturating_mul(u128::from(shares[index].get()));
+            if remaining_slack.saturating_mul(weight) >= cap.saturating_mul(total_weight) {
+                fixed[index] = Some(widths[index]);
+                remaining_slack = remaining_slack.saturating_sub(cap);
+                capped = true;
+            }
+        }
+        if capped {
+            continue;
+        }
+
+        let mut distributed: u128 = 0;
+        let mut remainders: Vec<(usize, u128)> = Vec::new();
+        for index in 0..len {
+            if fixed[index].is_some() {
+                continue;
+            }
+            let cap = u128::from(widths[index] - limits[index]);
+            let weight = cap.saturating_mul(u128::from(shares[index].get()));
+            let scaled = remaining_slack.saturating_mul(weight);
+            let gain = u16::try_from(scaled / total_weight).unwrap_or(u16::MAX);
+            fixed[index] = Some(limits[index].saturating_add(gain));
+            distributed = distributed.saturating_add(u128::from(gain));
+            remainders.push((index, scaled % total_weight));
+        }
+        distribute_remainders(
+            &mut fixed,
+            widths,
+            &mut remainders,
+            remaining_slack.saturating_sub(distributed),
+        );
+        break;
+    }
+
+    apply_assigned(widths, fixed);
+}
+
+fn distribute_remainders(
+    fixed: &mut [Option<u16>],
+    upper: &[u16],
+    remainders: &mut [(usize, u128)],
+    mut leftover: u128,
+) {
+    remainders
+        .sort_by(|(idx_a, rem_a), (idx_b, rem_b)| rem_b.cmp(rem_a).then_with(|| idx_a.cmp(idx_b)));
+    for &(index, _) in &*remainders {
+        if leftover == 0 {
+            break;
+        }
+        if let Some(slot) = fixed[index].as_mut()
+            && *slot < upper[index]
+        {
+            *slot += 1;
+            leftover -= 1;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU16;
+
     use ctl_text::Context;
 
-    use super::{Extent, Framing, column_floor, solve};
+    use super::{Extent, Framing, WidthBalance, column_floor, solve};
     use crate::{Column, Frame, Table};
+
+    fn nz(value: u16) -> NonZeroU16 {
+        NonZeroU16::new(value).expect("non-zero test value")
+    }
 
     fn extent(natural: u16, minimum: u16) -> Extent {
         Extent {
@@ -187,6 +477,7 @@ mod tests {
             minimum,
             floor: 1,
             column_floor: 0,
+            share: NonZeroU16::MIN,
         }
     }
 
@@ -197,42 +488,73 @@ mod tests {
         }
     }
 
+    fn shared(natural: u16, minimum: u16, column_floor: u16, share: u16) -> Extent {
+        Extent {
+            share: nz(share),
+            ..floored(natural, minimum, column_floor)
+        }
+    }
+
     #[test]
     fn natural_widths_that_fit_are_kept() {
         let extents = [extent(8, 8), extent(30, 4)];
-        assert_eq!(solve(&extents, 38, Framing::Unframed), [8, 30]);
-        assert_eq!(solve(&extents, 80, Framing::Unframed), [8, 30]);
+        assert_eq!(
+            solve(&extents, 38, Framing::Unframed, WidthBalance::WidestFirst),
+            [8, 30]
+        );
+        assert_eq!(
+            solve(&extents, 80, Framing::Unframed, WidthBalance::WidestFirst),
+            [8, 30]
+        );
     }
 
     #[test]
     fn the_widest_column_gives_way_first() {
         let extents = [extent(8, 8), extent(70, 4)];
-        assert_eq!(solve(&extents, 33, Framing::Unframed), [8, 25]);
+        assert_eq!(
+            solve(&extents, 33, Framing::Unframed, WidthBalance::WidestFirst),
+            [8, 25]
+        );
     }
 
     #[test]
     fn wide_columns_come_down_toward_the_next_widest() {
         let extents = [extent(20, 1), extent(30, 1), extent(40, 1)];
-        assert_eq!(solve(&extents, 60, Framing::Unframed), [20, 20, 20]);
-        assert_eq!(solve(&extents, 61, Framing::Unframed), [20, 21, 20]);
+        assert_eq!(
+            solve(&extents, 60, Framing::Unframed, WidthBalance::WidestFirst),
+            [20, 20, 20]
+        );
+        assert_eq!(
+            solve(&extents, 61, Framing::Unframed, WidthBalance::WidestFirst),
+            [20, 21, 20]
+        );
     }
 
     #[test]
     fn a_column_never_goes_below_its_minimum() {
         let extents = [extent(30, 30), extent(40, 1)];
-        assert_eq!(solve(&extents, 33, Framing::Unframed), [30, 3]);
+        assert_eq!(
+            solve(&extents, 33, Framing::Unframed, WidthBalance::WidestFirst),
+            [30, 3]
+        );
     }
 
     #[test]
     fn an_unframed_table_runs_past_the_width_when_minimums_do_not_fit() {
         let extents = [extent(30, 30), extent(40, 12)];
-        assert_eq!(solve(&extents, 33, Framing::Unframed), [30, 12]);
+        assert_eq!(
+            solve(&extents, 33, Framing::Unframed, WidthBalance::WidestFirst),
+            [30, 12]
+        );
     }
 
     #[test]
     fn a_framed_table_goes_on_to_the_floors() {
         let extents = [extent(30, 30), extent(40, 12)];
-        assert_eq!(solve(&extents, 33, Framing::Framed), [21, 12]);
+        assert_eq!(
+            solve(&extents, 33, Framing::Framed, WidthBalance::WidestFirst),
+            [21, 12]
+        );
     }
 
     #[test]
@@ -243,33 +565,47 @@ mod tests {
                 minimum: 8,
                 floor: 1,
                 column_floor: 0,
+                share: NonZeroU16::MIN,
             },
             Extent {
                 natural: 60,
                 minimum: 60,
                 floor: 1,
                 column_floor: 0,
+                share: NonZeroU16::MIN,
             },
         ];
-        assert_eq!(solve(&extents, 13, Framing::Framed), [8, 5]);
+        assert_eq!(
+            solve(&extents, 13, Framing::Framed, WidthBalance::WidestFirst),
+            [8, 5]
+        );
     }
 
     #[test]
     fn columns_that_cannot_fit_alone_fold_together_widest_first() {
         let extents = [extent(30, 30), extent(40, 12), extent(10, 10)];
-        assert_eq!(solve(&extents, 20, Framing::Framed), [7, 7, 6]);
+        assert_eq!(
+            solve(&extents, 20, Framing::Framed, WidthBalance::WidestFirst),
+            [7, 7, 6]
+        );
     }
 
     #[test]
     fn the_widest_widths_come_down_in_one_step() {
         let extents = [extent(u16::MAX, 1), extent(u16::MAX, 1)];
-        assert_eq!(solve(&extents, 2, Framing::Unframed), [1, 1]);
+        assert_eq!(
+            solve(&extents, 2, Framing::Unframed, WidthBalance::WidestFirst),
+            [1, 1]
+        );
     }
 
     #[test]
     fn nothing_fits_below_the_floors() {
         let extents = [extent(30, 30), extent(40, 12)];
-        assert_eq!(solve(&extents, 1, Framing::Framed), [1, 1]);
+        assert_eq!(
+            solve(&extents, 1, Framing::Framed, WidthBalance::WidestFirst),
+            [1, 1]
+        );
     }
 
     #[test]
@@ -297,37 +633,135 @@ mod tests {
     #[test]
     fn the_shrink_pass_stops_at_the_column_floor() {
         let extents = [floored(30, 3, 8), floored(40, 1, 8)];
-        assert_eq!(solve(&extents, 10, Framing::Unframed), [8, 8]);
-        assert_eq!(solve(&extents, 20, Framing::Unframed), [10, 10]);
+        assert_eq!(
+            solve(&extents, 10, Framing::Unframed, WidthBalance::WidestFirst),
+            [8, 8]
+        );
+        assert_eq!(
+            solve(&extents, 20, Framing::Unframed, WidthBalance::WidestFirst),
+            [10, 10]
+        );
     }
 
     #[test]
     fn a_column_floor_below_the_minimum_changes_nothing() {
         let extents = [floored(30, 30, 8), floored(40, 1, 8)];
-        assert_eq!(solve(&extents, 33, Framing::Unframed), [30, 8]);
+        assert_eq!(
+            solve(&extents, 33, Framing::Unframed, WidthBalance::WidestFirst),
+            [30, 8]
+        );
     }
 
     #[test]
     fn the_fold_pass_stops_at_the_column_floor() {
         let extents = [floored(30, 30, 8), floored(40, 12, 8)];
-        assert_eq!(solve(&extents, 5, Framing::Framed), [8, 8]);
-        assert_eq!(solve(&extents, 33, Framing::Framed), [21, 12]);
+        assert_eq!(
+            solve(&extents, 5, Framing::Framed, WidthBalance::WidestFirst),
+            [8, 8]
+        );
+        assert_eq!(
+            solve(&extents, 33, Framing::Framed, WidthBalance::WidestFirst),
+            [21, 12]
+        );
     }
 
     #[test]
     fn an_ellipsis_column_stops_at_its_column_floor() {
         let extents = [floored(30, 1, 8)];
-        assert_eq!(solve(&extents, 3, Framing::Unframed), [8]);
-        assert_eq!(solve(&extents, 3, Framing::Framed), [8]);
-        assert_eq!(solve(&[extent(30, 1)], 3, Framing::Unframed), [3]);
+        assert_eq!(
+            solve(&extents, 3, Framing::Unframed, WidthBalance::WidestFirst),
+            [8]
+        );
+        assert_eq!(
+            solve(&extents, 3, Framing::Framed, WidthBalance::WidestFirst),
+            [8]
+        );
+        assert_eq!(
+            solve(
+                &[extent(30, 1)],
+                3,
+                Framing::Unframed,
+                WidthBalance::WidestFirst
+            ),
+            [3]
+        );
     }
 
     #[test]
     fn a_column_floor_of_zero_leaves_the_limits_as_they_are() {
         let extents = [floored(30, 30, 0), floored(40, 1, 0)];
-        assert_eq!(solve(&extents, 33, Framing::Unframed), [30, 3]);
+        assert_eq!(
+            solve(&extents, 33, Framing::Unframed, WidthBalance::WidestFirst),
+            [30, 3]
+        );
         assert_eq!(extents[1].limit(Framing::Unframed), 1);
         assert_eq!(extents[1].limit(Framing::Framed), 1);
+    }
+
+    #[test]
+    fn weighted_widest_first_respects_column_shares_and_bounds() {
+        let extents = [
+            shared(10, 1, 8, 1),
+            shared(40, 1, 8, 1),
+            shared(60, 1, 8, 3),
+        ];
+        assert_eq!(
+            solve(&extents, 70, Framing::Unframed, WidthBalance::WidestFirst),
+            [10, 15, 45]
+        );
+    }
+
+    #[test]
+    fn weighted_widest_first_handles_two_sided_clamping_without_starving_middle_column() {
+        let extents = [
+            shared(10, 1, 1, 1),
+            shared(80, 55, 1, 1),
+            shared(100, 1, 1, 1),
+        ];
+        assert_eq!(
+            solve(&extents, 150, Framing::Unframed, WidthBalance::WidestFirst),
+            [10, 70, 70]
+        );
+        let weighted = [
+            shared(10, 1, 1, 2),
+            shared(80, 55, 1, 2),
+            shared(100, 1, 1, 2),
+        ];
+        assert_eq!(
+            solve(&weighted, 150, Framing::Unframed, WidthBalance::WidestFirst),
+            [10, 70, 70]
+        );
+    }
+
+    #[test]
+    fn weighted_widest_first_stops_at_limits_when_budget_is_below_limits() {
+        let extents = [shared(30, 10, 8, 1), shared(40, 15, 8, 3)];
+        assert_eq!(
+            solve(&extents, 20, Framing::Unframed, WidthBalance::WidestFirst),
+            [10, 15]
+        );
+    }
+
+    #[test]
+    fn proportional_balance_shares_slack_by_flexible_width() {
+        let extents = [floored(10, 1, 8), floored(40, 1, 8), floored(60, 1, 8)];
+        assert_eq!(
+            solve(&extents, 70, Framing::Unframed, WidthBalance::Proportional),
+            [9, 25, 36]
+        );
+    }
+
+    #[test]
+    fn proportional_balance_weights_flexible_width_by_share_and_caps_at_natural() {
+        let extents = [shared(20, 1, 8, 10), shared(60, 1, 8, 1)];
+        assert_eq!(
+            solve(&extents, 40, Framing::Unframed, WidthBalance::Proportional),
+            [20, 20]
+        );
+        assert_eq!(
+            solve(&extents, 10, Framing::Unframed, WidthBalance::Proportional),
+            [8, 8]
+        );
     }
 
     /// An unframed table needs 8 for the id, 10 for the word "atomically",
