@@ -13,6 +13,7 @@ use ctl_core::input::Input;
 use ctl_core::prelude::*;
 #[cfg(feature = "input")]
 use ctl_core::validate::{at_least_one, cannot_be_empty};
+use ctl_fixture::{assert_no_ansi_bytes, run_json_under_forced_color};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -140,8 +141,8 @@ fn stderr_json(output: &Output) -> Value {
         "",
         "expected empty stdout on error"
     );
+    assert_no_ansi_bytes("stderr", &output.stderr);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!stderr.contains('\u{1b}'), "{stderr}");
     serde_json::from_str(&stderr).expect("stderr holds one JSON document")
 }
 
@@ -232,10 +233,10 @@ fn the_arguments_clap_found_missing() {
 
 #[test]
 fn a_parse_error_under_forced_colour_carries_no_escape_byte() {
-    let Some(output) = child::in_child(
+    let Some(mut cmd) = child::command(
         CHILD,
         "a_parse_error_under_forced_colour_carries_no_escape_byte",
-        &[("CLICOLOR_FORCE", "1"), ("FORCE_COLOR", "3")],
+        &[],
     ) else {
         assert_eq!(
             child::case(|| run(&["show", "--bogus", "--format", "json"])),
@@ -243,8 +244,40 @@ fn a_parse_error_under_forced_colour_carries_no_escape_byte() {
         );
         return;
     };
+    let output = run_json_under_forced_color(&mut cmd);
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     let envelope = stderr_json(&output);
     assert_eq!(envelope["error"]["parse"]["reason"], "unknown_argument");
+}
+
+#[test]
+fn json_stdout_under_forced_colour_carries_no_escape_byte() {
+    let Some(mut cmd) = child::command(
+        CHILD,
+        "json_stdout_under_forced_colour_carries_no_escape_byte",
+        &[],
+    ) else {
+        assert_eq!(
+            child::case(|| run(&["show", "row-1", "--format", "json"])),
+            ExitCode::SUCCESS
+        );
+        return;
+    };
+    let output = run_json_under_forced_color(&mut cmd);
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = child::case_stdout(&output);
+    let parsed: Value = serde_json::from_str(&stdout).expect("stdout holds valid JSON");
+    assert_eq!(parsed["id"], "row-1");
 }
 
 #[cfg(feature = "input")]

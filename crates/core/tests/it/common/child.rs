@@ -7,8 +7,7 @@ use std::env;
 use std::io::{self, Write as _};
 use std::process::{Command, Output};
 
-#[cfg(feature = "app")]
-use ctl_core::prelude::*;
+use ctl_fixture::cli_command;
 
 /// Child-process test scope: the environment marker variable and the module
 /// path within the `it` integration binary.
@@ -52,27 +51,11 @@ pub(crate) fn command(scope: Scope, test: &str, vars: &[(&str, &str)]) -> Option
         return None;
     }
     let exact = scope.exact_name(test);
-    let mut child = Command::new(env::current_exe().expect("test binary"));
+    let mut child = cli_command(env::current_exe().expect("test binary"));
     child
         .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
         .env(scope.variable(), test)
-        .env_remove("CLICOLOR")
-        .env_remove("CLICOLOR_FORCE")
-        .env_remove("FORCE_COLOR")
-        .env_remove("NO_COLOR")
-        .env_remove("COLORTERM")
-        .env_remove("COLUMNS")
-        .env_remove("GITHUB_ACTIONS");
-    #[cfg(feature = "app")]
-    child
-        .env_remove(DEFAULT_COLUMN_BUFFER_ENV)
-        .env_remove(DEFAULT_RECORD_STYLE_ENV)
-        .env_remove(DEFAULT_LIST_STYLE_ENV)
-        .env_remove(DEFAULT_ROW_SEPARATION_ENV)
-        .env_remove(DEFAULT_COLUMN_FLOOR_ENV)
-        .env_remove(DEFAULT_TABLE_FIT_ENV)
-        .env_remove(DEFAULT_JSON_LAYOUT_ENV);
-    child.envs(vars.iter().copied());
+        .envs(vars.iter().copied());
     Some(child)
 }
 

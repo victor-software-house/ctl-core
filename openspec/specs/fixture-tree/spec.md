@@ -52,3 +52,18 @@ absolute or contains `..`.
 
 - **WHEN** a test calls `root.file("../outside.md", "x")`
 - **THEN** the call panics and no `outside.md` is written next to the root
+
+### Requirement: CLI subprocess environment scrubbing and plain-JSON checks
+
+`ctl-fixture` SHALL expose `cli_command` and `scrub_env` to remove ambient colour (`CLICOLOR`, `CLICOLOR_FORCE`, `FORCE_COLOR`, `NO_COLOR`, `COLORTERM`), `COLUMNS`, `GITHUB_ACTIONS`, and `CTL_CORE_*` variables from spawned commands while keeping `tempfile` as its sole dependency.
+It SHALL also expose `assert_no_ansi_bytes` and `run_json_under_forced_color` to assert that JSON subprocess output emits zero ANSI escape (`0x1b`) bytes under `CLICOLOR_FORCE=1`.
+
+#### Scenario: Ambient variables are removed before child execution
+
+- **WHEN** a test builds a subprocess with `cli_command` while colour, `COLUMNS`, `GITHUB_ACTIONS`, and `CTL_CORE_*` variables are set in the parent environment
+- **THEN** the child sees none of those variables while unrelated environment variables remain intact
+
+#### Scenario: Forced colour reveals ANSI leaks in JSON output
+
+- **WHEN** a test runs a JSON CLI invocation through `run_json_under_forced_color`
+- **THEN** the child runs with `CLICOLOR_FORCE=1`, `FORCE_COLOR=3`, and `COLORTERM=truecolor`, and the helper fails if stdout or stderr contains `0x1b`
