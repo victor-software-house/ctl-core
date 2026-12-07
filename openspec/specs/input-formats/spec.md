@@ -36,7 +36,7 @@ A format a CLI writes SHALL be read, placed, listed and checked exactly as the b
 
 ### Requirement: The registry is found through tiers
 
-`input::Formats` SHALL hold formats in order, with `builtin()` holding `yaml` and `toml` as their features allow, and `add`, `replace`, `remove`, `get` and `of(path)`.
+`input::Formats` SHALL hold formats in order, with `builtin()` holding `toml`, `yaml`, `jsonc`, and `json` as their features allow, and `add`, `replace`, `remove`, `get` and `of(path)`.
 `Input::open` SHALL take its format from the process default set by `set_default_formats`, else from `Formats::builtin()`.
 `Formats::open(path)` SHALL read a file through the registry it is called on, whatever the process default is.
 `App::input_formats` SHALL set the process default before the command runs.
@@ -125,7 +125,7 @@ A tag inside a value serde buffers, such as an untagged enum or a flattened fiel
 
 ctl-input SHALL provide a `JSON` format named `json` that reads files with the extension `json`.
 `Formats::builtin()` SHALL hold it when ctl-input's `json` feature is on.
-ctl-core's `input-json` feature SHALL turn that feature on, and ctl-core's `input` feature SHALL NOT.
+ctl-core's `input-json` feature SHALL turn that feature on, and so SHALL ctl-core's `input` feature.
 
 #### Scenario: A JSON config file
 
@@ -134,7 +134,7 @@ ctl-core's `input-json` feature SHALL turn that feature on, and ctl-core's `inpu
 
 #### Scenario: JSON is off
 
-- **WHEN** a CLI built with `input` and not `input-json` calls `Input::open("app.json")`
+- **WHEN** a CLI built without `input-json` (for example with only `input-yaml` and `input-toml`) calls `Input::open("app.json")`
 - **THEN** it fails with one problem that names `.json` as unsupported
 
 ### Requirement: JSON reads by the strict RFC 8259 grammar
