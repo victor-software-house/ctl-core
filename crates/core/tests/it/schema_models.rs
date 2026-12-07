@@ -147,7 +147,7 @@ fn registry_writes_and_detects_missing_and_drifted_schemas() {
     assert_eq!(missing_report.issues().count(), 2);
     assert!(matches!(
         missing_report.statuses()[0],
-        SchemaStatus::Missing { .. }
+        SchemaStatus::Missing { name: _, path: _ }
     ));
     let missing_err = registry.assert_no_drift(root.path()).unwrap_err();
     assert!(matches!(missing_err, SchemaError::Drift(_)));
@@ -173,10 +173,10 @@ fn registry_writes_and_detects_missing_and_drifted_schemas() {
         drifted,
         SchemaStatus::Drifted {
             name,
+            path: _,
             first_diff_line,
             expected_line,
             actual_line,
-            ..
         } if name == "color"
             && *first_diff_line >= 1
             && expected_line != actual_line
@@ -195,9 +195,10 @@ fn registry_writes_and_detects_missing_and_drifted_schemas() {
         crlf_status,
         SchemaStatus::Drifted {
             name,
+            path: _,
             first_diff_line: 1,
+            expected_line: _,
             actual_line,
-            ..
         } if name == "color" && actual_line.ends_with("<CRLF>")
     ));
 }
@@ -223,6 +224,10 @@ fn registry_rejects_duplicate_names_and_paths() {
         ));
     assert!(matches!(
         dup_path.write_all(root.path()),
-        Err(SchemaError::DuplicatePath { .. })
+        Err(SchemaError::DuplicatePath {
+            first: _,
+            second: _,
+            path: _,
+        })
     ));
 }
