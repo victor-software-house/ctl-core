@@ -1,0 +1,508 @@
+//! Integration tests for single-daemon MCP transport over `unixd`
+//! (`feature = "mcp-unixd"`).
+
+use std::io::Cursor;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+use std::{str, thread};
+
+use anyhow::Result;
+use ctl_core::mcp::PROTOCOL_VERSION;
+#[cfg(target_os = "macos")]
+use ctl_core::mcp::unixd::render_launchd_plist;
+#[cfg(target_os = "linux")]
+use ctl_core::mcp::unixd::render_systemd_unit_set;
+use ctl_core::mcp::unixd::{
+    DEFAULT_MCP_SOCKET_NAME, McpDaemonConfig, McpTransportError, ServeMode, bridge_stdio_io,
+};
+use ctl_core::prelude::*;
+use ctl_core::view::{Records, Reply};
+use serde::Serialize;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use unixd::Shutdown;
+use unixd::os::private::ensure_private_dir;
+use unixd::os::runtime::MAX_SOCKET_PATH;
+use unixd::os::socket::{SocketProbe, probe_socket};
+
+#[derive(Parser)]
+#[command(version = "0.9.0", about = "Demo unixd MCP CLI")]
+struct DemoCli {
+    #[command(flatten)]
+    output: OutputArgs,
+    #[command(subcommand)]
+    command: DemoCommand,
+}
+
+#[derive(Subcommand)]
+enum DemoCommand {
+    /// Read current status and increment the daemon hit counter.
+    Status {
+        /// Caller tag echoed back in the payload.
+        #[arg(long, default_value = "default")]
+        caller: String,
+    },
+    /// Stream two progress events before returning the final response.
+    Stream {
+        /// Number of events to emit.
+        #[arg(long, default_value_t = 2)]
+        count: usize,
+    },
+}
+
+#[derive(Serialize)]
+struct StatusValue {
+    caller: String,
+    daemon_hits: usize,
+}
+
+impl Present for StatusValue {
+    fn present(&self) -> Document {
+        Document::new().fields(
+            Fields::new()
+                .row("caller", self.caller.clone())
+                .row("daemon_hits", self.daemon_hits.to_string()),
+        )
+    }
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum TickEvent {
+    Start { total: usize },
+    Tick { index: usize },
+}
+
+impl Present for TickEvent {
+    fn present(&self) -> Document {
+        match self {
+            Self::Start { total } => {
+                Document::new().fields(Fields::new().row("total", total.to_string()))
+            }
+            Self::Tick { index } => {
+                Document::new().fields(Fields::new().row("index", index.to_string()))
+            }
+        }
+    }
+}
+
+fn short_temp_dir() -> TempDir {
+    tempfile::Builder::new()
+        .prefix("cm-")
+        .tempdir_in("/tmp")
+        .expect("create short tempdir in /tmp for unix socket")
+}
+
+fn wait_until_live(socket: &Path, timeout: Duration) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if matches!(probe_socket(socket), Ok(SocketProbe::Live)) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "MCP daemon socket {} did not become live within {timeout:?}",
+            socket.display()
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn parse_ndjson(raw: &[u8]) -> Vec<Value> {
+    let text = str::from_utf8(raw).expect("bridge output is valid UTF-8");
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| serde_json::from_str(line).expect("bridge line is valid JSON-RPC"))
+        .collect()
+}
+
+fn make_app() -> App<DemoCli> {
+    App::<DemoCli>::new("toy").view(|cli| cli.output.view())
+}
+
+fn make_handler(
+    hits: Arc<AtomicUsize>,
+) -> impl Fn(DemoCli) -> Result<Reply> + Send + Sync + 'static {
+    move |cli| match cli.command {
+        DemoCommand::Status { caller } => {
+            let daemon_hits = hits.fetch_add(1, Ordering::SeqCst) + 1;
+            Ok(Reply::value(StatusValue {
+                caller,
+                daemon_hits,
+            }))
+        }
+        DemoCommand::Stream { count } => {
+            let iter = (0..count).map(|index| Ok(TickEvent::Tick { index }));
+            Ok(Reply::records(Records::new(
+                TickEvent::Start { total: count },
+                iter,
+            )))
+        }
+    }
+}
+
+#[test]
+fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
+    let dir = short_temp_dir();
+    let config = McpDaemonConfig::builder().runtime_dir(dir.path()).build();
+    let socket_path = config.resolve_socket_path("toy");
+    assert_eq!(socket_path, dir.path().join("toy").join("toy-mcp.sock"));
+
+    let hits = Arc::new(AtomicUsize::new(0));
+    let shutdown = Shutdown::new();
+    let daemon_config = config.clone();
+    let daemon_shutdown = shutdown.clone();
+    let daemon_hits = Arc::clone(&hits);
+
+    let server_thread = thread::spawn(move || {
+        make_app()
+            .mcp_server(make_handler(daemon_hits))
+            .serve_daemon(&daemon_config, ServeMode::Managed, &daemon_shutdown)
+    });
+
+    wait_until_live(&socket_path, Duration::from_secs(5));
+
+    let clients: Vec<_> = (0..3)
+        .map(|index| {
+            let client_config = config.clone();
+            thread::spawn(move || {
+                let caller = format!("client-{index}");
+                let frames = [
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "initialize",
+                        "params": {},
+                    }),
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 2,
+                        "method": "tools/list",
+                        "params": {},
+                    }),
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 3,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "status",
+                            "arguments": { "caller": caller },
+                        },
+                    }),
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 4,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "stream",
+                            "arguments": { "count": 2 },
+                            "_meta": { "progressToken": format!("tok-{index}") },
+                        },
+                    }),
+                ];
+                let mut input = String::new();
+                for frame in frames {
+                    input.push_str(&frame.to_string());
+                    input.push('\n');
+                }
+                let mut out = Vec::new();
+                bridge_stdio_io(
+                    "toy",
+                    &client_config,
+                    Cursor::new(input.as_bytes()),
+                    &mut out,
+                )
+                .expect("stdio bridge succeeds and exits cleanly on stdin EOF");
+                let messages = parse_ndjson(&out);
+
+                let init = messages
+                    .iter()
+                    .find(|msg| msg.get("id") == Some(&json!(1)))
+                    .expect("initialize response");
+                assert_eq!(init["result"]["protocolVersion"], PROTOCOL_VERSION);
+
+                let list = messages
+                    .iter()
+                    .find(|msg| msg.get("id") == Some(&json!(2)))
+                    .expect("tools/list response");
+                let tool_names: Vec<&str> = list["result"]["tools"]
+                    .as_array()
+                    .expect("tools array")
+                    .iter()
+                    .filter_map(|tool| tool["name"].as_str())
+                    .collect();
+                assert_eq!(tool_names, vec!["status", "stream"]);
+
+                let status = messages
+                    .iter()
+                    .find(|msg| msg.get("id") == Some(&json!(3)))
+                    .expect("status tools/call response");
+                assert_eq!(status["result"]["isError"], json!(false));
+                assert_eq!(
+                    status["result"]["structuredContent"]["caller"],
+                    json!(format!("client-{index}"))
+                );
+
+                let progress_count = messages
+                    .iter()
+                    .filter(|msg| msg.get("method") == Some(&json!("notifications/progress")))
+                    .count();
+                assert_eq!(
+                    progress_count, 3,
+                    "header + 2 ticks streamed as SSE progress"
+                );
+
+                let stream_reply = messages
+                    .iter()
+                    .find(|msg| msg.get("id") == Some(&json!(4)))
+                    .expect("stream tools/call response");
+                assert_eq!(stream_reply["result"]["isError"], json!(false));
+            })
+        })
+        .collect();
+
+    for handle in clients {
+        handle
+            .join()
+            .expect("client bridge thread completed cleanly");
+    }
+    assert_eq!(
+        hits.load(Ordering::SeqCst),
+        3,
+        "all three concurrent stdio clients shared one daemon instance"
+    );
+
+    let follow_up = format!(
+        "{}\n",
+        json!({
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "tools/call",
+            "params": {
+                "name": "status",
+                "arguments": { "caller": "after-eof" },
+            },
+        })
+    );
+    let mut out = Vec::new();
+    bridge_stdio_io("toy", &config, Cursor::new(follow_up.as_bytes()), &mut out)
+        .expect("daemon stays alive after prior clients hit stdin EOF");
+    let after = parse_ndjson(&out);
+    assert_eq!(after.len(), 1);
+    assert_eq!(
+        after[0]["result"]["structuredContent"]["daemon_hits"],
+        json!(4)
+    );
+
+    shutdown.request();
+    server_thread
+        .join()
+        .expect("daemon thread did not panic")
+        .expect("daemon exited cleanly on shutdown");
+    assert!(
+        !socket_path.exists(),
+        "managed daemon removes its socket file on exit"
+    );
+}
+
+#[test]
+fn daemon_config_builder_and_socket_resolution_match_router_topology() {
+    let builder = McpDaemonConfig::builder()
+        .runtime_dir("/tmp/mcp-rt")
+        .service_name("custom-mcp")
+        .bridge_max_in_flight(0)
+        .bundled_plist_name("com.example.toy.mcp.plist");
+    assert!(
+        !format!("{builder:?}").is_empty(),
+        "bon::Builder derives Debug for McpDaemonConfigBuilder"
+    );
+    let config = builder.build();
+    assert_eq!(config.socket_name(), DEFAULT_MCP_SOCKET_NAME);
+    assert_eq!(config.runtime_dir(), Some(Path::new("/tmp/mcp-rt")));
+    assert_eq!(
+        config.resolve_socket_path("toy"),
+        PathBuf::from("/tmp/mcp-rt/toy/toy-mcp.sock")
+    );
+    assert_eq!(
+        config.bundled_plist_name(),
+        Some("com.example.toy.mcp.plist")
+    );
+    assert_eq!(config.service("toy").name(), "custom-mcp");
+    assert_eq!(config.bridge_config("toy").max_in_flight, 1);
+
+    let explicit = McpDaemonConfig::builder()
+        .runtime_dir("/tmp/ignored")
+        .socket_path("/tmp/direct.sock")
+        .build();
+    assert_eq!(
+        explicit.resolve_socket_path("toy"),
+        PathBuf::from("/tmp/direct.sock")
+    );
+}
+
+#[test]
+fn serve_daemon_recovers_stale_socket_and_rejects_live_lock_and_long_paths() {
+    let dir = short_temp_dir();
+    let sock_dir = dir.path().join("toy");
+    ensure_private_dir(&sock_dir).expect("create private 0700 socket directory");
+    let stale_path = sock_dir.join("toy-mcp.sock");
+
+    let stale_listener = UnixListener::bind(&stale_path).expect("bind stale socket");
+    drop(stale_listener);
+    assert!(
+        stale_path.exists(),
+        "dropped listener leaves a stale socket inode"
+    );
+
+    let config = McpDaemonConfig::builder().socket_path(&stale_path).build();
+    let shutdown = Shutdown::new();
+    let daemon_config = config.clone();
+    let daemon_shutdown = shutdown.clone();
+    let hits = Arc::new(AtomicUsize::new(0));
+    let daemon_hits = Arc::clone(&hits);
+
+    let first = thread::spawn(move || {
+        make_app()
+            .mcp_server(make_handler(daemon_hits))
+            .serve_daemon(&daemon_config, ServeMode::Managed, &daemon_shutdown)
+    });
+    wait_until_live(&stale_path, Duration::from_secs(5));
+
+    let second_err = make_app()
+        .mcp_server(make_handler(Arc::clone(&hits)))
+        .serve_daemon(&config, ServeMode::Managed, &Shutdown::new())
+        .expect_err("second daemon on same socket fails with DaemonAlreadyRunning");
+    assert!(
+        matches!(
+            second_err,
+            McpTransportError::DaemonAlreadyRunning { path: _ }
+        ),
+        "expected DaemonAlreadyRunning, got {second_err:?}"
+    );
+
+    shutdown.request();
+    first
+        .join()
+        .expect("first daemon thread joined")
+        .expect("first daemon exited cleanly");
+
+    let overlong = PathBuf::from(format!("/{}/toy-mcp.sock", "a".repeat(MAX_SOCKET_PATH + 8)));
+    let long_cfg = McpDaemonConfig::builder().socket_path(overlong).build();
+    let long_err = make_app()
+        .mcp_server(make_handler(hits))
+        .serve_daemon(&long_cfg, ServeMode::Managed, &Shutdown::new())
+        .expect_err("overlong socket path is refused before binding");
+    assert!(
+        matches!(
+            long_err,
+            McpTransportError::SocketPathTooLong { path: _, limit: _ }
+        ),
+        "expected SocketPathTooLong, got {long_err:?}"
+    );
+}
+
+#[test]
+fn app_run_mcp_from_dispatches_help_errors_and_cli_fallback() {
+    let hits = Arc::new(AtomicUsize::new(0));
+
+    let help_code =
+        make_app().run_mcp_from(["toy", "mcp", "--help"], make_handler(Arc::clone(&hits)));
+    assert_eq!(help_code, ExitCode::SUCCESS);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    let conflict_code = make_app().run_mcp_from(
+        ["toy", "mcp", "--stdio", "--in-process"],
+        make_handler(Arc::clone(&hits)),
+    );
+    assert_eq!(conflict_code, ExitCode::from(2));
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    let normal_code = make_app().run_mcp_from(
+        ["toy", "status", "--quiet", "--caller", "cli"],
+        make_handler(Arc::clone(&hits)),
+    );
+    assert_eq!(normal_code, ExitCode::SUCCESS);
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+
+    let disabled_code = make_app()
+        .without_mcp()
+        .run_mcp_from(["toy", "mcp", "--help"], make_handler(Arc::clone(&hits)));
+    assert_eq!(disabled_code, ExitCode::from(2));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn systemd_unit_set_renders_named_mcp_socket_and_serve_args() {
+    let config = McpDaemonConfig::builder()
+        .runtime_dir("/run/user/1000")
+        .build();
+    let (sockets, service_unit) =
+        render_systemd_unit_set("toy", Path::new("/usr/local/bin/toy"), &config)
+            .expect("render systemd unit set");
+    assert!(
+        !sockets.is_empty(),
+        "renders at least one socket unit for MCP"
+    );
+    let mcp_socket = sockets
+        .iter()
+        .find(|(_, body)| body.lines().any(|line| line == "FileDescriptorName=mcp"))
+        .expect("renders named mcp FileDescriptorName socket unit");
+    assert!(
+        mcp_socket
+            .1
+            .lines()
+            .any(|line| line == "ListenStream=/run/user/1000/toy/toy-mcp.sock"),
+        "systemd socket unit listens on <runtime-dir>/<bin>/<bin>-mcp.sock: {}",
+        mcp_socket.1
+    );
+    assert!(
+        mcp_socket.1.lines().any(|line| line == "SocketMode=0600"),
+        "systemd socket unit enforces 0600 mode: {}",
+        mcp_socket.1
+    );
+    assert!(
+        service_unit
+            .lines()
+            .any(|line| line == r#"ExecStart="/usr/local/bin/toy" "mcp" "serve""#),
+        "systemd service unit invokes `<bin> mcp serve`: {service_unit}"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn launchd_plist_renders_named_mcp_socket_and_serve_args() {
+    let config = McpDaemonConfig::builder()
+        .runtime_dir("/tmp/vsh-rt")
+        .build();
+    let plist = render_launchd_plist("toy", Path::new("/usr/local/bin/toy"), &config)
+        .expect("render launchd plist");
+    let lines: Vec<&str> = plist.lines().map(str::trim).collect();
+    assert!(
+        lines
+            .iter()
+            .any(|&line| line == "<string>/usr/local/bin/toy</string>"),
+        "plist program argument contains binary path"
+    );
+    assert!(
+        lines.iter().any(|&line| line == "<string>mcp</string>"),
+        "plist arguments contain `mcp`"
+    );
+    assert!(
+        lines.iter().any(|&line| line == "<string>serve</string>"),
+        "plist arguments contain `serve`"
+    );
+    assert!(
+        lines.iter().any(|&line| line == "<key>mcp</key>"),
+        "plist declares named `mcp` socket"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|&line| line == "<string>/tmp/vsh-rt/toy/toy-mcp.sock</string>"),
+        "plist points to <runtime-dir>/<bin>/<bin>-mcp.sock"
+    );
+}

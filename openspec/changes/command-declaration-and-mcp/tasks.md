@@ -17,7 +17,7 @@ Compile, format, lint, size-budget, and test tasks run on the build host or PR C
 
 ## 3. Single-daemon `unixd-mcp` integration (`feature = "mcp-unixd"`)
 
-- [ ] 3.1 Wire `<cli> mcp` (default stateless `unixd_mcp::stdio_bridge`), `<cli> mcp serve` (named socket activation + idle exit), `<cli> mcp --in-process`, and `<cli> mcp install` / `uninstall` once [`unixd` UXD-012][unixd-pr94] lands.
+- [x] 3.1 Wire `<cli> mcp` (default stateless `unixd_mcp::stdio_bridge`), `<cli> mcp serve` (named socket activation + idle exit), `<cli> mcp --in-process`, and `<cli> mcp install` / `uninstall` once [`unixd` UXD-012][unixd-pr94] lands.
   Verify: integration test runs three concurrent `<cli> mcp` stdio clients against one `<cli> mcp serve` daemon PID and verifies clean exit on stdin EOF.
 - [ ] 3.2 Record new `.text` tier measurements for `describe`, `skill`, `mcp`, and `mcp-unixd` in [`Cargo.toml`][cargo-toml] and update [`docs/presentation.md`][presentation].
   Verify: `mise run check:size`, `mise run specs`, `mise run specs:budget`, and CI verify pass.

@@ -35,7 +35,8 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
   - `mount_directives` are `raw`, `raw_args`, and `mount_line`, the block every served CLI-proxy task carries, so piped output stays byte for byte what the CLI wrote.
   - Completion is its own `completion` feature, below.
 - Single-source `CommandCatalog` (`app` feature): binary name, package metadata, top-level commands, groups, leaf commands, aliases, visibility, declared arguments, inherited globals, input/output schemas, hints, error kinds, examples, and short-option audits (`require_shorts`).
-  Feeds `describe`, `skill`, `man`, `mcp`, `--usage-spec` visibility alignment, and consumer operator documentation templates with one Clap walker and no template-engine dependency.
+  Feeds `describe`, `skill`, `man`, `mcp`, `mcp-unixd`, `--usage-spec` visibility alignment, and consumer operator documentation templates with one Clap walker and no template-engine dependency.
+  - `mcp-unixd` builds on `unixd` (`unixd-mcp` + `unixd-service`) to serve `<cli> mcp` (`--stdio` bridge, `--in-process` fallback, `serve`, `install`, `uninstall`) through `App::run_mcp` and `mcp::unixd::McpDaemonConfig`.
 - Declared input (`validate`, `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, `input` features): shared garde rules, uniform `.config/<stem>.<ext>` discovery, and one loader for TOML, YAML, JSONC, or JSON.
   The loader lives in the `ctl-input` crate, which ctl-core re-exports as `input`.
   It validates once with `validate`, and places every problem on its file and line.

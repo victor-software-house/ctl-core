@@ -1,11 +1,23 @@
 //! Catalog, `describe`, `skill`, `--usage-spec`, and MCP builders and hooks
 //! kept out of `app.rs` so the core lifecycle file stays compact.
 
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(feature = "mcp-unixd")]
+use std::env;
+#[cfg(any(
+    feature = "describe",
+    feature = "skill",
+    feature = "man",
+    feature = "mcp-unixd"
+))]
 use std::ffi::OsString;
 #[cfg(any(feature = "describe", feature = "man"))]
 use std::num::NonZeroU8;
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(any(
+    feature = "describe",
+    feature = "skill",
+    feature = "man",
+    feature = "mcp-unixd"
+))]
 use std::process::ExitCode;
 
 #[cfg(feature = "mcp")]
@@ -18,17 +30,28 @@ use clap::{Command, CommandFactory, Parser};
 
 use super::App;
 
-/// Whether a built-in framework verb (`describe`, `skill`, `man`) is active.
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+/// Whether a built-in framework verb (`describe`, `skill`, `man`, `mcp`) is
+/// active.
+#[cfg(any(
+    feature = "describe",
+    feature = "skill",
+    feature = "man",
+    feature = "mcp-unixd"
+))]
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) enum BuiltinVerb {
     Enabled,
     Disabled,
 }
 
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(any(
+    feature = "describe",
+    feature = "skill",
+    feature = "man",
+    feature = "mcp-unixd"
+))]
 impl BuiltinVerb {
-    const fn is_enabled(self) -> bool {
+    pub(super) const fn is_enabled(self) -> bool {
         matches!(self, Self::Enabled)
     }
 }
@@ -56,6 +79,10 @@ use crate::format::PRETTY;
 use crate::help;
 #[cfg(feature = "man")]
 use crate::man;
+#[cfg(feature = "mcp-unixd")]
+use crate::mcp::unixd::McpDaemonConfig;
+#[cfg(feature = "mcp-unixd")]
+use crate::mcp::unixd_cli;
 #[cfg(feature = "mcp")]
 use crate::mcp::{McpPolicy, McpServer};
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
@@ -76,6 +103,28 @@ use crate::view::View;
 
 #[cfg(any(feature = "describe", feature = "man"))]
 const USAGE_EXIT: NonZeroU8 = NonZeroU8::MIN.saturating_add(1);
+
+#[cfg(feature = "mcp")]
+pub(crate) struct AppMcpState {
+    pub(crate) policy: McpPolicy,
+    #[cfg(feature = "mcp-unixd")]
+    pub(crate) builtin_enabled: BuiltinVerb,
+    #[cfg(feature = "mcp-unixd")]
+    pub(crate) daemon: McpDaemonConfig,
+}
+
+#[cfg(feature = "mcp")]
+impl AppMcpState {
+    pub(crate) fn new() -> Self {
+        Self {
+            policy: McpPolicy::new(),
+            #[cfg(feature = "mcp-unixd")]
+            builtin_enabled: BuiltinVerb::Enabled,
+            #[cfg(feature = "mcp-unixd")]
+            daemon: McpDaemonConfig::new(),
+        }
+    }
+}
 
 impl<C> App<C> {
     /// Attach per-command metadata ([`CommandMeta`]) for `catalog`, `describe`,
@@ -145,7 +194,25 @@ impl<C> App<C> {
     #[cfg(feature = "mcp")]
     #[must_use]
     pub fn mcp_policy(mut self, policy: McpPolicy) -> Self {
-        self.mcp_policy = policy;
+        self.mcp.policy = policy;
+        self
+    }
+
+    /// Disable the built-in `<cli> mcp` command tree served by
+    /// [`Self::run_mcp`] and [`Self::run_mcp_from`].
+    #[cfg(feature = "mcp-unixd")]
+    #[must_use]
+    pub const fn without_mcp(mut self) -> Self {
+        self.mcp.builtin_enabled = BuiltinVerb::Disabled;
+        self
+    }
+
+    /// Configure the single-daemon MCP socket, limits, and service installer
+    /// settings used by [`Self::run_mcp`] and [`Self::run_mcp_from`].
+    #[cfg(feature = "mcp-unixd")]
+    #[must_use]
+    pub fn mcp_daemon(mut self, config: McpDaemonConfig) -> Self {
+        self.mcp.daemon = config;
         self
     }
 }
@@ -189,11 +256,51 @@ where
             self.input_conflicts,
             &render_options,
             catalog,
-            self.mcp_policy,
+            self.mcp.policy,
             #[cfg(feature = "skill")]
             self.skill_prose,
             execute,
         )
+    }
+
+    /// Run against process argv, dispatching `<cli> mcp` (`--stdio`,
+    /// `--in-process`, `serve`, `install`, `uninstall`) through `unixd` and
+    /// delegating every other invocation to [`Self::run_from`].
+    ///
+    /// # Panics
+    ///
+    /// Panics under the same command-tree invariants as [`Self::run`].
+    #[cfg(feature = "mcp-unixd")]
+    #[must_use = "return it from main, or the command exits 0"]
+    pub fn run_mcp<F, T>(self, execute: F) -> ExitCode
+    where
+        C: 'static,
+        F: Fn(C) -> Result<T> + Send + Sync + 'static,
+        T: Respond + 'static,
+    {
+        self.run_mcp_from(env::args_os(), execute)
+    }
+
+    /// Run against explicit argv with built-in `<cli> mcp` dispatch over
+    /// `unixd`.
+    ///
+    /// # Panics
+    ///
+    /// Panics under the same command-tree invariants as [`Self::run_from`].
+    #[cfg(feature = "mcp-unixd")]
+    #[must_use = "return it from main, or the command exits 0"]
+    pub fn run_mcp_from<F, T>(
+        self,
+        args: impl IntoIterator<Item = impl Into<OsString>>,
+        execute: F,
+    ) -> ExitCode
+    where
+        C: 'static,
+        F: Fn(C) -> Result<T> + Send + Sync + 'static,
+        T: Respond + 'static,
+    {
+        let raw = args.into_iter().map(Into::into).collect::<Vec<_>>();
+        unixd_cli::run_mcp_dispatch(self, raw, execute)
     }
 }
 

@@ -156,8 +156,15 @@ man = ["app"]
 ## `Records`.
 mcp = ["app", "input-document", "input-json"]
 
+## Single-daemon MCP transport over private Unix domain sockets through
+## `unixd` (`unixd-mcp` + `unixd-service`): `<cli> mcp` stdio bridge,
+## `<cli> mcp --in-process` fallback, `<cli> mcp serve` socket-activated
+## daemon, and `<cli> mcp install` / `uninstall`.
+mcp-unixd = ["mcp", "dep:bon", "dep:thiserror", "dep:unixd"]
+
 [dependencies]
 anyhow = { workspace = true, optional = true }
+bon = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
 garde = { workspace = true, optional = true }
 clap_complete = { workspace = true, optional = true }
@@ -167,6 +174,8 @@ indoc.workspace = true
 schemars = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+unixd = { workspace = true, optional = true }
 ctl-fixture = { workspace = true, optional = true }
 ctl-input = { workspace = true, optional = true }
 ctl-layout = { workspace = true, optional = true }
@@ -182,6 +191,7 @@ kdl.workspace = true
 pty-process.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 
 [[example]]
 name = "gallery"

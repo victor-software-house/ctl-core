@@ -18,6 +18,12 @@ use crate::render::RenderOptions;
 use crate::view::Respond;
 
 mod dispatch;
+#[cfg(feature = "mcp-unixd")]
+pub mod unixd;
+#[cfg(feature = "mcp-unixd")]
+pub(crate) mod unixd_cli;
+#[cfg(feature = "mcp-unixd")]
+mod unixd_service;
 
 /// MCP protocol version advertised by [`McpServer`].
 pub const PROTOCOL_VERSION: &str = "2025-06-18";

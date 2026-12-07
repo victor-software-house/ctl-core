@@ -152,9 +152,11 @@
 //! [`App::catalog`] builds a single-source [`catalog::CommandCatalog`] from
 //! the Clap command tree and optional [`catalog::CommandMeta`]. Opt-in
 //! `describe`, `skill`, and `man` features serve `<cli> describe [path...]`,
-//! `<cli> skill`, and `<cli> man [path...]` from that catalog, and opt-in
-//! `mcp` builds a transport-agnostic [`mcp::McpServer`] executing tools and
-//! read-only resources in-process.
+//! `<cli> skill`, and `<cli> man [path...]` from that catalog, opt-in `mcp`
+//! builds a transport-agnostic [`mcp::McpServer`] executing tools and read-only
+//! resources in-process, and opt-in `mcp-unixd` adds single-daemon Unix socket
+//! transport ([`mcp::unixd`]) and built-in `<cli> mcp` dispatch via
+//! [`App::run_mcp`].
 #![cfg_attr(
     not(feature = "app"),
     doc = "",
@@ -169,6 +171,12 @@
     not(feature = "mcp"),
     doc = "",
     doc = "[`mcp::McpServer`]: crate#cargo-features"
+)]
+#![cfg_attr(
+    not(feature = "mcp-unixd"),
+    doc = "",
+    doc = "[`mcp::unixd`]: crate#cargo-features",
+    doc = "[`App::run_mcp`]: crate#cargo-features"
 )]
 #![cfg_attr(
     not(feature = "input-document"),

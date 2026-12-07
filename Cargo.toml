@@ -20,6 +20,7 @@ repository = "https://github.com/victor-software-house/ctl-core"
 [workspace.dependencies]
 anyhow = { version = "1.0.105", default-features = false, features = ["std"] }
 anstyle = { version = "1.0.14", default-features = false, features = ["std"] }
+bon = { version = "3.10.3", default-features = false }
 clap = { version = "4.6.10", default-features = false, features = [
   "std",
   "derive",
@@ -57,10 +58,15 @@ tempfile = { version = "3.27.0", default-features = false, features = [
   "getrandom",
 ] }
 terminal_size = "0.4.4"
+thiserror = { version = "2.0.21", default-features = false }
 toml = { version = "1.1.8", default-features = false, features = [
   "std",
   "parse",
   "serde",
+] }
+unixd = { version = "0.1.0-rc.1", default-features = false, features = [
+  "mcp",
+  "service",
 ] }
 ctl-fixture = { path = "crates/fixture", version = "=0.9.0-rc.3" }
 ctl-input = { path = "crates/input", version = "=0.9.0-rc.3" }
@@ -235,6 +241,14 @@ input-json = { features = "app,input-json", text = 646070 }
 input-jsonc = { features = "app,input-jsonc", text = 646358 }
 # app plus aggregate input, --input/--input-format flags, and clap error-context.
 input-document = { features = "app,input,input-document", text = 1160934 }
+# app plus built-in `describe` command over CommandCatalog.
+describe = { features = "app,describe", text = 650000 }
+# app plus built-in `skill` command over CommandCatalog.
+skill = { features = "app,skill", text = 650000 }
+# app plus transport-agnostic in-process MCP server (pulls input-document + input-json).
+mcp = { features = "app,mcp", text = 950000 }
+# mcp plus single-daemon unixd transport, stdio bridge, and service installer.
+mcp-unixd = { features = "app,mcp-unixd", text = 1100000 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.
 [profile.dev]
