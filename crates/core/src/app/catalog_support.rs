@@ -194,13 +194,7 @@ where
         return None;
     }
     let describe_cmd = build_describe_command(app, command);
-    let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
-    sub_raw.push(OsString::from(format!("{} describe", app.bin)));
-    sub_raw.extend(raw.iter().skip(2).cloned());
-    let sub_words: Vec<String> = sub_raw
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
+    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "describe", raw);
 
     let parsed = parser::parsed_output(describe_cmd.clone(), &sub_raw);
     let named = parsed.matches.as_ref().and_then(|matches| {
@@ -212,10 +206,8 @@ where
         app.resolve(&raw_request)
             .unwrap_or_else(|_| View::new(&PRETTY, parsed.color)),
     );
-    match help::try_emit_grouped(&describe_cmd, &sub_words, &raw_view.render_options(), &[]) {
-        Ok(true) => return Some(ExitCode::SUCCESS),
-        Ok(false) => {}
-        Err(error) => return Some(app.written(Err(error), ExitCode::SUCCESS)),
+    if let Some(code) = try_emit_builtin_help(app, &describe_cmd, &sub_words, &raw_view) {
+        return Some(code);
     }
 
     let error_view = app.parse_error_view(&sub_raw, &raw_request, parsed.color);
@@ -274,6 +266,7 @@ where
 fn build_describe_command<C>(app: &App<C>, root: &Command) -> Command {
     let base = copy_version(
         Command::new("describe")
+            .bin_name(format!("{} describe", app.bin))
             .about("Describe commands, input schemas, hints, and error kinds")
             .arg(
                 Arg::new("path")
@@ -298,6 +291,32 @@ fn copy_version(mut target: Command, root: &Command) -> Command {
     target
 }
 
+#[cfg(any(feature = "describe", feature = "skill"))]
+fn builtin_sub_argv(bin: &str, name: &str, raw: &[OsString]) -> (Vec<OsString>, Vec<String>) {
+    let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
+    sub_raw.push(OsString::from(format!("{bin} {name}")));
+    sub_raw.extend(raw.iter().skip(2).cloned());
+    let sub_words = sub_raw
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    (sub_raw, sub_words)
+}
+
+#[cfg(any(feature = "describe", feature = "skill"))]
+fn try_emit_builtin_help<C>(
+    app: &App<C>,
+    cmd: &Command,
+    words: &[String],
+    view: &View,
+) -> Option<ExitCode> {
+    match help::try_emit_grouped(cmd, words, &view.render_options(), &[]) {
+        Ok(true) => Some(ExitCode::SUCCESS),
+        Ok(false) => None,
+        Err(error) => Some(app.written(Err(error), ExitCode::SUCCESS)),
+    }
+}
+
 #[cfg(feature = "skill")]
 pub(super) fn try_run_skill<C>(
     app: &App<C>,
@@ -315,21 +334,15 @@ where
         return None;
     }
     let skill_cmd = copy_version(
-        Command::new("skill").about("Print a deterministic SKILL.md reference for agents"),
+        Command::new("skill")
+            .bin_name(format!("{} skill", app.bin))
+            .about("Print a deterministic SKILL.md reference for agents"),
         command,
     );
-    let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
-    sub_raw.push(OsString::from(format!("{} skill", app.bin)));
-    sub_raw.extend(raw.iter().skip(2).cloned());
-    let sub_words: Vec<String> = sub_raw
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
+    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "skill", raw);
     let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-    match help::try_emit_grouped(&skill_cmd, &sub_words, &raw_view.render_options(), &[]) {
-        Ok(true) => return Some(ExitCode::SUCCESS),
-        Ok(false) => {}
-        Err(error) => return Some(app.written(Err(error), ExitCode::SUCCESS)),
+    if let Some(code) = try_emit_builtin_help(app, &skill_cmd, &sub_words, &raw_view) {
+        return Some(code);
     }
     let parse_cmd = parser::apply_defaults(skill_cmd.clone());
     if let Err(error) = parse_cmd.try_get_matches_from(&sub_raw) {
