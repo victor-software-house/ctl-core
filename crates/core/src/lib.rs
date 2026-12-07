@@ -278,6 +278,8 @@ pub mod parser;
 pub mod prelude;
 #[cfg(feature = "render")]
 pub mod render;
+#[cfg(feature = "schema")]
+pub mod schema;
 #[cfg(feature = "shell")]
 pub mod shell;
 #[cfg(feature = "shell-init")]

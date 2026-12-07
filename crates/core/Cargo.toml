@@ -49,8 +49,10 @@ render = ["document", "unsafe-chars", "dep:ctl-layout", "dep:ctl-term"]
 ## (`unsafe_chars::is_unsafe`), re-exported from `ctl-text`.
 unsafe-chars = ["dep:ctl-text"]
 
-## JSON Schema for the envelope and enums (`schemars`).
-schema = ["json", "dep:schemars"]
+## JSON Schema for the envelope and enums, plus the declarative schema
+## registry (`ctl_core::schema`) for rendering and drift-checking committed
+## or release-asset JSON Schemas (`schemars`).
+schema = ["json", "dep:schemars", "dep:serde_json"]
 
 ## Styled `-h/--help` through the shared document renderer. Adds Clap's
 ## `usage` feature for the usage line, and `ctl-term`'s `detect` feature,

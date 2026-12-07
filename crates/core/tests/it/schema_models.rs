@@ -1,6 +1,16 @@
-//! schemars output for the public enums / envelope.
+//! schemars output for the public enums / envelope and the declarative
+//! `ctl_core::schema` registry.
+
+use std::fs;
+use std::path::Path;
+
+use ctl_core::schema::{
+    Indent, KeyOrder, SchemaError, SchemaGenerator, SchemaRegistry, SchemaSpec, SchemaStatus,
+};
 use ctl_core::{ColorMode, Envelope, ErrorBody};
+use ctl_fixture::Suite;
 use schemars::schema_for;
+use serde_json::{Value, json};
 
 #[test]
 fn color_schema_lists_modes() {
@@ -14,7 +24,7 @@ fn color_schema_lists_modes() {
 fn error_body_schema_leaves_the_kind_optional() {
     let schema = serde_json::to_value(schema_for!(ErrorBody)).unwrap();
     assert!(schema["properties"]["kind"].is_object(), "{schema}");
-    assert_eq!(schema["required"], serde_json::json!(["bin", "message"]));
+    assert_eq!(schema["required"], json!(["bin", "message"]));
 }
 
 #[test]
@@ -26,12 +36,9 @@ fn error_body_schema_lists_each_part_and_requires_none_of_them() {
     let defs = &schema["$defs"];
     assert_eq!(
         defs["InputProblem"]["required"],
-        serde_json::json!(["input", "message"])
+        json!(["input", "message"])
     );
-    assert_eq!(
-        defs["ParseFailure"]["required"],
-        serde_json::json!(["reason"])
-    );
+    assert_eq!(defs["ParseFailure"]["required"], json!(["reason"]));
     for part in [
         "argument",
         "missing",
@@ -61,10 +68,141 @@ fn error_body_schema_lists_each_part_and_requires_none_of_them() {
 #[test]
 fn envelope_schema_exists() {
     let text = serde_json::to_string(&schema_for!(Envelope<String>)).unwrap();
-    let parsed: serde_json::Value =
-        serde_json::from_str(&text).expect("envelope schema is valid JSON");
+    let parsed: Value = serde_json::from_str(&text).expect("envelope schema is valid JSON");
     assert!(
         parsed.get("title").is_some() || parsed.get("properties").is_some(),
         "{text}"
     );
+}
+
+#[test]
+fn spec_renders_deterministic_draft_2020_12_canonical_and_alphabetical() {
+    let spec = SchemaSpec::of::<ErrorBody>("error-body", "schema/error-body.schema.json")
+        .with_id("https://example.invalid/error-body.schema.json")
+        .with_title("Structured error body")
+        .with_transform(|schema| {
+            schema.insert("x-owner".to_owned(), json!("ctl-core"));
+        });
+
+    let first = spec.render_json().unwrap();
+    let second = spec.render_json().unwrap();
+    assert_eq!(first, second);
+    assert!(first.ends_with('\n'));
+
+    let parsed: Value = serde_json::from_str(&first).unwrap();
+    assert_eq!(
+        parsed["$schema"],
+        json!("https://json-schema.org/draft/2020-12/schema")
+    );
+    assert_eq!(
+        parsed["$id"],
+        json!("https://example.invalid/error-body.schema.json")
+    );
+    assert_eq!(parsed["title"], json!("Structured error body"));
+    assert_eq!(parsed["x-owner"], json!("ctl-core"));
+
+    // Canonical keyword order places `$schema` ahead of `$defs`.
+    let schema_pos = first.find(r#""$schema""#).unwrap();
+    let defs_pos = first.find(r#""$defs""#).unwrap();
+    assert!(schema_pos < defs_pos, "{first}");
+
+    // Alphabetical key order with tab indentation places `$defs` first.
+    let tabbed = SchemaSpec::from_fn("tabbed", "schema/tabbed.schema.json", || {
+        SchemaGenerator::default().into_root_schema_for::<ErrorBody>()
+    })
+    .with_indent(Indent::Tab)
+    .with_key_order(KeyOrder::Alphabetical)
+    .render_json()
+    .unwrap();
+    assert_eq!(tabbed.lines().nth(1), Some("\t\"$defs\": {"), "{tabbed}");
+    let alpha_defs = tabbed.find(r#""$defs""#).unwrap();
+    let alpha_schema = tabbed.find(r#""$schema""#).unwrap();
+    assert!(alpha_defs < alpha_schema, "{tabbed}");
+}
+
+#[test]
+fn registry_writes_and_detects_missing_and_drifted_schemas() {
+    let suite = Suite::new().unwrap();
+    let root = suite.root("schemas").unwrap();
+
+    let registry = SchemaRegistry::new()
+        .register(
+            SchemaSpec::of::<ErrorBody>("error-body", "schema/error-body.schema.json")
+                .with_id("https://example.invalid/error-body.schema.json"),
+        )
+        .register(SchemaSpec::of::<ColorMode>(
+            "color",
+            "schema/color.schema.json",
+        ));
+
+    assert_eq!(registry.specs().len(), 2);
+    assert_eq!(
+        registry.get("error-body").unwrap().committed_path(),
+        Path::new("schema/error-body.schema.json")
+    );
+
+    // Before writing, both schemas report Missing.
+    let missing_report = registry.check_all(root.path()).unwrap();
+    assert!(!missing_report.is_clean());
+    assert_eq!(missing_report.issues().count(), 2);
+    assert!(matches!(
+        missing_report.statuses()[0],
+        SchemaStatus::Missing { .. }
+    ));
+    let missing_err = registry.assert_no_drift(root.path()).unwrap_err();
+    assert!(matches!(missing_err, SchemaError::Drift(_)));
+
+    // After writing, check_all and assert_no_drift pass cleanly.
+    let written = registry.write_all(root.path()).unwrap();
+    assert_eq!(written.len(), 2);
+    assert!(registry.check_all(root.path()).unwrap().is_clean());
+    registry.assert_no_drift(root.path()).unwrap();
+
+    // Mutating one committed file surfaces exact first differing line.
+    let color_path = root.path().join("schema/color.schema.json");
+    let original = fs::read_to_string(&color_path).unwrap();
+    let mutated = original.replacen("ColorMode", "StaleTitle", 1);
+    assert_ne!(original, mutated);
+    root.file("schema/color.schema.json", &mutated).unwrap();
+
+    let drift_report = registry.check_all(root.path()).unwrap();
+    assert!(!drift_report.is_clean());
+    assert_eq!(drift_report.issues().count(), 1);
+    let drifted = drift_report.issues().next().unwrap();
+    assert!(matches!(
+        drifted,
+        SchemaStatus::Drifted {
+            name,
+            first_diff_line,
+            expected_line,
+            actual_line,
+            ..
+        } if name == "color"
+            && *first_diff_line >= 1
+            && expected_line != actual_line
+    ));
+    let err = registry.assert_no_drift(root.path()).unwrap_err();
+    assert!(matches!(err, SchemaError::Drift(report) if report == drift_report));
+}
+
+#[test]
+fn registry_rejects_duplicate_names_and_paths() {
+    let suite = Suite::new().unwrap();
+    let root = suite.root("dups").unwrap();
+
+    let dup_name = SchemaRegistry::new()
+        .register(SchemaSpec::of::<ColorMode>("same", "a.json"))
+        .register(SchemaSpec::of::<ColorMode>("same", "b.json"));
+    assert!(matches!(
+        dup_name.check_all(root.path()),
+        Err(SchemaError::DuplicateName { name }) if name == "same"
+    ));
+
+    let dup_path = SchemaRegistry::new()
+        .register(SchemaSpec::of::<ColorMode>("first", "shared.json"))
+        .register(SchemaSpec::of::<ColorMode>("second", "shared.json"));
+    assert!(matches!(
+        dup_path.write_all(root.path()),
+        Err(SchemaError::DuplicatePath { .. })
+    ));
 }
