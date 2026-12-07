@@ -245,31 +245,33 @@ fn schema_accessors_formatting_errors_and_line_diff_edge_cases() {
     assert_eq!(spec.title(), Some("Color"));
     assert_eq!(spec.indent(), Indent::Spaces(4));
     assert_eq!(spec.key_order(), KeyOrder::Alphabetical);
-    assert!(format!("{spec:?}").contains("SchemaSpec"));
+    assert!(format!("{spec:?}").starts_with("SchemaSpec {"));
 
     let mut registry = SchemaRegistry::new();
     let _ = registry.push(spec.clone());
     assert_eq!(registry.specs().len(), 1);
 
     // Missing report formatting and SchemaStatus accessors.
+    let expected_path = root.path().join("schema/color.schema.json");
     let missing = registry.check_all(root.path()).unwrap();
     assert_eq!(missing.statuses()[0].name(), "color");
+    assert_eq!(missing.statuses()[0].path(), expected_path);
     assert_eq!(
-        missing.statuses()[0].path(),
-        root.path().join("schema/color.schema.json")
+        missing.to_string(),
+        format!(
+            "schema drift detected:{nl}  - color: missing file {}{nl}",
+            expected_path.display(),
+            nl = '\n'
+        )
     );
-    assert!(missing.to_string().contains("missing file"));
 
     // Clean report formatting and SchemaStatus accessors.
     let _ = registry.write_all(root.path()).unwrap();
     let clean = registry.check_all(root.path()).unwrap();
     assert!(clean.statuses()[0].is_current());
     assert_eq!(clean.statuses()[0].name(), "color");
-    assert_eq!(
-        clean.statuses()[0].path(),
-        root.path().join("schema/color.schema.json")
-    );
-    assert!(clean.to_string().contains("all 1 schema(s) match"));
+    assert_eq!(clean.statuses()[0].path(), expected_path);
+    assert_eq!(clean.to_string(), "all 1 schema(s) match committed bytes");
 
     // Missing trailing newline, trailing CR, truncated file, and extra lines.
     let rendered = spec.render_json().unwrap();
@@ -278,34 +280,64 @@ fn schema_accessors_formatting_errors_and_line_diff_edge_cases() {
     let report = registry.check_all(root.path()).unwrap();
     let status = report.issues().next().unwrap();
     assert_eq!(status.name(), "color");
-    assert_eq!(status.path(), root.path().join("schema/color.schema.json"));
-    let report_text = report.to_string();
-    assert!(report_text.contains("differs at line"));
-    assert!(report_text.contains("<no trailing newline>"));
+    assert_eq!(status.path(), expected_path);
+    assert!(matches!(
+        status,
+        SchemaStatus::Drifted {
+            name,
+            path: _,
+            first_diff_line: _,
+            expected_line,
+            actual_line,
+        } if name == "color" && expected_line == "}" && actual_line == "}<no trailing newline>"
+    ));
+    assert!(report.to_string().starts_with("schema drift detected:"));
 
-    let mut cr_only = no_newline.clone();
+    let mut cr_only = no_newline;
     cr_only.push('\r');
     root.file("schema/color.schema.json", &cr_only);
     let cr_report = registry.check_all(root.path()).unwrap();
-    assert!(cr_report.to_string().contains("<CR><no trailing newline>"));
+    assert!(matches!(
+        cr_report.issues().next().unwrap(),
+        SchemaStatus::Drifted {
+            name: _,
+            path: _,
+            first_diff_line: _,
+            expected_line: _,
+            actual_line,
+        } if actual_line == "}<CR><no trailing newline>"
+    ));
 
-    let truncated = rendered.lines().next().unwrap().to_owned();
-    root.file("schema/color.schema.json", &truncated);
-    let trunc_report = registry.check_all(root.path()).unwrap();
-    assert!(trunc_report.to_string().contains("<no trailing newline>"));
-
-    let mut short_with_nl = truncated;
+    let mut short_with_nl = rendered.lines().next().unwrap().to_owned();
     short_with_nl.push('\n');
     root.file("schema/color.schema.json", &short_with_nl);
     let eof_actual = registry.check_all(root.path()).unwrap();
-    assert!(eof_actual.to_string().contains("<eof>"));
+    assert!(matches!(
+        eof_actual.issues().next().unwrap(),
+        SchemaStatus::Drifted {
+            name: _,
+            path: _,
+            first_diff_line: 2,
+            expected_line: _,
+            actual_line,
+        } if actual_line == "<eof>"
+    ));
 
     let mut extra_line = rendered;
     extra_line.push_str("extra");
     extra_line.push('\n');
     root.file("schema/color.schema.json", &extra_line);
     let eof_expected = registry.check_all(root.path()).unwrap();
-    assert!(eof_expected.to_string().contains("<eof>"));
+    assert!(matches!(
+        eof_expected.issues().next().unwrap(),
+        SchemaStatus::Drifted {
+            name: _,
+            path: _,
+            first_diff_line: _,
+            expected_line,
+            actual_line,
+        } if expected_line == "<eof>" && actual_line == "extra"
+    ));
 
     // SchemaError Display + Error::source coverage.
     let dup_name_err = SchemaRegistry::new()
@@ -313,7 +345,10 @@ fn schema_accessors_formatting_errors_and_line_diff_edge_cases() {
         .register(SchemaSpec::of::<ColorMode>("dup", "b.json"))
         .check_all(root.path())
         .unwrap_err();
-    assert!(dup_name_err.to_string().contains("duplicate schema"));
+    assert_eq!(
+        dup_name_err.to_string(),
+        "duplicate schema registration name 'dup'"
+    );
     assert!(dup_name_err.source().is_none());
 
     let dup_path_err = SchemaRegistry::new()
@@ -321,21 +356,27 @@ fn schema_accessors_formatting_errors_and_line_diff_edge_cases() {
         .register(SchemaSpec::of::<ColorMode>("b", "../sub/../shared.json"))
         .check_all(root.path())
         .unwrap_err();
-    assert!(dup_path_err.to_string().contains("duplicate schema"));
+    assert_eq!(
+        dup_path_err.to_string(),
+        "duplicate schema committed path '../sub/../shared.json'"
+    );
     assert!(dup_path_err.source().is_none());
 
     let drift_err = registry.assert_no_drift(root.path()).unwrap_err();
-    assert!(drift_err.to_string().contains("schema drift detected"));
+    assert!(drift_err.to_string().starts_with("schema drift detected:"));
     assert!(drift_err.source().is_none());
 
     // Checking a directory path triggers SchemaError::Io with an io::Error
     // source.
-    let io_dir = root.path().join("as-dir");
-    fs::create_dir_all(&io_dir).unwrap();
+    root.file("as-dir/marker", "");
     let io_err = SchemaSpec::of::<ColorMode>("dir", "as-dir")
         .check(root.path())
         .unwrap_err();
-    assert!(io_err.to_string().contains("I/O failure"));
+    assert!(
+        io_err
+            .to_string()
+            .starts_with("I/O failure for schema 'dir'")
+    );
     assert!(io_err.source().is_some());
 
     // Writing where parent is a regular file triggers SchemaError::Io on
@@ -344,6 +385,10 @@ fn schema_accessors_formatting_errors_and_line_diff_edge_cases() {
     let write_io_err = SchemaSpec::of::<ColorMode>("nested", "not-a-dir/out.json")
         .write_to(root.path())
         .unwrap_err();
-    assert!(write_io_err.to_string().contains("I/O failure"));
+    assert!(
+        write_io_err
+            .to_string()
+            .starts_with("I/O failure for schema 'nested'")
+    );
     assert!(write_io_err.source().is_some());
 }
