@@ -294,6 +294,14 @@ fn unsupported_shapes_refuse_on_the_mapping() {
         source: Keyed<BadShapes>,
     }
 
+    #[derive(Debug, Deserialize, Serialize)]
+    struct NotAnEnum {
+        x: u8,
+    }
+    impl VariantKey for NotAnEnum {
+        const KEY: &'static str = "type";
+    }
+
     let scalar_newtype_text = "source: {type: count}";
     let refusal = refused::<BadDoc>(&YAML, scalar_newtype_text);
     assert_eq!(at(scalar_newtype_text, &refusal), "{type: count}");
@@ -320,13 +328,6 @@ fn unsupported_shapes_refuse_on_the_mapping() {
     );
     assert_eq!(at(scalar_node, &kind_refusal), "git");
 
-    #[derive(Debug, Deserialize, Serialize)]
-    struct NotAnEnum {
-        x: u8,
-    }
-    impl VariantKey for NotAnEnum {
-        const KEY: &'static str = "type";
-    }
     let non_enum = refused::<Keyed<NotAnEnum>>(&YAML, "type: a\n");
     assert_eq!(
         non_enum.fault(),
