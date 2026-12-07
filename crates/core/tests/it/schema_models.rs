@@ -122,8 +122,8 @@ fn spec_renders_deterministic_draft_2020_12_canonical_and_alphabetical() {
 
 #[test]
 fn registry_writes_and_detects_missing_and_drifted_schemas() {
-    let suite = Suite::new().unwrap();
-    let root = suite.root("schemas").unwrap();
+    let suite = Suite::new("schema");
+    let root = suite.scenario("lifecycle");
 
     let registry = SchemaRegistry::new()
         .register(
@@ -163,7 +163,7 @@ fn registry_writes_and_detects_missing_and_drifted_schemas() {
     let original = fs::read_to_string(&color_path).unwrap();
     let mutated = original.replacen("ColorMode", "StaleTitle", 1);
     assert_ne!(original, mutated);
-    root.file("schema/color.schema.json", &mutated).unwrap();
+    root.file("schema/color.schema.json", &mutated);
 
     let drift_report = registry.check_all(root.path()).unwrap();
     assert!(!drift_report.is_clean());
@@ -183,12 +183,29 @@ fn registry_writes_and_detects_missing_and_drifted_schemas() {
     ));
     let err = registry.assert_no_drift(root.path()).unwrap_err();
     assert!(matches!(err, SchemaError::Drift(report) if report == drift_report));
+
+    // CRLF line endings report drift on line 1 instead of trailing-newline
+    // mismatch.
+    let crlf_ending = String::from_iter(['\r', '\n']);
+    let crlf = original.replace('\n', &crlf_ending);
+    root.file("schema/color.schema.json", &crlf);
+    let crlf_report = registry.check_all(root.path()).unwrap();
+    let crlf_status = crlf_report.issues().next().unwrap();
+    assert!(matches!(
+        crlf_status,
+        SchemaStatus::Drifted {
+            name,
+            first_diff_line: 1,
+            actual_line,
+            ..
+        } if name == "color" && actual_line.ends_with("<CRLF>")
+    ));
 }
 
 #[test]
 fn registry_rejects_duplicate_names_and_paths() {
-    let suite = Suite::new().unwrap();
-    let root = suite.root("dups").unwrap();
+    let suite = Suite::new("schema-dups");
+    let root = suite.scenario("dups");
 
     let dup_name = SchemaRegistry::new()
         .register(SchemaSpec::of::<ColorMode>("same", "a.json"))
@@ -199,8 +216,11 @@ fn registry_rejects_duplicate_names_and_paths() {
     ));
 
     let dup_path = SchemaRegistry::new()
-        .register(SchemaSpec::of::<ColorMode>("first", "shared.json"))
-        .register(SchemaSpec::of::<ColorMode>("second", "shared.json"));
+        .register(SchemaSpec::of::<ColorMode>("first", "schema/shared.json"))
+        .register(SchemaSpec::of::<ColorMode>(
+            "second",
+            "./schema/sub/../shared.json",
+        ));
     assert!(matches!(
         dup_path.write_all(root.path()),
         Err(SchemaError::DuplicatePath { .. })

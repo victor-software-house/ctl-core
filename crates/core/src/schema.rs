@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::error::Error;
 use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::{fmt, fs};
 
 pub use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -61,9 +61,8 @@ pub struct SchemaSpec {
 }
 
 impl fmt::Debug for SchemaSpec {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("SchemaSpec")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SchemaSpec")
             .field("name", &self.name)
             .field("committed_path", &self.committed_path)
             .field("id", &self.id)
@@ -327,16 +326,22 @@ impl SchemaStatus {
     /// Whether this schema matches the committed bytes.
     #[must_use]
     pub const fn is_current(&self) -> bool {
-        matches!(self, Self::Current { .. })
+        matches!(self, Self::Current { name: _, path: _ })
     }
 
     /// Registered schema name.
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::Current { name, .. }
-            | Self::Missing { name, .. }
-            | Self::Drifted { name, .. } => name,
+            Self::Current { name, path: _ }
+            | Self::Missing { name, path: _ }
+            | Self::Drifted {
+                name,
+                path: _,
+                first_diff_line: _,
+                expected_line: _,
+                actual_line: _,
+            } => name,
         }
     }
 
@@ -344,9 +349,15 @@ impl SchemaStatus {
     #[must_use]
     pub fn path(&self) -> &Path {
         match self {
-            Self::Current { path, .. }
-            | Self::Missing { path, .. }
-            | Self::Drifted { path, .. } => path,
+            Self::Current { name: _, path }
+            | Self::Missing { name: _, path }
+            | Self::Drifted {
+                name: _,
+                path,
+                first_diff_line: _,
+                expected_line: _,
+                actual_line: _,
+            } => path,
         }
     }
 }
@@ -377,19 +388,19 @@ impl DriftReport {
 }
 
 impl fmt::Display for DriftReport {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_clean() {
             return write!(
-                formatter,
+                f,
                 "all {} schema(s) match committed bytes",
                 self.statuses.len()
             );
         }
-        writeln!(formatter, "schema drift detected:")?;
+        writeln!(f, "schema drift detected:")?;
         for status in self.issues() {
             match status {
                 SchemaStatus::Missing { name, path } => {
-                    writeln!(formatter, "  - {name}: missing file {}", path.display())?;
+                    writeln!(f, "  - {name}: missing file {}", path.display())?;
                 }
                 SchemaStatus::Drifted {
                     name,
@@ -399,14 +410,14 @@ impl fmt::Display for DriftReport {
                     actual_line,
                 } => {
                     writeln!(
-                        formatter,
+                        f,
                         "  - {name}: {} differs at line {first_diff_line}",
                         path.display()
                     )?;
-                    writeln!(formatter, "    expected: {expected_line}")?;
-                    writeln!(formatter, "    actual:   {actual_line}")?;
+                    writeln!(f, "    expected: {expected_line}")?;
+                    writeln!(f, "    actual:   {actual_line}")?;
                 }
-                SchemaStatus::Current { .. } => {}
+                SchemaStatus::Current { name: _, path: _ } => {}
             }
         }
         Ok(())
@@ -448,29 +459,25 @@ pub enum SchemaError {
 }
 
 impl fmt::Display for SchemaError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateName { name } => {
-                write!(formatter, "duplicate schema registration name '{name}'")
+                write!(f, "duplicate schema registration name '{name}'")
             }
             Self::DuplicatePath { path } => {
-                write!(
-                    formatter,
-                    "duplicate schema committed path '{}'",
-                    path.display()
-                )
+                write!(f, "duplicate schema committed path '{}'", path.display())
             }
             Self::Serialize { name, source } => {
-                write!(formatter, "failed to serialize schema '{name}': {source}")
+                write!(f, "failed to serialize schema '{name}': {source}")
             }
             Self::Io { name, path, source } => {
                 write!(
-                    formatter,
+                    f,
                     "I/O failure for schema '{name}' at '{}': {source}",
                     path.display()
                 )
             }
-            Self::Drift(report) => fmt::Display::fmt(report, formatter),
+            Self::Drift(report) => fmt::Display::fmt(report, f),
         }
     }
 }
@@ -478,9 +485,15 @@ impl fmt::Display for SchemaError {
 impl Error for SchemaError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Serialize { source, .. } => Some(source),
-            Self::Io { source, .. } => Some(source),
-            Self::DuplicateName { .. } | Self::DuplicatePath { .. } | Self::Drift(_) => None,
+            Self::Serialize { name: _, source } => Some(source),
+            Self::Io {
+                name: _,
+                path: _,
+                source,
+            } => Some(source),
+            Self::DuplicateName { name: _ } | Self::DuplicatePath { path: _ } | Self::Drift(_) => {
+                None
+            }
         }
     }
 }
@@ -580,7 +593,8 @@ impl SchemaRegistry {
                     name: spec.name.clone(),
                 });
             }
-            if !paths.insert(spec.committed_path.as_path()) {
+            let normalized = normalize_path(&spec.committed_path);
+            if !paths.insert(normalized) {
                 return Err(SchemaError::DuplicatePath {
                     path: spec.committed_path.clone(),
                 });
@@ -590,9 +604,43 @@ impl SchemaRegistry {
     }
 }
 
+fn normalize_path(path: &Path) -> PathBuf {
+    let mut parts: Vec<Component<'_>> = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if matches!(parts.last(), Some(Component::Normal(_))) {
+                    let _ = parts.pop();
+                } else if !matches!(parts.last(), Some(Component::RootDir)) {
+                    parts.push(component);
+                }
+            }
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => {
+                parts.push(component);
+            }
+        }
+    }
+    parts.into_iter().collect()
+}
+
+fn format_diff_line(raw: &str) -> String {
+    if let Some(body) = raw.strip_suffix('\n') {
+        if let Some(cr_body) = body.strip_suffix('\r') {
+            format!("{cr_body}<CRLF>")
+        } else {
+            body.to_owned()
+        }
+    } else if let Some(cr_body) = raw.strip_suffix('\r') {
+        format!("{cr_body}<CR><no trailing newline>")
+    } else {
+        format!("{raw}<no trailing newline>")
+    }
+}
+
 fn first_difference(expected: &str, actual: &str) -> (usize, String, String) {
-    let mut expected_lines = expected.lines();
-    let mut actual_lines = actual.lines();
+    let mut expected_lines = expected.split_inclusive('\n');
+    let mut actual_lines = actual.split_inclusive('\n');
     let mut line_number = 1_usize;
     loop {
         match (expected_lines.next(), actual_lines.next()) {
@@ -600,20 +648,16 @@ fn first_difference(expected: &str, actual: &str) -> (usize, String, String) {
                 line_number = line_number.saturating_add(1);
             }
             (Some(exp), Some(act)) => {
-                return (line_number, exp.to_owned(), act.to_owned());
+                return (line_number, format_diff_line(exp), format_diff_line(act));
             }
             (Some(exp), None) => {
-                return (line_number, exp.to_owned(), "<eof>".to_owned());
+                return (line_number, format_diff_line(exp), "<eof>".to_owned());
             }
             (None, Some(act)) => {
-                return (line_number, "<eof>".to_owned(), act.to_owned());
+                return (line_number, "<eof>".to_owned(), format_diff_line(act));
             }
             (None, None) => {
-                return (
-                    line_number,
-                    "<trailing newline mismatch>".to_owned(),
-                    "<trailing newline mismatch>".to_owned(),
-                );
+                return (line_number, "<eof>".to_owned(), "<eof>".to_owned());
             }
         }
     }
