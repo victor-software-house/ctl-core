@@ -164,7 +164,9 @@ pub(super) fn attach_missing(
         return body;
     }
 
-    let (path, active_cmd, active_matches) = resolve_active(command, selected);
+    let mut built = command.clone();
+    built.build();
+    let (path, active_cmd, active_matches) = resolve_active(&built, selected);
     let missing_args = missing_arguments(active_cmd, active_matches, body.parse.as_ref());
     if missing_args.is_empty() {
         return body;

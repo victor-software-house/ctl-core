@@ -108,7 +108,12 @@ fn path_suggester_populates_ansi_free_json_suggestions() {
     assert!(!stderr.contains('\u{1b}'), "JSON error carries no ANSI");
     let envelope: Envelope<serde_json::Value> =
         serde_json::from_str(&stderr).expect("valid error envelope JSON");
-    let Envelope::Err { error, .. } = envelope else {
+    let Envelope::Err {
+        error,
+        schema_version: _,
+        ..
+    } = envelope
+    else {
         panic!("expected error envelope, got {envelope:?}");
     };
     assert_eq!(error.kind.as_deref(), Some("usage"));
@@ -134,7 +139,12 @@ fn type_suggester_matches_typed_positional_argument() {
     };
     let envelope: Envelope<serde_json::Value> =
         serde_json::from_slice(&output.stderr).expect("valid error envelope JSON");
-    let Envelope::Err { error, .. } = envelope else {
+    let Envelope::Err {
+        error,
+        schema_version: _,
+        ..
+    } = envelope
+    else {
         panic!("expected error envelope, got {envelope:?}");
     };
     let parse = error.parse.expect("parse failure populated");
@@ -154,7 +164,12 @@ fn command_line_quotes_values_with_whitespace() {
     };
     let envelope: Envelope<serde_json::Value> =
         serde_json::from_slice(&output.stderr).expect("valid error envelope JSON");
-    let Envelope::Err { error, .. } = envelope else {
+    let Envelope::Err {
+        error,
+        schema_version: _,
+        ..
+    } = envelope
+    else {
         panic!("expected error envelope, got {envelope:?}");
     };
     let parse = error.parse.expect("parse failure populated");
@@ -237,7 +252,12 @@ mod completion_suggestions {
         };
         let envelope: Envelope<serde_json::Value> =
             serde_json::from_slice(&output.stderr).expect("valid error envelope JSON");
-        let Envelope::Err { error, .. } = envelope else {
+        let Envelope::Err {
+            error,
+            schema_version: _,
+            ..
+        } = envelope
+        else {
             panic!("expected error envelope, got {envelope:?}");
         };
         let parse = error.parse.expect("parse failure populated");
@@ -329,7 +349,12 @@ mod completion_suggestions {
         );
         let envelope: Envelope<serde_json::Value> =
             serde_json::from_slice(&output.stderr).expect("valid error envelope JSON");
-        let Envelope::Err { error, .. } = envelope else {
+        let Envelope::Err {
+            error,
+            schema_version: _,
+            ..
+        } = envelope
+        else {
             panic!("expected error envelope, got {envelope:?}");
         };
         let parse = error.parse.expect("parse failure populated");
