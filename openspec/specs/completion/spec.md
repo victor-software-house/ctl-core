@@ -180,7 +180,7 @@ code 2; unrecognised shells SHALL leave the error unchanged.
 #### Scenario: Nested shell differs from login shell
 
 - **WHEN** `toy completion` runs without `<SHELL>` inside `bash` with `SHELL=/bin/zsh`
-- **THEN** the error suggests `toy completion bash` (`running shell`) followed by `toy completion zsh` (`login shell`) and exits 2
+- **THEN** the error suggests `toy completion zsh` (`login shell`) followed by `toy completion bash` (`running shell`) and exits 2
 
 #### Scenario: Unknown or unset shell
 

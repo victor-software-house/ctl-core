@@ -338,12 +338,12 @@ mod completion_suggestions {
         assert_eq!(
             parse.suggestions,
             vec![
-                Suggestion::new("bash", "toy completion bash")
-                    .label("running shell")
-                    .note("add `source <(toy completion bash)` to ~/.bashrc"),
                 Suggestion::new("zsh", "toy completion zsh")
                     .label("login shell")
                     .note("add `source <(toy completion zsh)` to ~/.zshrc"),
+                Suggestion::new("bash", "toy completion bash")
+                    .label("running shell")
+                    .note("add `source <(toy completion bash)` to ~/.bashrc"),
             ]
         );
     }

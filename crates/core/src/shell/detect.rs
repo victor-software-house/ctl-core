@@ -7,6 +7,8 @@
 use std::env;
 #[cfg(target_os = "linux")]
 use std::fs;
+#[cfg(unix)]
+use std::os::unix::process as unix_process;
 use std::path::Path;
 #[cfg(all(unix, not(target_os = "linux")))]
 use std::process::{Command, Stdio};
@@ -55,7 +57,7 @@ pub(super) fn resolved_login() -> Option<Shell> {
 /// Detect the shell that spawned the current process from its parent process.
 #[cfg(target_os = "linux")]
 pub(super) fn resolved_running() -> Option<Shell> {
-    let ppid = std::os::unix::process::parent_id();
+    let ppid = unix_process::parent_id();
     if let Ok(comm) = fs::read_to_string(format!("/proc/{ppid}/comm"))
         && let Some(shell) = from_path(Path::new(comm.trim()))
     {
@@ -69,7 +71,7 @@ pub(super) fn resolved_running() -> Option<Shell> {
 /// Detect the shell that spawned the current process from its parent process.
 #[cfg(all(unix, not(target_os = "linux")))]
 pub(super) fn resolved_running() -> Option<Shell> {
-    let ppid = std::os::unix::process::parent_id().to_string();
+    let ppid = unix_process::parent_id().to_string();
     let output = Command::new("/bin/ps")
         .args(["-p", &ppid, "-o", "ucomm="])
         .stdin(Stdio::null())

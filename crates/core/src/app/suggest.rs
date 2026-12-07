@@ -6,14 +6,17 @@
 //! `ErrorBody.parse.suggestions` (for JSON callers) and as a `try:` block at
 //! the end of pretty parse errors.
 
+use std::any::TypeId;
 use std::fmt;
 
-use clap::builder::AnyValueId;
 use clap::error::ErrorKind;
 use clap::{Arg, ArgMatches, Command};
+use indoc::formatdoc;
 
 use super::App;
 use crate::model::{ErrorBody, ParseFailure, Suggestion};
+#[cfg(feature = "completion")]
+use crate::shell::Shell;
 
 type SuggesterFn = Box<dyn Fn(&MissingArgContext<'_>) -> Vec<Suggestion>>;
 
@@ -24,7 +27,7 @@ struct PathSuggester {
 }
 
 struct TypeSuggester {
-    type_id: AnyValueId,
+    type_id: TypeId,
     suggest: SuggesterFn,
 }
 
@@ -141,7 +144,7 @@ impl<C> App<C> {
         F: Fn(&MissingArgContext<'_>) -> Vec<Suggestion> + 'static,
     {
         self.missing_suggesters.by_type.push(TypeSuggester {
-            type_id: AnyValueId::of::<T>(),
+            type_id: TypeId::of::<T>(),
             suggest: Box::new(suggest),
         });
         self
@@ -224,12 +227,12 @@ fn missing_arguments<'a>(
         .map(|failure| failure.missing.as_slice())
         .filter(|tokens| !tokens.is_empty())
     {
-        let matched: Vec<&Arg> = cmd
+        let candidates: Vec<&Arg> = cmd
             .get_arguments()
             .filter(|arg| tokens.iter().any(|token| matches_missing_token(arg, token)))
             .collect();
-        if !matched.is_empty() {
-            return matched;
+        if !candidates.is_empty() {
+            return candidates;
         }
     }
 
@@ -276,14 +279,14 @@ fn collect_for_arg(
     }
     let value_type = ctx.arg.get_value_parser().type_id();
     for rule in &suggesters.by_type {
-        if rule.type_id == value_type {
+        if value_type == rule.type_id {
             out.extend((rule.suggest)(ctx));
         }
     }
     #[cfg(feature = "completion")]
     if out.is_empty()
         && ctx.command_path.last().map(String::as_str) == Some("completion")
-        && value_type == AnyValueId::of::<crate::shell::Shell>()
+        && value_type == TypeId::of::<Shell>()
     {
         out.extend(completion_shell_suggestions(ctx));
     }
@@ -292,10 +295,10 @@ fn collect_for_arg(
 
 #[cfg(feature = "completion")]
 fn completion_shell_suggestions(ctx: &MissingArgContext<'_>) -> Vec<Suggestion> {
-    let running = crate::shell::Shell::resolved_running();
-    let login = crate::shell::Shell::resolved_login();
+    let running = Shell::resolved_running();
+    let login = Shell::resolved_login();
     let bin = ctx.bin();
-    let build = |shell: crate::shell::Shell, label: &str| {
+    let build = |shell: Shell, label: &str| {
         let line = shell.completion_line(bin);
         let startup = shell.startup_file();
         ctx.suggestion(shell.cli_name())
@@ -304,7 +307,7 @@ fn completion_shell_suggestions(ctx: &MissingArgContext<'_>) -> Vec<Suggestion> 
     };
     match (running, login) {
         (Some(run), Some(log)) if run == log => vec![build(run, "current shell")],
-        (Some(run), Some(log)) => vec![build(run, "running shell"), build(log, "login shell")],
+        (Some(run), Some(log)) => vec![build(log, "login shell"), build(run, "running shell")],
         (Some(run), None) => vec![build(run, "running shell")],
         (None, Some(log)) => vec![build(log, "login shell")],
         (None, None) => Vec::new(),
@@ -326,7 +329,7 @@ fn append_try_block(base: &str, suggestions: &[Suggestion]) -> String {
             lines.push(format!("    {note}"));
         }
     }
-    crate::formatdoc! {
+    formatdoc! {
         "{base}
 
         {block}",
