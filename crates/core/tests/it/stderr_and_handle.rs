@@ -4,7 +4,6 @@
 use std::iter;
 
 use anyhow::bail;
-use ctl_core::format::Formats;
 use ctl_core::prelude::*;
 use serde::Serialize;
 
@@ -36,11 +35,10 @@ struct Created {
 
 impl Present for Created {
     fn present(&self) -> Document {
-        Document::new().notice(
-            Notice::success("created")
-                .subject(self.id.as_str())
-                .detail(self.detail.as_str()),
-        )
+        Document::new().notice(Notice::new(
+            NoticeLevel::Success,
+            format!("created {} ({})", self.id, self.detail),
+        ))
     }
 
     fn handle(&self) -> Option<&str> {
@@ -56,20 +54,21 @@ fn long_error() -> String {
 }
 
 fn run(args: &[&str], explicit_width: Option<u16>) -> ExitCode {
-    let mut app = App::<Toy>::new("toy").view(|cli| cli.output.view());
-    if let Some(width) = explicit_width {
-        app = app.width(width);
-    }
-    app.run_from(
-        iter::once("toy").chain(args.iter().copied()),
-        |cli| match cli.command {
-            Cmd::Create => Ok(Created {
-                id: "box-abc123".to_owned(),
-                detail: "ready on host".to_owned(),
-            }),
-            Cmd::Fail => bail!("{}", long_error()),
-        },
-    )
+    App::<Toy>::new("toy")
+        .view(move |cli| match explicit_width {
+            Some(width) => cli.output.view().width(width),
+            None => cli.output.view(),
+        })
+        .run_from(
+            iter::once("toy").chain(args.iter().copied()),
+            |cli| match cli.command {
+                Cmd::Create => Ok(Created {
+                    id: "box-abc123".to_owned(),
+                    detail: "ready on host".to_owned(),
+                }),
+                Cmd::Fail => bail!("{}", long_error()),
+            },
+        )
 }
 
 #[test]

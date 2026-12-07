@@ -56,11 +56,14 @@ use crate::format::{
 use crate::model::ErrorBody;
 #[cfg(feature = "app")]
 use crate::render;
-use crate::render::{EnvChoice, RenderOptions, env_choice, process_env};
+use crate::render::{RenderOptions, env_choice, process_env};
 use crate::theme::Theme;
 
+mod choice;
 pub(crate) mod records;
 
+pub use choice::JsonLayout;
+use choice::{Choice, FormatOrigin};
 pub use records::{Records, Reply, Respond};
 
 /// The environment variable that sets the JSON layout when the CLI has not:
@@ -171,22 +174,6 @@ pub struct Captured {
     exit_code: u8,
 }
 
-#[derive(Copy, Clone, Eq, PartialEq)]
-enum FormatOrigin {
-    Named,
-    Defaulted { terminal: bool },
-}
-
-impl FormatOrigin {
-    const fn is_defaulted(self) -> bool {
-        matches!(self, Self::Defaulted { terminal: _ })
-    }
-
-    const fn is_piped_default(self) -> bool {
-        matches!(self, Self::Defaulted { terminal: false })
-    }
-}
-
 impl Captured {
     /// The stream the text belongs on.
     #[must_use]
@@ -211,44 +198,6 @@ impl Captured {
     #[must_use = "return it from main, or the command exits 0"]
     pub fn exit_code(&self) -> ExitCode {
         ExitCode::from(self.exit_code)
-    }
-}
-
-/// How JSON output is broken into lines. No layout adds ANSI.
-///
-/// The layout changes only whitespace, so every layout parses to the same
-/// value.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum JsonLayout {
-    /// The whole document on one line.
-    Compact,
-    /// One value per line, indented by two spaces.
-    #[default]
-    Pretty,
-    /// [`Self::Pretty`] when stdout is a terminal, and [`Self::Compact`]
-    /// otherwise.
-    PrettyOnTerminal,
-}
-
-impl EnvChoice for JsonLayout {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("pretty", Self::Pretty),
-        ("compact", Self::Compact),
-        ("pretty-on-terminal", Self::PrettyOnTerminal),
-    ];
-}
-
-impl JsonLayout {
-    /// [`Self::Pretty`] or [`Self::Compact`]: `PrettyOnTerminal` settled by
-    /// whether stdout is a terminal, as it has always been, for a failure on
-    /// stderr too.
-    pub(crate) fn settled(self) -> Self {
-        match self {
-            Self::Pretty => Self::Pretty,
-            Self::PrettyOnTerminal if io::stdout().is_terminal() => Self::Pretty,
-            Self::Compact | Self::PrettyOnTerminal => Self::Compact,
-        }
     }
 }
 
@@ -288,62 +237,6 @@ pub struct View {
 /// The formats ctl-core itself offers, which a view that was never resolved
 /// against a registry is looked up in.
 static BUILTIN: [&dyn Format; 5] = [&PRETTY, &JSON, &TSV, &CSV, &MARKDOWN];
-
-/// How a view knows its format. A named format was chosen by a flag, a
-/// variable, a shorthand, or the caller. A defaulted one came from the
-/// registry's default, and `--quiet` hides it even when it is a machine
-/// format.
-#[derive(Clone, Copy)]
-enum Choice {
-    Named(&'static dyn Format),
-    Defaulted {
-        format: &'static dyn Format,
-        terminal: bool,
-    },
-    Requested(FormatName),
-    Unset,
-}
-
-impl Choice {
-    /// The name this choice stands for, when it holds one.
-    fn name(self) -> Option<FormatName> {
-        match self {
-            Self::Named(format)
-            | Self::Defaulted {
-                format,
-                terminal: _,
-            } => Some(format.name()),
-            Self::Requested(name) => Some(name),
-            Self::Unset => None,
-        }
-    }
-
-    /// The name of this kind of choice, for `Debug`.
-    const fn kind(self) -> &'static str {
-        match self {
-            Self::Named(_) => "named",
-            Self::Defaulted {
-                format: _,
-                terminal: _,
-            } => "defaulted",
-            Self::Requested(_) => "requested",
-            Self::Unset => "unset",
-        }
-    }
-
-    /// Which of the four this is, with a registered format compared by name.
-    fn key(self) -> (u8, Option<FormatName>, bool) {
-        match self {
-            Self::Named(_) => (0, self.name(), false),
-            Self::Defaulted {
-                format: _,
-                terminal,
-            } => (1, self.name(), terminal),
-            Self::Requested(_) => (2, self.name(), false),
-            Self::Unset => (3, None, false),
-        }
-    }
-}
 
 impl View {
     /// Build a view that writes in the registered `format`, in `color`, and
