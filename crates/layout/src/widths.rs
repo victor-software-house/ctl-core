@@ -448,11 +448,12 @@ fn distribute_remainders(
         let best = remainders
             .iter()
             .enumerate()
-            .filter(|(_, &(index, _))| fixed[index].is_some_and(|slot| slot < upper[index]))
+            .filter(|(_, (index, _))| fixed[*index].is_some_and(|slot| slot < upper[*index]))
             .max_by(|(_, (idx_a, rem_a)), (_, (idx_b, rem_b))| {
                 rem_a.cmp(rem_b).then_with(|| idx_b.cmp(idx_a))
-            });
-        let Some((pos, &(index, _))) = best else {
+            })
+            .map(|(pos, &(index, _))| (pos, index));
+        let Some((pos, index)) = best else {
             break;
         };
         if let Some(slot) = fixed[index].as_mut() {
