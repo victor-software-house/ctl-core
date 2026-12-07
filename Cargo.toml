@@ -37,12 +37,6 @@ erased-serde = { version = "0.4.11", default-features = false, features = [
   "alloc",
 ] }
 indoc = "2.0.8"
-minijinja = { version = "2.24.0", default-features = false, features = [
-  "builtins",
-  "macros",
-  "multi_template",
-  "serde",
-] }
 schemars = { version = "1.2.2", default-features = false, features = [
   "std",
   "derive",

@@ -25,7 +25,7 @@ The set of output formats SHALL be open through the format interface, not an enu
 
 ### Requirement: Growing structs are built by ctl-core
 
-These structs SHALL be `#[non_exhaustive]`: `model::ErrorBody`, `flags::FlagWarning`, `Surface`, `SurfaceCommand`, `SurfaceArgument`, `input::InputError`, and `served::ServeError`.
+These structs SHALL be `#[non_exhaustive]`: `model::ErrorBody`, `flags::FlagWarning`, `catalog::CommandCatalog`, `catalog::CommandEntry`, `catalog::CommandGroup`, `catalog::CommandArgument`, `catalog::TopLevelCommand`, and `input::InputError`.
 Both variants of `model::Envelope` SHALL be `#[non_exhaustive]`.
 `Envelope::ok`, `Envelope::err`, and `ErrorBody::new` SHALL build the envelope.
 
@@ -61,9 +61,9 @@ These clap `Args` structs SHALL be `#[non_exhaustive]`: `OutputArgs`, `FormatArg
 
 ### Requirement: An error keeps its I/O failure
 
-`InputError::io_failure()` and `ServeError::io_failure()` SHALL return the `io::ErrorKind` of the I/O failure that caused the error.
-They SHALL return `None` for a refusal no I/O failure caused.
-Both types SHALL keep deriving `Clone`, `PartialEq`, and `Eq`.
+`InputError::io_failure()` SHALL return the `io::ErrorKind` of the I/O failure that caused the error.
+It SHALL return `None` for a refusal no I/O failure caused.
+`InputError` SHALL keep deriving `Clone`, `PartialEq`, and `Eq`.
 
 #### Scenario: A missing input file
 
@@ -99,7 +99,7 @@ The trait SHALL keep its path and its prelude export.
 
 ### Requirement: A closed enum says why it is closed
 
-These enums SHALL NOT be `#[non_exhaustive]`: `Outcome`, `Destination`, `BrokenPipe`, `ColorMode`, `SurfaceRequirement`, `SurfaceScope`, `FlagClash`, `Shell`, and `InitShell`.
+These enums SHALL NOT be `#[non_exhaustive]`: `Outcome`, `Destination`, `BrokenPipe`, `ColorMode`, `ArgumentRequirement`, `ArgumentScope`, `FlagClash`, `Shell`, and `InitShell`.
 Each one's rustdoc SHALL say in one sentence why its set is closed.
 
 #### Scenario: A consumer matches every outcome

@@ -276,14 +276,10 @@ pub mod parser;
 pub mod prelude;
 #[cfg(feature = "render")]
 pub mod render;
-#[cfg(feature = "served")]
-pub mod served;
 #[cfg(feature = "shell")]
 pub mod shell;
 #[cfg(feature = "shell-init")]
 pub mod shell_init;
-#[cfg(feature = "surface-model")]
-pub mod surface;
 #[cfg(feature = "render")]
 mod theme;
 #[cfg(feature = "usage")]
@@ -357,9 +353,6 @@ pub use render::{
     DEFAULT_TABLE_FIT_ENV, DEFAULT_TABLE_FIT_ENVS, Frame, RecordStyle, RenderOptions,
     RowSeparation,
 };
-#[cfg(feature = "surface-model")]
-#[doc(hidden)]
-pub use surface::{Surface, SurfaceArgument, SurfaceCommand, SurfaceRequirement, SurfaceScope};
 #[cfg(feature = "render")]
 pub use theme::Theme;
 #[cfg(feature = "usage")]

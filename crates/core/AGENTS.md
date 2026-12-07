@@ -34,8 +34,8 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
 - Mise Usage spec (`usage` feature): `--usage-spec[=BIN]`, `mount_directives`, and `App::usage_spec` enrichment, so consumers run `mise run q status` with no `--`.
   - `mount_directives` are `raw`, `raw_args`, and `mount_line`, the block every served CLI-proxy task carries, so piped output stays byte for byte what the CLI wrote.
   - Completion is its own `completion` feature, below.
-- Clap-derived `Surface` (`surface-model` feature): binary and mounted names, recursive commands, aliases, visibility, arguments, flags, Usage KDL, and optional audience notes.
-  `surface-serde` adds serialization without a template engine; `surface-templates` adds shared MiniJinja fragments; `surface` remains the compatibility aggregate enabling all three.
+- Single-source `CommandCatalog` (`app` feature): binary name, package metadata, top-level commands, groups, leaf commands, aliases, visibility, declared arguments, inherited globals, input/output schemas, hints, error kinds, examples, and short-option audits (`require_shorts`).
+  Feeds `describe`, `skill`, `mcp`, `--usage-spec` visibility alignment, and consumer operator documentation templates with one Clap walker and no template-engine dependency.
 - Declared input (`validate`, `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, `input` features): shared garde rules, uniform `.config/<stem>.<ext>` discovery, and one loader for TOML, YAML, JSONC, or JSON.
   The loader lives in the `ctl-input` crate, which ctl-core re-exports as `input`.
   It validates once with `validate`, and places every problem on its file and line.
@@ -49,7 +49,6 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
   - `Input::place_key` places the key of the last step where `place` places its value, for a fault about the key itself. An item and the root give their value.
   - `Input::flattened` declares a schema field that `#[serde(flatten)]` puts under its parent. `check` drops its step from each garde path before placing and printing, because serde gives no sign of the flattening at run time.
   - `input::Tagged` is ctl-input's own `Tagged<T>`, so a field keeps its YAML tag beside its value, such as `!override`. A tag inside a value serde buffers, such as an untagged enum or a flattened field, is not passed on.
-- Served files (`served` feature): render a template that declares its own target through `{%- set -%}` exports, check the declarations once, and write the file with its mode.
 - Shell completion (`completion` feature): the `completion <SHELL>` verb as a flattenable `CompletionCommand`, and the registration script for bash, zsh, fish, PowerShell, and elvish.
   - `App::completion` answers `COMPLETE=<shell>` before parsing; the feature enables `app` for it.
   - `Shell` lives in its own `shell` feature. Each verb declares the shells it takes: `completion` takes every `Shell`, and `init` takes `InitShell`.
@@ -97,7 +96,7 @@ Use clap `overrides_with` both ways and `warn_opposites` so the last flag wins w
   The set of output formats is open through the `Format` trait, so no enum names them; `FormatName` is a value.
   An enum whose set is closed by what it means stays exhaustive, and its rustdoc says why in one sentence, as `Shell` and `Outcome` do.
 - A public struct whose fields can grow is `#[non_exhaustive]`, and ctl-core builds it through a constructor.
-  This covers the envelope types, `FlagWarning`, the `Surface` types, both error types, and every clap `Args` struct a CLI flattens.
+  This covers the envelope types, `FlagWarning`, the `CommandCatalog` types, `InputError`, and every clap `Args` struct a CLI flattens.
 - A field whose meaning depends on another field stays private behind one reader.
   `OutputArgs::color()` and `ColorLong::color()` combine `--color` with `--no-color`; `View::format()` and `View::is_quiet()` read the view.
 - An error caused by an I/O failure keeps its `io::ErrorKind`, read through `io_failure()`, and stays `Clone` and `Eq` ([design](../../openspec/changes/archive/2026-11-09-lock-public-api/design.md#1-an-error-keeps-the-ioerrorkind-not-the-ioerror)).
@@ -162,7 +161,7 @@ A value under `--stream` writes through the format's `RecordWriter` without that
 - `--quiet` with no format named drains the iterator and writes nothing; a named machine format is written.
 - There is no `jsonl` format: JSON Lines is the stream form of `json`.
 
-A CLI that calls `Surface::require_shorts` adds `--stream` to its allow list: the flag has no short.
+A CLI that calls `CommandCatalog::require_shorts` adds `--stream` to its allow list: the flag has no short.
 
 ## Cargo features
 
@@ -170,12 +169,7 @@ Features are tree-shaking.
 `document` carries no terminal engine.
 `render` adds the engine and the `ctl-term` encoder, with no window query.
 `view` adds JSON, `help` adds Clap help, and each turns on `ctl-term`'s `detect` feature.
-`app` composes the lifecycle.
-
-`surface-model` adds only the Clap and Usage metadata that the rendered documents read.
-`surface-serde` adds ctl-core's direct Serde edge without a template engine.
-`surface-templates` adds MiniJinja, and `surface` preserves the full legacy aggregate.
-`surface-model` pulls in no Serde: ctl-core writes the Usage KDL itself.
+`app` composes the lifecycle and `CommandCatalog`.
 
 Prefer the narrowest feature set a consumer needs.
 Never add serialization or rendering behaviour to a lower tier.

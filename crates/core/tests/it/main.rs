@@ -91,8 +91,6 @@ mod parse;
 mod records;
 #[cfg(feature = "schema")]
 mod schema_models;
-#[cfg(all(feature = "served", feature = "fixture"))]
-mod served;
 #[cfg(all(feature = "shell-init", feature = "app", feature = "fixture"))]
 mod shell_init;
 #[cfg(feature = "app")]

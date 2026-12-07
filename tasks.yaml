@@ -238,20 +238,6 @@ queue:
     notes:
       - '2026-12-04: serves VER-021 (verctl .ctl/ver.yaml, tasks.yaml, and fragment schemas) and qctl schema export from one shared chassis.'
 
-  - id: CTC-092
-    title: >-
-      Unify Surface into CommandCatalog, move served out, and drop MiniJinja from
-      ctl-core
-    scope: "ctl-core: app/catalog, surface, served"
-    outcome: >-
-      One Clap command walker drives help, usage-spec, completion, describe, skill,
-      mcp, and man pages, served moves out of ctl-core, and minijinja leaves ctl-core
-      dependencies.
-    blocked_by: []
-    acceptance:
-      - CommandCatalog covers every consumer need of Surface with serializable metadata, zero duplicate Clap walkers verified by IntelliJ inspection, and minijinja is removed from ctl-core Cargo.toml.
-      - verctl adopts the moved served module before ctl-core drops served.
-
   - id: CTC-093
     title: Add built-in roff man-page emission and TTY pager support for skill and describe
     scope: "ctl-core: man, app/catalog, view"
@@ -387,6 +373,20 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-092
+    title: >-
+      Unify Surface into CommandCatalog, move served out, and drop MiniJinja from
+      ctl-core
+    scope: "ctl-core: app/catalog, surface, served"
+    outcome: >-
+      One Clap command walker drives help, usage-spec, completion, describe, skill,
+      mcp, and man pages, served moves out of ctl-core, and minijinja leaves ctl-core
+      dependencies.
+    completed: 2026-12-06T22:50:30
+    evidence:
+      - Unified Surface into CommandCatalog (for_cli, from_command, top_level, groups, arguments, inherited_arguments, require_shorts), removed served and surface modules/features and minijinja from ctl-core (verctl already owns its own templates.rs and zero org repos import ctl_core::served).
+    disposition: completed
+
   - id: CTC-091
     title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
     scope: crates/fixture, crates/core/tests

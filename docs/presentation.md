@@ -170,7 +170,7 @@ A format is a value that implements `format::Format`, and `FormatName` names it.
    A CLI that keeps `pretty` when piped sets `Formats::builtin().piped_default(FormatName::PRETTY)`.
    `App::formats` installs the set.
 4. `Formats::augment` gives a command the registered names for `--format`, and one global flag for each shorthand the command lacks.
-   Help, completion, the Usage spec, a `Surface` built from the augmented command, and parse errors then list the same names.
+   Help, completion, the Usage spec, a `CommandCatalog` built from the augmented command, and parse errors then list the same names.
    A shorthand flag reads `<PREFIX>_<LONG>`, with the prefix taken from the variable `--format` reads.
 5. The format in force is the one named on the command line, then the one a variable names, then the default for the terminal check.
    Two flags, or two variables, that name different formats are a usage error that names both.
@@ -297,32 +297,14 @@ Document::new()
 
 It does not choose borders, spacing, ANSI styles, width, or streams.
 
-## Operator surface
+## Command catalog
 
-Clap is also the source for committed operator documents.
-`Surface` extracts binary and mounted names, package metadata, recursive commands, aliases, visibility, locally declared argument and flag metadata, and mounted Usage KDL.
-
-That metadata and its validation methods require only `surface-model`.
-`surface-serde` adds serialization without a template engine, and `surface-templates` adds MiniJinja.
-`surface-model` pulls in no Serde: ctl-core writes the Usage KDL itself.
-The existing `surface` feature remains the compatibility aggregate.
+Clap is also the source for generated operator documents, `describe`, `skill`, and MCP tool metadata.
+`CommandCatalog` extracts binary and package metadata, top-level commands, groups, leaf commands, aliases, visibility, locally declared arguments, inherited global arguments, and JSON Schemas from one Clap walk.
 
 Ancestor globals stay normalized on their declaring command and appear separately as each descendant's `inherited_arguments`.
-Templates can render the effective flag set without losing declaration provenance.
-`Surface` records hidden commands for verification, while the shared command-inventory fragment renders visible commands only.
-`Surface::note` carries optional skill- or instruction-specific prose when Clap's `about` addresses another audience.
-
-ctl-core ships three MiniJinja fragments:
-
-- `ctl/version.md.jinja` renders a skill frontmatter version line;
-- `ctl/invocation.md.jinja` renders mounted examples and the no-`--` rule;
-- `ctl/commands.md.jinja` renders the visible top-level command inventory.
-
-A consumer template imports those fragments and keeps its own domain prose.
-Tests render with the consumer's Clap type and byte-compare the result with the committed skill or installed instructions.
-Adding or renaming a Clap command therefore changes `Surface`.
-The committed-render test then fails until the operator document moves with it.
-No token scan or copied command list remains.
+Consumers render operator documentation either through the built-in `skill` verb or from typed templates reading `CommandCatalog`, with no template-engine dependency in ctl-core.
+Adding or renaming a Clap command therefore updates `CommandCatalog`, `describe`, `skill`, and `require_shorts` together.
 
 ## Migration order
 
@@ -330,9 +312,7 @@ No token scan or copied command list remains.
 2. Migrate verctl, which already has typed report models and uses ctl-core `View`.
 3. Migrate forkctl, retaining its protocol types while deleting local help, view, layout, and terminal dependencies.
 4. Migrate qctl handlers from direct printing to typed results, then add shared pretty, colorless, and JSON views.
-5. Pin the released `surface` feature in each consumer.
-   Render its skill and instructions from shared fragments plus domain prose.
-   Delete copied verb scans and invocation rules.
+5. Adopt `CommandCatalog` and built-in `describe`/`skill` in each consumer, deleting copied verb scans and invocation rules.
 
 Each consumer pins a released ctl-core version.
 No path dependencies connect repositories.

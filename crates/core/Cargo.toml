@@ -72,28 +72,6 @@ view = [
   "ctl-term/detect",
 ]
 
-## A CLI's commands and flags as data (`surface::Surface`), without
-## serialization or a template engine.
-surface-model = ["cli", "usage"]
-
-## `Surface` with serialization, without a template engine.
-surface-serde = ["surface-model", "dep:serde"]
-
-## Shared MiniJinja fragments for generated documentation files.
-surface-templates = ["surface-serde", "dep:minijinja"]
-
-## The same as `surface-templates`.
-surface = ["surface-templates"]
-
-## Files a CLI generates into a repository from templates, each template
-## declaring its own target path and mode (`served::render`, `Served::write`).
-served = [
-  "surface-templates",
-  "validate",
-  "garde/derive",
-  "minijinja/deserialization",
-]
-
 ## Garde rules every declared schema shares (`validate`).
 validate = ["dep:garde", "ctl-input?/validate"]
 
@@ -180,7 +158,6 @@ clap_complete = { workspace = true, optional = true }
 document-features.workspace = true
 erased-serde = { workspace = true, optional = true }
 indoc.workspace = true
-minijinja = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

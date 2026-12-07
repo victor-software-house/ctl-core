@@ -470,10 +470,10 @@ fn completion_offers_the_registered_names() {
     assert!(stdout.contains("yaml\tIndented key-value text"), "{stdout}");
 }
 
-#[cfg(all(feature = "usage", feature = "surface-serde"))]
+#[cfg(all(feature = "app", feature = "usage"))]
 #[test]
-fn the_usage_spec_and_the_surface_list_the_registered_names() {
-    use ctl_core::surface::Surface;
+fn the_usage_spec_and_the_catalog_list_the_registered_names() {
+    use ctl_core::catalog::CommandCatalog;
 
     let command = formats().augment(Toy::command());
     let spec = spec(command.clone(), "toy");
@@ -485,14 +485,14 @@ fn the_usage_spec_and_the_surface_list_the_registered_names() {
     .filter(|needle| !spec.contains(needle))
     .collect();
     assert!(missing.is_empty(), "missing {missing:?} in {spec}");
-    let surface = Surface::from_command(command, "toy");
+    let catalog = CommandCatalog::from_command("toy", &command);
     assert!(
-        surface
+        catalog
             .arguments
             .iter()
             .any(|arg| arg.long.as_deref() == Some("yaml")),
-        "expected --yaml flag in surface arguments: {:?}",
-        surface.arguments
+        "expected --yaml flag in catalog arguments: {:?}",
+        catalog.arguments
     );
 }
 

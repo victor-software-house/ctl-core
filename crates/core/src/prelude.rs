@@ -61,6 +61,8 @@ pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 pub use crate::app::InputConflicts;
 #[cfg(feature = "app")]
 pub use crate::app::{App, BrokenPipe, CommandError};
+#[cfg(feature = "app")]
+pub use crate::catalog::CommandCatalog;
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
@@ -90,8 +92,6 @@ pub use crate::render::{
     DEFAULT_TABLE_FIT_ENV, DEFAULT_TABLE_FIT_ENVS, Frame, RecordStyle, RenderOptions,
     RowSeparation,
 };
-#[cfg(feature = "surface-model")]
-pub use crate::surface::Surface;
 #[cfg(feature = "render")]
 pub use crate::theme::Theme;
 #[cfg(feature = "usage")]
