@@ -5,21 +5,19 @@ prefix: CTC
 style:
   timezone: "-03:00"
   section_order: [queue, horizon, archive]
-active: CTC-089
+active: CTC-090
 
 queue:
-  - id: CTC-089
-    title: Keep env-populated options out of parse-error Usage lines
-    scope: "ctl-core: app, error_body"
+  - id: CTC-090
+    title: Stop wrapping non-TTY stderr error lines at 80 columns
+    scope: "ctl-core: format, view"
     outcome: >-
-      A parse error never lists an env-populated global option as required in its
-      pretty Usage line; pretty text matches ErrorBody::usage.
+      Piped or redirected stderr errors write unwrapped lines while interactive
+      terminals keep wrapping to terminal width.
     blocked_by: []
     acceptance:
-      - When an optional global flag with an env binding (such as --socket with APP_SOCKET) is set in the environment and a subcommand misses a required argument, the pretty parse-error Usage line omits --socket <PATH>.
-      - A test in crates/core covers both pretty text and JSON ErrorBody::usage when an env-bound global flag is set.
-    notes:
-      - Clap's Parser::add_env adds env-populated arguments to matcher.args, so clap's contextual ContextKind::Usage prints them as if they were passed on the command line or required. ErrorBody::usage already builds a clean line via help::usage_line(command, selected).
+      - Format::write_error writes unwrapped text when stderr is not a terminal and wraps to width when stderr is a terminal.
+      - Child-process tests prove long error lines stay intact on piped stderr and wrap on an explicit TTY width.
 
   - id: CTC-042
     title: Measure a non-generic copy of the help subcommand tree
@@ -279,17 +277,6 @@ queue:
     notes:
       - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
 
-  - id: CTC-090
-    title: Stop wrapping non-TTY stderr error lines at 80 columns
-    scope: "ctl-core: format, view"
-    outcome: >-
-      Piped or redirected stderr errors write unwrapped lines while interactive
-      terminals keep wrapping to terminal width.
-    blocked_by: []
-    acceptance:
-      - Format::write_error writes unwrapped text when stderr is not a terminal and wraps to width when stderr is a terminal.
-      - Child-process tests prove long error lines stay intact on piped stderr and wrap on an explicit TTY width.
-
   - id: CTC-091
     title: Export shared env-scrubbing CLI subprocess runner in ctl-fixture
     scope: crates/fixture, crates/core/tests
@@ -450,6 +437,19 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-089
+    title: Keep env-populated options out of parse-error Usage lines
+    scope: "ctl-core: app, error_body"
+    outcome: >-
+      A parse error never lists an env-populated global option as required in its
+      pretty Usage line; pretty text matches ErrorBody::usage.
+    notes:
+      - Clap's Parser::add_env adds env-populated arguments to matcher.args, so clap's contextual ContextKind::Usage prints them as if they were passed on the command line or required. ErrorBody::usage already builds a clean line via help::usage_line(command, selected).
+    completed: 2026-12-06T21:45:41
+    evidence:
+      - PR fix/parse-error-usage-and-cleanup
+    disposition: completed
+
   - id: CTC-038
     title: Move declared input to a ctl-input leaf
     scope: ctl-input/

@@ -374,8 +374,9 @@ impl Root<'_> {
     #[track_caller]
     pub fn remove(&self, relative: impl AsRef<Path>) {
         let path = self.inside(relative.as_ref());
-        assert!(
-            path != self.path(),
+        assert_ne!(
+            path,
+            self.path(),
             "refusing to remove fixture root {}",
             self.path().display()
         );

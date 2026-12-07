@@ -492,3 +492,101 @@ fn an_exclusive_flag_beats_every_variable() {
     };
     assert_eq!((config, list), (None, true));
 }
+
+#[cfg(feature = "app")]
+mod env_usage {
+    use ctl_core::prelude::*;
+
+    use crate::common::child;
+
+    #[derive(Parser)]
+    #[command(
+        name = "toy",
+        version = "1.0.0",
+        about = "toy",
+        env_prefix = "ENVUSAGE"
+    )]
+    struct EnvUsageCli {
+        #[arg(long, global = true, value_name = "PATH")]
+        socket: Option<String>,
+        #[command(flatten)]
+        output: OutputArgs,
+        #[command(subcommand)]
+        command: EnvUsageCmd,
+    }
+
+    #[derive(Subcommand)]
+    enum EnvUsageCmd {
+        Run { name: String },
+    }
+
+    #[derive(serde::Serialize)]
+    struct Done;
+
+    impl Present for Done {
+        fn present(&self) -> Document {
+            Document::new()
+        }
+    }
+
+    #[test]
+    fn env_populated_global_option_is_omitted_from_parse_error_usage() {
+        const SCOPE: child::Scope =
+            child::Scope::new("CTL_CORE_ENV_USAGE_CHILD", "env_flags::env_usage");
+        let Some(output) = child::in_child(
+            SCOPE,
+            "env_populated_global_option_is_omitted_from_parse_error_usage",
+            &[("ENVUSAGE_SOCKET", "/tmp/daemon.sock")],
+        ) else {
+            let pretty_code = App::<EnvUsageCli>::new("toy")
+                .view(|cli| cli.output.view())
+                .run_from(["toy", "run"], |_cli| Ok(Done));
+            assert_eq!(pretty_code, ExitCode::from(2));
+            return;
+        };
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        #[cfg(feature = "error-context")]
+        {
+            let usage_lines: Vec<&str> = stderr
+                .lines()
+                .filter(|line| line.starts_with("Usage:"))
+                .collect();
+            assert_eq!(
+                usage_lines,
+                ["Usage: toy run [OPTIONS] <NAME>"],
+                "expected canonical usage line without env-populated --socket: {stderr}"
+            );
+        }
+        #[cfg(not(feature = "error-context"))]
+        assert_eq!(
+            stderr.trim(),
+            "toy: one or more required arguments were not provided"
+        );
+    }
+
+    #[test]
+    fn env_populated_global_option_is_omitted_from_json_parse_error_usage()
+    -> Result<(), serde_json::Error> {
+        const SCOPE: child::Scope =
+            child::Scope::new("CTL_CORE_ENV_USAGE_JSON_CHILD", "env_flags::env_usage");
+        let Some(output) = child::in_child(
+            SCOPE,
+            "env_populated_global_option_is_omitted_from_json_parse_error_usage",
+            &[("ENVUSAGE_SOCKET", "/tmp/daemon.sock")],
+        ) else {
+            let json_code = App::<EnvUsageCli>::new("toy")
+                .view(|cli| cli.output.view())
+                .run_from(["toy", "--json", "run"], |_cli| Ok(Done));
+            assert_eq!(json_code, ExitCode::from(2));
+            return Ok(());
+        };
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let envelope: serde_json::Value = serde_json::from_str(&stderr)?;
+        assert_eq!(envelope["error"]["usage"], "toy run [OPTIONS] <NAME>");
+        assert_eq!(
+            envelope["error"]["parse"]["reason"],
+            "missing_required_argument"
+        );
+        Ok(())
+    }
+}

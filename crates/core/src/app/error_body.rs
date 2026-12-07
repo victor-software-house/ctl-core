@@ -23,8 +23,9 @@ use crate::input::{InputError, Problem};
 use crate::model::InputProblem;
 use crate::model::{ErrorBody, ParseFailure};
 
-/// The body of a parse error: clap's first line as `message`, clap's whole
-/// text as `text` for the formats that print it, the reason and, with
+/// The body of a parse error: clap's first line as `message`, clap's text
+/// with any contextual `Usage:` line replaced by ctl-core's canonical usage
+/// line as `text` for the formats that print it, the reason and, with
 /// `error-context`, clap's parts as `parse`, and the usage line of the
 /// command `selected` read from.
 ///
@@ -38,11 +39,34 @@ pub(crate) fn parse_error(
     selected: Option<&ArgMatches>,
 ) -> ErrorBody {
     let rendered = error.to_string();
-    let text = parse_error_text(&rendered);
+    let usage = help::usage_line(command, selected);
+    let text = replace_usage_line(parse_error_text(&rendered), &usage);
     ErrorBody::new(bin, text.lines().next().unwrap_or_default().to_owned())
-        .with_text(text.to_owned())
-        .usage(help::usage_line(command, selected))
+        .with_text(text)
+        .usage(usage)
         .parse(parse_failure(error))
+}
+
+/// Replace Clap's contextual `Usage:` line with ctl-core's canonical usage
+/// line so env-populated options never appear as required arguments in pretty
+/// parse errors.
+fn replace_usage_line(text: &str, usage: &str) -> String {
+    if usage.is_empty() || !text.lines().any(|line| line.starts_with("Usage: ")) {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len() + usage.len());
+    for (index, line) in text.lines().enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        if line.starts_with("Usage: ") {
+            out.push_str("Usage: ");
+            out.push_str(usage);
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
 }
 
 /// Clap's rendered error without its leading `error: `, so a parse error
