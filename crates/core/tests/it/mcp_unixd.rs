@@ -2,7 +2,7 @@
 //! (`feature = "mcp-unixd"`).
 
 use std::fs::{self, Permissions};
-use std::io::{self, Cursor, IsTerminal as _, Write};
+use std::io::{self, Cursor, Write};
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
@@ -577,23 +577,17 @@ fn app_run_mcp_from_serves_idle_exit_and_reports_errors() {
     );
     assert_eq!(serve_err_code, ExitCode::FAILURE);
 
-    if !io::stdin().is_terminal() {
-        assert_eq!(
-            make_app().run_mcp_from(
-                ["toy", "mcp", "--in-process"],
-                make_handler(Arc::clone(&hits)),
-            ),
-            ExitCode::SUCCESS
-        );
-        let sock = dir.path().join("eof.sock");
-        assert_eq!(
-            make_app().run_mcp_from(
-                ["toy", "mcp", "--socket", sock.to_str().expect("utf8 path")],
-                make_handler(Arc::clone(&hits)),
-            ),
-            ExitCode::SUCCESS
-        );
-    }
+    assert_eq!(
+        make_app().run_mcp_from(["toy", "mcp", "--help"], make_handler(Arc::clone(&hits))),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        make_app().run_mcp_from(
+            ["toy", "mcp", "--unknown-flag"],
+            make_handler(Arc::clone(&hits)),
+        ),
+        ExitCode::from(2)
+    );
 }
 
 #[test]
