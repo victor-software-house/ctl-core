@@ -128,7 +128,7 @@ enum Command {
 #[derive(Subcommand)]
 enum ConfigAction {
     /// Set a key.
-    Set { key: String, value: String },
+    Set { key: String, setting: String },
 }
 
 fn app() -> App<Cli> {
@@ -280,14 +280,14 @@ fn nested_and_unknown_and_help_paths_resolve_accurately() {
         .expect("nested schema");
     let props = nested["properties"].as_object().expect("properties object");
     assert_eq!(props["key"]["x-ctl-positional"], 0, "first positional");
-    assert_eq!(props["value"]["x-ctl-positional"], 1, "second positional");
+    assert_eq!(props["setting"]["x-ctl-positional"], 1, "second positional");
     assert_eq!(
         props["config"]["x-ctl-flag"], "--config",
         "global option propagated to nested subcommand"
     );
     assert_eq!(
         nested["required"],
-        json!(["key", "value"]),
+        json!(["key", "setting"]),
         "both nested positionals required"
     );
 

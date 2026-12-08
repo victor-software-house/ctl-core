@@ -10,7 +10,7 @@ pub(super) struct Blamed<'a> {
     pub(super) arg: &'a Arg,
     /// The error is about the argument's value (`InvalidValue` or
     /// `ValueValidation`), not about the argument being there.
-    pub(super) on_value: bool,
+    pub(super) on_input: bool,
 }
 
 /// The arguments among `supplied` that `error` names under `kind`, matched
@@ -49,14 +49,14 @@ pub(super) fn message(error: &clap::Error) -> String {
 /// The first of `supplied` that `error` names as its invalid argument, or
 /// else as the prior argument it conflicts with.
 pub(super) fn blamed<'a>(error: &clap::Error, supplied: &[&'a Arg]) -> Option<Blamed<'a>> {
-    let on_value = matches!(
+    let on_input = matches!(
         error.kind(),
         ErrorKind::InvalidValue | ErrorKind::ValueValidation
     );
     [ContextKind::InvalidArg, ContextKind::PriorArg]
         .into_iter()
         .find_map(|kind| named(error, kind, supplied).into_iter().next())
-        .map(|arg| Blamed { arg, on_value })
+        .map(|arg| Blamed { arg, on_input })
 }
 
 #[cfg(test)]

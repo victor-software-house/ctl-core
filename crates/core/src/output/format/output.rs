@@ -14,7 +14,7 @@ use crate::view::{JsonLayout, Outcome};
 /// is built on first use, so a format that only serializes never pays for the
 /// layout model.
 pub struct Output<'a> {
-    data: &'a dyn erased_serde::Serialize,
+    payload: &'a dyn erased_serde::Serialize,
     present: &'a dyn Fn() -> Document,
     document: OnceCell<Document>,
     outcome: Outcome,
@@ -23,12 +23,12 @@ pub struct Output<'a> {
 impl<'a> Output<'a> {
     /// The faces of one result. `present` builds its document.
     pub(crate) const fn new(
-        data: &'a dyn erased_serde::Serialize,
+        payload: &'a dyn erased_serde::Serialize,
         present: &'a dyn Fn() -> Document,
         outcome: Outcome,
     ) -> Self {
         Self {
-            data,
+            payload,
             present,
             document: OnceCell::new(),
             outcome,
@@ -39,8 +39,8 @@ impl<'a> Output<'a> {
     /// the result's own field order, and `&dyn erased_serde::Serialize`
     /// implements `serde::Serialize`.
     #[must_use]
-    pub fn data(&self) -> &dyn erased_serde::Serialize {
-        self.data
+    pub fn payload(&self) -> &dyn erased_serde::Serialize {
+        self.payload
     }
 
     /// The document the result's `present` builds, made on the first call.

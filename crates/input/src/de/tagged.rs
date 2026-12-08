@@ -64,50 +64,50 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for TaggedVisitor<T> {
     }
 }
 
-/// The value of a tagged node, then its tag, as the two items a [`Tagged`]
+/// The body of a tagged node, then its tag, as the two elements a [`Tagged`]
 /// reads.
-pub(super) struct Items<'de> {
-    value: Option<NodeDe<'de>>,
+pub(super) struct Elements<'de> {
+    body: Option<NodeDe<'de>>,
     tag: Option<String>,
     tag_unread: bool,
 }
 
-impl<'de> Items<'de> {
-    pub(super) fn new(value: NodeDe<'de>, tag: Option<String>) -> Self {
+impl<'de> Elements<'de> {
+    pub(super) fn new(body: NodeDe<'de>, tag: Option<String>) -> Self {
         Self {
-            value: Some(value),
+            body: Some(body),
             tag,
             tag_unread: true,
         }
     }
 }
 
-impl<'de> SeqAccess<'de> for Items<'de> {
+impl<'de> SeqAccess<'de> for Elements<'de> {
     type Error = Error;
 
     fn next_element_seed<S: DeserializeSeed<'de>>(
         &mut self,
         seed: S,
     ) -> Result<Option<S::Value>, Error> {
-        if let Some(value) = self.value.take() {
-            return value.seeded(seed).map(Some);
+        if let Some(body) = self.body.take() {
+            return body.seeded(seed).map(Some);
         }
         if self.tag_unread {
             self.tag_unread = false;
-            return seed.deserialize(TagValue(self.tag.take())).map(Some);
+            return seed.deserialize(TagName(self.tag.take())).map(Some);
         }
         Ok(None)
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(usize::from(self.value.is_some()) + usize::from(self.tag_unread))
+        Some(usize::from(self.body.is_some()) + usize::from(self.tag_unread))
     }
 }
 
 /// A tag as the `Option<String>` a [`Tagged`] reads it as.
-struct TagValue(Option<String>);
+struct TagName(Option<String>);
 
-impl<'de> Deserializer<'de> for TagValue {
+impl<'de> Deserializer<'de> for TagName {
     type Error = Error;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {

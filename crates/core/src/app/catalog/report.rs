@@ -93,7 +93,7 @@ fn present_entry(bin: &str, entry: &CommandEntry) -> Document {
         let mut table = Table::new(["kind", "exit", "description"]);
         for error in &entry.errors {
             table = table.row([
-                error.kind.as_str(),
+                error.code.as_str(),
                 &error.exit_code.to_string(),
                 error.description.as_str(),
             ]);

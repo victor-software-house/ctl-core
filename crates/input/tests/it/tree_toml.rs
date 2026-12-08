@@ -1,14 +1,14 @@
 //! The TOML tree: spans, styles, canonical scalar text and source order.
 
 use ctl_input::format::TOML;
-use ctl_input::tree::{Node, NodeKind, ScalarStyle, ScalarSyntax};
+use ctl_input::tree::{Node, NodeBody, ScalarStyle, ScalarSyntax};
 use indoc::{formatdoc, indoc};
 use rstest::rstest;
 
-use crate::common::{entries, get, items, read, source, value};
+use crate::common::{elements, entries, get, read, scalar_text, source};
 
 fn style(node: &Node) -> ScalarStyle {
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     scalar.style()
@@ -50,7 +50,7 @@ fn the_four_kinds_of_string_keep_their_source_and_style(
 ) {
     let root = read(&TOML, STRING_KINDS);
     let node = get(&root, key);
-    assert_eq!(value(node), processed, "{key}");
+    assert_eq!(scalar_text(node), processed, "{key}");
     assert_eq!(style(node), written, "{key}");
     assert_eq!(source(STRING_KINDS, node), spelled, "{key}");
 }
@@ -86,7 +86,7 @@ fn numbers_are_canonical_decimal_text_and_plain(
 ) {
     let root = read(&TOML, PLAIN_SCALARS);
     let node = get(&root, key);
-    assert_eq!(value(node), processed, "{key}");
+    assert_eq!(scalar_text(node), processed, "{key}");
     assert_eq!(style(node), ScalarStyle::Plain, "{key}");
     assert_eq!(source(PLAIN_SCALARS, node), spelled, "{key}");
 }
@@ -102,7 +102,7 @@ fn entries_keep_the_order_written_and_keys_keep_their_style() {
     let root = read(&TOML, text);
     let keys: Vec<_> = entries(&root)
         .iter()
-        .map(|(key, _)| (value(key), style(key), source(text, key)))
+        .map(|(key, _)| (scalar_text(key), style(key), source(text, key)))
         .collect();
     assert_eq!(
         keys,
@@ -136,13 +136,16 @@ fn tables_arrays_of_tables_inline_tables_and_dotted_keys_nest() {
     let point = get(&root, "point");
     assert_eq!(source(text, point), "{ x = 1, y = 2 }");
     assert_eq!(source(text, get(point, "y")), "2");
-    let tags: Vec<_> = items(get(&root, "tags")).iter().map(value).collect();
+    let tags: Vec<_> = elements(get(&root, "tags"))
+        .iter()
+        .map(scalar_text)
+        .collect();
     assert_eq!(tags, ["x", "y"]);
     assert_eq!(source(text, get(get(&root, "server"), "port")), "8080");
-    let products = items(get(&root, "products"));
+    let products = elements(get(&root, "products"));
     let names: Vec<_> = products
         .iter()
-        .map(|table| value(get(table, "name")))
+        .map(|table| scalar_text(get(table, "name")))
         .collect();
     assert_eq!(names, ["a", "b"]);
     assert!(root.used_at().is_none() && root.tag().is_none());
@@ -159,8 +162,8 @@ fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
         .iter()
         .map(|(key, node)| {
             (
-                (value(key), source(text, key)),
-                (value(node), source(text, node)),
+                (scalar_text(key), source(text, key)),
+                (scalar_text(node), source(text, node)),
             )
         })
         .collect();
@@ -194,7 +197,7 @@ fn every_scalar_and_key_carries_the_type_its_syntax_gave_it(
     let root = read(&TOML, TYPED_SCALARS);
     let (key_node, value_node) = entries(&root)
         .iter()
-        .find(|(name, _)| value(name) == key)
+        .find(|(name, _)| scalar_text(name) == key)
         .unwrap_or_else(|| panic!("no key {key}"));
     assert_eq!(syntax_of(value_node), Some(syntax), "{key}");
     assert_eq!(syntax_of(key_node), Some(ScalarSyntax::Text), "{key}");
@@ -216,20 +219,23 @@ fn an_integer_is_canonical_decimal_text_past_the_signed_range() {
     };
     let root = read(&TOML, &text);
     assert_eq!(
-        value(get(&root, "unsigned")),
+        scalar_text(get(&root, "unsigned")),
         format!("2{}", "0".repeat(38))
     );
-    assert_eq!(value(get(&root, "hex")), u128::MAX.to_string());
-    assert_eq!(value(get(&root, "beyond")), format!("1{}", "0".repeat(40)));
+    assert_eq!(scalar_text(get(&root, "hex")), u128::MAX.to_string());
     assert_eq!(
-        value(get(&root, "beyond_hex")),
+        scalar_text(get(&root, "beyond")),
+        format!("1{}", "0".repeat(40))
+    );
+    assert_eq!(
+        scalar_text(get(&root, "beyond_hex")),
         format!("0x1{}", "0".repeat(32)),
         "past a u128 the written digits keep their radix prefix"
     );
 }
 
 fn syntax_of(node: &Node) -> Option<ScalarSyntax> {
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     scalar.syntax()

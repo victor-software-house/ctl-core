@@ -56,14 +56,14 @@ impl Node {
         }
     }
 
-    pub(crate) fn arg(&mut self, value: Value) {
-        self.entries.push(Entry { key: None, value });
+    pub(crate) fn arg(&mut self, literal: Atom) {
+        self.entries.push(Entry { key: None, literal });
     }
 
-    pub(crate) fn prop(&mut self, key: &'static str, value: Value) {
+    pub(crate) fn prop(&mut self, key: &'static str, literal: Atom) {
         self.entries.push(Entry {
             key: Some(key),
-            value,
+            literal,
         });
     }
 
@@ -71,7 +71,7 @@ impl Node {
     pub(crate) fn enable(&mut self, keys: impl IntoIterator<Item = (&'static str, bool)>) {
         for (key, on) in keys {
             if on {
-                self.prop(key, Value::Bool(true));
+                self.prop(key, Atom::Bool(true));
             }
         }
     }
@@ -83,7 +83,7 @@ impl Node {
     pub(crate) fn word_list(name: &str, words: &[&str]) -> Self {
         let mut node = Self::new(name);
         for word in words {
-            node.arg(Value::Word((*word).to_owned()));
+            node.arg(Atom::Word((*word).to_owned()));
         }
         node
     }
@@ -91,14 +91,14 @@ impl Node {
     pub(crate) fn text_list(name: &str, texts: Vec<String>) -> Self {
         let mut node = Self::new(name);
         for text in texts {
-            node.arg(Value::Text(text));
+            node.arg(Atom::Text(text));
         }
         node
     }
 
     pub(crate) fn text_line(name: &str, text: String) -> Self {
         let mut node = Self::new(name);
-        node.arg(Value::Text(text));
+        node.arg(Atom::Text(text));
         node
     }
 
@@ -125,7 +125,7 @@ impl Node {
 #[derive(Debug)]
 struct Entry {
     key: Option<&'static str>,
-    value: Value,
+    literal: Atom,
 }
 
 impl Entry {
@@ -138,19 +138,19 @@ impl Entry {
             }
             None => Place::Argument,
         };
-        match &self.value {
-            Value::Bool(true) => f.write_str("#true"),
-            Value::Bool(false) => f.write_str("#false"),
-            Value::Number(number) => write!(f, "{number}"),
-            Value::Word(word) => write_word(f, word),
-            Value::Text(text) => write_text(f, text, place),
+        match &self.literal {
+            Atom::Bool(true) => f.write_str("#true"),
+            Atom::Bool(false) => f.write_str("#false"),
+            Atom::Number(number) => write!(f, "{number}"),
+            Atom::Word(word) => write_word(f, word),
+            Atom::Text(text) => write_text(f, text, place),
         }
     }
 }
 
 /// What an entry holds, which decides how it is written.
 #[derive(Debug)]
-pub(crate) enum Value {
+pub(crate) enum Atom {
     /// `#true` or `#false`.
     Bool(bool),
     /// A decimal integer.
@@ -163,7 +163,7 @@ pub(crate) enum Value {
     Text(String),
 }
 
-/// Where an entry sits, which changes how [`Value::Text`] is written.
+/// Where an entry sits, which changes how [`Atom::Text`] is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Place {
     Argument,

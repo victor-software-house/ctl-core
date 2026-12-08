@@ -77,7 +77,7 @@ fn make_handler(
     move |cli| match cli.command {
         SubCommand::Status { caller } => {
             let count = hits.fetch_add(1, Ordering::SeqCst) + 1;
-            Ok(Reply::value(StatusPayload {
+            Ok(Reply::single(StatusPayload {
                 caller,
                 hits: count,
             }))

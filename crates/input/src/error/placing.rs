@@ -15,7 +15,7 @@ use crate::{FieldPath, Input, Place, Problem, limits, tree};
 /// or where the key itself is written.
 #[derive(Clone, Copy)]
 pub(crate) enum At {
-    Value,
+    Body,
     Key,
 }
 
@@ -139,7 +139,7 @@ impl Input {
             })
             .collect();
         let paths: Vec<_> = reported.iter().map(|(_, path, _)| path.clone()).collect();
-        let places = self.places(&paths, At::Value);
+        let places = self.places(&paths, At::Body);
         let problems = reported
             .into_iter()
             .zip(places)
@@ -185,9 +185,7 @@ impl Input {
     /// ```
     #[must_use]
     pub fn place(&self, path: &FieldPath) -> Option<Place> {
-        self.places(slice::from_ref(path), At::Value)
-            .pop()
-            .flatten()
+        self.places(slice::from_ref(path), At::Body).pop().flatten()
     }
 
     /// Where the last step of `path` is written as a key, or where its nearest

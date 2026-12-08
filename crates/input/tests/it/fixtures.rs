@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use ctl_input::de::Tagged;
 use ctl_input::format::Reading;
-use ctl_input::tree::{Node, NodeKind};
+use ctl_input::tree::{Node, NodeBody};
 use ctl_input::{FieldPath, Format, Formats, Input, Limits};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
@@ -279,15 +279,15 @@ fn the_fixtures_read_as_recorded() {
 fn paths(node: &Node, path: &FieldPath, found: &mut Vec<FieldPath>) {
     found.push(path.clone());
     found.push(path.clone().key("no such key"));
-    if let NodeKind::Sequence(items) = node.kind() {
+    if let NodeBody::Sequence(items) = node.body() {
         for (index, item) in items.iter().enumerate() {
             paths(item, &path.clone().index(index), found);
         }
     }
-    if let NodeKind::Mapping(entries) = node.kind() {
+    if let NodeBody::Mapping(entries) = node.body() {
         for (key, value) in entries {
-            if let NodeKind::Scalar(scalar) = key.kind() {
-                paths(value, &path.clone().key(scalar.value()), found);
+            if let NodeBody::Scalar(scalar) = key.body() {
+                paths(value, &path.clone().key(scalar.text()), found);
             }
         }
     }

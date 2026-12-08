@@ -403,7 +403,7 @@ fn argument_sections(mut output: Document, command: &Command, detail: Detail) ->
         .fold(Table::plain(), |table, arg| {
             table.row([
                 Text::new(),
-                Text::new().value(value_label(arg)),
+                Text::new().metavar(value_label(arg)),
                 Text::new(),
                 description(arg, detail),
             ])
@@ -451,7 +451,7 @@ fn argument_sections(mut output: Document, command: &Command, detail: Detail) ->
                         .map_or_else(Text::new, |value| Text::new().token(format!("-{value}"))),
                     arg.get_long()
                         .map_or_else(Text::new, |value| Text::new().token(format!("--{value}"))),
-                    Text::new().value(value_label(arg)),
+                    Text::new().metavar(value_label(arg)),
                     description(arg, detail),
                 ])
             });

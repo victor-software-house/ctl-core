@@ -4,7 +4,7 @@
 use clap::{Arg, ArgAction, Command};
 
 use crate::input::format::{Format, Resolved, Wanted};
-use crate::input::tree::{Node, NodeKind, Scalar};
+use crate::input::tree::{Node, NodeBody, Scalar};
 
 /// What a value turns into.
 #[derive(Debug, Eq, PartialEq)]
@@ -24,9 +24,9 @@ pub(super) enum On {
     /// The key.
     Key,
     /// The value.
-    Value,
+    Body,
     /// One item of the value, by index.
-    Item(usize),
+    Element(usize),
 }
 
 /// A value no token can carry, and why.
@@ -48,7 +48,7 @@ pub(super) fn name(arg: &Arg) -> String {
 
 /// The scalar `value` is, if it is one.
 fn scalar(value: &Node) -> Option<&Scalar> {
-    if let NodeKind::Scalar(scalar) = value.kind() { Some(scalar) } else { None }
+    if let NodeBody::Scalar(scalar) = value.body() { Some(scalar) } else { None }
 }
 
 /// Whether `format` reads the node as a null.
@@ -80,7 +80,7 @@ pub(super) fn encode(
     match arg.get_action() {
         ArgAction::SetTrue => flag(arg, value, format, level),
         ArgAction::Count => count(arg, value, format),
-        ArgAction::Set | ArgAction::Append => values(arg, value, format),
+        ArgAction::Set | ArgAction::Append => encode_inputs(arg, value, format),
         _ => refuse(
             On::Key,
             format!("`{}` is a flag a document cannot fill", name(arg)),
@@ -107,12 +107,12 @@ fn flag(arg: &Arg, value: &Node, format: &dyn Format, level: &Command) -> Result
 
 fn boolean(arg: &Arg, value: &Node, format: &dyn Format) -> Result<bool, Refusal> {
     let Some(scalar) = scalar(value) else {
-        return refuse(On::Value, format!("`{}` takes true or false", name(arg)));
+        return refuse(On::Body, format!("`{}` takes true or false", name(arg)));
     };
     match format.resolve(scalar, value.tag(), Wanted::Bool) {
         Ok(Resolved::Bool(given)) => Ok(given),
-        Ok(_) => refuse(On::Value, format!("`{}` takes true or false", name(arg))),
-        Err(mismatch) => refuse(On::Value, mismatch.to_string()),
+        Ok(_) => refuse(On::Body, format!("`{}` takes true or false", name(arg))),
+        Err(mismatch) => refuse(On::Body, mismatch.to_string()),
     }
 }
 
@@ -120,15 +120,15 @@ fn boolean(arg: &Arg, value: &Node, format: &dyn Format) -> Result<bool, Refusal
 fn count(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refusal> {
     let Some(scalar) = scalar(value) else {
         return refuse(
-            On::Value,
+            On::Body,
             format!("`{}` takes a count from 0 to 255", name(arg)),
         );
     };
     let repeats = match format.resolve(scalar, value.tag(), Wanted::Int) {
         Ok(Resolved::Int(number)) => u8::try_from(number).ok(),
         Ok(Resolved::Uint(_)) => None,
-        Ok(_) => return refuse(On::Value, "expected an integer".to_owned()),
-        Err(mismatch) => return refuse(On::Value, mismatch.to_string()),
+        Ok(_) => return refuse(On::Body, "expected an integer".to_owned()),
+        Err(mismatch) => return refuse(On::Body, mismatch.to_string()),
     };
     let Some(repeats) = repeats else {
         return refuse(
@@ -146,22 +146,22 @@ fn count(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refusa
 }
 
 /// A scalar as one value, a sequence as its items.
-fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refusal> {
+fn encode_inputs(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refusal> {
     let delimiter = arg.get_value_delimiter();
     let appends = matches!(arg.get_action(), ArgAction::Append);
     let per_use = arg.get_num_args().map_or(1, |range| range.max_values());
     let several = appends || delimiter.is_some() || per_use > 1;
-    let listed = matches!(value.kind(), NodeKind::Sequence(_));
+    let listed = matches!(value.body(), NodeBody::Sequence(_));
     #[expect(
         clippy::wildcard_enum_match_arm,
-        reason = "NodeKind is non-exhaustive; mappings and future variants are rejected as non-text values"
+        reason = "NodeBody is non-exhaustive; mappings and future variants are rejected as non-text values"
     )]
-    let texts = match value.kind() {
-        NodeKind::Scalar(single) => vec![single.value().to_owned()],
-        NodeKind::Sequence(items) => {
+    let texts = match value.body() {
+        NodeBody::Scalar(single) => vec![single.text().to_owned()],
+        NodeBody::Sequence(items) => {
             if !several {
                 return refuse(
-                    On::Value,
+                    On::Body,
                     format!("`{}` takes one value, not a list", name(arg)),
                 );
             }
@@ -171,9 +171,9 @@ fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refus
                 .map(|(index, item)| {
                     scalar(item)
                         .filter(|_| !is_null(item, format))
-                        .map(|text| text.value().to_owned())
+                        .map(|text| text.text().to_owned())
                         .ok_or_else(|| Refusal {
-                            on: On::Item(index),
+                            on: On::Element(index),
                             message: format!(
                                 "`{}` takes text in a list, not a null, a list or a mapping",
                                 name(arg)
@@ -184,7 +184,7 @@ fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refus
         }
         _ => {
             return refuse(
-                On::Value,
+                On::Body,
                 format!("`{}` takes text, not a mapping", name(arg)),
             );
         }
@@ -200,7 +200,7 @@ fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refus
         Some(delimiter) if listed => {
             if let Some(index) = texts.iter().position(|text| text.contains(delimiter)) {
                 return refuse(
-                    On::Item(index),
+                    On::Element(index),
                     format!(
                         "`{}` splits its values on `{delimiter}`, so an item cannot hold it",
                         name(arg)
@@ -211,7 +211,7 @@ fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refus
         }
         None if listed && !appends => {
             return refuse(
-                On::Value,
+                On::Body,
                 format!(
                     "`{}` takes several values with no delimiter, so a list cannot fill it",
                     name(arg)
@@ -220,7 +220,7 @@ fn values(arg: &Arg, value: &Node, format: &dyn Format) -> Result<Encoded, Refus
         }
         None if listed && per_use > 1 => {
             return refuse(
-                On::Value,
+                On::Body,
                 format!(
                     "`{}` takes several values at each use, so a list cannot fill it",
                     name(arg)

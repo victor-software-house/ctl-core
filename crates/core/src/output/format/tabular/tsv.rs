@@ -94,7 +94,7 @@ impl Dialect for Tsv {
     fn notice(&self, out: &mut Buffer, notice: &Notice) {
         out.push_str(tabular::level_name(notice.level()));
         out.push('\t');
-        if let Some(code) = notice.code_value() {
+        if let Some(code) = notice.code_str() {
             escape(out, Source::Str(code));
             out.push_str(": ");
         }

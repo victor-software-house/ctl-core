@@ -10,18 +10,18 @@ use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Wi
 /// [`MultiSelect`](crate::prompt::MultiSelect).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Choice<T> {
-    value: T,
+    answer: T,
     label: String,
     hint: Option<String>,
     preselected: bool,
 }
 
 impl<T> Choice<T> {
-    /// Build a choice carrying `value` and displayed as `label`.
+    /// Build a choice carrying `answer` and displayed as `label`.
     #[must_use]
-    pub fn new(value: T, label: impl Into<String>) -> Self {
+    pub fn new(answer: T, label: impl Into<String>) -> Self {
         Self {
-            value,
+            answer,
             label: label.into(),
             hint: None,
             preselected: false,
@@ -42,10 +42,10 @@ impl<T> Choice<T> {
         self
     }
 
-    /// Borrow the typed value carried by this choice.
+    /// Borrow the typed answer carried by this choice.
     #[must_use]
-    pub const fn value(&self) -> &T {
-        &self.value
+    pub const fn answer(&self) -> &T {
+        &self.answer
     }
 
     /// The primary display label.
@@ -66,10 +66,10 @@ impl<T> Choice<T> {
         self.preselected
     }
 
-    /// Consume this choice and return its typed value.
+    /// Consume this choice and return its typed answer.
     #[must_use]
-    pub fn into_value(self) -> T {
-        self.value
+    pub fn into_answer(self) -> T {
+        self.answer
     }
 }
 
@@ -240,7 +240,7 @@ impl<T: Clone> Widget for Select<T> {
                 self.cursor = (self.cursor + 5).min(len - 1);
                 WidgetStep::Continue
             }
-            Key::Enter => WidgetStep::Submit(self.choices[self.cursor].value().clone()),
+            Key::Enter => WidgetStep::Submit(self.choices[self.cursor].answer().clone()),
             Key::BackTab if navigation == NavigationMode::AllowBack => WidgetStep::Back,
             Key::Escape | Key::Ctrl('c') | Key::Eof => WidgetStep::Cancel,
             _ => WidgetStep::Continue,

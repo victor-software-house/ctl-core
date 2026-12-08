@@ -1,7 +1,7 @@
 use indoc::{formatdoc, indoc};
 use kdl::{KdlDocument, KdlValue};
 
-use super::{Document, Node, Value, is_identifier, raw_hashes};
+use super::{Atom, Document, Node, is_identifier, raw_hashes};
 
 /// KDL 2.0.0's Whitespace table, as inclusive ranges.
 const WHITESPACE: &[(char, char)] = &[
@@ -73,9 +73,9 @@ fn every_listed_code_point_and_its_neighbours_read_back() {
     for c in tables.into_iter().flat_map(members_and_neighbours) {
         let text = format!("a{c}b");
         let mut node = Node::new("n");
-        node.arg(Value::Text(text.clone()));
-        node.prop("word", Value::Word(text.clone()));
-        node.prop("text", Value::Text(text.clone()));
+        node.arg(Atom::Text(text.clone()));
+        node.prop("word", Atom::Word(text.clone()));
+        node.prop("text", Atom::Text(text.clone()));
         let spec = render(node);
         let code = u32::from(c);
         assert!(
@@ -86,16 +86,16 @@ fn every_listed_code_point_and_its_neighbours_read_back() {
             .unwrap_or_else(|error| panic!("U+{code:04X}: {error:?} in {spec:?}"));
         let node = document.get("n").expect("the node reads back");
         assert_eq!(
-            node.get("word").and_then(KdlValue::as_string),
+            node.get("word").and_then(KdlAtom::as_string),
             Some(text.as_str()),
             "U+{code:04X} word: {spec:?}"
         );
         assert_eq!(
-            node.get("text").and_then(KdlValue::as_string),
+            node.get("text").and_then(KdlAtom::as_string),
             Some(text.as_str()),
             "U+{code:04X} text: {spec:?}"
         );
-        let read = node.get(0).and_then(KdlValue::as_string);
+        let read = node.get(0).and_then(KdlAtom::as_string);
         assert_eq!(read, Some(text.as_str()), "U+{code:04X} argument: {spec:?}");
     }
 }
@@ -169,16 +169,16 @@ fn raw_hashes_count_overlapping_quotes() {
 #[test]
 fn text_takes_the_form_that_reads_back() {
     let mut node = Node::new("n");
-    node.arg(Value::Text("-x".to_owned()));
-    node.prop("dash", Value::Text("-x".to_owned()));
-    node.prop("line", Value::Text("a\u{2028}b".to_owned()));
+    node.arg(Atom::Text("-x".to_owned()));
+    node.prop("dash", Atom::Text("-x".to_owned()));
+    node.prop("line", Atom::Text("a\u{2028}b".to_owned()));
     let blank = formatdoc! {"
         a
         {spaces}
         b",
         spaces = "  ",
     };
-    node.prop("blank", Value::Text(blank));
+    node.prop("blank", Atom::Text(blank));
     let expected = indoc! {r#"
         n "-x" dash=-x line="a\u{2028}b" blank="a\n  \nb"
     "#};
@@ -191,9 +191,9 @@ fn children_indent_and_raw_text_does_not() {
     let text = indoc! {"
         a
         b"};
-    child.arg(Value::Text(text.to_owned()));
+    child.arg(Atom::Text(text.to_owned()));
     let mut node = Node::new("flag");
-    node.arg(Value::Word("--x".to_owned()));
+    node.arg(Atom::Word("--x".to_owned()));
     node.enable([("hide", true), ("global", false)]);
     node.child(child);
     let expected = indoc! {r##"

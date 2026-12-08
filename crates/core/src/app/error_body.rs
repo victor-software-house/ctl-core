@@ -147,7 +147,7 @@ pub(crate) fn refused_document(bin: &str, refused: InputError) -> ErrorBody {
 /// the one problem, and clap's parts as `parse` and the usage line of the
 /// command `selected` read from, as for any parse error.
 #[cfg(feature = "input-document")]
-pub(crate) fn refused_value(
+pub(crate) fn refused_input(
     bin: &str,
     refused: InputError,
     error: &clap::Error,
@@ -244,21 +244,21 @@ fn context(error: &clap::Error, mut parse: ParseFailure) -> ParseFailure {
         match kind {
             ContextKind::InvalidArg if missing => parse.missing = texts,
             ContextKind::InvalidArg => parse.argument = one(),
-            ContextKind::InvalidValue => parse.value = one(),
+            ContextKind::InvalidValue => parse.rejected = one(),
             ContextKind::InvalidSubcommand => parse.subcommand = one(),
             ContextKind::TrailingArg => parse.trailing_argument = one(),
-            ContextKind::ValidValue => parse.valid_values = texts,
+            ContextKind::ValidValue => parse.allowed = texts,
             ContextKind::ValidSubcommand => parse.valid_subcommands = texts,
             ContextKind::SuggestedArg => parse.suggested_arguments = texts,
-            ContextKind::SuggestedValue => parse.suggested_values = texts,
+            ContextKind::SuggestedValue => parse.suggested_inputs = texts,
             ContextKind::SuggestedSubcommand => parse.suggested_subcommands = texts,
             ContextKind::SuggestedCommand => parse.suggested_commands = texts,
             ContextKind::PriorArg => parse.conflicts_with = texts,
             ContextKind::Suggested => parse.tips = texts,
             ContextKind::Custom => parse.notes = texts,
-            ContextKind::ActualNumValues => parse.actual_values = count(value),
-            ContextKind::ExpectedNumValues => parse.expected_values = count(value),
-            ContextKind::MinValues => parse.min_values = count(value),
+            ContextKind::ActualNumValues => parse.received_count = count(value),
+            ContextKind::ExpectedNumValues => parse.expected_count = count(value),
+            ContextKind::MinValues => parse.min_count = count(value),
             _ => {}
         }
     }

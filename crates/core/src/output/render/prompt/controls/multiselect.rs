@@ -242,7 +242,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
                     .iter()
                     .zip(&self.selected)
                     .filter(|&(_, &checked)| checked)
-                    .map(|(choice, _)| choice.value().clone())
+                    .map(|(choice, _)| choice.answer().clone())
                     .collect();
                 WidgetStep::Submit(picked)
             }

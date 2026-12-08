@@ -25,8 +25,8 @@ fn replacing_one_role_keeps_the_others() {
     let theme = Theme::new().style(Role::Muted, underline);
     assert_eq!(theme.role_style(Role::Muted), underline);
     assert_eq!(
-        theme.role_style(Role::Value),
-        Theme::new().role_style(Role::Value)
+        theme.role_style(Role::Metavar),
+        Theme::new().role_style(Role::Metavar)
     );
     assert_eq!(
         theme.label_style(NoticeLevel::Warning),

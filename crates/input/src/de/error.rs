@@ -82,9 +82,9 @@ impl Error {
         self
     }
 
-    /// A node of another kind than the one the type needs.
-    pub(super) fn expected_kind(expected: &str, found: String) -> Self {
-        Self::new(Fault::ExpectedKind {
+    /// A node of another shape than the one the type needs.
+    pub(super) fn expected_shape(expected: &str, found: String) -> Self {
+        Self::new(Fault::ExpectedShape {
             expected: expected.to_owned(),
             found,
         })
@@ -92,7 +92,7 @@ impl Error {
 
     /// A scalar the format cannot read as the type the field needs.
     pub(super) fn invalid(detail: String) -> Self {
-        Self::new(Fault::InvalidValue { detail })
+        Self::new(Fault::InvalidInput { detail })
     }
 
     pub(super) fn into_refusal(self) -> Refusal {
@@ -118,7 +118,7 @@ impl de::Error for Error {
     }
 
     fn invalid_type(unexp: Unexpected<'_>, exp: &dyn Expected) -> Self {
-        Self::new(Fault::ExpectedKind {
+        Self::new(Fault::ExpectedShape {
             expected: exp.to_string(),
             found: unexp.to_string(),
         })

@@ -141,7 +141,7 @@ where
         }
         let parse_cmd = parser::apply_defaults(self.command.clone());
         let json_text = serde_json::to_string(arguments).map_err(|error| {
-            Box::new(ErrorBody::new(self.bin.as_str(), error.to_string()).kind(USAGE_KIND))
+            Box::new(ErrorBody::new(self.bin.as_str(), error.to_string()).code(USAGE_KIND))
         })?;
         let input = Input::new_with_format("arguments", json_text, &INPUT_JSON);
         let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
@@ -154,7 +154,7 @@ where
             &reserved,
         )
         .map_err(|refused| {
-            Box::new(error_body::refused_document(&self.bin, refused).kind(USAGE_KIND))
+            Box::new(error_body::refused_document(&self.bin, refused).code(USAGE_KIND))
         })?;
         let matches = parse_cmd
             .try_get_matches_from(joined.argv())
@@ -173,7 +173,7 @@ where
                                 )
                             },
                             |refused| {
-                                error_body::refused_value(
+                                error_body::refused_input(
                                     &self.bin,
                                     refused,
                                     &error,
@@ -182,14 +182,14 @@ where
                                 )
                             },
                         )
-                        .kind(USAGE_KIND),
+                        .code(USAGE_KIND),
                 )
             })?;
         C::from_arg_matches(&matches).map_err(|error| {
             let selected = parser::parsed_output(self.command.clone(), &raw).matches;
             Box::new(
                 error_body::parse_error(&self.bin, &error, &self.command, selected.as_ref())
-                    .kind(USAGE_KIND),
+                    .code(USAGE_KIND),
             )
         })
     }
@@ -197,9 +197,9 @@ where
     fn handler_error_body(&self, error: &anyhow::Error) -> ErrorBody {
         let mut body = error_body::handler_error(&self.bin, error);
         if let Some(failure) = CommandError::find(error)
-            && let Some(kind) = failure.kind_name()
+            && let Some(code) = failure.code_name()
         {
-            body = body.kind(kind);
+            body = body.code(code);
         }
         body
     }
@@ -222,7 +222,7 @@ where
         let message =
             format!("tool response size ({bytes} bytes) exceeds max_response_bytes ({cap} bytes)");
         let body = ErrorBody::new(self.bin.as_str(), message.clone())
-            .kind("response_too_large")
+            .code("response_too_large")
             .with_text(message);
         tool_error(&body)
     }

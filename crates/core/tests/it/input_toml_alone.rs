@@ -245,7 +245,7 @@ fn the_top_level_of_a_toml_text_lists_its_entries_without_yaml() {
     );
     let entries = input.top_level().unwrap();
     assert_eq!(entries.len(), 2);
-    assert_eq!(&input.text()[entries[0].value.clone()], r#""A page""#);
+    assert_eq!(&input.text()[entries[0].span.clone()], r#""A page""#);
     assert_eq!(entries[0].string.as_deref(), Some("A page"));
     assert_eq!(entries[1].string, None);
 }

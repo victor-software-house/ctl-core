@@ -162,7 +162,7 @@ fn repo_limits_in_jsonc_reports_the_discovered_file_in_warnings_and_errors() {
         [Loosened {
             file: ".config/input.jsonc".to_owned(),
             field: "max_total_replayed_events",
-            value: "2000000".to_owned(),
+            configured: "2000000".to_owned(),
             default: "1000000".to_owned(),
         }],
         "a raised replay limit is reported with the discovered file path"

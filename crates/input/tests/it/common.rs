@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use ctl_input::Limits;
 use ctl_input::de::deserialize;
 use ctl_input::format::{Format, Reading, Refusal, Resolved};
-use ctl_input::tree::{Node, NodeKind};
+use ctl_input::tree::{Node, NodeBody};
 use serde::de::DeserializeOwned;
 
 /// The committed fixture directory under `crates/input/tests/fixtures/`.
@@ -34,33 +34,33 @@ pub(crate) fn source<'a>(text: &'a str, node: &Node) -> &'a str {
 
 /// The entries of a mapping node.
 pub(crate) fn entries(node: &Node) -> &[(Node, Node)] {
-    let NodeKind::Mapping(entries) = node.kind() else {
-        panic!("{:?} is not a mapping", node.kind());
+    let NodeBody::Mapping(entries) = node.body() else {
+        panic!("{:?} is not a mapping", node.body());
     };
     entries
 }
 
-/// The items of a sequence node.
-pub(crate) fn items(node: &Node) -> &[Node] {
-    let NodeKind::Sequence(items) = node.kind() else {
-        panic!("{:?} is not a sequence", node.kind());
+/// The elements of a sequence node.
+pub(crate) fn elements(node: &Node) -> &[Node] {
+    let NodeBody::Sequence(items) = node.body() else {
+        panic!("{:?} is not a sequence", node.body());
     };
     items
 }
 
-/// The value of a scalar node.
-pub(crate) fn value(node: &Node) -> &str {
-    let NodeKind::Scalar(scalar) = node.kind() else {
-        panic!("{:?} is not a scalar", node.kind());
+/// The text of a scalar node.
+pub(crate) fn scalar_text(node: &Node) -> &str {
+    let NodeBody::Scalar(scalar) = node.body() else {
+        panic!("{:?} is not a scalar", node.body());
     };
-    scalar.value()
+    scalar.text()
 }
 
 /// The first value of `mapping` written under `key`.
 pub(crate) fn get<'a>(mapping: &'a Node, key: &str) -> &'a Node {
     entries(mapping)
         .iter()
-        .find(|(name, _)| value(name) == key)
+        .find(|(name, _)| scalar_text(name) == key)
         .map_or_else(|| panic!("no key {key}"), |(_, found)| found)
 }
 

@@ -295,8 +295,8 @@ pub enum Fault {
     Limit {
         /// The [`Limits`] field.
         name: &'static str,
-        /// The value in force.
-        value: String,
+        /// The limit in force.
+        limit: String,
         /// Where a person raises it.
         raise: Raise,
     },
@@ -309,19 +309,19 @@ pub enum Fault {
         /// Where a person raises it.
         raise: Raise,
     },
-    /// A node of another kind than the type being read needs, such as a
+    /// A node of another shape than the type being read needs, such as a
     /// sequence where a struct is read.
-    ExpectedKind {
+    ExpectedShape {
         /// What the type needs, such as `a mapping`.
         expected: String,
         /// What the node is, such as `a sequence`.
         found: String,
     },
-    /// A value the type refuses: a scalar the format cannot read as the type
+    /// Input the type refuses: a scalar the format cannot read as the type
     /// the field needs, a number out of range, or the text of an error the
     /// type's own `Deserialize` raised.
-    InvalidValue {
-        /// Why the value is refused.
+    InvalidInput {
+        /// Why the input is refused.
         detail: String,
     },
     /// A key a struct does not have, under `deny_unknown_fields`.
@@ -358,18 +358,17 @@ pub enum Raise {
 
 impl Fault {
     /// A [`Fault::Limit`] for a text of a CLI's own format that went past
-    /// the limit `name` of the value `value`, worded as it is for a text in
-    /// memory: where a person raises it is the same as for the built-in
-    /// formats.
+    /// the limit `name` of `limit`, worded as it is for a text in memory:
+    /// where a person raises it is the same as for the built-in formats.
     #[must_use]
     #[expect(
         clippy::needless_pass_by_value,
         reason = "a caller hands over the number or text it has, as it would to Into"
     )]
-    pub fn limit(name: &'static str, value: impl ToString) -> Self {
+    pub fn limit(name: &'static str, limit: impl ToString) -> Self {
         Self::Limit {
             name,
-            value: value.to_string(),
+            limit: limit.to_string(),
             raise: Raise::FOR_TEXT,
         }
     }

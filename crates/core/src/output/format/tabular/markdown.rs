@@ -165,7 +165,7 @@ impl Dialect for Markdown {
         out.push_str("> **");
         out.push_str(tabular::level_name(notice.level()));
         out.push_str("**");
-        if let Some(code) = notice.code_value() {
+        if let Some(code) = notice.code_str() {
             out.push_str(" (");
             if let Some(code) = tabular::inline(Source::Str(code)) {
                 out.push_all(code);

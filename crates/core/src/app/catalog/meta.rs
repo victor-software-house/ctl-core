@@ -181,9 +181,10 @@ impl Exposure {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct ErrorKindDoc {
     /// Machine-readable `kind` string carried in
-    /// [`ErrorBody`](crate::model::ErrorBody).
-    pub kind: String,
-    /// Process exit code associated with `kind`.
+    /// [`ErrorBody`](crate::model::ErrorBody). Serializes as `kind`.
+    #[serde(rename = "kind")]
+    pub code: String,
+    /// Process exit code associated with `code`.
     pub exit_code: u8,
     /// Short plain description of when the error occurs.
     pub description: String,
@@ -192,9 +193,9 @@ pub struct ErrorKindDoc {
 impl ErrorKindDoc {
     /// Create a documented error kind.
     #[must_use]
-    pub fn new(kind: impl Into<String>, exit_code: u8, description: impl Into<String>) -> Self {
+    pub fn new(code: impl Into<String>, exit_code: u8, description: impl Into<String>) -> Self {
         Self {
-            kind: kind.into(),
+            code: code.into(),
             exit_code,
             description: description.into(),
         }

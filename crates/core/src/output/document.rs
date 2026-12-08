@@ -229,7 +229,7 @@ impl Text {
     pub fn span(mut self, role: Role, value: impl Into<String>) -> Self {
         self.spans.push(Span {
             role,
-            value: value.into(),
+            text: value.into(),
             link: None,
         });
         self
@@ -245,7 +245,7 @@ impl Text {
     pub fn link(mut self, role: Role, value: impl Into<String>, link: Link) -> Self {
         self.spans.push(Span {
             role,
-            value: value.into(),
+            text: value.into(),
             link: Some(link),
         });
         self
@@ -287,10 +287,10 @@ impl Text {
         self.span(Role::Id, value)
     }
 
-    /// Append `value` in [`Role::Value`]: a value or a metavar.
+    /// Append `value` in [`Role::Metavar`]: a value or a metavar.
     #[must_use]
-    pub fn value(self, value: impl Into<String>) -> Self {
-        self.span(Role::Value, value)
+    pub fn metavar(self, value: impl Into<String>) -> Self {
+        self.span(Role::Metavar, value)
     }
 
     /// Append `value` in [`Role::Muted`]: secondary information.
@@ -327,7 +327,7 @@ impl Text {
     /// empty.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.spans.iter().all(|span| span.value.is_empty())
+        self.spans.iter().all(|span| span.text.is_empty())
     }
 }
 
@@ -344,11 +344,11 @@ impl From<String> for Text {
 }
 
 /// A run of text in one [`Role`]. A [`Text`] holds spans, and a span is read
-/// through [`Self::role`] and [`Self::value`].
+/// through [`Self::role`] and [`Self::text`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Span {
     role: Role,
-    value: String,
+    text: String,
     link: Option<Link>,
 }
 
@@ -361,8 +361,8 @@ impl Span {
 
     /// The span's text.
     #[must_use]
-    pub fn value(&self) -> &str {
-        &self.value
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// The link the span points to, if any.
@@ -391,7 +391,7 @@ pub enum Role {
     /// An error.
     Error,
     /// A value or a metavar, such as `<FILE>`.
-    Value,
+    Metavar,
     /// Secondary information that should not draw the eye.
     Muted,
     /// A flag, command, field name, or other literal the user types or reads.
@@ -492,7 +492,7 @@ impl Section {
 /// use ctl_core::document::{Notice, NoticeLevel};
 ///
 /// let notice = Notice::new(NoticeLevel::Error, "no such row").code("not-found");
-/// assert_eq!(notice.code_value(), Some("not-found"));
+/// assert_eq!(notice.code_str(), Some("not-found"));
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Notice {
@@ -528,7 +528,7 @@ impl Notice {
 
     /// The code set by [`Self::code`], if any.
     #[must_use]
-    pub fn code_value(&self) -> Option<&str> {
+    pub fn code_str(&self) -> Option<&str> {
         self.code.as_deref()
     }
 

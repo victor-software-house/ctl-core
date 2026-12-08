@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use ctl_input::format::{Format, Mismatch, Resolved, Wanted, YAML};
-use ctl_input::tree::{NodeKind, Scalar, ScalarStyle, Tag};
+use ctl_input::tree::{NodeBody, Scalar, ScalarStyle, Tag};
 use rstest::rstest;
 
 use crate::common::{borrowed, get, read};
@@ -264,7 +264,7 @@ fn a_binary_scalar_resolves_to_its_decoded_text_as_owned() {
     let text = "x: !!binary aGVsbG8=\n";
     let root = read(&YAML, text);
     let node = get(&root, "x");
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     let resolved = YAML.resolve(scalar, node.tag(), Wanted::Any);

@@ -47,7 +47,7 @@ impl Format for Yaml {
         use std::io::Write as _;
 
         write!(sink, "yaml:")?;
-        serde_json::to_writer(&mut *sink, output.data())?;
+        serde_json::to_writer(&mut *sink, output.payload())?;
         writeln!(sink)
     }
 }
@@ -262,7 +262,7 @@ const THREE: NonZeroU8 = NonZeroU8::MIN.saturating_add(2);
 
 fn third_fails() -> anyhow::Error {
     CommandError::new("the third record failed")
-        .kind("third")
+        .code("third")
         .exit_code(THREE)
         .into()
 }
@@ -368,7 +368,7 @@ fn events(mode: &str) -> anyhow::Result<Records<'static>> {
 
 fn handle(toy: Toy) -> anyhow::Result<Reply<'static>> {
     Ok(match toy.command {
-        Cmd::Status { failing } => Reply::value(Status {
+        Cmd::Status { failing } => Reply::single(Status {
             pending: 2,
             failing,
         }),
@@ -398,7 +398,7 @@ fn json_lines(text: &str) -> Vec<Value> {
         .collect()
 }
 
-fn has_string_type(value: &Value) -> bool {
+fn has_string_tag(value: &Value) -> bool {
     matches!(value.get("type"), Some(Value::String(_)))
 }
 
@@ -414,7 +414,7 @@ fn whole_json_is_one_array_of_typed_records() {
     };
     let records: Vec<Value> = serde_json::from_str(&child::case_stdout(&output)).unwrap();
     assert_eq!(records.len(), 4);
-    assert!(records.iter().all(has_string_type));
+    assert!(records.iter().all(has_string_tag));
 }
 
 /// The third record fails with exit code 3: what was pulled stays on stdout

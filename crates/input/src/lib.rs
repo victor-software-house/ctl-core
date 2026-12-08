@@ -444,11 +444,11 @@ impl Input {
     fn refused(&self, refusal: &Refusal, raise: Raise) -> InputError {
         let fault = if let Fault::Limit {
             name,
-            value,
+            limit,
             raise: _,
         } = refusal.fault().clone()
         {
-            Fault::Limit { name, value, raise }
+            Fault::Limit { name, limit, raise }
         } else {
             refusal.fault().clone()
         };

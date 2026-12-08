@@ -48,7 +48,7 @@ fn an_invalid_value_names_its_argument_and_blames_the_value() {
     let supplied = command.get_arguments().collect::<Vec<_>>();
     let blamed = blamed(&error, &supplied).unwrap();
     assert_eq!(id(blamed.arg), "priority");
-    assert!(blamed.on_value);
+    assert!(blamed.on_input);
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn a_value_outside_the_possible_values_names_its_argument_and_blames_the_value()
     let supplied = command.get_arguments().collect::<Vec<_>>();
     let blamed = blamed(&error, &supplied).unwrap();
     assert_eq!(id(blamed.arg), "mode");
-    assert!(blamed.on_value);
+    assert!(blamed.on_input);
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn a_conflict_names_both_arguments() {
         prior.iter().map(|arg| id(arg)).collect::<Vec<_>>(),
         ["slow"]
     );
-    assert!(!blamed(&error, &supplied).unwrap().on_value);
+    assert!(!blamed(&error, &supplied).unwrap().on_input);
 }
 
 #[test]
@@ -89,5 +89,5 @@ fn a_value_under_num_args_names_its_argument() {
     let supplied = command.get_arguments().collect::<Vec<_>>();
     let blamed = blamed(&error, &supplied).unwrap();
     assert_eq!(id(blamed.arg), "pair");
-    assert!(!blamed.on_value);
+    assert!(!blamed.on_input);
 }

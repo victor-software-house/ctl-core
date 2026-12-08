@@ -152,7 +152,7 @@ fn a_listing_keeps_both_entries_of_a_duplicate_key() {
     let found: Vec<_> = entries
         .iter()
         .map(|entry| {
-            let line = 1 + text[..entry.value.start].matches('\n').count();
+            let line = 1 + text[..entry.span.start].matches('\n').count();
             (
                 entry.key.as_str(),
                 line,

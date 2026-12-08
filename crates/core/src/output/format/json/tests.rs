@@ -22,7 +22,7 @@ fn error_text(layout: JsonLayout) -> String {
 #[test]
 fn an_error_is_the_text_of_its_envelope() {
     let error = ErrorBody::new("toy", "failed")
-        .kind("usage")
+        .code("usage")
         .causes(["why"]);
     let mut written = Vec::new();
     let mut sink = Sink::new(

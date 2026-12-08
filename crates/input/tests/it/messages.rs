@@ -22,15 +22,15 @@ fn say(fault: &Fault) -> String {
     "duplicate key `prefix`"
 )]
 #[case::merge_key(Fault::MergeKey, "merge key `<<` is not allowed")]
-#[case::expected_kind(
-    Fault::ExpectedKind {
+#[case::expected_shape(
+    Fault::ExpectedShape {
         expected: "a mapping".to_owned(),
         found: "a sequence".to_owned(),
     },
     "expected a mapping, found a sequence"
 )]
-#[case::invalid_value(
-    Fault::InvalidValue {
+#[case::invalid_input(
+    Fault::InvalidInput {
         detail: "port must not be 0".to_owned(),
     },
     "port must not be 0"
@@ -78,7 +78,7 @@ fn english_words_each_problem_type_without_a_parser_option(
 fn a_limit_names_where_to_raise_it() {
     let limit = |raise| Fault::Limit {
         name: "max_depth",
-        value: "2".to_owned(),
+        limit: "2".to_owned(),
         raise,
     };
     assert_eq!(
@@ -96,7 +96,7 @@ fn a_limit_a_cli_format_found_is_worded_as_one_of_a_text_in_memory() {
     let fault = Fault::limit("max_depth", 2);
     assert!(matches!(
         &fault,
-        Fault::Limit { name: "max_depth", value, raise: Raise::InRepository } if value == "2"
+        Fault::Limit { name: "max_depth", limit, raise: Raise::InRepository } if limit == "2"
     ));
     assert_eq!(
         say(&fault),

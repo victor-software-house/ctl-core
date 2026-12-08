@@ -704,7 +704,7 @@ impl View {
     /// copy of this body serves every result type.
     fn show_record(self, value: &dyn records::Record) -> io::Result<()> {
         if self.stream && value.outcome() == Outcome::Success {
-            return self.stream_value(value);
+            return self.stream_single(value);
         }
         let present = || value.present();
         let output = Output::new(value.data(), &present, value.outcome());
@@ -764,7 +764,7 @@ impl fmt::Debug for View {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("View")
             .field("format", &self.choice.name())
-            .field("choice", &self.choice.kind())
+            .field("choice", &self.choice.label())
             .field("quiet", &self.quiet)
             .field("options", &self.options)
             .field("json_layout", &self.json_layout)

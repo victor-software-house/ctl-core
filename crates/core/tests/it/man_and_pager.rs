@@ -52,10 +52,10 @@ struct ManCli {
 enum ManCommand {
     /// Inspect status.
     Status,
-    /// Manage items.
-    Item {
+    /// Manage entries.
+    Entry {
         #[command(subcommand)]
-        action: ItemCommand,
+        action: EntryCommand,
     },
     /// Hidden debug tool.
     #[command(hide = true)]
@@ -63,11 +63,11 @@ enum ManCommand {
 }
 
 #[derive(Subcommand)]
-enum ItemCommand {
-    /// Create a new item.
+enum EntryCommand {
+    /// Create a new entry.
     #[command(visible_alias = "new")]
     Create {
-        /// Item name.
+        /// Entry name.
         name: String,
         /// Creation mode.
         #[arg(long, short = 'm', value_enum, default_value_t = Mode::Fast, env = "WIDGET_MODE")]
@@ -90,18 +90,18 @@ fn man_app() -> App<ManCli> {
     App::<ManCli>::new("widget")
         .view(|cli| cli.output.view())
         .command_meta(
-            CommandMeta::new(["item", "create"])
+            CommandMeta::new(["entry", "create"])
                 .example(CommandExample::new(
-                    "Create a full item",
+                    "Create a full entry",
                     indoc! {"
-                        widget item create demo \\
+                        widget entry create demo \\
                           --mode full
                     "},
                 ))
                 .error(ErrorKindDoc::new(
                     "conflict",
                     3,
-                    "An item with that name already exists.",
+                    "An entry with that name already exists.",
                 )),
         )
 }
@@ -150,9 +150,9 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
 #[case::global_option("\\fB\\-g\\fR, \\fB\\-\\-config\\fR \\fICONFIG\\fR")]
 #[case::env_tag("[env: WIDGET_CONFIG]")]
 #[case::status_subcommand("\\fBstatus\\fR")]
-#[case::item_group("\\fBitem\\fR")]
+#[case::entry_group("\\fBentry\\fR")]
 #[case::env_section("\\fBWIDGET_CONFIG\\fR")]
-#[case::see_also("\\fBwidget\\-status\\fR(1), \\fBwidget\\-item\\fR(1)")]
+#[case::see_also("\\fBwidget\\-status\\fR(1), \\fBwidget\\-entry\\fR(1)")]
 fn root_man_page_includes_expected_line(#[case] expected: &str) {
     let catalog = man_app().catalog();
     let page = render_root(&catalog);
@@ -166,14 +166,14 @@ fn root_man_page_includes_expected_line(#[case] expected: &str) {
 #[rstest::rstest]
 #[case::global_options(".SH GLOBAL OPTIONS")]
 #[case::create_subcommand("\\fBcreate\\fR")]
-#[case::see_also("\\fBwidget\\fR(1), \\fBwidget\\-item\\-create\\fR(1)")]
+#[case::see_also("\\fBwidget\\fR(1), \\fBwidget\\-entry\\-create\\fR(1)")]
 fn group_man_page_includes_expected_line(#[case] expected: &str) {
     let catalog = man_app().catalog();
-    let Some(group) = catalog.group(&["item"]) else {
-        panic!("item group missing");
+    let Some(group) = catalog.group(&["entry"]) else {
+        panic!("entry group missing");
     };
     let group_page = render_group(&catalog, group);
-    assert_eq!(group_page.file_name, "widget-item.1");
+    assert_eq!(group_page.file_name, "widget-entry.1");
     assert!(
         group_page.content.lines().any(|line| line == expected),
         "missing group line {expected:?} in: {}",
@@ -182,19 +182,19 @@ fn group_man_page_includes_expected_line(#[case] expected: &str) {
 }
 
 #[rstest::rstest]
-#[case::synopsis("\\fBwidget item create\\fR [\\fIOPTIONS\\fR] \\fINAME\\fR")]
+#[case::synopsis("\\fBwidget entry create\\fR [\\fIOPTIONS\\fR] \\fINAME\\fR")]
 #[case::mode_defaults("[default: fast] [possible values: fast, full] [env: WIDGET_MODE]")]
-#[case::example_head("widget item create demo \\\\")]
+#[case::example_head("widget entry create demo \\\\")]
 #[case::example_tail("  \\-\\-mode full")]
 #[case::exit_code("\\fB3\\fR (\\fIconflict\\fR)")]
-#[case::see_also("\\fBwidget\\fR(1), \\fBwidget\\-item\\fR(1)")]
+#[case::see_also("\\fBwidget\\fR(1), \\fBwidget\\-entry\\fR(1)")]
 fn command_man_page_includes_expected_line(#[case] expected: &str) {
     let catalog = man_app().catalog();
-    let Some(entry) = catalog.command(&["item", "create"]) else {
-        panic!("item create missing");
+    let Some(entry) = catalog.command(&["entry", "create"]) else {
+        panic!("entry create missing");
     };
     let cmd_page = render_command(&catalog, entry);
-    assert_eq!(cmd_page.file_name, "widget-item-create.1");
+    assert_eq!(cmd_page.file_name, "widget-entry-create.1");
     assert!(
         cmd_page.content.lines().any(|line| line == expected),
         "missing command line {expected:?} in: {}",
@@ -211,9 +211,9 @@ fn render_all_emits_root_group_and_command_subpages() {
         files,
         vec![
             "widget.1",
-            "widget-item.1",
+            "widget-entry.1",
             "widget-status.1",
-            "widget-item-create.1",
+            "widget-entry-create.1",
         ]
     );
 }
@@ -332,7 +332,7 @@ fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
         println!("{START}");
         let code = match mode.as_str() {
             "root" => run_man_cli(&["man"]),
-            "sub" => run_man_cli(&["man", "item", "create"]),
+            "sub" => run_man_cli(&["man", "entry", "create"]),
             "missing" => run_man_cli(&["man", "nonexistent"]),
             "hidden" => run_man_cli(&["man", "secret"]),
             _ => ExitCode::FAILURE,
@@ -352,8 +352,8 @@ fn builtin_man_subcommand_outputs_root_subpage_and_errors() {
 
     let sub = spawn_piped(TEST, &[("MAN_SUBTEST", "sub")]);
     assert!(sub.status.success());
-    let Some(entry) = catalog.command(&["item", "create"]) else {
-        panic!("item create missing");
+    let Some(entry) = catalog.command(&["entry", "create"]) else {
+        panic!("entry create missing");
     };
     assert_eq!(
         extract_framed(&String::from_utf8_lossy(&sub.stdout)),

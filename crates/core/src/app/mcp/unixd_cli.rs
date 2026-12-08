@@ -292,7 +292,7 @@ fn transport_anyhow(error: &McpTransportError) -> anyhow::Error {
             source: _,
         } => "transport",
     };
-    let wrapped = CommandError::new(error.to_string()).kind(kind);
+    let wrapped = CommandError::new(error.to_string()).code(kind);
     anyhow::Error::new(wrapped)
 }
 
@@ -300,9 +300,9 @@ fn report_transport_error(bin: &str, view: &View, error: &McpTransportError) -> 
     let anyhow_err = transport_anyhow(error);
     let mut body = error_body::handler_error(bin, &anyhow_err);
     if let Some(failure) = CommandError::find(&anyhow_err)
-        && let Some(kind) = failure.kind_name()
+        && let Some(code) = failure.code_name()
     {
-        body = body.kind(kind);
+        body = body.code(code);
     }
     let _ = view.write_error(&body);
     ExitCode::FAILURE

@@ -93,7 +93,8 @@ rust_perf_cache_sim: true
 rust_perf_manifest: bench/Cargo.toml
 rust_perf_shards: 1
 rust_perf_tolerance_pct: '0.5'
-rust_placeholder_names: false
+rust_placeholder_name_allow: []
+rust_placeholder_names: true
 rust_single_integration_binary: true
 rust_structure_max_dir_files: 12
 rust_structure_max_lines: 800

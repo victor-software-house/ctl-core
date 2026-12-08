@@ -32,13 +32,13 @@ pub struct Node {
     span: Range<usize>,
     used_at: Option<Range<usize>>,
     tag: Option<Tag>,
-    kind: NodeKind,
+    body: NodeBody,
 }
 
 /// What a [`Node`] holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NodeKind {
+pub enum NodeBody {
     /// A scalar, with its processed value and style.
     Scalar(Scalar),
     /// The items of a sequence or array, in the order written.
@@ -50,12 +50,12 @@ pub enum NodeKind {
 
 /// A scalar's processed value and how it was written.
 ///
-/// The value has its escapes, folding and chomping applied, as a `String`
+/// The text has its escapes, folding and chomping applied, as a `String`
 /// field receives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Scalar {
-    value: String,
+    text: String,
     style: ScalarStyle,
     syntax: Option<ScalarSyntax>,
 }
@@ -119,29 +119,29 @@ impl Node {
     /// A scalar node written at `span`.
     #[must_use]
     pub fn scalar(span: Range<usize>, scalar: Scalar) -> Self {
-        Self::of(span, NodeKind::Scalar(scalar))
+        Self::of(span, NodeBody::Scalar(scalar))
     }
 
     /// A sequence node written at `span`, with its items in the order
     /// written.
     #[must_use]
     pub fn sequence(span: Range<usize>, items: Vec<Self>) -> Self {
-        Self::of(span, NodeKind::Sequence(items))
+        Self::of(span, NodeBody::Sequence(items))
     }
 
     /// A mapping node written at `span`, with its key and value nodes in the
     /// order written.
     #[must_use]
     pub fn mapping(span: Range<usize>, entries: Vec<(Self, Self)>) -> Self {
-        Self::of(span, NodeKind::Mapping(entries))
+        Self::of(span, NodeBody::Mapping(entries))
     }
 
-    fn of(span: Range<usize>, kind: NodeKind) -> Self {
+    fn of(span: Range<usize>, body: NodeBody) -> Self {
         Self {
             span,
             used_at: None,
             tag: None,
-            kind,
+            body,
         }
     }
 
@@ -187,8 +187,8 @@ impl Node {
 
     /// What the node holds.
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
-        &self.kind
+    pub fn body(&self) -> &NodeBody {
+        &self.body
     }
 
     /// The span of the value `steps` reach, or of the last step that exists.
@@ -209,22 +209,22 @@ impl Node {
             if found.used_at.is_some() {
                 break;
             }
-            let next = match (&found.kind, step) {
-                (NodeKind::Mapping(entries), Step::Key(name)) => entries
+            let next = match (&found.body, step) {
+                (NodeBody::Mapping(entries), Step::Key(name)) => entries
                     .iter()
                     .find(|(entry, _)| entry.names(name))
                     .map(|(entry, value)| (value, Some(entry))),
-                (NodeKind::Sequence(items), Step::Index(index)) => {
+                (NodeBody::Sequence(items), Step::Index(index)) => {
                     items.get(*index).map(|value| (value, None))
                 }
-                (NodeKind::Scalar(_) | NodeKind::Mapping(_), _)
-                | (NodeKind::Sequence(_), Step::Key(_)) => None,
+                (NodeBody::Scalar(_) | NodeBody::Mapping(_), _)
+                | (NodeBody::Sequence(_), Step::Key(_)) => None,
             };
             let Some((next, named)) = next else { break };
             (found, key) = (next, named);
         }
         match at {
-            At::Value => found.written_at(),
+            At::Body => found.written_at(),
             At::Key => key.unwrap_or(found).written_at(),
         }
     }
@@ -239,17 +239,17 @@ impl Node {
     /// `name`: a key an alias wrote is no name a path can reach.
     fn names(&self, name: &str) -> bool {
         self.used_at.is_none()
-            && matches!(&self.kind, NodeKind::Scalar(scalar) if scalar.value == name)
+            && matches!(&self.body, NodeBody::Scalar(scalar) if scalar.text == name)
     }
 }
 
 impl Scalar {
-    /// A scalar with its processed `value`, written in `style`, with no
+    /// A scalar with its processed `text`, written in `style`, with no
     /// syntax type.
     #[must_use]
-    pub fn new(value: impl Into<String>, style: ScalarStyle) -> Self {
+    pub fn new(text: impl Into<String>, style: ScalarStyle) -> Self {
         Self {
-            value: value.into(),
+            text: text.into(),
             style,
             syntax: None,
         }
@@ -262,10 +262,10 @@ impl Scalar {
         self
     }
 
-    /// The processed value.
+    /// The processed text.
     #[must_use]
-    pub fn value(&self) -> &str {
-        &self.value
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// How the scalar was written.

@@ -64,7 +64,7 @@ fn transport_anyhow_assigns_structured_error_kinds_for_every_variant(
 ) {
     let wrapped = transport_anyhow(error);
     let found = CommandError::find(&wrapped).expect("wrapped error carries CommandError");
-    assert_eq!(found.kind_name(), Some(expected_kind));
+    assert_eq!(found.code_name(), Some(expected_kind));
 }
 
 #[test]

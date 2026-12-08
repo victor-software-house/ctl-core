@@ -35,7 +35,7 @@ struct TypeSuggester {
 #[derive(Default)]
 pub(in crate::app) struct MissingArgSuggesters {
     by_path: Vec<PathSuggester>,
-    by_type: Vec<TypeSuggester>,
+    by_type_id: Vec<TypeSuggester>,
 }
 
 /// Context passed to a missing-required-argument suggester registered via
@@ -142,7 +142,7 @@ impl<C> App<C> {
         mut self,
         suggest: impl Fn(&MissingArgContext<'_>) -> Vec<Suggestion> + 'static,
     ) -> Self {
-        self.missing_suggesters.by_type.push(TypeSuggester {
+        self.missing_suggesters.by_type_id.push(TypeSuggester {
             type_id: TypeId::of::<T>(),
             suggest: Box::new(suggest),
         });
@@ -182,7 +182,7 @@ pub(in crate::app) fn attach_missing(
         let found = collect_for_arg(suggesters, &ctx);
         for item in found {
             if !suggestions.iter().any(|existing: &Suggestion| {
-                existing.value == item.value && existing.command == item.command
+                existing.candidate == item.candidate && existing.command == item.command
             }) {
                 suggestions.push(item);
             }
@@ -279,7 +279,7 @@ fn collect_for_arg(
         }
     }
     let value_type = ctx.arg.get_value_parser().type_id();
-    for rule in &suggesters.by_type {
+    for rule in &suggesters.by_type_id {
         if value_type == rule.type_id {
             out.extend((rule.suggest)(ctx));
         }

@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use super::{Node, NodeKind, ScalarStyle, ScalarSyntax};
+use super::{Node, NodeBody, ScalarStyle, ScalarSyntax};
 use crate::format::{Format, Raise, Reading, Resolved, Wanted};
 use crate::{Input, InputError, limits};
 
@@ -56,7 +56,7 @@ pub struct Entry {
     /// The bytes of the value in [`Input::text`], as written. A quoted string
     /// includes its quotes and a block scalar its header. An anchor or a tag
     /// before a YAML value is outside it, and an alias is `*name`.
-    pub value: Range<usize>,
+    pub span: Range<usize>,
     /// How the value is written.
     pub written: Written,
     /// The text of the value, when the parser reads it as a string, and `None`
@@ -89,7 +89,7 @@ impl Input {
     /// let entries = input.top_level()?;
     /// let title = &entries[0];
     /// assert_eq!(title.key, "title");
-    /// assert_eq!(&input.text()[title.value.clone()], "A page");
+    /// assert_eq!(&input.text()[title.span.clone()], "A page");
     /// assert_eq!(title.string.as_deref(), Some("A page"));
     /// assert_eq!(entries[1].string, None);
     /// # }
@@ -116,7 +116,7 @@ impl Input {
 
 /// The entries of the mapping `root`, or none when it is no mapping.
 fn entries(root: &Node, format: &dyn Format) -> Vec<Entry> {
-    let NodeKind::Mapping(pairs) = root.kind() else {
+    let NodeBody::Mapping(pairs) = root.body() else {
         return Vec::new();
     };
     pairs
@@ -128,7 +128,7 @@ fn entries(root: &Node, format: &dyn Format) -> Vec<Entry> {
 /// The entry of `key` and `value`, unless the key is no scalar the text
 /// wrote: a sequence, a mapping, an alias, or a null written as nothing.
 fn entry(key: &Node, value: &Node, format: &dyn Format) -> Option<Entry> {
-    let NodeKind::Scalar(name) = key.kind() else {
+    let NodeBody::Scalar(name) = key.body() else {
         return None;
     };
     if key.used_at().is_some() || key.span().is_empty() {
@@ -139,8 +139,8 @@ fn entry(key: &Node, value: &Node, format: &dyn Format) -> Option<Entry> {
         |alias| (alias, Written::Alias),
     );
     Some(Entry {
-        key: name.value().to_owned(),
-        value: range,
+        key: name.text().to_owned(),
+        span: range,
         written,
         string: string_of(value, format),
     })
@@ -148,8 +148,8 @@ fn entry(key: &Node, value: &Node, format: &dyn Format) -> Option<Entry> {
 
 /// How `value` is written.
 fn written_as(value: &Node) -> Written {
-    match value.kind() {
-        NodeKind::Scalar(scalar) => match scalar.style() {
+    match value.body() {
+        NodeBody::Scalar(scalar) => match scalar.style() {
             ScalarStyle::Plain => Written::Plain,
             ScalarStyle::SingleQuoted => Written::SingleQuoted,
             ScalarStyle::DoubleQuoted => Written::DoubleQuoted,
@@ -158,14 +158,14 @@ fn written_as(value: &Node) -> Written {
             ScalarStyle::MultilineBasic => Written::MultilineBasic,
             ScalarStyle::MultilineLiteral => Written::MultilineLiteral,
         },
-        NodeKind::Sequence(_) | NodeKind::Mapping(_) => Written::Collection,
+        NodeBody::Sequence(_) | NodeBody::Mapping(_) => Written::Collection,
     }
 }
 
 /// The text of `value` when its format reads it as a string. A TOML datetime
 /// is a date, not a string, though its format can read its text.
 fn string_of(value: &Node, format: &dyn Format) -> Option<String> {
-    let NodeKind::Scalar(scalar) = value.kind() else {
+    let NodeBody::Scalar(scalar) = value.body() else {
         return None;
     };
     if scalar.syntax() == Some(ScalarSyntax::Datetime) {

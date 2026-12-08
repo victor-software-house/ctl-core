@@ -25,7 +25,7 @@
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// Hosts `JsonSchema`.
-mod data {
+mod wire {
 
     /// A JSON envelope: `status` is `ok` with `data`, or `err` with `error`,
     /// and both carry `schema_version`.
@@ -49,7 +49,8 @@ mod data {
             /// [`SCHEMA_VERSION`](super::SCHEMA_VERSION).
             schema_version: u32,
             /// The command's result.
-            data: T,
+            #[cfg_attr(feature = "json", serde(rename = "data"))]
+            payload: T,
         },
         /// A failure. Serializes with `"status": "err"`.
         #[non_exhaustive]
@@ -72,7 +73,7 @@ mod data {
     /// `parse`.
     ///
     /// Build one with [`ErrorBody::new`], and add the rest with its builders,
-    /// such as [`ErrorBody::kind`] and [`ErrorBody::causes`]. A field can join
+    /// such as [`ErrorBody::code`] and [`ErrorBody::causes`]. A field can join
     /// it in a minor release, so a struct literal outside ctl-core does not
     /// compile.
     #[derive(Clone, Debug, Eq, PartialEq)]
@@ -88,13 +89,13 @@ mod data {
         pub message: String,
         /// A word a script can match on, such as `not_found`, which stays
         /// the same when the message is reworded. The CLI names its values.
-        /// JSON leaves the field out when it is `None`, and the schema does
-        /// not require it.
+        /// Serializes as `kind`; JSON leaves the field out when it is `None`,
+        /// and the schema does not require it.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Option::is_none")
+            serde(rename = "kind", default, skip_serializing_if = "Option::is_none")
         )]
-        pub kind: Option<String>,
+        pub code: Option<String>,
         /// Each further error of an `anyhow` chain after `message`, outermost
         /// first. JSON leaves the field out when it is empty.
         #[cfg_attr(
@@ -198,18 +199,23 @@ mod data {
             serde(default, skip_serializing_if = "Vec::is_empty")
         )]
         pub missing: Vec<String>,
-        /// The value clap refused: `InvalidValue`.
+        /// The value clap refused: `InvalidValue`. Serializes as `value`.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Option::is_none")
+            serde(rename = "value", default, skip_serializing_if = "Option::is_none")
         )]
-        pub value: Option<String>,
-        /// The values the argument accepts: `ValidValue`.
+        pub rejected: Option<String>,
+        /// The values the argument accepts: `ValidValue`. Serializes as
+        /// `valid_values`.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Vec::is_empty")
+            serde(
+                rename = "valid_values",
+                default,
+                skip_serializing_if = "Vec::is_empty"
+            )
         )]
-        pub valid_values: Vec<String>,
+        pub allowed: Vec<String>,
         /// The subcommand the error is about: the one clap refused, or the
         /// command that needs a subcommand it was not given. Clap's
         /// `InvalidSubcommand`.
@@ -231,11 +237,16 @@ mod data {
         )]
         pub suggested_arguments: Vec<String>,
         /// The values clap found close to the one given: `SuggestedValue`.
+        /// Serializes as `suggested_values`.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Vec::is_empty")
+            serde(
+                rename = "suggested_values",
+                default,
+                skip_serializing_if = "Vec::is_empty"
+            )
         )]
-        pub suggested_values: Vec<String>,
+        pub suggested_inputs: Vec<String>,
         /// The subcommands clap found close to the one given:
         /// `SuggestedSubcommand`.
         #[cfg_attr(
@@ -255,24 +266,39 @@ mod data {
             serde(default, skip_serializing_if = "Vec::is_empty")
         )]
         pub conflicts_with: Vec<String>,
-        /// How many values the argument got: `ActualNumValues`.
+        /// How many values the argument got: `ActualNumValues`. Serializes as
+        /// `actual_values`.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Option::is_none")
+            serde(
+                rename = "actual_values",
+                default,
+                skip_serializing_if = "Option::is_none"
+            )
         )]
-        pub actual_values: Option<usize>,
-        /// How many values the argument takes: `ExpectedNumValues`.
+        pub received_count: Option<usize>,
+        /// How many values the argument takes: `ExpectedNumValues`. Serializes
+        /// as `expected_values`.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Option::is_none")
+            serde(
+                rename = "expected_values",
+                default,
+                skip_serializing_if = "Option::is_none"
+            )
         )]
-        pub expected_values: Option<usize>,
-        /// The fewest values the argument takes: `MinValues`.
+        pub expected_count: Option<usize>,
+        /// The fewest values the argument takes: `MinValues`. Serializes as
+        /// `min_values`.
         #[cfg_attr(
             feature = "json",
-            serde(default, skip_serializing_if = "Option::is_none")
+            serde(
+                rename = "min_values",
+                default,
+                skip_serializing_if = "Option::is_none"
+            )
         )]
-        pub min_values: Option<usize>,
+        pub min_count: Option<usize>,
         /// The argument that follows `--`: `TrailingArg`.
         #[cfg_attr(
             feature = "json",
@@ -312,9 +338,10 @@ mod data {
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct Suggestion {
-        /// The suggested argument value, such as `zsh`.
-        pub value: String,
-        /// A ready-to-run command line incorporating `value`, such as
+        /// The suggested argument value, such as `zsh`. Serializes as `value`.
+        #[cfg_attr(feature = "json", serde(rename = "value"))]
+        pub candidate: String,
+        /// A ready-to-run command line incorporating `candidate`, such as
         /// `toy completion zsh`.
         pub command: String,
         /// Short reason why this value was suggested, such as `running shell`
@@ -334,15 +361,15 @@ mod data {
     }
 }
 
-pub use data::{Envelope, ErrorBody, InputProblem, ParseFailure, Suggestion};
+pub use wire::{Envelope, ErrorBody, InputProblem, ParseFailure, Suggestion};
 
 impl<T> Envelope<T> {
-    /// Wrap `data` in a current-version success envelope.
+    /// Wrap `payload` in a current-version success envelope.
     #[must_use]
-    pub fn ok(data: T) -> Self {
+    pub fn ok(payload: T) -> Self {
         Self::Ok {
             schema_version: SCHEMA_VERSION,
-            data,
+            payload,
         }
     }
 
@@ -358,13 +385,13 @@ impl<T> Envelope<T> {
 
 impl ErrorBody {
     /// Build an error body from the failing binary's name and a message, with
-    /// no `kind`.
+    /// no `code`.
     #[must_use]
     pub fn new(bin: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             bin: bin.into(),
             message: message.into(),
-            kind: None,
+            code: None,
             causes: Vec::new(),
             problems: Vec::new(),
             usage: None,
@@ -373,10 +400,11 @@ impl ErrorBody {
         }
     }
 
-    /// Set `kind`, the word that names the failure, such as `not_found`.
+    /// Set `code` (serialized as `kind`), the word that names the failure,
+    /// such as `not_found`.
     #[must_use]
-    pub fn kind(mut self, kind: impl Into<String>) -> Self {
-        self.kind = Some(kind.into());
+    pub fn code(mut self, code: impl Into<String>) -> Self {
+        self.code = Some(code.into());
         self
     }
 
@@ -469,18 +497,18 @@ impl ParseFailure {
             reason: reason.into(),
             argument: None,
             missing: Vec::new(),
-            value: None,
-            valid_values: Vec::new(),
+            rejected: None,
+            allowed: Vec::new(),
             subcommand: None,
             valid_subcommands: Vec::new(),
             suggested_arguments: Vec::new(),
-            suggested_values: Vec::new(),
+            suggested_inputs: Vec::new(),
             suggested_subcommands: Vec::new(),
             suggested_commands: Vec::new(),
             conflicts_with: Vec::new(),
-            actual_values: None,
-            expected_values: None,
-            min_values: None,
+            received_count: None,
+            expected_count: None,
+            min_count: None,
             trailing_argument: None,
             tips: Vec::new(),
             notes: Vec::new(),
@@ -504,20 +532,19 @@ impl ParseFailure {
         self
     }
 
-    /// Set `value`, the value clap refused: `InvalidValue`.
+    /// Set `rejected` (serialized as `value`), the value clap refused:
+    /// `InvalidValue`.
     #[must_use]
-    pub fn value(mut self, value: impl Into<String>) -> Self {
-        self.value = Some(value.into());
+    pub fn rejected(mut self, rejected: impl Into<String>) -> Self {
+        self.rejected = Some(rejected.into());
         self
     }
 
-    /// Set `valid_values`, the values the argument accepts: `ValidValue`.
+    /// Set `allowed` (serialized as `valid_values`), the values the argument
+    /// accepts: `ValidValue`.
     #[must_use]
-    pub fn valid_values(
-        mut self,
-        valid_values: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.valid_values = valid_values.into_iter().map(Into::into).collect();
+    pub fn allowed(mut self, allowed: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.allowed = allowed.into_iter().map(Into::into).collect();
         self
     }
 
@@ -552,14 +579,14 @@ impl ParseFailure {
         self
     }
 
-    /// Set `suggested_values`, the values clap found close to the one given:
-    /// `SuggestedValue`.
+    /// Set `suggested_inputs` (serialized as `suggested_values`), the values
+    /// clap found close to the one given: `SuggestedValue`.
     #[must_use]
-    pub fn suggested_values(
+    pub fn suggested_inputs(
         mut self,
-        suggested_values: impl IntoIterator<Item = impl Into<String>>,
+        suggested_inputs: impl IntoIterator<Item = impl Into<String>>,
     ) -> Self {
-        self.suggested_values = suggested_values.into_iter().map(Into::into).collect();
+        self.suggested_inputs = suggested_inputs.into_iter().map(Into::into).collect();
         self
     }
 
@@ -596,26 +623,27 @@ impl ParseFailure {
         self
     }
 
-    /// Set `actual_values`, how many values the argument got:
-    /// `ActualNumValues`.
+    /// Set `received_count` (serialized as `actual_values`), how many values
+    /// the argument got: `ActualNumValues`.
     #[must_use]
-    pub const fn actual_values(mut self, actual_values: usize) -> Self {
-        self.actual_values = Some(actual_values);
+    pub const fn received_count(mut self, received_count: usize) -> Self {
+        self.received_count = Some(received_count);
         self
     }
 
-    /// Set `expected_values`, how many values the argument takes:
-    /// `ExpectedNumValues`.
+    /// Set `expected_count` (serialized as `expected_values`), how many values
+    /// the argument takes: `ExpectedNumValues`.
     #[must_use]
-    pub const fn expected_values(mut self, expected_values: usize) -> Self {
-        self.expected_values = Some(expected_values);
+    pub const fn expected_count(mut self, expected_count: usize) -> Self {
+        self.expected_count = Some(expected_count);
         self
     }
 
-    /// Set `min_values`, the fewest values the argument takes: `MinValues`.
+    /// Set `min_count` (serialized as `min_values`), the fewest values the
+    /// argument takes: `MinValues`.
     #[must_use]
-    pub const fn min_values(mut self, min_values: usize) -> Self {
-        self.min_values = Some(min_values);
+    pub const fn min_count(mut self, min_count: usize) -> Self {
+        self.min_count = Some(min_count);
         self
     }
 
@@ -650,12 +678,12 @@ impl ParseFailure {
 }
 
 impl Suggestion {
-    /// Build a suggestion from a candidate `value` and its ready-to-run
+    /// Build a suggestion from a `candidate` value and its ready-to-run
     /// `command` line.
     #[must_use]
-    pub fn new(value: impl Into<String>, command: impl Into<String>) -> Self {
+    pub fn new(candidate: impl Into<String>, command: impl Into<String>) -> Self {
         Self {
-            value: value.into(),
+            candidate: candidate.into(),
             command: command.into(),
             label: None,
             note: None,

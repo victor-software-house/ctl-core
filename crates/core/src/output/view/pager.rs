@@ -111,7 +111,7 @@ impl View {
     /// writing to stdout, stderr, or the pager fails.
     pub fn show_paged(self, value: &impl Present) -> io::Result<ExitCode> {
         if self.stream && value.outcome() == Outcome::Success {
-            self.stream_value(value)?;
+            self.stream_single(value)?;
             return Ok(ExitCode::from(value.exit_code()));
         }
         let view = self.settled()?;

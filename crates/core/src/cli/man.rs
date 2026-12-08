@@ -378,16 +378,16 @@ fn write_options_section(out: &mut String, heading: &str, args: &[&CommandArgume
             write_body_paragraphs(out, body);
         }
         let mut annotations = Vec::new();
-        if !arg.default_values.is_empty() {
+        if !arg.defaults.is_empty() {
             annotations.push(format!(
                 "[default: {}]",
-                escape_inline(&arg.default_values.join(", "))
+                escape_inline(&arg.defaults.join(", "))
             ));
         }
-        if !arg.possible_values.is_empty() {
+        if !arg.choices.is_empty() {
             annotations.push(format!(
                 "[possible values: {}]",
-                escape_inline(&arg.possible_values.join(", "))
+                escape_inline(&arg.choices.join(", "))
             ));
         }
         if let Some(env_name) = &arg.env {
@@ -420,7 +420,7 @@ fn format_arg_spec(arg: &CommandArgument) -> String {
         forms.push(format!("\\fB\\-\\-{}\\fR", escape_inline(alias)));
     }
     let mut spec = forms.join(", ");
-    if arg.takes_values {
+    if arg.accepts_input {
         let _ = write!(spec, " \\fI{}\\fR", escape_inline(&value_placeholder(arg)));
     }
     spec
@@ -496,7 +496,7 @@ fn write_exit_status_section(out: &mut String, errors: &[ErrorKindDoc]) {
             out,
             "\\fB{}\\fR (\\fI{}\\fR)",
             error.exit_code,
-            escape_inline(&error.kind)
+            escape_inline(&error.code)
         );
         write_body_paragraph(out, &error.description);
     }

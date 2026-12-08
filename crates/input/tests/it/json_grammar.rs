@@ -6,11 +6,11 @@ use ctl_input::format::{Fault, Format, JSON, Reading, Refusal};
 use indoc::{formatdoc, indoc};
 use rstest::rstest;
 
-use crate::common::{items, value};
+use crate::common::{elements, scalar_text};
 
 fn refuse(text: &str) -> Refusal {
     match JSON.read(text, &Limits::NONE, Reading::Strict) {
-        Ok(tree) => panic!("read {text:?} as {:?}", tree.kind()),
+        Ok(tree) => panic!("read {text:?} as {:?}", tree.body()),
         Err(refusal) => refusal,
     }
 }
@@ -128,7 +128,7 @@ const TRAILING_IDENTIFIER_AFTER_NEWLINES: &str = indoc! {"
 #[case::trailing_comma_after_null("null,", ",")]
 #[case::extra_closing_bracket("[]]", "]")]
 #[case::trailing_identifier_after_newlines(TRAILING_IDENTIFIER_AFTER_NEWLINES, "x")]
-fn the_text_holds_one_value(#[case] text: &str, #[case] at: &str) {
+fn the_text_holds_one_root(#[case] text: &str, #[case] at: &str) {
     assert_refused(text, "text after the value", at);
 }
 
@@ -240,7 +240,7 @@ fn a_surrogate_pair_and_a_nul_escape_are_decoded() {
     let root = JSON
         .read(text, &Limits::NONE, Reading::Strict)
         .unwrap_or_else(|refusal| panic!("{refusal}"));
-    let values: Vec<_> = items(&root).iter().map(value).collect();
+    let values: Vec<_> = elements(&root).iter().map(scalar_text).collect();
     assert_eq!(values, ["\u{1f600}", "\u{0}"]);
 }
 
@@ -269,7 +269,7 @@ fn nesting_past_max_depth_is_refused_at_the_array_that_opens_it() {
     let refusal = JSON.read(&nine, &limits, Reading::Strict).unwrap_err();
     assert_eq!(refusal.span(), Some(8..9));
     assert!(
-        matches!(refusal.fault(), Fault::Limit { name: "max_depth", value, raise: _ } if value == "8"),
+        matches!(refusal.fault(), Fault::Limit { name: "max_depth", limit, raise: _ } if limit == "8"),
         "{:?}",
         refusal.fault()
     );
@@ -292,7 +292,7 @@ fn the_root_container_is_the_first_level_and_an_object_counts_as_one() {
         refusal.fault(),
         Fault::Limit {
             name: "max_depth",
-            value: _,
+            limit: _,
             raise: _,
         }
     ));
@@ -310,7 +310,7 @@ fn a_text_past_max_nodes_is_refused_at_the_node_that_goes_past_it() {
         .unwrap_err();
     assert_eq!(refusal.span(), Some(7..8));
     assert!(
-        matches!(refusal.fault(), Fault::Limit { name: "max_nodes", value, raise: _ } if value == "3"),
+        matches!(refusal.fault(), Fault::Limit { name: "max_nodes", limit, raise: _ } if limit == "3"),
         "{:?}",
         refusal.fault()
     );
@@ -335,7 +335,7 @@ fn a_text_past_max_reader_input_bytes_is_refused_before_the_first_token() {
         refusal.fault(),
         Fault::Limit {
             name: "max_reader_input_bytes",
-            value: _,
+            limit: _,
             raise: _,
         }
     ));
@@ -345,7 +345,7 @@ fn a_text_past_max_reader_input_bytes_is_refused_before_the_first_token() {
         broken.fault(),
         Fault::Limit {
             name: _,
-            value: _,
+            limit: _,
             raise: _,
         }
     ));
@@ -362,7 +362,7 @@ fn a_limit_the_text_hits_before_a_syntax_error_wins() {
         refusal.fault(),
         Fault::Limit {
             name: "max_depth",
-            value: _,
+            limit: _,
             raise: _,
         }
     ));

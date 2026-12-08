@@ -14,7 +14,7 @@ pub(in crate::app) mod arg_filter;
 use self::arg_filter::{named, usable};
 
 #[derive(Clone, Copy)]
-enum ScalarKind {
+enum ScalarShape {
     Bool,
     Integer,
     Number,
@@ -118,9 +118,9 @@ fn property_schema(key: &str, arg: &Arg) -> Map<String, Value> {
         reason = "clap::ArgAction is non-exhaustive and all other actions serialize as string properties"
     )]
     let (kind, multiplicity, mut schema) = match action {
-        ArgAction::SetTrue => (ScalarKind::Bool, Multiplicity::Single, typed("boolean")),
+        ArgAction::SetTrue => (ScalarShape::Bool, Multiplicity::Single, typed("boolean")),
         ArgAction::Count => (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             Multiplicity::Single,
             integer_bounds(Some(0), Some(255)),
         ),
@@ -137,7 +137,7 @@ fn property_schema(key: &str, arg: &Arg) -> Map<String, Value> {
                 (kind, Multiplicity::Single, item)
             }
         }
-        _ => (ScalarKind::String, Multiplicity::Single, typed("string")),
+        _ => (ScalarShape::String, Multiplicity::Single, typed("string")),
     };
 
     if let Some(description) = arg
@@ -166,10 +166,10 @@ fn property_schema(key: &str, arg: &Arg) -> Map<String, Value> {
     schema
 }
 
-fn value_schema(arg: &Arg) -> (ScalarKind, Map<String, Value>) {
+fn value_schema(arg: &Arg) -> (ScalarShape, Map<String, Value>) {
     let type_id = arg.get_value_parser().type_id();
     if type_id == TypeId::of::<bool>() {
-        return (ScalarKind::Bool, typed("boolean"));
+        return (ScalarShape::Bool, typed("boolean"));
     }
     let choices: Vec<Value> = arg
         .get_possible_values()
@@ -180,44 +180,44 @@ fn value_schema(arg: &Arg) -> (ScalarKind, Map<String, Value>) {
     if !choices.is_empty() {
         let mut schema = typed("string");
         schema.insert("enum".to_owned(), Value::Array(choices));
-        return (ScalarKind::String, schema);
+        return (ScalarShape::String, schema);
     }
     if type_id == TypeId::of::<f32>() || type_id == TypeId::of::<f64>() {
-        return (ScalarKind::Number, typed("number"));
+        return (ScalarShape::Number, typed("number"));
     }
     if type_id == TypeId::of::<u8>() {
         return (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             integer_bounds(Some(0), Some(i64::from(u8::MAX))),
         );
     }
     if type_id == TypeId::of::<i8>() {
         return (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             integer_bounds(Some(i64::from(i8::MIN)), Some(i64::from(i8::MAX))),
         );
     }
     if type_id == TypeId::of::<u16>() {
         return (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             integer_bounds(Some(0), Some(i64::from(u16::MAX))),
         );
     }
     if type_id == TypeId::of::<i16>() {
         return (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             integer_bounds(Some(i64::from(i16::MIN)), Some(i64::from(i16::MAX))),
         );
     }
     if type_id == TypeId::of::<u32>() {
         return (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             integer_bounds(Some(0), Some(i64::from(u32::MAX))),
         );
     }
     if type_id == TypeId::of::<i32>() {
         return (
-            ScalarKind::Integer,
+            ScalarShape::Integer,
             integer_bounds(Some(i64::from(i32::MIN)), Some(i64::from(i32::MAX))),
         );
     }
@@ -225,15 +225,15 @@ fn value_schema(arg: &Arg) -> (ScalarKind, Map<String, Value>) {
         || type_id == TypeId::of::<usize>()
         || type_id == TypeId::of::<u128>()
     {
-        return (ScalarKind::Integer, integer_bounds(Some(0), None));
+        return (ScalarShape::Integer, integer_bounds(Some(0), None));
     }
     if type_id == TypeId::of::<i64>()
         || type_id == TypeId::of::<isize>()
         || type_id == TypeId::of::<i128>()
     {
-        return (ScalarKind::Integer, integer_bounds(None, None));
+        return (ScalarShape::Integer, integer_bounds(None, None));
     }
-    (ScalarKind::String, typed("string"))
+    (ScalarShape::String, typed("string"))
 }
 
 fn typed(name: &str) -> Map<String, Value> {
@@ -253,30 +253,30 @@ fn integer_bounds(min: Option<i64>, max: Option<i64>) -> Map<String, Value> {
     map
 }
 
-fn parse_scalar(text: &str, kind: ScalarKind) -> Option<Value> {
+fn parse_scalar(text: &str, kind: ScalarShape) -> Option<Value> {
     match kind {
-        ScalarKind::Bool => match text {
+        ScalarShape::Bool => match text {
             "true" => Some(Value::Bool(true)),
             "false" => Some(Value::Bool(false)),
             _ => None,
         },
-        ScalarKind::Integer => text
+        ScalarShape::Integer => text
             .parse::<i64>()
             .ok()
             .map(Value::from)
             .or_else(|| text.parse::<u64>().ok().map(Value::from)),
-        ScalarKind::Number => text
+        ScalarShape::Number => text
             .parse::<f64>()
             .ok()
             .and_then(Number::from_f64)
             .map(Value::Number),
-        ScalarKind::String => Some(Value::String(text.to_owned())),
+        ScalarShape::String => Some(Value::String(text.to_owned())),
     }
 }
 
 fn parse_default(
     text: &str,
-    kind: ScalarKind,
+    kind: ScalarShape,
     multiplicity: Multiplicity,
     delimiter: Option<char>,
 ) -> Option<Value> {

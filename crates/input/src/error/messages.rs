@@ -36,10 +36,10 @@ pub struct EnglishMessages;
 impl Messages for EnglishMessages {
     fn message(&self, fault: &Fault) -> String {
         match fault {
-            Fault::Syntax { detail } | Fault::InvalidValue { detail } => detail.clone(),
+            Fault::Syntax { detail } | Fault::InvalidInput { detail } => detail.clone(),
             Fault::DuplicateKey { key } => format!("duplicate key `{key}`"),
             Fault::MergeKey => "merge key `<<` is not allowed".to_owned(),
-            Fault::ExpectedKind { expected, found } => {
+            Fault::ExpectedShape { expected, found } => {
                 format!("expected {expected}, found {found}")
             }
             Fault::UnknownField { field, expected } => {
@@ -52,7 +52,7 @@ impl Messages for EnglishMessages {
                 )
             }
             Fault::MissingField { field } => format!("missing field `{field}`"),
-            Fault::Limit { name, value, raise } => exceeds(name, value, *raise),
+            Fault::Limit { name, limit, raise } => exceeds(name, limit, *raise),
             Fault::TooLarge {
                 bytes,
                 limit,

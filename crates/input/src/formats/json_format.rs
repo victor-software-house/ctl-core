@@ -106,7 +106,7 @@ fn read_json(
 }
 
 fn resolve_json_scalar(scalar: &Scalar, wanted: Wanted) -> Result<Resolved<'_>, Mismatch> {
-    let text = scalar.value();
+    let text = scalar.text();
     let syntax = scalar.syntax().unwrap_or(ScalarSyntax::Text);
     let resolved = match (syntax, wanted) {
         (ScalarSyntax::Text, Wanted::Any | Wanted::Str) => Some(Resolved::Str(Cow::Borrowed(text))),

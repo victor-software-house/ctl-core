@@ -15,7 +15,7 @@ fn tree() -> Node {
 #[test]
 fn a_path_gives_its_value_or_its_key() {
     let steps = [Step::Key("a".to_owned()), Step::Index(1)];
-    assert_eq!(tree().nearest(&steps, At::Value), 7..8);
+    assert_eq!(tree().nearest(&steps, At::Body), 7..8);
     assert_eq!(tree().nearest(&steps, At::Key), 7..8);
     assert_eq!(tree().nearest(&steps[..1], At::Key), 0..1);
     assert_eq!(tree().nearest(&[], At::Key), 0..9);
@@ -24,7 +24,7 @@ fn a_path_gives_its_value_or_its_key() {
 #[test]
 fn a_missing_step_gives_the_last_one_that_exists() {
     let steps = [Step::Key("a".to_owned()), Step::Key("b".to_owned())];
-    assert_eq!(tree().nearest(&steps, At::Value), 3..9);
+    assert_eq!(tree().nearest(&steps, At::Body), 3..9);
     assert_eq!(tree().nearest(&steps, At::Key), 0..1);
 }
 

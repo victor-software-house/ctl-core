@@ -98,7 +98,7 @@ impl Exceeded {
     pub(crate) fn fault(&self) -> Fault {
         Fault::Limit {
             name: self.field,
-            value: self.limit.clone(),
+            limit: self.limit.clone(),
             raise: self.raise,
         }
     }

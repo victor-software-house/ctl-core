@@ -47,20 +47,23 @@ pub struct CommandArgument {
     /// Environment variable bound to this argument, when declared.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub env: Option<String>,
-    /// Default values shown by Clap.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub default_values: Vec<String>,
-    /// Visible enumerated choices accepted by the argument.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub possible_values: Vec<String>,
+    /// Default values shown by Clap. Serializes as `default_values`.
+    #[serde(rename = "default_values", skip_serializing_if = "Vec::is_empty")]
+    pub defaults: Vec<String>,
+    /// Visible enumerated choices accepted by the argument. Serializes as
+    /// `possible_values`.
+    #[serde(rename = "possible_values", skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
     /// Whether Clap requires the argument.
     pub requirement: ArgumentRequirement,
     /// Whether Clap propagates the argument to subcommands.
     pub scope: ArgumentScope,
     /// Whether Clap hides the argument.
     pub hidden: bool,
-    /// Whether the argument action accepts values.
-    pub takes_values: bool,
+    /// Whether the argument action accepts values. Serializes as
+    /// `takes_values`.
+    #[serde(rename = "takes_values")]
+    pub accepts_input: bool,
 }
 
 /// Whether Clap requires an argument, as [`CommandArgument::requirement`]
@@ -101,12 +104,12 @@ pub(super) fn from_clap(argument: &Arg) -> CommandArgument {
         .get_env()
         .and_then(|value| value.to_str())
         .map(ToOwned::to_owned);
-    let default_values = argument
+    let defaults = argument
         .get_default_values()
         .iter()
         .filter_map(|value| value.to_str().map(ToOwned::to_owned))
         .collect();
-    let possible_values = argument
+    let choices = argument
         .get_possible_values()
         .into_iter()
         .filter(|value| !value.is_hide_set())
@@ -141,8 +144,8 @@ pub(super) fn from_clap(argument: &Arg) -> CommandArgument {
         help,
         long_help,
         env,
-        default_values,
-        possible_values,
+        defaults,
+        choices,
         requirement: if argument.is_required_set() {
             ArgumentRequirement::Required
         } else {
@@ -154,7 +157,7 @@ pub(super) fn from_clap(argument: &Arg) -> CommandArgument {
             ArgumentScope::Local
         },
         hidden: argument.is_hide_set(),
-        takes_values: argument.get_action().takes_values(),
+        accepts_input: argument.get_action().takes_values(),
     }
 }
 

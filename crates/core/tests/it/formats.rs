@@ -35,7 +35,7 @@ impl Format for Yaml {
 
     fn write(&self, output: &Output<'_>, sink: &mut Sink<'_>) -> io::Result<()> {
         write!(sink, "yaml:")?;
-        serde_json::to_writer(&mut *sink, output.data())?;
+        serde_json::to_writer(&mut *sink, output.payload())?;
         writeln!(sink)
     }
 }

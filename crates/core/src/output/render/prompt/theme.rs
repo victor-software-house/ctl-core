@@ -20,7 +20,7 @@ pub struct PromptTheme {
     rail: Style,
     muted: Style,
     title: Style,
-    value: Style,
+    answer: Style,
     focused: Style,
 }
 
@@ -48,7 +48,7 @@ impl PromptTheme {
             rail: theme.role_style(Role::Muted),
             muted: theme.role_style(Role::Muted),
             title: theme.role_style(Role::Id),
-            value: theme.role_style(Role::Plain),
+            answer: theme.role_style(Role::Plain),
             focused: accent,
         }
     }
@@ -111,8 +111,8 @@ impl PromptTheme {
 
     /// Replace typed input and committed answer value style.
     #[must_use]
-    pub const fn value(mut self, style: Style) -> Self {
-        self.value = style;
+    pub const fn answer(mut self, style: Style) -> Self {
+        self.answer = style;
         self
     }
 
@@ -174,7 +174,7 @@ impl PromptTheme {
     /// Entered and committed value style.
     #[must_use]
     pub const fn value_style(self) -> Style {
-        self.value
+        self.answer
     }
 
     /// Focused choice label style.

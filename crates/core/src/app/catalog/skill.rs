@@ -172,7 +172,7 @@ fn write_errors_section(out: &mut String, commands: &[&CommandEntry]) {
     let mut unique: BTreeMap<&str, &ErrorKindDoc> = BTreeMap::new();
     for entry in commands {
         for doc in &entry.errors {
-            unique.entry(doc.kind.as_str()).or_insert(doc);
+            unique.entry(doc.code.as_str()).or_insert(doc);
         }
     }
     if unique.is_empty() {
@@ -187,7 +187,7 @@ fn write_errors_section(out: &mut String, commands: &[&CommandEntry]) {
         let _ = writeln!(
             out,
             "| `{}` | {} | {} |",
-            doc.kind,
+            doc.code,
             doc.exit_code,
             escape_cell(&doc.description),
         );
