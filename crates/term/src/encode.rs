@@ -1,10 +1,13 @@
 //! The only place an escape sequence is written.
 
+pub(crate) mod hyperlink;
+pub(crate) mod palette;
+
 use anstyle::Style;
 use ctl_text::{Line, Link};
 
+use self::hyperlink::{Hyperlinks, LINK_CLOSE, LINK_OPEN, STRING_TERMINATOR};
 use crate::color::ColorDepth;
-use crate::hyperlink::{Hyperlinks, LINK_CLOSE, LINK_OPEN, STRING_TERMINATOR};
 
 /// The SGR sequence that clears every attribute.
 pub const RESET: &str = "\u{1b}[0m";

@@ -1,12 +1,22 @@
 //! The registry of input formats, and the process default an input takes it
 //! from.
 
+#[cfg(any(feature = "json", feature = "jsonc"))]
+pub(crate) mod json;
+#[cfg(any(feature = "json", feature = "jsonc"))]
+pub(crate) mod json_format;
+#[cfg(feature = "toml")]
+pub(crate) mod toml_format;
+#[cfg(feature = "yaml")]
+pub(crate) mod yaml_format;
+
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
+use super::error::input_error::read_text;
 use super::format::Format;
-use super::{Input, InputError, read_text};
+use super::{Input, InputError};
 
 /// Directory under a repository root where CLI configuration files live.
 pub const CONFIG_DIR: &str = ".config";

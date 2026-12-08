@@ -1,0 +1,6 @@
+//! Input errors, limit breaches, fault wording, and source-location placing.
+
+pub(crate) mod exceeded;
+pub(crate) mod input_error;
+pub(crate) mod messages;
+pub(crate) mod placing;

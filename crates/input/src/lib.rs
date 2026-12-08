@@ -146,29 +146,18 @@ use garde::Validate;
 use serde::de::DeserializeOwned;
 
 pub mod de;
-mod entries;
-mod exceeded;
-mod field_path;
+mod error;
 pub mod format;
 mod formats;
-mod input_error;
-#[cfg(any(feature = "json", feature = "jsonc"))]
-mod json;
-#[cfg(any(feature = "json", feature = "jsonc"))]
-mod json_format;
-mod kept;
 mod limits;
-mod messages;
-mod placing;
-#[cfg(feature = "toml")]
-mod toml_format;
 pub mod tree;
-#[cfg(feature = "yaml")]
-mod yaml_format;
 
 pub use de::{Keyed, Tagged, VariantKey};
-pub use entries::{Entry, Written};
-pub use field_path::{FieldPath, Place, Step};
+#[cfg(feature = "yaml")]
+use error::input_error::read_text;
+pub use error::input_error::{InputError, Problem};
+pub use error::messages::{EnglishMessages, Messages, set_messages};
+use error::messages::{messages, printable};
 pub use format::Format;
 #[cfg(feature = "json")]
 pub use format::JSON;
@@ -180,13 +169,10 @@ pub use format::TOML;
 pub use format::YAML;
 use format::{Fault, Raise, Reading, Refusal};
 pub use formats::{CONFIG_DIR, Formats, default_formats, set_default_formats};
-use input_error::read_text;
-pub use input_error::{InputError, Problem};
-use kept::Kept;
 pub use limits::{Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits};
-use messages::messages;
-pub use messages::{EnglishMessages, Messages, set_messages};
-use placing::At;
+pub use tree::entries::{Entry, Written};
+pub use tree::field_path::{FieldPath, Place, Step};
+use tree::kept::Kept;
 
 /// A named text, ready to parse and validate.
 ///
@@ -521,5 +507,5 @@ impl Input {
 /// character escaped so a name or a value the text wrote cannot move a
 /// terminal that prints the problem.
 fn worded(fault: &Fault) -> String {
-    messages::printable(&messages().message(fault))
+    printable(&messages().message(fault))
 }

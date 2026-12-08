@@ -164,12 +164,10 @@
 mod color;
 mod console;
 mod encode;
-mod hyperlink;
 #[cfg(feature = "raw-input")]
 mod input;
 #[cfg(feature = "live")]
 mod live;
-mod palette;
 mod stream;
 mod terminal;
 
@@ -177,13 +175,13 @@ pub use color::{ColorDepth, ColorMode};
 pub use console::{Console, Error};
 #[doc(no_inline)]
 pub use ctl_text;
+pub use encode::hyperlink::Hyperlinks;
+pub use encode::palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 pub use encode::{Encoder, RESET};
-pub use hyperlink::Hyperlinks;
 #[cfg(feature = "raw-input")]
 pub use input::{DEFAULT_ESCAPE_TIMEOUT, EscapeProbe, Key, KeyReader, RawGuard, RawStdin};
 #[cfg(feature = "live")]
 pub use live::{CursorPosition, LiveRegion, RedrawMode};
-pub use palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 pub use stream::{Probe, Stream};
 pub use terminal::{
     DEFAULT_COLUMN_BUFFER, DEFAULT_FALLBACK_WIDTH, DEFAULT_MINIMUM_WIDTH, DetectOptions, Terminal,

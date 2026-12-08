@@ -111,12 +111,8 @@
 //! This crate has no optional features.
 
 mod cells;
-mod line;
-mod link;
 mod protocol;
 mod sanitize;
-mod span;
-mod style;
 mod text;
 pub mod unsafe_chars;
 mod wrap;
@@ -129,12 +125,12 @@ pub use cells::{
     TAB_WIDTH, UNICODE_VERSIONS, UnicodeVersion, UnicodeVersions, cluster_width, prefix_len,
     text_width,
 };
-pub use line::Line;
-pub use link::{Link, LinkError, MAX_LINK_LEN};
 pub use protocol::{BoxChars, Context, Measurement, Renderable};
-pub use span::Span;
-pub use style::overlay;
 pub use text::Text;
+pub use text::line::Line;
+pub use text::link::{Link, LinkError, MAX_LINK_LEN};
+pub use text::span::Span;
+pub use text::style::overlay;
 pub use wrap::{ELLIPSIS, Overflow};
 
 /// The README's examples, compiled and run as doctests.

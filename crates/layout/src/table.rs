@@ -1,14 +1,21 @@
 //! A table of rows and columns.
 
+pub(crate) mod align;
+pub(crate) mod column;
+pub(crate) mod frame;
+pub(crate) mod glyphs;
+pub(crate) mod lines;
+pub(crate) mod widths;
+
 use std::num::NonZeroU16;
 
 use ctl_text::{Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text};
 
-use crate::column::Column;
-use crate::frame::{Frame, RowSeparation};
-use crate::glyphs::Glyphs;
-use crate::lines::{literal, push_cell, rule_line};
-use crate::widths::{Extent, Framing, WidthBalance, column_floor, solve};
+use self::column::Column;
+use self::frame::{Frame, RowSeparation};
+use self::glyphs::Glyphs;
+use self::lines::{literal, push_cell, rule_line};
+use self::widths::{Extent, Framing, WidthBalance, column_floor, solve};
 
 /// Cells between two columns of an unframed table.
 const GAP: u16 = 2;

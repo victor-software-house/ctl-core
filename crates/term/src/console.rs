@@ -9,7 +9,7 @@ use ctl_text::{Context, Renderable};
 #[cfg(feature = "detect")]
 use crate::color::ColorMode;
 use crate::encode::Encoder;
-use crate::hyperlink::Hyperlinks;
+use crate::encode::hyperlink::Hyperlinks;
 use crate::stream::Stream;
 #[cfg(feature = "detect")]
 use crate::terminal::DetectOptions;

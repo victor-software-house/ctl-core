@@ -17,6 +17,7 @@ mod meta;
 mod report;
 #[cfg(feature = "skill")]
 pub mod skill;
+pub(in crate::app) mod support;
 mod walk;
 
 pub use args::{ArgumentRequirement, ArgumentScope, CommandArgument};
