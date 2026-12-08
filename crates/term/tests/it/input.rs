@@ -91,24 +91,10 @@ fn decodes_bracketed_paste_stripping_newlines_and_expanding_tabs() {
     stream.extend_from_slice(b"\x1b[201~\r");
     assert_eq!(
         decode_all(&stream),
-        [
-            Key::Char('h'),
-            Key::Char('e'),
-            Key::Char('l'),
-            Key::Char('l'),
-            Key::Char('o'),
-            Key::Space,
-            Key::Char('w'),
-            Key::Char('o'),
-            Key::Char('r'),
-            Key::Char('l'),
-            Key::Char('d'),
-            Key::Char('日'),
-            Key::Char('本'),
-            Key::Enter,
-        ]
+        [Key::Paste("hello world日本".to_owned()), Key::Enter]
     );
     assert_eq!(decode_all(b"\x1b[200~\x1b[201~a"), [Key::Char('a')]);
+    assert_eq!(decode_all(b"\x1b[200~\r\n\x1b[201~a"), [Key::Char('a')]);
 }
 
 #[test]
@@ -151,5 +137,6 @@ fn handles_truncated_sequences_and_invalid_utf8_without_panicking() {
     assert_eq!(decode_all(b"\x1bO"), [Key::Unknown]);
     assert_eq!(decode_all(&[0xff, b'a']), [Key::Unknown, Key::Char('a')]);
     assert_eq!(decode_all(&[0xc3]), [Key::Unknown]);
-    assert_eq!(decode_all(b"\x1b[200~ab"), [Key::Char('a'), Key::Char('b')]);
+    assert_eq!(decode_all(b"\x1b[200~ab"), [Key::Paste("ab".to_owned())]);
+    assert_eq!(decode_all(b"\x1b[200~"), []);
 }

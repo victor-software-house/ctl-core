@@ -410,15 +410,15 @@ impl LiveRegion {
     ) -> io::Result<()> {
         let mut out = String::new();
         out.push_str(SYNC_BEGIN);
-        let (next_cursor_row, next_cursor_hidden) = effective_cursor.map_or_else(
-            || {
+        let (next_cursor_row, next_cursor_hidden) = match effective_cursor {
+            None => {
                 if !self.cursor_hidden {
                     out.push_str(HIDE_CURSOR);
                 }
                 push_vertical_move(&mut out, self.cursor_row, total_rows);
                 (total_rows, true)
-            },
-            |pos| {
+            }
+            Some(pos) => {
                 let (target_row, target_col) = physical_cursor(lines, pos, self.columns);
                 push_vertical_move(&mut out, self.cursor_row, target_row);
                 if target_col > 0 {
@@ -430,8 +430,8 @@ impl LiveRegion {
                     out.push_str(SHOW_CURSOR);
                 }
                 (target_row, false)
-            },
-        );
+            }
+        };
         out.push_str(SYNC_END);
 
         writer.write_all(out.as_bytes())?;

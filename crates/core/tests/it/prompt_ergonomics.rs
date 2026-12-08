@@ -258,3 +258,27 @@ fn options_height_clamps_visible_rows_for_short_viewports() {
         .collect();
     assert_eq!(overflow, ["│  ↓ 7 more"]);
 }
+
+#[test]
+fn bracketed_paste_redraws_input_once_and_is_ignored_by_confirm() {
+    let mut keys = Vec::new();
+    keys.extend_from_slice(b"\x1b[200~0123456789012345678901234567890123456789\r\n\x1b[201~\r");
+    keys.extend_from_slice(b"\x1b[200~n\x1b[201~\r");
+
+    let terminal = test_terminal(TermColor::Never, 72);
+    let options = PromptOptions::new().color(ColorMode::Never).width(72);
+    let mut session = PromptSession::with_io(Cursor::new(keys), Vec::new(), terminal, options);
+
+    let pasted = session
+        .ask(Input::new("Paste"))
+        .expect("pasted input succeeds");
+    assert_eq!(pasted, "0123456789012345678901234567890123456789");
+
+    let confirmed = session
+        .ask(Confirm::new("Continue").default_yes())
+        .expect("confirm ignores pasted text");
+    assert!(confirmed);
+
+    let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
+    assert_eq!(output.matches("\u{1b}[?2026h").count(), 5);
+}

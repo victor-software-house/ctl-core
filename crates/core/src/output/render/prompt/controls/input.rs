@@ -46,6 +46,16 @@ impl LineBuffer {
                 self.cursor += 1;
                 true
             }
+            Key::Paste(text) => {
+                let pasted: Vec<char> = text.chars().collect();
+                if pasted.is_empty() {
+                    return false;
+                }
+                let count = pasted.len();
+                self.chars.splice(self.cursor..self.cursor, pasted);
+                self.cursor += count;
+                true
+            }
             Key::Space => {
                 self.chars.insert(self.cursor, ' ');
                 self.cursor += 1;

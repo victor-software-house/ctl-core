@@ -27,7 +27,7 @@ Define modular, feature-gated live terminal redraws, safe Unix raw keyboard deco
 #### Scenario: KeyReader decodes CSI arrows, Shift+Tab, Alt/Option keys, bracketed paste, UTF-8, and standalone Escape
 
 - **WHEN** a caller feeds `ESC [ A`, `ESC [ Z`, `ESC b`, `ESC 0x7f`, `ESC [ 1 ; 3 D`, `ESC [ 200 ~ ... ESC [ 201 ~`, multi-byte UTF-8 text, and a lone `ESC` byte into `KeyReader`
-- **THEN** it yields `Key::Up`, `Key::BackTab`, `Key::Alt('b')`, `Key::AltBackspace`, `Key::WordLeft`, unwrapped paste characters with embedded newlines stripped, the decoded `Key::Char` values, and `Key::Escape` in order
+- **THEN** it yields `Key::Up`, `Key::BackTab`, `Key::Alt('b')`, `Key::AltBackspace`, `Key::WordLeft`, a single sanitized `Key::Paste` payload with embedded newlines stripped, the decoded `Key::Char` values, and `Key::Escape` in order
 
 ### Requirement: Modular feature-gated prompt widgets and forms in ctl-core
 

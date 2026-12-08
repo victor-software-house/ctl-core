@@ -19,8 +19,12 @@ use rustix::termios::{OptionalActions, OutputModes, Termios, tcgetattr, tcsetatt
 /// a standalone Escape keypress from an ANSI escape sequence.
 pub const DEFAULT_ESCAPE_TIMEOUT: Duration = Duration::from_millis(25);
 
+/// Maximum UTF-8 bytes accumulated from one bracketed paste block before the
+/// reader drains the remaining payload up to `ESC [ 201 ~`.
+const MAX_PASTE_BYTES: usize = 64 * 1024;
+
 /// A decoded terminal key event.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Key {
     /// Up arrow.
@@ -66,6 +70,10 @@ pub enum Key {
     Alt(char),
     /// Printable character (ASCII or UTF-8 scalar value).
     Char(char),
+    /// Sanitized single-line payload from a bracketed paste block
+    /// (`ESC [ 200 ~` ... `ESC [ 201 ~`), with CR/LF and control bytes
+    /// stripped and tabs expanded to spaces.
+    Paste(String),
     /// An unrecognised or malformed escape sequence whose bytes were drained.
     Unknown,
     /// End of input stream.
@@ -187,16 +195,15 @@ impl Read for RawStdin {
 
 /// Decodes raw terminal bytes from `R` into structured [`Key`] events.
 ///
-/// Bracketed paste blocks (`ESC [ 200 ~` ... `ESC [ 201 ~`) are unwrapped
-/// transparently into [`Key::Char`] and [`Key::Space`] events while stripping
-/// embedded newlines so pasting text into a single-line prompt never submits
-/// accidentally.
+/// Bracketed paste blocks (`ESC [ 200 ~` ... `ESC [ 201 ~`) are accumulated
+/// into a single [`Key::Paste`] event while stripping embedded newlines and
+/// control bytes so pasting into a single-line prompt redraws once and never
+/// submits accidentally.
 #[derive(Debug)]
 pub struct KeyReader<R> {
     reader: R,
     probe: EscapeProbe,
     pending: Option<u8>,
-    in_paste: bool,
 }
 
 impl<R: Read> KeyReader<R> {
@@ -207,7 +214,6 @@ impl<R: Read> KeyReader<R> {
             reader,
             probe,
             pending: None,
-            in_paste: false,
         }
     }
 
@@ -224,13 +230,6 @@ impl<R: Read> KeyReader<R> {
     /// Returns any I/O error raised while reading from the underlying stream.
     pub fn read_key(&mut self) -> io::Result<Key> {
         loop {
-            if self.in_paste {
-                if let Some(key) = self.read_paste_step()? {
-                    return Ok(key);
-                }
-                continue;
-            }
-
             let Some(first) = self.read_byte()? else {
                 return Ok(Key::Eof);
             };
@@ -269,32 +268,54 @@ impl<R: Read> KeyReader<R> {
         }
     }
 
-    fn read_paste_step(&mut self) -> io::Result<Option<Key>> {
-        let Some(first) = self.read_byte()? else {
-            self.in_paste = false;
-            return Ok(Some(Key::Eof));
-        };
-        match first {
-            b'\t' | b' ' => Ok(Some(Key::Space)),
-            0x1b => {
-                let Some(second) = self.read_byte()? else {
-                    self.in_paste = false;
-                    return Ok(Some(Key::Eof));
-                };
-                if second == b'[' {
-                    if let Some((params, b'~')) = self.read_csi_raw()?
-                        && params == b"201"
-                    {
-                        self.in_paste = false;
+    fn read_bracketed_paste(&mut self) -> io::Result<Option<Key>> {
+        let mut text = String::new();
+        let mut hit_eof = false;
+        loop {
+            let Some(first) = self.read_byte()? else {
+                hit_eof = true;
+                break;
+            };
+            match first {
+                b'\t' | b' ' => {
+                    if text.len() < MAX_PASTE_BYTES {
+                        text.push(' ');
                     }
-                } else {
-                    self.pending = Some(second);
                 }
-                Ok(None)
+                0x1b => {
+                    let Some(second) = self.read_byte()? else {
+                        hit_eof = true;
+                        break;
+                    };
+                    if second == b'[' {
+                        if let Some((params, b'~')) = self.read_csi_raw()?
+                            && params == b"201"
+                        {
+                            break;
+                        }
+                    } else {
+                        self.pending = Some(second);
+                    }
+                }
+                byte @ 0x21..=0x7e => {
+                    if text.len() < MAX_PASTE_BYTES {
+                        text.push(char::from(byte));
+                    }
+                }
+                byte if byte >= 0x80 => {
+                    if let Some(ch) = self.read_utf8(byte)?
+                        && text.len() + ch.len_utf8() <= MAX_PASTE_BYTES
+                    {
+                        text.push(ch);
+                    }
+                }
+                _ => {}
             }
-            byte @ 0x21..=0x7e => Ok(Some(Key::Char(char::from(byte)))),
-            byte if byte >= 0x80 => Ok(self.read_utf8(byte)?.map(Key::Char)),
-            _ => Ok(None),
+        }
+        if text.is_empty() {
+            Ok(hit_eof.then_some(Key::Eof))
+        } else {
+            Ok(Some(Key::Paste(text)))
         }
     }
 
@@ -329,8 +350,7 @@ impl<R: Read> KeyReader<R> {
             return Ok(Some(Key::Unknown));
         };
         if final_byte == b'~' && params == b"200" {
-            self.in_paste = true;
-            return Ok(None);
+            return self.read_bracketed_paste();
         }
         Ok(Some(decode_csi(&params, final_byte)))
     }
