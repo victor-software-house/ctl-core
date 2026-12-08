@@ -1,0 +1,148 @@
+//! Interactive boolean [`Confirm`] prompt.
+
+use ctl_term::Key;
+use ctl_text::{Line, Span, Style};
+
+use super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
+
+/// Interactive confirmation prompt (`Yes` / `No` by default).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Confirm {
+    prompt: String,
+    value: bool,
+    yes_label: String,
+    no_label: String,
+    hint_override: Option<String>,
+}
+
+impl Confirm {
+    /// Build a confirmation prompt defaulting to `Yes` (`true`).
+    #[must_use]
+    pub fn new(prompt: impl Into<String>) -> Self {
+        Self {
+            prompt: prompt.into(),
+            value: true,
+            yes_label: "Yes".to_owned(),
+            no_label: "No".to_owned(),
+            hint_override: None,
+        }
+    }
+
+    /// Start with `Yes` (`true`) selected.
+    #[must_use]
+    pub const fn default_yes(mut self) -> Self {
+        self.value = true;
+        self
+    }
+
+    /// Start with `No` (`false`) selected.
+    #[must_use]
+    pub const fn default_no(mut self) -> Self {
+        self.value = false;
+        self
+    }
+
+    /// Customise the displayed `Yes` and `No` option labels.
+    #[must_use]
+    pub fn labels(mut self, yes: impl Into<String>, no: impl Into<String>) -> Self {
+        self.yes_label = yes.into();
+        self.no_label = no.into();
+        self
+    }
+
+    /// Replace the default bottom key-binding hint text.
+    #[must_use]
+    pub fn hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint_override = Some(hint.into());
+        self
+    }
+}
+
+impl Widget for Confirm {
+    type Output = bool;
+
+    fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
+        let mut lines = Vec::new();
+        lines.push(ctx.header_active(&self.prompt, None, RailTone::Active));
+
+        let (yes_glyph, yes_g_style, yes_l_style, no_glyph, no_g_style, no_l_style) = if self.value
+        {
+            (
+                ctx.glyphs().radio_on_glyph(),
+                ctx.theme().done_style(),
+                ctx.theme().focused_style(),
+                ctx.glyphs().radio_off_glyph(),
+                ctx.theme().rail_style(),
+                ctx.theme().muted_style(),
+            )
+        } else {
+            (
+                ctx.glyphs().radio_off_glyph(),
+                ctx.theme().rail_style(),
+                ctx.theme().muted_style(),
+                ctx.glyphs().radio_on_glyph(),
+                ctx.theme().done_style(),
+                ctx.theme().focused_style(),
+            )
+        };
+        let mut choice = ctx.active_rail_prefix(RailTone::Active);
+        choice.push(Span::new(yes_glyph, yes_g_style));
+        choice.push(Span::new(" ", Style::new()));
+        choice.push(Span::new(&self.yes_label, yes_l_style));
+        choice.push(Span::new("  /  ", ctx.theme().muted_style()));
+        choice.push(Span::new(no_glyph, no_g_style));
+        choice.push(Span::new(" ", Style::new()));
+        choice.push(Span::new(&self.no_label, no_l_style));
+        lines.push(choice);
+
+        if ctx.show_hints() {
+            let sep = ctx.glyphs().separator_glyph();
+            let default_hint = format!("←→ toggle {sep} y/n {sep} ⏎ confirm");
+            let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
+            lines.push(ctx.hint_line(hint_text, RailTone::Active));
+        }
+        lines.push(ctx.active_blank_rail(RailTone::Active));
+        lines
+    }
+
+    fn render_submitted(&self, ctx: &FrameContext<'_>, value: &Self::Output) -> Vec<Line> {
+        let label = if *value { &self.yes_label } else { &self.no_label };
+        ctx.committed_summary(&self.prompt, label, ValueTone::Normal)
+    }
+
+    fn render_cancelled(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
+        ctx.cancelled_summary(&self.prompt)
+    }
+
+    fn handle_key(&mut self, key: Key, navigation: NavigationMode) -> WidgetStep<Self::Output> {
+        match key {
+            Key::Left | Key::Right | Key::Space | Key::Tab | Key::Char('h' | 'l') => {
+                self.value = !self.value;
+                WidgetStep::Continue
+            }
+            Key::Char('y' | 'Y') => {
+                self.value = true;
+                WidgetStep::Continue
+            }
+            Key::Char('n' | 'N') => {
+                self.value = false;
+                WidgetStep::Continue
+            }
+            Key::Enter => WidgetStep::Submit(self.value),
+            Key::BackTab if navigation == NavigationMode::AllowBack => WidgetStep::Back,
+            Key::Escape | Key::Ctrl('c') | Key::Eof => WidgetStep::Cancel,
+            Key::Up
+            | Key::Down
+            | Key::Home
+            | Key::End
+            | Key::PageUp
+            | Key::PageDown
+            | Key::BackTab
+            | Key::Backspace
+            | Key::Delete
+            | Key::Ctrl(_)
+            | Key::Char(_)
+            | Key::Unknown => WidgetStep::Continue,
+        }
+    }
+}

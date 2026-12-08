@@ -21,6 +21,7 @@ A grid keeps its frame aligned by folding words that no longer fit.
 | `Rule` | A horizontal line with an optional title |
 | `Stack` | Widgets one above the other, with optional blank lines between |
 | `Indent` | A widget moved right by a number of cells |
+| `NoteBox` | A titled rail card framing any child widget, in Unicode or ASCII |
 
 ## Example
 

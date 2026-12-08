@@ -24,10 +24,15 @@ default = ["detect"]
 # the `from_process` constructors, and `Console::print`. Without it the
 # crate holds the encoder, the colour conversion, and `Terminal::from_probe`.
 detect = ["dep:terminal_size"]
+# Cursor-managed live redraw regions built on `Encoder`, with no extra crates.
+live = []
+# Safe Unix raw terminal mode and escape-sequence keyboard decoding via `rustix`.
+raw-input = ["dep:rustix"]
 
 [dependencies]
 anstyle.workspace = true
 ctl-text.workspace = true
+rustix = { workspace = true, optional = true }
 terminal_size = { workspace = true, optional = true }
 
 [dev-dependencies]

@@ -626,6 +626,12 @@ impl RenderOptions {
             .print(&Renderer::new(&self).widget(document))
             .map_err(io::Error::from)
     }
+
+    /// Build the `ctl-layout` widget tree for `document` under these options.
+    #[cfg(feature = "prompt-core")]
+    pub(crate) fn document_widget(self, document: &Document) -> ctl_layout::Stack<'static> {
+        Renderer::new(&self).widget(document)
+    }
 }
 
 impl Document {

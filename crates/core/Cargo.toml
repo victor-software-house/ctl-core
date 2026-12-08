@@ -162,6 +162,27 @@ mcp = ["app", "input-document", "input-json"]
 ## daemon, and `<cli> mcp install` / `uninstall`.
 mcp-unixd = ["mcp", "dep:bon", "dep:thiserror", "dep:unixd"]
 
+## Cursor-managed live terminal regions (`term::LiveRegion`) and rail note
+## cards (`layout::NoteBox`), without interactive keyboard input.
+live = ["render", "ctl-term/live"]
+
+## Interactive prompt chassis: `PromptTheme`, `PromptGlyphs`, `PromptOptions`,
+## `PromptError`, `PromptSession`, and the open `Widget` trait.
+prompt-core = ["live", "ctl-term/detect", "ctl-term/raw-input"]
+
+## Single-choice (`Select`) and multi-choice (`MultiSelect`) interactive prompts.
+prompt-select = ["prompt-core"]
+
+## Interactive `Confirm`, `Input`, and masked `Password` prompts.
+prompt-input = ["prompt-core"]
+
+## Declarative multi-step `Form` runner with conditional steps and back
+## navigation.
+prompt-form = ["prompt-core"]
+
+## Complete interactive prompt and multi-step form engine.
+prompt = ["prompt-core", "prompt-select", "prompt-input", "prompt-form"]
+
 [dependencies]
 anyhow = { workspace = true, optional = true }
 bon = { workspace = true, optional = true }

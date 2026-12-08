@@ -139,6 +139,7 @@
 //! - [`Rule`]: a horizontal line with an optional title.
 //! - [`Stack`]: widgets one above the other.
 //! - [`Indent`]: a widget moved right.
+//! - [`NoteBox`]: a titled rail card framing any child widget.
 //!
 //! ## Cargo features
 //!
@@ -153,6 +154,7 @@ mod frame;
 mod glyphs;
 mod indent;
 mod lines;
+mod rail;
 mod record;
 mod rule;
 mod stack;
@@ -169,6 +171,7 @@ pub use definitions::Definitions;
 pub use fallback::Fallback;
 pub use frame::{Frame, RecordStyle, RowSeparation};
 pub use indent::Indent;
+pub use rail::{NoteBox, NoteFooter, NotePadding};
 pub use record::Record;
 pub use rule::Rule;
 pub use stack::Stack;

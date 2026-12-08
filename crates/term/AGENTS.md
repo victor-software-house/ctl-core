@@ -36,6 +36,10 @@ This file holds what applies to this crate alone.
   It holds everything that asks the operating system: `terminal_size`, `Probe::of`, `Terminal::detect`, the `from_process` constructors, and `Console::print`.
   The crate must compile with `--no-default-features`, because ctl-core's `render` tier takes only the `Encoder` from it.
   Gate a new item that touches the process or the operating system on `detect`.
+- `live` is an opt-in feature with no extra dependencies.
+  It adds `LiveRegion` and `RedrawMode` for cursor-managed redraws built on `Encoder`, keeping `ctl-term` the sole escape-sequence emitter in the workspace.
+- `raw-input` is an opt-in feature gated on `rustix` (`std`, `termios`, `event`, `stdio`) with zero `unsafe` code.
+  It adds `RawGuard`, `RawStdin`, `Key`, `KeyReader`, and `EscapeProbe` for Unix raw keyboard input.
 
 ## Public API
 

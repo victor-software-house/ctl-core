@@ -241,6 +241,7 @@ dependencies = [
  "anstyle",
  "ctl-text",
  "proptest",
+ "rustix",
  "terminal_size",
 ]
 

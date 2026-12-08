@@ -4,5 +4,6 @@
 mod common;
 mod frames;
 mod properties;
+mod rail;
 mod scenarios;
 mod snapshots;

@@ -157,6 +157,12 @@
 //! resources in-process, and opt-in `mcp-unixd` adds single-daemon Unix socket
 //! transport ([`mcp::unixd`]) and built-in `<cli> mcp` dispatch via
 //! [`App::run_mcp`].
+//!
+//! Opt-in `live` exposes cursor-managed live redraw regions and rail note
+//! cards without raw keyboard input. Opt-in `prompt-core`, `prompt-select`,
+//! `prompt-input`, `prompt-form`, and umbrella `prompt` build interactive
+//! rail prompts and multi-step forms on top of `Theme`, `Document`, `NoteBox`,
+//! and `LiveRegion`.
 #![cfg_attr(
     not(feature = "app"),
     doc = "",
@@ -226,7 +232,7 @@
     doc = "[`text::Text`]: crate#cargo-features"
 )]
 #![cfg_attr(
-    not(any(feature = "view", feature = "help")),
+    not(any(feature = "view", feature = "help", feature = "live")),
     doc = "",
     doc = "[`term`]: crate#cargo-features"
 )]
@@ -284,6 +290,8 @@ pub mod help;
 #[cfg(feature = "cli")]
 pub mod parser;
 pub mod prelude;
+#[cfg(feature = "prompt-core")]
+pub mod prompt;
 #[cfg(feature = "render")]
 pub mod render;
 #[cfg(feature = "schema")]
@@ -307,7 +315,7 @@ pub mod validate;
 pub use ctl_input as input;
 #[cfg(feature = "render")]
 pub use ctl_layout as layout;
-#[cfg(any(feature = "view", feature = "help"))]
+#[cfg(any(feature = "view", feature = "help", feature = "live"))]
 pub use ctl_term as term;
 #[cfg(feature = "render")]
 pub use ctl_text as text;
