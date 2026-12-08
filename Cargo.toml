@@ -11,7 +11,7 @@ exclude = ["bench"]
 resolver = "3"
 
 [workspace.package]
-version = "0.9.0-rc.4"
+version = "0.9.0-rc.5"
 edition = "2024"
 rust-version = "1.100.0"
 license = "MIT"
@@ -68,11 +68,11 @@ unixd = { version = "0.1.0-rc.1", default-features = false, features = [
   "mcp",
   "service",
 ] }
-ctl-fixture = { path = "crates/fixture", version = "=0.9.0-rc.4" }
-ctl-input = { path = "crates/input", version = "=0.9.0-rc.4" }
-ctl-layout = { path = "crates/layout", version = "=0.9.0-rc.4" }
-ctl-term = { path = "crates/term", version = "=0.9.0-rc.4", default-features = false }
-ctl-text = { path = "crates/text", version = "=0.9.0-rc.4" }
+ctl-fixture = { path = "crates/fixture", version = "=0.9.0-rc.5" }
+ctl-input = { path = "crates/input", version = "=0.9.0-rc.5" }
+ctl-layout = { path = "crates/layout", version = "=0.9.0-rc.5" }
+ctl-term = { path = "crates/term", version = "=0.9.0-rc.5", default-features = false }
+ctl-text = { path = "crates/text", version = "=0.9.0-rc.5" }
 unicode-bidi = { version = "0.3.18", default-features = false }
 unicode-segmentation = { version = "1.13.3", default-features = false }
 # `cjk` off; Cargo.lock holds 0.2.2 for Unicode 17.0.0 parity.
