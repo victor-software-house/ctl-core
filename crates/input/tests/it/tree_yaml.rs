@@ -2,14 +2,14 @@
 
 use ctl_input::Limits;
 use ctl_input::format::{Format, Reading, YAML};
-use ctl_input::tree::{Node, NodeKind, ScalarStyle, Tag};
+use ctl_input::tree::{Node, NodeBody, ScalarStyle, Tag};
 use indoc::indoc;
 use rstest::rstest;
 
-use crate::common::{entries, get, items, read, source, value};
+use crate::common::{elements, entries, get, read, scalar_text, source};
 
 fn style(node: &Node) -> ScalarStyle {
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     scalar.style()
@@ -56,7 +56,7 @@ fn scalars_keep_the_bytes_and_the_style_they_were_written_in(
 ) {
     let root = read(&YAML, SCALAR_STYLES);
     let node = get(&root, key);
-    assert_eq!(value(node), processed, "{key}");
+    assert_eq!(scalar_text(node), processed, "{key}");
     assert_eq!(style(node), written, "{key}");
     assert_eq!(source(SCALAR_STYLES, node), spelled, "{key}");
 }
@@ -71,7 +71,7 @@ fn keys_are_scalar_nodes_with_their_own_spans() {
     let root = read(&YAML, text);
     let keys: Vec<_> = entries(&root)
         .iter()
-        .map(|(key, _)| (value(key), style(key), source(text, key)))
+        .map(|(key, _)| (scalar_text(key), style(key), source(text, key)))
         .collect();
     assert_eq!(
         keys,
@@ -95,14 +95,17 @@ fn flow_and_block_collections_keep_their_items_in_order() {
     let root = read(&YAML, text);
     let flow = get(&root, "flow");
     assert_eq!(source(text, flow), "[1, {k: v}]");
-    let [one, map] = items(flow) else {
+    let [one, map] = elements(flow) else {
         panic!("two items");
     };
     assert_eq!(source(text, one), "1");
     assert_eq!(source(text, map), "{k: v}");
     assert_eq!(source(text, get(map, "k")), "v");
     let list = get(get(&root, "block"), "inner");
-    let spelled: Vec<_> = items(list).iter().map(|item| source(text, item)).collect();
+    let spelled: Vec<_> = elements(list)
+        .iter()
+        .map(|item| source(text, item))
+        .collect();
     assert_eq!(spelled, ["x", "y"]);
     assert!(root.used_at().is_none());
 }
@@ -138,7 +141,7 @@ fn an_alias_replays_its_anchor_and_marks_where_it_was_used() {
         "a replay keeps the anchor's span"
     );
     assert_eq!(used.used_at().map(|at| &text[at]), Some("*x"));
-    for item in items(used) {
+    for item in elements(used) {
         assert_eq!(item.used_at().map(|at| &text[at]), Some("*x"), "inherited");
     }
 }
@@ -151,11 +154,11 @@ fn the_outermost_alias_wins_over_a_nested_one() {
         three: *two
     "};
     let root = read(&YAML, text);
-    let inside_two = &items(get(&root, "two"))[0];
+    let inside_two = &elements(get(&root, "two"))[0];
     assert_eq!(inside_two.used_at().map(|at| &text[at]), Some("*one"));
     let three = get(&root, "three");
     assert_eq!(three.used_at().map(|at| &text[at]), Some("*two"));
-    let nested = &items(three)[0];
+    let nested = &elements(three)[0];
     assert_eq!(
         nested.used_at().map(|at| &text[at]),
         Some("*two"),
@@ -165,7 +168,7 @@ fn the_outermost_alias_wins_over_a_nested_one() {
     assert_eq!(nested.used_at(), three.used_at());
     assert_eq!(get(nested, "k").used_at(), three.used_at());
     let (key, _) = &entries(nested)[0];
-    assert_eq!(value(key), "k");
+    assert_eq!(scalar_text(key), "k");
     assert_eq!(
         key.used_at(),
         three.used_at(),
@@ -184,8 +187,8 @@ fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
         .iter()
         .map(|(key, node)| {
             (
-                (value(key), source(text, key)),
-                (value(node), source(text, node)),
+                (scalar_text(key), source(text, key)),
+                (scalar_text(node), source(text, node)),
             )
         })
         .collect();
@@ -206,10 +209,10 @@ fn a_yaml_scalar_has_no_syntax_type() {
     "};
     let root = read(&YAML, text);
     for (key, node) in entries(&root) {
-        let NodeKind::Scalar(key_scalar) = key.kind() else {
+        let NodeBody::Scalar(key_scalar) = key.body() else {
             panic!("not a scalar");
         };
-        let NodeKind::Scalar(value_scalar) = node.kind() else {
+        let NodeBody::Scalar(value_scalar) = node.body() else {
             panic!("not a scalar");
         };
         assert_eq!(key_scalar.syntax(), None);

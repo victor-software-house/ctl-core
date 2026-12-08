@@ -24,7 +24,7 @@ Handler and validation failures SHALL return `isError: true` with `ErrorBody` in
 #### Scenario: Validation error returns structured ErrorBody without exiting the server
 
 - **WHEN** an MCP client invokes `tools/call` with an unknown input key `bogus`
-- **THEN** the server returns `isError: true` with `ErrorBody.kind == "usage"` and keeps accepting later requests
+- **THEN** the server returns `isError: true` with `ErrorBody.code == "usage"` and keeps accepting later requests
 
 ### Requirement: Catalog and skill resources
 

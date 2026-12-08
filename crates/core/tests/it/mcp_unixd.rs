@@ -83,12 +83,12 @@ enum DemoCommand {
 }
 
 #[derive(Serialize)]
-struct StatusValue {
+struct StatusReport {
     caller: String,
     daemon_hits: usize,
 }
 
-impl Present for StatusValue {
+impl Present for StatusReport {
     fn present(&self) -> Document {
         Document::new().fields(
             Fields::new()
@@ -252,7 +252,7 @@ fn make_handler(
     move |cli| match cli.command {
         DemoCommand::Status { caller } => {
             let daemon_hits = hits.fetch_add(1, Ordering::SeqCst) + 1;
-            Ok(Reply::value(StatusValue {
+            Ok(Reply::single(StatusReport {
                 caller,
                 daemon_hits,
             }))
@@ -668,7 +668,7 @@ fn app_run_mcp_from_dispatches_install_uninstall_and_shadowing() {
         .run_mcp_from(["shadow", "mcp", "--quiet"], move |cli| {
             let ShadowCommand::Mcp = cli.command;
             shadow_counter.fetch_add(1, Ordering::SeqCst);
-            Ok(Reply::value(StatusValue {
+            Ok(Reply::single(StatusReport {
                 caller: "shadow".to_owned(),
                 daemon_hits: 1,
             }))

@@ -157,7 +157,7 @@ A format is a value that implements `format::Format`, and `FormatName` names it.
 `pretty`, `json`, `tsv`, `csv`, and `markdown` are built-in implementations, such as `format::PRETTY` and `format::TSV`, and a CLI registers its own on `format::Formats`.
 
 1. `Format::write` receives an `Output` and a `Sink`.
-   `Output::data` is the result as `&dyn erased_serde::Serialize`, `Output::document` is the document `present` builds, made on first use, and `Output::outcome` says whether the result succeeded.
+   `Output::payload` is the result as `&dyn erased_serde::Serialize`, `Output::document` is the document `present` builds, made on first use, and `Output::outcome` says whether the result succeeded.
    `Sink` is the writer for the stream the result goes to.
    Its `render` lays a document out as `pretty` does, and its colour is `never` when the format is a machine format.
 2. `Format::write_error` writes a failure from an `ErrorBody`.
@@ -223,7 +223,7 @@ A handler whose subcommands return a value and records returns `view::Reply`, an
    A stream default that is not registered makes `--stream` with no format a usage error that lists the registered names.
 6. An error from the iterator stops it.
    The records already pulled are written and the output is closed, so a `json` array is complete.
-   Then the error goes to stderr in the format's error form, with the exit code and `kind` of the first `CommandError` in its chain, or 1.
+   Then the error goes to stderr in the format's error form, with the exit code and `code` (serialized as `kind`) of the first `CommandError` in its chain, or 1.
    Any other error that ends the stream, such as a record that does not serialize, goes there the same way with exit 1.
 7. A reader that closes stdout ends the stream: ctl-core stops pulling, drops the iterator, and exits as the `BrokenPipe` policy says.
    When the iterator had already failed, the closed stdout does not hide that failure: its error goes to stderr, with its exit code.

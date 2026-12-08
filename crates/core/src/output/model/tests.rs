@@ -33,13 +33,13 @@ fn err_envelope_shape() {
 
 #[test]
 fn a_kind_joins_the_error_and_reads_back() {
-    let body = ErrorBody::new("toy", "no such box").kind("not_found");
+    let body = ErrorBody::new("toy", "no such box").code("not_found");
     let json = serde_json::to_value(Envelope::<()>::err(body.clone())).unwrap();
     assert_eq!(json["error"]["kind"], "not_found");
     let back: ErrorBody = serde_json::from_value(json["error"].clone()).unwrap();
     assert_eq!(back, body);
     let without: ErrorBody = serde_json::from_str(r#"{"bin":"toy","message":"failed"}"#).unwrap();
-    assert_eq!(without.kind, None);
+    assert_eq!(without.code, None);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn each_new_field_is_left_out_when_empty() {
 #[test]
 fn each_new_field_serializes_and_reads_back() {
     let body = ErrorBody::new("toy", "reading config")
-        .kind("usage")
+        .code("usage")
         .causes(["no such file", "permission denied"])
         .problems([InputProblem::new("app.yaml", "unknown field")
             .line(2)
@@ -75,9 +75,9 @@ fn each_new_field_serializes_and_reads_back() {
         .parse(
             ParseFailure::new("invalid_value")
                 .argument("--format <FORMAT>")
-                .value("xml")
-                .valid_values(["pretty", "json"])
-                .suggested_values(["json"])
+                .rejected("xml")
+                .allowed(["pretty", "json"])
+                .suggested_inputs(["json"])
                 .conflicts_with(["--json"])
                 .tips(["pass it after --"]),
         );

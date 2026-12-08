@@ -28,7 +28,7 @@ const fn bold(color: AnsiColor) -> Style {
 /// | [`Role::Success`] | bold green |
 /// | [`Role::Warning`] | bold yellow |
 /// | [`Role::Error`] | bold red |
-/// | [`Role::Value`] | bold yellow |
+/// | [`Role::Metavar`] | bold yellow |
 /// | [`Role::Muted`] | bright black |
 /// | [`Role::Token`] | bold green |
 /// | [`Role::Id`] | bold, in the terminal's own foreground |
@@ -85,7 +85,7 @@ pub struct Theme {
     success: Style,
     warning: Style,
     error: Style,
-    value: Style,
+    metavar: Style,
     muted: Style,
     token: Style,
     id: Style,
@@ -107,7 +107,7 @@ impl Theme {
             success: bold(AnsiColor::Green),
             warning: bold(AnsiColor::Yellow),
             error: bold(AnsiColor::Red),
-            value: bold(AnsiColor::Yellow),
+            metavar: bold(AnsiColor::Yellow),
             muted: Style::new().fg_color(Some(Color::Ansi(AnsiColor::BrightBlack))),
             token: bold(AnsiColor::Green),
             id: Style::new().bold(),
@@ -126,7 +126,7 @@ impl Theme {
             Role::Success => self.success,
             Role::Warning => self.warning,
             Role::Error => self.error,
-            Role::Value => self.value,
+            Role::Metavar => self.metavar,
             Role::Muted => self.muted,
             Role::Token => self.token,
             Role::Id => self.id,
@@ -142,7 +142,7 @@ impl Theme {
             Role::Success => self.success = style,
             Role::Warning => self.warning = style,
             Role::Error => self.error = style,
-            Role::Value => self.value = style,
+            Role::Metavar => self.metavar = style,
             Role::Muted => self.muted = style,
             Role::Token => self.token = style,
             Role::Id => self.id = style,

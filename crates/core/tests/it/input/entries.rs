@@ -16,7 +16,7 @@ fn listing(input: &Input) -> Vec<(String, String, Written, Option<String>)> {
         .map(|entry| {
             (
                 entry.key,
-                input.text()[entry.value].to_owned(),
+                input.text()[entry.span].to_owned(),
                 entry.written,
                 entry.string,
             )
@@ -361,7 +361,7 @@ fn a_frontmatter_entry_is_placed_in_the_whole_file() {
     );
     let (matter, _) = file.frontmatter().unwrap();
     let entries = matter.top_level().unwrap();
-    assert_eq!(&matter.text()[entries[0].value.clone()], "A page");
+    assert_eq!(&matter.text()[entries[0].span.clone()], "A page");
 }
 
 /// A setting that is a list or a word, read as serde reads an untagged enum.

@@ -91,7 +91,7 @@ fn a_tag_inside_a_value_serde_buffers_is_not_passed_on() {
     #[serde(untagged)]
     // ast-grep-ignore: serde-buffered-input -- tests Tagged in untagged enum
     enum Wrapped {
-        Item(Tagged<u64>),
+        Entry(Tagged<u64>),
     }
     #[derive(Debug, Deserialize, PartialEq)]
     // ast-grep-ignore: serde-buffered-input -- tests Tagged in flatten
@@ -101,7 +101,7 @@ fn a_tag_inside_a_value_serde_buffers_is_not_passed_on() {
         rest: BTreeMap<String, Tagged<u64>>,
     }
     let wrapped = typed::<BTreeMap<String, Wrapped>>(&YAML, "a: !override 0\n").unwrap();
-    assert_eq!(wrapped["a"], Wrapped::Item(Tagged(0, None)));
+    assert_eq!(wrapped["a"], Wrapped::Entry(Tagged(0, None)));
     let text = indoc! {"
         name: n
         size: !override 4

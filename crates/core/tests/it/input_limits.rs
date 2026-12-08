@@ -317,19 +317,19 @@ fn a_repository_file_is_held_to_known_fields(suite: &Suite) {
             Loosened {
                 file: ".config/input.toml".to_owned(),
                 field: "max_reader_input_bytes",
-                value: "536870912".to_owned(),
+                configured: "536870912".to_owned(),
                 default: "268435456".to_owned(),
             },
             Loosened {
                 file: ".config/input.toml".to_owned(),
                 field: "max_depth",
-                value: "128".to_owned(),
+                configured: "128".to_owned(),
                 default: "64".to_owned(),
             },
             Loosened {
                 file: ".config/input.toml".to_owned(),
                 field: "alias_anchor_ratio_multiplier",
-                value: "1000".to_owned(),
+                configured: "1000".to_owned(),
                 default: "10".to_owned(),
             },
         ],

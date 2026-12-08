@@ -68,7 +68,7 @@ impl Format for Kv {
         _tag: Option<&Tag>,
         wanted: Wanted,
     ) -> Result<Resolved<'a>, Mismatch> {
-        let text = scalar.value();
+        let text = scalar.text();
         match wanted {
             Wanted::Any | Wanted::Str => Ok(Resolved::Str(Cow::Borrowed(text))),
             Wanted::Int => text

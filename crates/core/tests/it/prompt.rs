@@ -616,7 +616,7 @@ fn theme_glyph_presets_error_variants_and_cursor_recovery() {
         .rail(magenta)
         .muted(magenta)
         .title(magenta)
-        .value(magenta)
+        .answer(magenta)
         .focused(magenta);
     let options = PromptOptions::new()
         .theme(Theme::new())
@@ -624,7 +624,7 @@ fn theme_glyph_presets_error_variants_and_cursor_recovery() {
         .glyphs(cliclack)
         .render_options(RenderOptions::new(ColorMode::Never));
     assert_eq!(options.resolved_prompt_theme(), custom_theme);
-    assert_eq!(Choice::new(42u8, "answer").into_value(), 42u8);
+    assert_eq!(Choice::new(42u8, "answer").into_answer(), 42u8);
 
     assert_eq!(
         PromptSession::stderr(PromptOptions::new()).unwrap_err(),

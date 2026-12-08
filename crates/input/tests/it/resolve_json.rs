@@ -3,7 +3,7 @@
 //! field.
 
 use ctl_input::format::{Format, JSON, Mismatch, Resolved, Wanted};
-use ctl_input::tree::{NodeKind, Scalar, ScalarStyle};
+use ctl_input::tree::{NodeBody, Scalar, ScalarStyle};
 use rstest::rstest;
 
 use crate::common::{borrowed, get, read};
@@ -11,7 +11,7 @@ use crate::common::{borrowed, get, read};
 /// The scalar the JSON text `json` writes as `value`.
 fn scalar(json: &str) -> Scalar {
     let root = read(&JSON, &format!(r#"{{"value": {json}}}"#));
-    let NodeKind::Scalar(scalar) = get(&root, "value").kind() else {
+    let NodeBody::Scalar(scalar) = get(&root, "value").body() else {
         panic!("not a scalar");
     };
     scalar.clone()
@@ -64,7 +64,7 @@ impl BoolLiteral {
 #[case::empty(r#""""#)]
 fn a_string_fills_only_a_string_field(#[case] json: &str) {
     let found = scalar(json);
-    let text = found.value().to_owned();
+    let text = found.text().to_owned();
     assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed(&text)), "{json}");
     assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed(&text)), "{json}");
     refuses_all_but(&found, &[Wanted::Str, Wanted::Any]);

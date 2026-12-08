@@ -206,7 +206,7 @@ fn toml_names_a_duplicate_key_as_it_reads_and_spans_the_key_as_written(
 fn limit(name: &'static str, value: &str) -> Fault {
     Fault::Limit {
         name,
-        value: value.to_owned(),
+        limit: value.to_owned(),
         raise: Raise::InRepository,
     }
 }

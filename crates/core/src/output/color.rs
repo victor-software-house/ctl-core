@@ -18,7 +18,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Hosts `JsonSchema`.
-mod data {
+mod wire {
 
     /// The colour policy for styled output. JSON output never holds an escape
     /// sequence.
@@ -62,7 +62,7 @@ mod data {
     }
 }
 
-pub use data::ColorMode;
+pub use wire::ColorMode;
 
 /// The same policy in ctl-term's terms, so a CLI that writes a widget through
 /// [`Console`](crate::term::Console) passes the colour mode its flags parsed.

@@ -29,7 +29,7 @@ struct Text {
 }
 
 fn invalid(detail: &str) -> Fault {
-    Fault::InvalidValue {
+    Fault::InvalidInput {
         detail: detail.to_owned(),
     }
 }
@@ -271,7 +271,7 @@ fn a_char_field_takes_one_character() {
     }
     assert_eq!(typed::<Letter>(&YAML, "a: x\n").unwrap(), Letter { a: 'x' });
     let refusal = refused::<Letter>(&YAML, "a: xy\n");
-    assert!(matches!(refusal.fault(), Fault::InvalidValue { detail: _ }));
+    assert!(matches!(refusal.fault(), Fault::InvalidInput { detail: _ }));
 }
 
 #[test]

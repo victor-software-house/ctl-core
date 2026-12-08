@@ -207,7 +207,7 @@ fn a_type_that_refuses_its_own_value_keeps_its_text_at_the_node() {
     let refusal = refused::<Listen>(&YAML, text);
     assert_eq!(
         refusal.fault(),
-        &Fault::InvalidValue {
+        &Fault::InvalidInput {
             detail: "port must not be 0".to_owned()
         }
     );
@@ -233,7 +233,7 @@ fn a_bad_value_through_an_alias_sits_at_the_alias_and_names_its_definition() {
     let refusal = refused::<Listen>(&YAML, text);
     assert_eq!(
         refusal.fault(),
-        &Fault::InvalidValue {
+        &Fault::InvalidInput {
             detail: "expected an integer".to_owned()
         }
     );
@@ -263,7 +263,7 @@ fn a_value_the_visitor_counts_wrongly_is_an_invalid_value_at_its_sequence() {
     }
     let text = "pair: [1]\n";
     let refusal = refused::<Pair>(&YAML, text);
-    assert!(matches!(refusal.fault(), Fault::InvalidValue { detail: _ }));
+    assert!(matches!(refusal.fault(), Fault::InvalidInput { detail: _ }));
     assert_eq!(at(text, &refusal), "[1]");
     let server = indoc! {"
         host: h

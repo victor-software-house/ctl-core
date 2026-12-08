@@ -126,7 +126,7 @@ fn run(args: &[&str]) -> ExitCode {
                 .map_err(anyhow::Error::from),
                 Cmd::Refuse => Err(anyhow!("the budget is full")).context(
                     CommandError::new("no room for a box")
-                        .kind("no_room")
+                        .code("no_room")
                         .exit_code(NO_ROOM),
                 ),
                 Cmd::Broken => Ok(Report {

@@ -31,10 +31,10 @@ struct DemoCli {
 enum DemoCommand {
     /// Read current status.
     Status,
-    /// Manage items.
-    Item {
+    /// Manage tasks.
+    Task {
         #[command(subcommand)]
-        action: ItemCommand,
+        action: TaskCommand,
     },
     /// Stream progress events.
     Stream {
@@ -48,10 +48,10 @@ enum DemoCommand {
 }
 
 #[derive(Subcommand)]
-enum ItemCommand {
-    /// Create a named item.
+enum TaskCommand {
+    /// Create a named task.
     Create {
-        /// Item title.
+        /// Task title.
         #[arg(long)]
         title: String,
         /// Execution mode.
@@ -64,29 +64,30 @@ enum ItemCommand {
 }
 
 #[derive(Serialize)]
-struct StatusValue {
+struct StatusReport {
     healthy: bool,
-    items: usize,
+    #[serde(rename = "items")]
+    entries: usize,
 }
 
-impl Present for StatusValue {
+impl Present for StatusReport {
     fn present(&self) -> Document {
         Document::new().fields(
             Fields::new()
                 .row("healthy", self.healthy.to_string())
-                .row("items", self.items.to_string()),
+                .row("items", self.entries.to_string()),
         )
     }
 }
 
 #[derive(Serialize)]
-struct CreatedItem {
+struct CreatedEntry {
     title: String,
     mode: Mode,
     tags: Vec<String>,
 }
 
-impl Present for CreatedItem {
+impl Present for CreatedEntry {
     fn present(&self) -> Document {
         Document::new().fields(
             Fields::new()
@@ -116,22 +117,22 @@ impl Present for StreamEvent {
 
 fn handle(cli: DemoCli) -> anyhow::Result<Reply<'static>> {
     match cli.command {
-        DemoCommand::Status => Ok(Reply::value(StatusValue {
+        DemoCommand::Status => Ok(Reply::single(StatusReport {
             healthy: true,
-            items: 4,
+            entries: 4,
         })),
-        DemoCommand::Item {
-            action: ItemCommand::Create { title, mode, tag },
+        DemoCommand::Task {
+            action: TaskCommand::Create { title, mode, tag },
         } => {
             if title == "duplicate" {
                 let code = NonZeroU8::MIN.saturating_add(2);
                 return Err(anyhow::Error::new(
-                    CommandError::new("item `duplicate` already exists")
-                        .kind("conflict")
+                    CommandError::new("task `duplicate` already exists")
+                        .code("conflict")
                         .exit_code(code),
                 ));
             }
-            Ok(Reply::value(CreatedItem {
+            Ok(Reply::single(CreatedEntry {
                 title,
                 mode,
                 tags: tag,
@@ -144,9 +145,9 @@ fn handle(cli: DemoCli) -> anyhow::Result<Reply<'static>> {
             );
             Ok(Reply::from(records))
         }
-        DemoCommand::Secret => Ok(Reply::value(StatusValue {
+        DemoCommand::Secret => Ok(Reply::single(StatusReport {
             healthy: false,
-            items: 0,
+            entries: 0,
         })),
     }
 }
@@ -160,7 +161,7 @@ fn demo_app() -> App<DemoCli> {
                 .as_resource(),
         )
         .command_meta(
-            CommandMeta::new(["item", "create"])
+            CommandMeta::new(["task", "create"])
                 .hints(CommandHints::new().destructive())
                 .output_schema(json!({ "type": "object" })),
         )
@@ -227,13 +228,13 @@ fn initialize_ping_and_tools_list_reflect_catalog_and_policy() {
         .collect();
     assert_eq!(
         names,
-        vec!["vsh_status", "vsh_item_create", "vsh_stream"],
+        vec!["vsh_status", "vsh_task_create", "vsh_stream"],
         "tool names apply prefix and omit hidden commands"
     );
     let create = tools
         .iter()
-        .find(|tool| tool["name"] == "vsh_item_create")
-        .expect("vsh_item_create present");
+        .find(|tool| tool["name"] == "vsh_task_create")
+        .expect("vsh_task_create present");
     assert_eq!(
         create["annotations"]["destructiveHint"], true,
         "CommandHints map to MCP annotations"
@@ -260,7 +261,7 @@ fn tools_call_dispatches_in_process_for_success_validation_and_command_error() {
             "id": 10,
             "method": "tools/call",
             "params": {
-                "name": "item_create",
+                "name": "task_create",
                 "arguments": {
                     "title": "ship",
                     "mode": "full",
@@ -295,7 +296,7 @@ fn tools_call_dispatches_in_process_for_success_validation_and_command_error() {
             "id": 11,
             "method": "tools/call",
             "params": {
-                "name": "item_create",
+                "name": "task_create",
                 "arguments": {
                     "title": "ship",
                     "bogus": 1,
@@ -326,7 +327,7 @@ fn tools_call_dispatches_in_process_for_success_validation_and_command_error() {
             "id": 12,
             "method": "tools/call",
             "params": {
-                "name": "item_create",
+                "name": "task_create",
                 "arguments": { "title": "duplicate" },
             },
         }))
@@ -408,7 +409,7 @@ fn tools_call_streams_progress_notifications_and_enforces_response_cap() {
                 (1usize..).map(|step| Ok(StreamEvent::Tick { step })),
             ))),
             other @ (DemoCommand::Status
-            | DemoCommand::Item { action: _ }
+            | DemoCommand::Task { action: _ }
             | DemoCommand::Secret) => handle(DemoCli {
                 output: cli.output,
                 command: other,
@@ -491,7 +492,7 @@ fn resources_list_and_read_execute_in_process_and_filter_catalog() {
         .collect();
     assert_eq!(
         catalog_tools,
-        vec!["status", "item_create", "stream"],
+        vec!["status", "task_create", "stream"],
         "catalog resource excludes hidden and non-MCP commands"
     );
 
@@ -591,7 +592,7 @@ fn skill_resource_excludes_hide_from_mcp_commands() {
         .collect();
     assert_eq!(
         listed_commands,
-        vec!["demo status", "demo item create"],
+        vec!["demo status", "demo task create"],
         "MCP skill resource lists only MCP-visible commands"
     );
 }
@@ -607,7 +608,7 @@ fn stream_failure_and_envelope_cap_clear_queued_progress_notifications() {
             ]
             .into_iter(),
         ))),
-        other @ (DemoCommand::Status | DemoCommand::Item { action: _ } | DemoCommand::Secret) => {
+        other @ (DemoCommand::Status | DemoCommand::Task { action: _ } | DemoCommand::Secret) => {
             handle(DemoCli {
                 output: cli.output,
                 command: other,
@@ -694,9 +695,9 @@ fn reserved_catalog_and_skill_resource_uris_do_not_collide() {
                 .as_resource(),
         )
         .mcp_server(|cli: ReservedCli| match cli.command {
-            ReservedCommand::Catalog | ReservedCommand::Skill => Ok(Reply::value(StatusValue {
+            ReservedCommand::Catalog | ReservedCommand::Skill => Ok(Reply::single(StatusReport {
                 healthy: true,
-                items: 1,
+                entries: 1,
             })),
         });
     let list = server

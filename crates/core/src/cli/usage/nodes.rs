@@ -12,7 +12,7 @@ use super::SpecOptions;
 use super::args::{
     Action, Order, Spellings, flag_node, positional_name, positional_node, selector, value_names,
 };
-use super::kdl::{Document, Node, Value};
+use super::kdl::{Atom, Document, Node};
 use super::plain::plain;
 
 /// The order clap gives a subcommand that sets none.
@@ -31,13 +31,13 @@ pub(crate) fn document(mut command: Command, bin: &str, options: SpecOptions) ->
     let body = Body::new(&command, options);
     let subcommand_count = body.subcommands.len();
     let mut nodes = Vec::new();
-    let mut line = |name: &str, value: Value| {
+    let mut line = |name: &str, value: Atom| {
         let mut node = Node::new(name);
         node.arg(value);
         nodes.push(node);
     };
-    line("name", Value::Text(bin.to_owned()));
-    line("bin", Value::Text(bin.to_owned()));
+    line("name", Atom::Text(bin.to_owned()));
+    line("bin", Atom::Text(bin.to_owned()));
     let metadata = [
         ("version", command.get_version().map(str::to_owned)),
         (
@@ -49,26 +49,26 @@ pub(crate) fn document(mut command: Command, bin: &str, options: SpecOptions) ->
     ];
     for (name, value) in metadata {
         if let Some(value) = value {
-            line(name, Value::Text(value));
+            line(name, Atom::Text(value));
         }
     }
-    line("unknown_flags", Value::Text(body.unknown_flags.to_owned()));
+    line("unknown_flags", Atom::Text(body.unknown_flags.to_owned()));
     if command.is_multicall_set() {
-        line("multicall", Value::Bool(true));
+        line("multicall", Atom::Bool(true));
     }
     let settings = parsing_settings(&command, subcommand_count)
         .into_iter()
         .chain(layout_settings(&command, Scope::Root, subcommand_count));
     for setting in settings {
         match setting {
-            Setting::True(name) => line(name, Value::Bool(true)),
-            Setting::False(name) => line(name, Value::Bool(false)),
-            Setting::Text(name, text) => line(name, Value::Text(text)),
+            Setting::True(name) => line(name, Atom::Bool(true)),
+            Setting::False(name) => line(name, Atom::Bool(false)),
+            Setting::Text(name, text) => line(name, Atom::Text(text)),
         }
     }
     let usage = plain(&command.render_usage());
     if !usage.is_empty() {
-        line("usage", Value::Text(usage));
+        line("usage", Atom::Text(usage));
     }
     nodes.extend(body.into_nodes());
     Document(nodes)
@@ -263,7 +263,7 @@ fn command_node(command: &Command, order: Order, options: SpecOptions) -> Node {
     let body = Body::new(command, options);
     let subcommand_count = body.subcommands.len();
     let mut node = Node::new("cmd");
-    node.arg(Value::Word(command.get_name().to_owned()));
+    node.arg(Atom::Word(command.get_name().to_owned()));
     node.enable([("hide", command.is_hide_set())]);
     order.write(&mut node, command.get_display_order());
     let settings = layout_settings(command, Scope::Subcommand, subcommand_count)
@@ -271,9 +271,9 @@ fn command_node(command: &Command, order: Order, options: SpecOptions) -> Node {
         .chain(parsing_settings(command, subcommand_count));
     for setting in settings {
         match setting {
-            Setting::True(name) => node.prop(name, Value::Bool(true)),
-            Setting::False(name) => node.prop(name, Value::Bool(false)),
-            Setting::Text(name, text) => node.prop(name, Value::Word(text)),
+            Setting::True(name) => node.prop(name, Atom::Bool(true)),
+            Setting::False(name) => node.prop(name, Atom::Bool(false)),
+            Setting::Text(name, text) => node.prop(name, Atom::Word(text)),
         }
     }
     let visible: Vec<&str> = command.get_visible_aliases().collect();
@@ -311,13 +311,13 @@ fn command_node(command: &Command, order: Order, options: SpecOptions) -> Node {
     ];
     for (short_key, long_name, short, long) in texts {
         if let Some(short) = short {
-            node.prop(short_key, Value::Text(plain(short)));
+            node.prop(short_key, Atom::Text(plain(short)));
         }
         if let Some(long) = long {
             node.child(Node::text_line(long_name, plain(long)));
         }
     }
-    node.prop("unknown_flags", Value::Text(body.unknown_flags.to_owned()));
+    node.prop("unknown_flags", Atom::Text(body.unknown_flags.to_owned()));
     for child in body.into_nodes() {
         node.child(child);
     }
@@ -341,9 +341,9 @@ fn group_nodes(command: &Command) -> Vec<Node> {
             continue;
         }
         let mut node = Node::new("group");
-        node.arg(Value::Text(group.get_id().to_string()));
+        node.arg(Atom::Text(group.get_id().to_string()));
         for member in members {
-            node.arg(Value::Text(member));
+            node.arg(Atom::Text(member));
         }
         node.enable([("required", required), ("multiple", multiple)]);
         nodes.push(node);
@@ -357,12 +357,12 @@ fn group_nodes(command: &Command) -> Vec<Node> {
 fn completion_nodes(command: &Command) -> Vec<Node> {
     let mut completions: Vec<(String, &'static str)> = Vec::new();
     for arg in command.get_arguments() {
-        let Some(hint) = hint_type(arg.get_value_hint()) else {
+        let Some(hint) = hint_name(arg.get_value_hint()) else {
             continue;
         };
         let name = if arg.is_positional() {
             positional_name(arg)
-        } else if Action::of(arg).takes_value() {
+        } else if Action::of(arg).takes_argument() {
             value_names(arg)
                 .into_iter()
                 .next()
@@ -380,7 +380,7 @@ fn completion_nodes(command: &Command) -> Vec<Node> {
         .into_iter()
         .map(|(name, hint)| {
             let mut node = Node::text_line("complete", name);
-            node.prop("type", Value::Text(hint.to_owned()));
+            node.prop("type", Atom::Text(hint.to_owned()));
             node
         })
         .collect()
@@ -392,7 +392,7 @@ fn completion_nodes(command: &Command) -> Vec<Node> {
     clippy::match_same_arms,
     reason = "Unknown and a hint clap adds later both get no completion"
 )]
-fn hint_type(hint: ValueHint) -> Option<&'static str> {
+fn hint_name(hint: ValueHint) -> Option<&'static str> {
     match hint {
         ValueHint::Unknown => None,
         ValueHint::Other => Some("none"),

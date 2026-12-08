@@ -91,7 +91,7 @@ impl Choice {
     }
 
     /// The name of this kind of choice, for `Debug`.
-    pub(super) const fn kind(self) -> &'static str {
+    pub(super) const fn label(self) -> &'static str {
         match self {
             Self::Named(_) => "named",
             Self::Defaulted {

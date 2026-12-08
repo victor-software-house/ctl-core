@@ -2,16 +2,16 @@
 //! field: a string fills only a string field, and a number only a number.
 
 use ctl_input::format::{Format, Mismatch, Resolved, TOML, Wanted};
-use ctl_input::tree::{NodeKind, Scalar, Tag};
+use ctl_input::tree::{NodeBody, Scalar, Tag};
 use indoc::indoc;
 use rstest::rstest;
 
-use crate::common::{borrowed, entries, get, read, value};
+use crate::common::{borrowed, entries, get, read, scalar_text};
 
 /// The scalar the TOML text `line` writes as `value`.
 fn scalar(line: &str) -> Scalar {
     let root = read(&TOML, line);
-    let NodeKind::Scalar(scalar) = get(&root, "value").kind() else {
+    let NodeBody::Scalar(scalar) = get(&root, "value").body() else {
         panic!("not a scalar");
     };
     scalar.clone()
@@ -153,7 +153,7 @@ const NON_NULL_SCALARS: &str = indoc! {r#"
 #[case::boolean("c")]
 fn no_scalar_fills_a_null_field(#[case] key: &str) {
     let root = read(&TOML, NON_NULL_SCALARS);
-    let NodeKind::Scalar(found) = get(&root, key).kind() else {
+    let NodeBody::Scalar(found) = get(&root, key).body() else {
         panic!("not a scalar");
     };
     assert_eq!(
@@ -190,7 +190,7 @@ fn an_integer_past_the_signed_range_is_unsigned(
 #[rstest]
 #[case::decimal(format!("value = 1{}", "0".repeat(40)))]
 #[case::hex(format!("value = 0x1{}", "0".repeat(32)))]
-fn an_integer_no_unsigned_integer_holds_is_a_mismatch_for_every_type(
+fn an_integer_no_unsigned_integer_holds_is_a_mismatch_for_every_target(
     #[case]
     #[by_ref]
     line: &str,
@@ -241,19 +241,19 @@ fn a_bare_key_is_text_whatever_it_spells(
     assert_eq!(keys.len(), 4);
     let (key, _) = keys
         .iter()
-        .find(|(name, _)| value(name) == expected_key)
+        .find(|(name, _)| scalar_text(name) == expected_key)
         .unwrap_or_else(|| panic!("no key {expected_key}"));
-    let NodeKind::Scalar(found) = key.kind() else {
+    let NodeBody::Scalar(found) = key.body() else {
         panic!("not a scalar");
     };
     assert_eq!(
         resolve(found, Wanted::Str),
-        Ok(borrowed(found.value())),
+        Ok(borrowed(found.text())),
         "{found:?}"
     );
     assert_eq!(
         resolve(found, Wanted::Any),
-        Ok(borrowed(found.value())),
+        Ok(borrowed(found.text())),
         "{found:?}"
     );
     assert_eq!(

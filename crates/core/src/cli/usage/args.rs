@@ -3,7 +3,7 @@
 use clap::builder::PossibleValue;
 use clap::{Arg, ArgAction, Command};
 
-use super::kdl::{Node, Value};
+use super::kdl::{Atom, Node};
 use super::plain::plain;
 
 /// Whether nodes write their display order. clap numbers every argument as
@@ -26,7 +26,7 @@ impl Order {
 
     pub(super) fn write(self, node: &mut Node, order: usize) {
         match self {
-            Self::Shown => node.prop("display_order", Value::Number(order)),
+            Self::Shown => node.prop("display_order", Atom::Number(order)),
             Self::Hidden => {}
         }
     }
@@ -36,7 +36,7 @@ impl Order {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Action {
     /// Takes a value each time; `Append` also collects them.
-    Value {
+    TakesArg {
         collects: bool,
     },
     /// A switch with no value. `negates` marks clap's `SetFalse`.
@@ -53,8 +53,8 @@ impl Action {
     /// value when clap says it takes values, and is a switch otherwise.
     pub(super) fn of(arg: &Arg) -> Self {
         match arg.get_action() {
-            ArgAction::Set => Self::Value { collects: false },
-            ArgAction::Append => Self::Value { collects: true },
+            ArgAction::Set => Self::TakesArg { collects: false },
+            ArgAction::Append => Self::TakesArg { collects: true },
             ArgAction::SetTrue => Self::Switch { negates: false },
             ArgAction::SetFalse => Self::Switch { negates: true },
             ArgAction::Count => Self::Count,
@@ -62,21 +62,21 @@ impl Action {
             ArgAction::HelpShort => Self::Builtin("help_short"),
             ArgAction::HelpLong => Self::Builtin("help_long"),
             ArgAction::Version => Self::Builtin("version"),
-            action if action.takes_values() => Self::Value { collects: false },
+            action if action.takes_values() => Self::TakesArg { collects: false },
             _ => Self::Switch { negates: false },
         }
     }
 
-    pub(super) fn takes_value(self) -> bool {
+    pub(super) fn takes_argument(self) -> bool {
         match self {
-            Self::Value { collects: _ } => true,
+            Self::TakesArg { collects: _ } => true,
             Self::Switch { negates: _ } | Self::Count | Self::Builtin(_) => false,
         }
     }
 
     fn repeats(self) -> bool {
         match self {
-            Self::Value { collects } => collects,
+            Self::TakesArg { collects } => collects,
             Self::Count => true,
             Self::Switch { negates: _ } | Self::Builtin(_) => false,
         }
@@ -182,10 +182,10 @@ impl Spellings {
         }
         let mut node = Node::new("alias");
         for short in &self.hidden_shorts {
-            node.arg(Value::Text(format!("-{short}")));
+            node.arg(Atom::Text(format!("-{short}")));
         }
         for long in &self.hidden_longs {
-            node.arg(Value::Text(format!("--{long}")));
+            node.arg(Atom::Text(format!("--{long}")));
         }
         node.enable([("hide", true)]);
         Some(node)
@@ -201,12 +201,12 @@ pub(super) fn flag_node(command: &Command, arg: &Arg, order: Order) -> Node {
     let name = spellings.name();
     let negation = spellings.take_negation(action);
     let value = action
-        .takes_value()
-        .then(|| ArgValue::of_flag(command, arg, action, &name));
+        .takes_argument()
+        .then(|| ArgSpec::of_flag(command, arg, action, &name));
     let mut node = Node::new("flag");
-    node.arg(Value::Word(spellings.declaration(&name)));
+    node.arg(Atom::Word(spellings.declaration(&name)));
     if let Some(help) = arg.get_help() {
-        node.prop("help", Value::Text(plain(help)));
+        node.prop("help", Atom::Text(plain(help)));
     }
     if let Some(aliases) = spellings.hidden_node() {
         node.child(aliases);
@@ -225,7 +225,7 @@ pub(super) fn flag_node(command: &Command, arg: &Arg, order: Order) -> Node {
         ("count", action == Action::Count),
     ]);
     if let Action::Builtin(name) = action {
-        node.prop("action", Value::Text(name.to_owned()));
+        node.prop("action", Atom::Text(name.to_owned()));
     }
     node.enable([
         (
@@ -238,10 +238,10 @@ pub(super) fn flag_node(command: &Command, arg: &Arg, order: Order) -> Node {
         ),
     ]);
     if let Some(terminator) = value.as_ref().and_then(|value| value.terminator.clone()) {
-        node.prop("value_terminator", Value::Text(terminator));
+        node.prop("value_terminator", Atom::Text(terminator));
     }
     if let Some(negation) = negation {
-        node.prop("negate", Value::Text(negation));
+        node.prop("negate", Atom::Text(negation));
     }
     write_conflicts(&mut node, command, arg);
     node.enable([
@@ -256,10 +256,10 @@ pub(super) fn flag_node(command: &Command, arg: &Arg, order: Order) -> Node {
         ),
     ]);
     if let Some(heading) = arg.get_help_heading() {
-        node.prop("help_heading", Value::Text(heading.to_owned()));
+        node.prop("help_heading", Atom::Text(heading.to_owned()));
     }
     order.write(&mut node, arg.get_display_order());
-    write_defaults(&mut node, arg, Value::Word);
+    write_defaults(&mut node, arg, Atom::Word);
     if let Some(value) = value {
         node.child(value.node(arg));
     }
@@ -270,34 +270,34 @@ pub(super) fn flag_node(command: &Command, arg: &Arg, order: Order) -> Node {
 ///
 /// As [`write_conflicts`].
 pub(super) fn positional_node(command: &Command, arg: &Arg, order: Order) -> Node {
-    let value = ArgValue::of_positional(command, arg);
+    let value = ArgSpec::of_positional(command, arg);
     let label = value.label();
     let misreading = value.misreading(&label);
     let mut node = Node::new("arg");
-    node.arg(Value::Word(label));
+    node.arg(Atom::Word(label));
     if let Some(help) = arg.get_help() {
-        node.prop("help", Value::Text(plain(help)));
+        node.prop("help", Atom::Text(plain(help)));
     }
     if let Some(long_help) = arg.get_long_help() {
-        node.prop("help_long", Value::Text(plain(long_help)));
+        node.prop("help_long", Atom::Text(plain(long_help)));
     }
     if !value.required {
-        node.prop("required", Value::Bool(false));
+        node.prop("required", Atom::Bool(false));
     }
     if value.dash == Dash::Automatic {
-        node.prop("double_dash", Value::Word("automatic".to_owned()));
+        node.prop("double_dash", Atom::Word("automatic".to_owned()));
     }
     if misreading.double_dash {
-        node.prop("double_dash", Value::Word("optional".to_owned()));
+        node.prop("double_dash", Atom::Word("optional".to_owned()));
     }
     value.write_shape(&mut node);
     misreading.write_single(&mut node);
     node.enable([("hide", arg.is_hide_set())]);
     node.enable(hidden_parts(arg));
     write_conflicts(&mut node, command, arg);
-    write_defaults(&mut node, arg, Value::Text);
+    write_defaults(&mut node, arg, Atom::Text);
     if let Some(heading) = arg.get_help_heading() {
-        node.prop("help_heading", Value::Text(heading.to_owned()));
+        node.prop("help_heading", Atom::Text(heading.to_owned()));
     }
     order.write(&mut node, arg.get_display_order());
     if let Some(names) = misreading.names_node(&value.name) {
@@ -336,7 +336,7 @@ enum Dash {
 /// The value an argument takes: a positional itself, or a flag's `arg`
 /// child.
 #[derive(Debug)]
-struct ArgValue {
+struct ArgSpec {
     name: String,
     names: Vec<String>,
     required: bool,
@@ -356,7 +356,7 @@ struct Bounds {
     max: Option<usize>,
 }
 
-impl ArgValue {
+impl ArgSpec {
     fn of_flag(command: &Command, arg: &Arg, action: Action, flag: &str) -> Self {
         let names = value_names(arg);
         let delimiter = arg.get_value_delimiter();
@@ -447,17 +447,17 @@ impl ArgValue {
     fn write_shape(&self, node: &mut Node) {
         node.enable([("var", self.repeats)]);
         if let Some(bounds) = self.bounds {
-            node.prop("var_min", Value::Number(bounds.min));
+            node.prop("var_min", Atom::Number(bounds.min));
             if let Some(max) = bounds.max {
-                node.prop("var_max", Value::Number(max));
+                node.prop("var_max", Atom::Number(max));
             }
         }
         if let Some(delimiter) = self.delimiter {
-            node.prop("delimiter", Value::Text(delimiter.to_string()));
+            node.prop("delimiter", Atom::Text(delimiter.to_string()));
         }
         node.enable([("allow_negative_numbers", self.negative_numbers)]);
         if let Some(terminator) = &self.terminator {
-            node.prop("value_terminator", Value::Text(terminator.clone()));
+            node.prop("value_terminator", Atom::Text(terminator.clone()));
         }
     }
 
@@ -487,7 +487,7 @@ impl ArgValue {
         let label = self.label();
         let misreading = self.misreading(&label);
         let mut node = Node::new("arg");
-        node.arg(Value::Word(label));
+        node.arg(Atom::Word(label));
         self.write_shape(&mut node);
         misreading.write_single(&mut node);
         if let Some(names) = misreading.names_node(&self.name) {
@@ -524,7 +524,7 @@ impl Misreading {
     /// Write `var=#false` when the label would read as more than one value.
     fn write_single(self, node: &mut Node) {
         if self.placeholders || self.ellipsis {
-            node.prop("var", Value::Bool(false));
+            node.prop("var", Atom::Bool(false));
         }
     }
 
@@ -533,7 +533,7 @@ impl Misreading {
     fn names_node(self, name: &str) -> Option<Node> {
         self.placeholders.then(|| {
             let mut node = Node::new("value_names");
-            node.arg(Value::Word(name.to_owned()));
+            node.arg(Atom::Word(name.to_owned()));
             node
         })
     }
@@ -630,7 +630,7 @@ fn write_conflicts(node: &mut Node, command: &Command, arg: &Arg) {
     if conflicts.len() > 1 || conflicts.first().is_some_and(|only| !fits_property(only)) {
         node.child(Node::text_list("conflicts", conflicts));
     } else if let Some(only) = conflicts.pop() {
-        node.prop("conflicts", Value::Text(only));
+        node.prop("conflicts", Atom::Text(only));
     }
 }
 
@@ -647,7 +647,7 @@ fn fits_property(selector: &str) -> bool {
 /// Write `arg`'s defaults: one as a property built by `value`, several as a
 /// `default` child with a node per value. clap splits a default on the
 /// value delimiter, so each part is one value.
-fn write_defaults(node: &mut Node, arg: &Arg, value: fn(String) -> Value) {
+fn write_defaults(node: &mut Node, arg: &Arg, value: fn(String) -> Atom) {
     let delimiter = arg.get_value_delimiter();
     let mut defaults: Vec<String> = Vec::new();
     for default in arg.get_default_values() {
@@ -685,7 +685,7 @@ fn choices_node(arg: &Arg) -> Option<Node> {
         if detailed {
             node.child(choice_node(value));
         } else {
-            node.arg(Value::Word(value.get_name().to_owned()));
+            node.arg(Atom::Word(value.get_name().to_owned()));
         }
     }
     node.enable([("ignore_case", arg.is_ignore_case_set())]);
@@ -696,9 +696,9 @@ fn choices_node(arg: &Arg) -> Option<Node> {
 /// each alias is hidden.
 fn choice_node(value: &PossibleValue) -> Node {
     let mut node = Node::new("choice");
-    node.arg(Value::Text(value.get_name().to_owned()));
+    node.arg(Atom::Text(value.get_name().to_owned()));
     if let Some(help) = value.get_help() {
-        node.prop("help", Value::Text(plain(help)));
+        node.prop("help", Atom::Text(plain(help)));
     }
     node.enable([("hide", value.is_hide_set())]);
     for alias in value.get_name_and_aliases().skip(1) {

@@ -306,7 +306,7 @@ where
         parse.try_get_matches_from(tokens).map_err(|error| {
             #[cfg(feature = "input-document")]
             if let Some(refused) = document.as_ref().and_then(|joined| joined.blame(&error)) {
-                let body = error_body::refused_value(&self.bin, refused, &error, command, selected);
+                let body = error_body::refused_input(&self.bin, refused, &error, command, selected);
                 return self.document_error(body, error_view);
             }
             self.clap_error(&error, error_view, words, command, selected)
@@ -357,7 +357,7 @@ where
     /// form of `view`, so a machine format carries no ANSI.
     #[cfg(feature = "input-document")]
     fn document_error(&self, body: ErrorBody, view: &View) -> ExitCode {
-        self.write_app_error(view, &body.kind(USAGE_KIND), ExitCode::from(2))
+        self.write_app_error(view, &body.code(USAGE_KIND), ExitCode::from(2))
     }
 
     /// Write `error` to stderr in `view`'s error form and return its exit
@@ -368,9 +368,9 @@ where
         let mut body = error_body::handler_error(&self.bin, error);
         let mut code = ExitCode::FAILURE;
         if let Some(failure) = CommandError::find(error) {
-            code = ExitCode::from(failure.code().get());
-            if let Some(kind) = failure.kind_name() {
-                body = body.kind(kind);
+            code = ExitCode::from(failure.exit_status().get());
+            if let Some(error_code) = failure.code_name() {
+                body = body.code(error_code);
             }
         }
         self.write_app_error(view, &body, code)
@@ -417,7 +417,7 @@ where
                 body,
             );
             if error.exit_code() == 2 {
-                body = body.kind(USAGE_KIND);
+                body = body.code(USAGE_KIND);
             }
             return self.write_app_error(view, &body, code);
         }

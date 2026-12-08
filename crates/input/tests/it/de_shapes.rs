@@ -29,7 +29,7 @@ struct Labels {
 }
 
 fn expected(expected: &str, found: &str) -> Fault {
-    Fault::ExpectedKind {
+    Fault::ExpectedShape {
         expected: expected.to_owned(),
         found: found.to_owned(),
     }
@@ -97,7 +97,7 @@ fn a_tuple_must_match_the_length_of_its_sequence() {
     let refusal = refused::<Pair>(&YAML, text);
     assert_eq!(
         refusal.fault(),
-        &Fault::InvalidValue {
+        &Fault::InvalidInput {
             detail: "expected a tuple of size 2, found 1 items".to_owned()
         }
     );
@@ -105,7 +105,7 @@ fn a_tuple_must_match_the_length_of_its_sequence() {
     let refusal = refused::<Pair>(&TOML, "pair = [1, 2, 3]\n");
     assert_eq!(
         refusal.fault(),
-        &Fault::InvalidValue {
+        &Fault::InvalidInput {
             detail: "expected 2 items, found 3 items".to_owned()
         }
     );
@@ -260,7 +260,7 @@ fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
     let refusal = refused::<BTreeMap<String, Setting>>(&YAML, "up: .inf\n");
     assert!(matches!(
         refusal.fault(),
-        Fault::InvalidValue { detail } if detail.contains("non-finite")
+        Fault::InvalidInput { detail } if detail.contains("non-finite")
     ));
 }
 

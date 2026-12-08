@@ -420,7 +420,7 @@ where
         let error = anyhow::Error::new(
             CommandError::new(format!("unknown command `{}`", path.join(" ")))
                 .exit_code(USAGE_EXIT)
-                .kind("usage"),
+                .code("usage"),
         );
         return Some(app.failed(&view, &error));
     };
@@ -581,7 +581,7 @@ where
         let error = anyhow::Error::new(
             CommandError::new(format!("unknown command `{}`", path.join(" ")))
                 .exit_code(USAGE_EXIT)
-                .kind("usage"),
+                .code("usage"),
         );
         return Some(app.failed(&view, &error));
     };

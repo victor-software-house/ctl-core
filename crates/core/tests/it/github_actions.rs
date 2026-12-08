@@ -6,7 +6,7 @@ use std::iter;
 use anyhow::bail;
 use ctl_core::fixture::Suite;
 use ctl_core::format::CSV;
-use ctl_core::github_actions::{OutputWriter, format_error_annotation, is_github_actions_value};
+use ctl_core::github_actions::{OutputWriter, format_error_annotation, is_github_actions_flag};
 use ctl_core::prelude::*;
 use indoc::{formatdoc, indoc};
 use serde::Serialize;
@@ -163,10 +163,10 @@ fn format_error_annotation_escapes_command_properties_and_data() {
         format_error_annotation(None, "plain failure"),
         "::error::plain failure\n"
     );
-    assert!(is_github_actions_value(Some("true")));
-    assert!(is_github_actions_value(Some(" TRUE ")));
-    assert!(!is_github_actions_value(Some("false")));
-    assert!(!is_github_actions_value(None));
+    assert!(is_github_actions_flag(Some("true")));
+    assert!(is_github_actions_flag(Some(" TRUE ")));
+    assert!(!is_github_actions_flag(Some("false")));
+    assert!(!is_github_actions_flag(None));
 }
 
 #[test]

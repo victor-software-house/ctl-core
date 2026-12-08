@@ -27,7 +27,7 @@ impl Dialect {
 
 /// What a [`Token`] is.
 #[derive(Debug)]
-pub(super) enum Kind {
+pub(super) enum Lexeme {
     BeginObject,
     EndObject,
     BeginArray,
@@ -47,7 +47,7 @@ pub(super) enum Kind {
 /// A token and the bytes it was written in.
 #[derive(Debug)]
 pub(super) struct Token {
-    pub(super) kind: Kind,
+    pub(super) lexeme: Lexeme,
     pub(super) span: Range<usize>,
 }
 
@@ -80,30 +80,30 @@ impl<'a> Scanner<'a> {
         let start = self.at;
         let Some(first) = self.byte(start) else {
             return Ok(Token {
-                kind: Kind::End,
+                lexeme: Lexeme::End,
                 span: start..start,
             });
         };
-        let kind = match first {
-            b'{' => Kind::BeginObject,
-            b'}' => Kind::EndObject,
-            b'[' => Kind::BeginArray,
-            b']' => Kind::EndArray,
-            b':' => Kind::Colon,
-            b',' => Kind::Comma,
+        let lexeme = match first {
+            b'{' => Lexeme::BeginObject,
+            b'}' => Lexeme::EndObject,
+            b'[' => Lexeme::BeginArray,
+            b']' => Lexeme::EndArray,
+            b':' => Lexeme::Colon,
+            b',' => Lexeme::Comma,
             b'"' => return self.string(),
             b'-' | b'0'..=b'9' => return self.number(),
             b'a'..=b'z' | b'A'..=b'Z' => return Ok(self.word()),
             _ => {
                 self.at += self.width_at(start);
-                Kind::Other
+                Lexeme::Other
             }
         };
-        if !matches!(kind, Kind::Other) {
+        if !matches!(lexeme, Lexeme::Other) {
             self.at += 1;
         }
         Ok(Token {
-            kind,
+            lexeme,
             span: start..self.at,
         })
     }
@@ -189,10 +189,10 @@ impl<'a> Scanner<'a> {
             "null" => Some(("null", ScalarSyntax::Null)),
             _ => None,
         };
-        let kind = literal.map_or(Kind::Other, |(written, syntax)| {
-            Kind::Scalar(Scalar::new(written, ScalarStyle::Plain).with_syntax(syntax))
+        let lexeme = literal.map_or(Lexeme::Other, |(written, syntax)| {
+            Lexeme::Scalar(Scalar::new(written, ScalarStyle::Plain).with_syntax(syntax))
         });
-        Token { kind, span }
+        Token { lexeme, span }
     }
 
     /// A number, by `-? (0 | [1-9][0-9]*) (\.[0-9]+)? ([eE][+-]?[0-9]+)?`. The
@@ -216,7 +216,7 @@ impl<'a> Scanner<'a> {
         };
         let syntax = if float { ScalarSyntax::Float } else { ScalarSyntax::Integer };
         Ok(Token {
-            kind: Kind::Scalar(Scalar::new(written, ScalarStyle::Plain).with_syntax(syntax)),
+            lexeme: Lexeme::Scalar(Scalar::new(written, ScalarStyle::Plain).with_syntax(syntax)),
             span,
         })
     }
@@ -237,7 +237,7 @@ impl<'a> Scanner<'a> {
                     let scalar = Scalar::new(value, ScalarStyle::DoubleQuoted)
                         .with_syntax(ScalarSyntax::Text);
                     return Ok(Token {
-                        kind: Kind::Scalar(scalar),
+                        lexeme: Lexeme::Scalar(scalar),
                         span: start..self.at,
                     });
                 }

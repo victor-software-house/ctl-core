@@ -110,7 +110,7 @@ fn unit_variant_accepts_key_alone_and_rejects_extra_entries() {
     let refusal = refused::<Doc>(&YAML, extra_text);
     assert_eq!(
         refusal.fault(),
-        &Fault::ExpectedKind {
+        &Fault::ExpectedShape {
             expected: "no entries besides the variant key".to_owned(),
             found: "an extra entry".to_owned(),
         }
@@ -310,7 +310,7 @@ fn unsupported_shapes_refuse_on_the_mapping() {
     let tuple_refusal = refused::<BadDoc>(&YAML, tuple_variant_text);
     assert_eq!(
         tuple_refusal.fault(),
-        &Fault::ExpectedKind {
+        &Fault::ExpectedShape {
             expected: "a struct, newtype, or unit variant".to_owned(),
             found: "a tuple variant".to_owned(),
         }
@@ -321,7 +321,7 @@ fn unsupported_shapes_refuse_on_the_mapping() {
     let kind_refusal = refused::<Doc>(&YAML, scalar_node);
     assert_eq!(
         kind_refusal.fault(),
-        &Fault::ExpectedKind {
+        &Fault::ExpectedShape {
             expected: "a mapping".to_owned(),
             found: "a scalar".to_owned(),
         }
@@ -331,7 +331,7 @@ fn unsupported_shapes_refuse_on_the_mapping() {
     let non_enum = refused::<Keyed<NotAnEnum>>(&YAML, "type: a\n");
     assert_eq!(
         non_enum.fault(),
-        &Fault::InvalidValue {
+        &Fault::InvalidInput {
             detail: "Keyed<T> requires an externally tagged enum".to_owned(),
         }
     );

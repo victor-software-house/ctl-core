@@ -360,7 +360,7 @@ struct DynamicCli {
             .map(|(name, help)| completion::candidate(name, help))
             .collect::<Vec<_>>()
     }))]
-    item: Option<String>,
+    entry: Option<String>,
 }
 
 #[test]
@@ -372,7 +372,7 @@ fn value_completer_helper_emits_dynamic_candidates() {
         let code = App::<DynamicCli>::new("dyn")
             .completion()
             .view(|cli| cli.output.view())
-            .run_from(["dyn", "--", "dyn", "--item", "al"], |_| {
+            .run_from(["dyn", "--", "dyn", "--entry", "al"], |_| {
                 Ok(Pending { pending: 0 })
             });
         assert_eq!(code, ExitCode::SUCCESS, "dynamic completion exits cleanly");

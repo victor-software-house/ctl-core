@@ -9,7 +9,7 @@ use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Wi
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Confirm {
     prompt: String,
-    value: bool,
+    selected: bool,
     yes_label: String,
     no_label: String,
     hint_override: Option<String>,
@@ -21,7 +21,7 @@ impl Confirm {
     pub fn new(prompt: impl Into<String>) -> Self {
         Self {
             prompt: prompt.into(),
-            value: true,
+            selected: true,
             yes_label: "Yes".to_owned(),
             no_label: "No".to_owned(),
             hint_override: None,
@@ -31,14 +31,14 @@ impl Confirm {
     /// Start with `Yes` (`true`) selected.
     #[must_use]
     pub const fn default_yes(mut self) -> Self {
-        self.value = true;
+        self.selected = true;
         self
     }
 
     /// Start with `No` (`false`) selected.
     #[must_use]
     pub const fn default_no(mut self) -> Self {
-        self.value = false;
+        self.selected = false;
         self
     }
 
@@ -66,7 +66,7 @@ impl Widget for Confirm {
         lines.push(ctx.header_active(&self.prompt, None, RailTone::Active));
 
         let ((yes_glyph, yes_icon_style, yes_text_style), (no_glyph, no_icon_style, no_text_style)) =
-            if self.value {
+            if self.selected {
                 (
                     (
                         ctx.glyphs().radio_on_glyph(),
@@ -134,18 +134,18 @@ impl Widget for Confirm {
         )]
         match key {
             Key::Left | Key::Right | Key::Space | Key::Tab | Key::Char('h' | 'l') => {
-                self.value = !self.value;
+                self.selected = !self.selected;
                 WidgetStep::Continue
             }
             Key::Char('y' | 'Y') => {
-                self.value = true;
+                self.selected = true;
                 WidgetStep::Continue
             }
             Key::Char('n' | 'N') => {
-                self.value = false;
+                self.selected = false;
                 WidgetStep::Continue
             }
-            Key::Enter => WidgetStep::Submit(self.value),
+            Key::Enter => WidgetStep::Submit(self.selected),
             Key::BackTab if navigation == NavigationMode::AllowBack => WidgetStep::Back,
             Key::Escape | Key::Ctrl('c') | Key::Eof => WidgetStep::Cancel,
             _ => WidgetStep::Continue,

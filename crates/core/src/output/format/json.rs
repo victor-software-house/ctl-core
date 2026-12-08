@@ -94,7 +94,7 @@ struct Lines<'s> {
 
 impl RecordWriter for Lines<'_> {
     fn record(&mut self, output: &Output<'_>) -> io::Result<()> {
-        output.data().serialize(&mut Serializer::with_formatter(
+        output.payload().serialize(&mut Serializer::with_formatter(
             &mut self.sink,
             Layout(None),
         ))?;
@@ -120,7 +120,7 @@ impl Format for Json {
     }
 
     fn write(&self, output: &Output<'_>, sink: &mut Sink<'_>) -> io::Result<()> {
-        document(output.data(), sink)
+        document(output.payload(), sink)
     }
 
     fn stream<'s>(&'s self, sink: Sink<'s>) -> Box<dyn RecordWriter + 's> {

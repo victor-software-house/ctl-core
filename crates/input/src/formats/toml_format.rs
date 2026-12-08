@@ -11,7 +11,7 @@ use toml::de::{DeInteger, DeString, DeTable, DeValue};
 use crate::error::exceeded::Exceeded;
 use crate::format::{Fault, Format, Mismatch, Raise, Reading, Refusal, Resolved, Wanted};
 use crate::limits::{Bounds, Limits};
-use crate::tree::{Node, NodeKind, Scalar, ScalarStyle, ScalarSyntax, Tag};
+use crate::tree::{Node, NodeBody, Scalar, ScalarStyle, ScalarSyntax, Tag};
 
 /// TOML, read by the `toml` crate. Its extension is `toml`.
 #[derive(Clone, Copy, Debug)]
@@ -68,7 +68,7 @@ impl Format for Toml {
         _tag: Option<&Tag>,
         wanted: Wanted,
     ) -> Result<Resolved<'a>, Mismatch> {
-        let text = scalar.value();
+        let text = scalar.text();
         let resolved = match (scalar.syntax().unwrap_or(ScalarSyntax::Text), wanted) {
             (ScalarSyntax::Text | ScalarSyntax::Datetime, Wanted::Any | Wanted::Str) => {
                 Some(Resolved::Str(Cow::Borrowed(text)))
@@ -222,18 +222,18 @@ impl Measure {
     /// A node at `depth`, then its children in the order they were written.
     fn node(&mut self, node: &Node, depth: usize) -> Result<(), Refused> {
         let span = node.span();
-        match node.kind() {
-            NodeKind::Mapping(entries) => {
+        match node.body() {
+            NodeBody::Mapping(entries) => {
                 self.container(&span, depth)?;
                 entries
                     .iter()
                     .try_for_each(|(_, value)| self.node(value, depth + 1))
             }
-            NodeKind::Sequence(items) => {
+            NodeBody::Sequence(items) => {
                 self.container(&span, depth)?;
                 items.iter().try_for_each(|item| self.node(item, depth + 1))
             }
-            NodeKind::Scalar(_) => self.count(&span),
+            NodeBody::Scalar(_) => self.count(&span),
         }
     }
 

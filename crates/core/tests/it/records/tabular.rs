@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use ctl_core::prelude::{ExitCode, FormatName, Formats, JsonLayout, formatdoc, indoc};
 
 use super::{
-    PULLS, app, failed_envelope, failed_stderr, has_string_type, json_lines, run, run_app,
+    PULLS, app, failed_envelope, failed_stderr, has_string_tag, json_lines, run, run_app,
     wait_for_line, written_in,
 };
 use crate::common::{child, live};
@@ -57,7 +57,7 @@ fn json_records_arrive_one_line_at_a_time() {
         &[],
     );
     let records = json_lines(&lines.join("\n"));
-    assert!(records.iter().all(has_string_type), "{lines:?}");
+    assert!(records.iter().all(has_string_tag), "{lines:?}");
     assert_eq!(records.len(), 4);
 }
 
@@ -165,7 +165,7 @@ fn stream_alone_writes_json_lines_on_a_pipe() {
     };
     let records = json_lines(&child::case_stdout(&output));
     assert_eq!(records.len(), 4);
-    assert!(records.iter().all(has_string_type));
+    assert!(records.iter().all(has_string_tag));
 }
 
 #[test]
@@ -410,7 +410,7 @@ enum StreamMode {
 }
 
 impl StreamMode {
-    const fn env_value(self) -> &'static str {
+    const fn env_setting(self) -> &'static str {
         match self {
             Self::Streamed => "true",
             Self::Collected => "false",
@@ -423,7 +423,7 @@ fn status(test: &str, format: &str, mode: StreamMode) -> Option<String> {
     written(
         test,
         &["status"],
-        &[("TOY_FORMAT", format), ("TOY_STREAM", mode.env_value())],
+        &[("TOY_FORMAT", format), ("TOY_STREAM", mode.env_setting())],
     )
 }
 

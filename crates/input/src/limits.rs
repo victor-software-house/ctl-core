@@ -119,7 +119,7 @@ macro_rules! limits {
                     loosened.push(Loosened {
                         file: file.to_owned(),
                         field: stringify!($sfield),
-                        value: value.to_string(),
+                        configured: value.to_string(),
                         default: Self::$sdefault.to_string(),
                     });
                 } )*
@@ -132,7 +132,7 @@ macro_rules! limits {
                         loosened.push(Loosened {
                             file: file.to_owned(),
                             field: stringify!($yfield),
-                            value: value.to_string(),
+                            configured: value.to_string(),
                             default: default.$yfield.to_string(),
                         });
                     } )*
@@ -143,7 +143,7 @@ macro_rules! limits {
                         loosened.push(Loosened {
                             file: file.to_owned(),
                             field: stringify!($rfield),
-                            value: value.to_string(),
+                            configured: value.to_string(),
                             default: default.$rfield.to_string(),
                         });
                     } )*
@@ -322,8 +322,8 @@ pub struct Loosened {
     pub file: String,
     /// The [`Limits`] field.
     pub field: &'static str,
-    /// The repository's value.
-    pub value: String,
+    /// The repository's configured limit.
+    pub configured: String,
     /// The default: ctl-core's for a field every format reads, and
     /// serde-saphyr's for a YAML-only field.
     pub default: String,
@@ -334,7 +334,7 @@ impl fmt::Display for Loosened {
         write!(
             f,
             "{} raises {} to {}, above the default {}",
-            self.file, self.field, self.value, self.default
+            self.file, self.field, self.configured, self.default
         )
     }
 }

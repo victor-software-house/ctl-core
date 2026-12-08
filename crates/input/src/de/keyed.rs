@@ -16,7 +16,7 @@ use super::access::next_map_value_seed;
 use super::error::{Error, Place};
 use super::node::{NodeDe, Parent};
 use crate::format::{Format, Resolved, Wanted};
-use crate::tree::{Node, NodeKind};
+use crate::tree::{Node, NodeBody};
 
 /// The name a [`Keyed`] asks its struct read for, which only this crate's
 /// Deserializer answers.
@@ -117,8 +117,8 @@ impl<'de> Deserializer<'de> for KeyedDe<'de> {
         _variants: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        let NodeKind::Mapping(entries) = self.node.node().kind() else {
-            return Err(Error::expected_kind("a mapping", self.node.found()));
+        let NodeBody::Mapping(entries) = self.node.node().body() else {
+            return Err(Error::expected_shape("a mapping", self.node.found()));
         };
         let Some(key_index) = find_key(entries, self.node.format(), self.key) else {
             return Err(de::Error::missing_field(self.key));
@@ -139,7 +139,7 @@ impl<'de> Deserializer<'de> for KeyedDe<'de> {
 
 fn find_key(entries: &[(Node, Node)], format: &'static dyn Format, target: &str) -> Option<usize> {
     entries.iter().position(|(key, _)| {
-        let NodeKind::Scalar(scalar) = key.kind() else {
+        let NodeBody::Scalar(scalar) = key.body() else {
             return false;
         };
         matches!(
@@ -192,7 +192,7 @@ impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
             .enumerate()
             .find(|(index, _)| *index != self.key_index)
         {
-            return Err(Error::expected_kind(
+            return Err(Error::expected_shape(
                 "no entries besides the variant key",
                 "an extra entry".to_owned(),
             )
@@ -210,7 +210,7 @@ impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _visitor: V) -> Result<V::Value, Error> {
-        Err(Error::expected_kind(
+        Err(Error::expected_shape(
             "a struct, newtype, or unit variant",
             "a tuple variant".to_owned(),
         ))
@@ -235,7 +235,7 @@ struct RestEntries<'de> {
     skip: usize,
     format: &'static dyn Format,
     key: Option<&'de Node>,
-    value: Option<&'de Node>,
+    node: Option<&'de Node>,
 }
 
 impl<'de> RestEntries<'de> {
@@ -246,7 +246,7 @@ impl<'de> RestEntries<'de> {
             skip,
             format,
             key: None,
-            value: None,
+            node: None,
         }
     }
 
@@ -270,14 +270,14 @@ impl<'de> MapAccess<'de> for RestEntries<'de> {
         };
         self.index += 1;
         self.key = Some(key);
-        self.value = Some(value);
-        NodeDe::new(key, self.format, Parent::Item)
+        self.node = Some(value);
+        NodeDe::new(key, self.format, Parent::Element)
             .seeded(seed)
             .map(Some)
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
-        next_map_value_seed(self.key, self.value.take(), self.format, seed)
+        next_map_value_seed(self.key, self.node.take(), self.format, seed)
     }
 
     fn size_hint(&self) -> Option<usize> {

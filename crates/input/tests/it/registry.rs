@@ -7,12 +7,12 @@ use std::path::Path;
 use ctl_input::format::{
     Fault, Format, JSON, JSONC, Mismatch, Reading, Refusal, Resolved, TOML, Wanted, YAML,
 };
-use ctl_input::tree::{Node, NodeKind, Scalar, ScalarStyle, Tag};
+use ctl_input::tree::{Node, NodeBody, Scalar, ScalarStyle, Tag};
 use ctl_input::{Formats, Limits};
 use indoc::indoc;
 use rstest::rstest;
 
-use crate::common::{entries, get, read, source, value};
+use crate::common::{entries, get, read, scalar_text, source};
 
 /// `key=value` lines into a flat mapping: one span per key and per value.
 struct Kv;
@@ -60,7 +60,7 @@ impl Format for Kv {
         _tag: Option<&Tag>,
         wanted: Wanted,
     ) -> Result<Resolved<'a>, Mismatch> {
-        let text = scalar.value();
+        let text = scalar.text();
         match wanted {
             Wanted::Any | Wanted::Str => Ok(Resolved::Str(Cow::Borrowed(text))),
             Wanted::Int => text
@@ -280,11 +280,11 @@ fn a_format_written_outside_the_crate_is_found_read_and_resolved() {
         format.resolve(retries, None, Wanted::Int),
         Ok(Resolved::Int(3))
     );
-    assert_eq!(value(get(&root, "name")), "release");
+    assert_eq!(scalar_text(get(&root, "name")), "release");
 }
 
 fn scalar_of(node: &Node) -> &Scalar {
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     scalar

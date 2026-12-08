@@ -170,7 +170,7 @@ fn a_span_exposes_its_link() {
 #[test]
 fn a_file_link_encodes_the_path_and_refuses_a_relative_one() {
     let text = Text::new()
-        .file_link(Role::Value, "report", "/var/log/my report.txt")
+        .file_link(Role::Metavar, "report", "/var/log/my report.txt")
         .unwrap();
     assert_eq!(
         text.spans()[0].link().map(Link::as_str),
@@ -178,7 +178,7 @@ fn a_file_link_encodes_the_path_and_refuses_a_relative_one() {
     );
     assert_eq!(
         Text::new()
-            .file_link(Role::Value, "report", "my report.txt")
+            .file_link(Role::Metavar, "report", "my report.txt")
             .unwrap_err(),
         LinkError::RelativePath
     );

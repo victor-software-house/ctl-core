@@ -5,22 +5,22 @@
 use std::mem;
 
 use ctl_input::format::{Fault, JSON, Reading};
-use ctl_input::tree::{Node, NodeKind, ScalarStyle, ScalarSyntax};
+use ctl_input::tree::{Node, NodeBody, ScalarStyle, ScalarSyntax};
 use ctl_input::{Format, Limits};
 use indoc::indoc;
 use rstest::rstest;
 
-use crate::common::{entries, get, items, read, source, value};
+use crate::common::{elements, entries, get, read, scalar_text, source};
 
 fn syntax_of(node: &Node) -> Option<ScalarSyntax> {
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     scalar.syntax()
 }
 
 fn style_of(node: &Node) -> ScalarStyle {
-    let NodeKind::Scalar(scalar) = node.kind() else {
+    let NodeBody::Scalar(scalar) = node.body() else {
         panic!("not a scalar");
     };
     scalar.style()
@@ -30,7 +30,10 @@ fn style_of(node: &Node) -> ScalarStyle {
 fn an_object_keeps_its_entries_in_the_order_written() {
     let text = r#"{"b": 1, "a": 2, "c": 3}"#;
     let root = read(&JSON, text);
-    let keys: Vec<_> = entries(&root).iter().map(|(key, _)| value(key)).collect();
+    let keys: Vec<_> = entries(&root)
+        .iter()
+        .map(|(key, _)| scalar_text(key))
+        .collect();
     assert_eq!(keys, ["b", "a", "c"]);
     assert_eq!(source(text, &root), text);
 }
@@ -52,20 +55,20 @@ fn a_string_spans_its_quotes_and_a_key_is_the_same_kind_of_scalar() {
 fn an_array_is_a_sequence_and_an_empty_one_has_no_items() {
     let text = r#"{"a": [1, [], {}], "b": []}"#;
     let root = read(&JSON, text);
-    let list = items(get(&root, "a"));
+    let list = elements(get(&root, "a"));
     assert_eq!(list.len(), 3);
     assert_eq!(source(text, &list[1]), "[]");
     assert_eq!(entries(&list[2]).len(), 0);
-    assert_eq!(items(get(&root, "b")).len(), 0);
+    assert_eq!(elements(get(&root, "b")).len(), 0);
 }
 
 #[test]
 fn a_number_keeps_its_text_and_is_an_integer_unless_it_has_a_fraction_or_exponent() {
     let text = "[0, -0, 18446744073709551616, 1.5, -2.50, 1e3, 1E-3, 0.0e+0]";
     let root = read(&JSON, text);
-    let found: Vec<_> = items(&root)
+    let found: Vec<_> = elements(&root)
         .iter()
-        .map(|node| (value(node), syntax_of(node), style_of(node)))
+        .map(|node| (scalar_text(node), syntax_of(node), style_of(node)))
         .collect();
     let integer = Some(ScalarSyntax::Integer);
     let float = Some(ScalarSyntax::Float);
@@ -87,9 +90,9 @@ fn a_number_keeps_its_text_and_is_an_integer_unless_it_has_a_fraction_or_exponen
 #[test]
 fn the_literals_have_their_own_syntax() {
     let root = read(&JSON, "[true, false, null]");
-    let found: Vec<_> = items(&root)
+    let found: Vec<_> = elements(&root)
         .iter()
-        .map(|node| (value(node), syntax_of(node)))
+        .map(|node| (scalar_text(node), syntax_of(node)))
         .collect();
     assert_eq!(
         found,
@@ -105,7 +108,7 @@ fn the_literals_have_their_own_syntax() {
 fn a_node_carries_no_tag() {
     let root = read(&JSON, "[1]");
     assert!(root.tag().is_none());
-    assert!(items(&root)[0].tag().is_none());
+    assert!(elements(&root)[0].tag().is_none());
 }
 
 #[rstest]
@@ -114,14 +117,14 @@ fn a_node_carries_no_tag() {
 #[case::boolean("true", "true")]
 #[case::null("null", "null")]
 fn a_root_scalar_is_a_document(#[case] text: &str, #[case] expected: &str) {
-    assert_eq!(value(&read(&JSON, text)), expected, "{text}");
+    assert_eq!(scalar_text(&read(&JSON, text)), expected, "{text}");
 }
 
 #[test]
 fn escapes_are_decoded_in_the_value_and_kept_in_the_span() {
     let text = r#"["a\nb", "\u00e9", "\ud834\udd1e", "\/\"\\\b\f\r\t", "é\u0041"]"#;
     let root = read(&JSON, text);
-    let decoded: Vec<_> = items(&root).iter().map(value).collect();
+    let decoded: Vec<_> = elements(&root).iter().map(scalar_text).collect();
     let two_lines = indoc! {"
         a
         b"};
@@ -129,19 +132,19 @@ fn escapes_are_decoded_in_the_value_and_kept_in_the_span() {
         decoded,
         [two_lines, "é", "\u{1d11e}", "/\"\\\u{8}\u{c}\r\t", "éA"]
     );
-    assert_eq!(source(text, &items(&root)[1]), r#""\u00e9""#);
+    assert_eq!(source(text, &elements(&root)[1]), r#""\u00e9""#);
 }
 
 #[test]
 fn a_raw_del_and_a_line_separator_are_accepted_in_a_string() {
     let root = read(&JSON, "[\"\u{7f}\u{2028}\u{2029}\"]");
-    assert_eq!(value(&items(&root)[0]), "\u{7f}\u{2028}\u{2029}");
+    assert_eq!(scalar_text(&elements(&root)[0]), "\u{7f}\u{2028}\u{2029}");
 }
 
 #[test]
 fn whitespace_is_space_tab_line_feed_and_carriage_return() {
     let root = read(&JSON, " \t\r\n[ \t\r\n1 \t\r\n, \t\r\n2 \t\r\n] \t\r\n");
-    assert_eq!(items(&root).len(), 2);
+    assert_eq!(elements(&root).len(), 2);
 }
 
 #[test]
@@ -183,7 +186,7 @@ fn a_listing_reading_keeps_both_entries() {
         .unwrap_or_else(|refusal| panic!("{refusal}"));
     let found: Vec<_> = entries(&root)
         .iter()
-        .map(|(key, found)| (value(key), value(found)))
+        .map(|(key, found)| (scalar_text(key), scalar_text(found)))
         .collect();
     assert_eq!(found, [("name", "a"), ("name", "b")]);
 }
@@ -213,7 +216,7 @@ fn a_nested_text_keeps_every_span() {
         }
     "#};
     let root = read(&JSON, text);
-    let list = items(get(&root, "a"));
+    let list = elements(get(&root, "a"));
     assert_eq!(source(text, &list[0]), "1");
     assert_eq!(source(text, get(&list[1], "b")), "null");
     assert_eq!(source(text, get(&root, "c")), r#""d""#);

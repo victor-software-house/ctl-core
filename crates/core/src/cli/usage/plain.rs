@@ -84,9 +84,9 @@ enum Sequence {
     DcsParam,
     DcsIntermediate,
     /// The data of a DCS, or the rest of one anstyle-parse ignores.
-    DcsData,
+    DcsPayload,
     /// An SOS, PM, or APC string.
-    Data,
+    Payload,
     Osc,
 }
 
@@ -116,7 +116,7 @@ impl Sequence {
                 b'[' => Next::Enter(Self::Csi),
                 b']' => Next::Enter(Self::Osc),
                 b'P' => Next::Enter(Self::DcsEntry),
-                b'X' | b'^' | b'_' => Next::Enter(Self::Data),
+                b'X' | b'^' | b'_' => Next::Enter(Self::Payload),
                 0x30..=0x7e => Next::Leave,
                 _ => Next::Stay,
             },
@@ -133,19 +133,19 @@ impl Sequence {
             Self::DcsEntry => match byte {
                 0x20..=0x2f => Next::Enter(Self::DcsIntermediate),
                 0x30..=0x3f => Next::Enter(Self::DcsParam),
-                0x40..=0x7e => Next::Enter(Self::DcsData),
+                0x40..=0x7e => Next::Enter(Self::DcsPayload),
                 _ => Next::Stay,
             },
             Self::DcsParam => match byte {
                 0x20..=0x2f => Next::Enter(Self::DcsIntermediate),
-                0x3c..=0x7e => Next::Enter(Self::DcsData),
+                0x3c..=0x7e => Next::Enter(Self::DcsPayload),
                 _ => Next::Stay,
             },
             Self::DcsIntermediate => match byte {
-                0x30..=0x7e => Next::Enter(Self::DcsData),
+                0x30..=0x7e => Next::Enter(Self::DcsPayload),
                 _ => Next::Stay,
             },
-            Self::DcsData | Self::Data => match byte {
+            Self::DcsPayload | Self::Payload => match byte {
                 0x9c => Next::Leave,
                 _ => Next::Stay,
             },

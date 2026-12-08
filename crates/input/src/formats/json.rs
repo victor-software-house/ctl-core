@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 pub(super) use scan::Dialect;
-use scan::{Failure, Kind, Scanner, Token};
+use scan::{Failure, Lexeme, Scanner, Token};
 
 use crate::error::exceeded::Exceeded;
 use crate::format::{Fault, Raise, Reading, Refusal};
@@ -41,9 +41,9 @@ pub(super) fn read(
 /// What the loop needs next.
 #[derive(Clone, Copy, Debug)]
 enum Want {
-    /// A value.
-    Value,
-    /// A value, or the end of the open array.
+    /// A node.
+    Node,
+    /// A node, or the end of the open array.
     ValueOrClose,
     /// A key, or the end of the open object.
     KeyOrClose,
@@ -92,7 +92,7 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn run(mut self) -> Result<Node, Refusal> {
-        let mut want = Want::Value;
+        let mut want = Want::Node;
         loop {
             let token = self.scanner.next().map_err(syntax)?;
             match self.step(want, token)? {
@@ -114,17 +114,17 @@ impl Reader<'_> {
     }
 
     fn step(&mut self, want: Want, token: Token) -> Result<Step, Refusal> {
-        let Token { kind, span } = token;
-        match (want, kind) {
-            (Want::Value | Want::ValueOrClose, Kind::Scalar(scalar)) => {
+        let Token { lexeme, span } = token;
+        match (want, lexeme) {
+            (Want::Node | Want::ValueOrClose, Lexeme::Scalar(scalar)) => {
                 self.count(&span)?;
                 self.place(Node::scalar(span, scalar))
             }
-            (Want::Value | Want::ValueOrClose, Kind::BeginArray) => {
+            (Want::Node | Want::ValueOrClose, Lexeme::BeginArray) => {
                 self.open(&span, Open::Array(Vec::new()))?;
                 Ok(Step::Want(Want::ValueOrClose))
             }
-            (Want::Value | Want::ValueOrClose, Kind::BeginObject) => {
+            (Want::Node | Want::ValueOrClose, Lexeme::BeginObject) => {
                 let object = Object {
                     entries: Vec::new(),
                     key: None,
@@ -133,24 +133,24 @@ impl Reader<'_> {
                 self.open(&span, Open::Object(object))?;
                 Ok(Step::Want(Want::KeyOrClose))
             }
-            (Want::ValueOrClose, Kind::EndArray) | (Want::KeyOrClose, Kind::EndObject) => {
+            (Want::ValueOrClose, Lexeme::EndArray) | (Want::KeyOrClose, Lexeme::EndObject) => {
                 self.close(span.end)
             }
-            (Want::KeyOrClose, Kind::Scalar(scalar))
+            (Want::KeyOrClose, Lexeme::Scalar(scalar))
                 if scalar.style() == ScalarStyle::DoubleQuoted =>
             {
                 self.key(span, scalar)?;
                 Ok(Step::Want(Want::Colon))
             }
             #[cfg(feature = "json")]
-            (Want::Key, Kind::Scalar(scalar)) if scalar.style() == ScalarStyle::DoubleQuoted => {
+            (Want::Key, Lexeme::Scalar(scalar)) if scalar.style() == ScalarStyle::DoubleQuoted => {
                 self.key(span, scalar)?;
                 Ok(Step::Want(Want::Colon))
             }
-            (Want::Colon, Kind::Colon) => Ok(Step::Want(Want::Value)),
-            (Want::Next, Kind::Comma) => Ok(Step::Want(self.after_comma())),
-            (Want::Next, Kind::EndArray) if !self.in_object() => self.close(span.end),
-            (Want::Next, Kind::EndObject) if self.in_object() => self.close(span.end),
+            (Want::Colon, Lexeme::Colon) => Ok(Step::Want(Want::Node)),
+            (Want::Next, Lexeme::Comma) => Ok(Step::Want(self.after_comma())),
+            (Want::Next, Lexeme::EndArray) if !self.in_object() => self.close(span.end),
+            (Want::Next, Lexeme::EndObject) if self.in_object() => self.close(span.end),
             (want, _) => Err(syntax(Failure {
                 span,
                 detail: self.expected(want),
@@ -163,7 +163,7 @@ impl Reader<'_> {
             #[cfg(feature = "json")]
             Dialect::Json if self.in_object() => Want::Key,
             #[cfg(feature = "json")]
-            Dialect::Json => Want::Value,
+            Dialect::Json => Want::Node,
             #[cfg(feature = "jsonc")]
             Dialect::Jsonc if self.in_object() => Want::KeyOrClose,
             #[cfg(feature = "jsonc")]
@@ -180,7 +180,7 @@ impl Reader<'_> {
     /// What the loop needed when the token it got was no way to go on.
     fn expected(&self, want: Want) -> String {
         match want {
-            Want::Value | Want::ValueOrClose => "expected a value",
+            Want::Node | Want::ValueOrClose => "expected a value",
             Want::KeyOrClose => "expected a key in double quotes",
             #[cfg(feature = "json")]
             Want::Key => "expected a key in double quotes",
@@ -242,8 +242,8 @@ impl Reader<'_> {
                 detail: "expected a value".to_owned(),
             }));
         };
-        if self.strict && !object.seen.insert(scalar.value().to_owned()) {
-            let key = scalar.value().to_owned();
+        if self.strict && !object.seen.insert(scalar.text().to_owned()) {
+            let key = scalar.text().to_owned();
             return Err(Refusal::new(Fault::DuplicateKey { key }, Some(span), None));
         }
         object.key = Some(Node::scalar(span, scalar));

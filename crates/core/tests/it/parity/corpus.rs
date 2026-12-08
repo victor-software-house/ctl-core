@@ -473,7 +473,7 @@ fn rawr_empty() -> Document {
 }
 
 /// Role spans: the roles qctl and forkctl build (id, success, muted, token)
-/// and the ones help builds (heading, value, warning, error), in one
+/// and the ones help builds (heading, metavar, warning, error), in one
 /// paragraph long enough to wrap at every width.
 fn text_roles() -> Document {
     Document::new().paragraph(
@@ -484,7 +484,7 @@ fn text_roles() -> Document {
             .then(", a row ")
             .id("TSK-012")
             .then(", a metavar ")
-            .value("PATH")
+            .metavar("PATH")
             .then(", a note ")
             .muted("(muted)")
             .then(", and the outcomes ")

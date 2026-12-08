@@ -18,7 +18,7 @@ use crate::view::{Outcome, Present, View, write_stdout};
 /// A [`Present`] result behind one object-safe trait, so everything that
 /// writes records compiles once, whatever the record type is.
 pub(super) trait Record {
-    /// The record's data, as [`Output::data`] serves it.
+    /// The record's data, as [`Output::payload`] serves it.
     fn data(&self) -> &dyn erased_serde::Serialize;
     /// The record's document.
     fn present(&self) -> Document;
@@ -54,7 +54,7 @@ impl<P: Present> Record for P {
 
 /// What an iterator of records yields: a record, or the error that ends the
 /// stream.
-type Item<'a> = anyhow::Result<Box<dyn Record + 'a>>;
+type StreamEntry<'a> = anyhow::Result<Box<dyn Record + 'a>>;
 
 /// A header record, then records the command produces one at a time.
 ///
@@ -119,7 +119,7 @@ type Item<'a> = anyhow::Result<Box<dyn Record + 'a>>;
 #[must_use = "a stream of records writes nothing until it is run"]
 pub struct Records<'a> {
     header: Box<dyn Record + 'a>,
-    rest: Box<dyn Iterator<Item = Item<'a>> + 'a>,
+    rest: Box<dyn Iterator<Item = StreamEntry<'a>> + 'a>,
 }
 
 /// Names the type only: a record and its iterator have no `Debug`.
@@ -173,28 +173,28 @@ fn typed(record: Box<dyn Record + '_>) -> Box<dyn Record + '_> {
 ///
 /// A handler that returns a [`Present`] value needs no `Reply`: [`Respond`]
 /// takes either. A CLI whose subcommands return a value and records returns a
-/// `Reply` from its handler, made by [`Self::value`] or by converting
+/// `Reply` from its handler, made by [`Self::single`] or by converting
 /// [`Records`].
 #[must_use = "a reply writes nothing until it is run"]
 pub struct Reply<'a>(Inner<'a>);
 
 /// The two things a [`Reply`] is: one value, or a stream of records.
 enum Inner<'a> {
-    Value(Box<dyn Record + 'a>),
+    Single(Box<dyn Record + 'a>),
     Records(Records<'a>),
 }
 
 impl<'a> Reply<'a> {
     /// A reply that is the one value `value`.
-    pub fn value(value: impl Present + 'a) -> Self {
-        Self(Inner::Value(Box::new(value)))
+    pub fn single(value: impl Present + 'a) -> Self {
+        Self(Inner::Single(Box::new(value)))
     }
 
     /// The exit code the reply ends the run with when its output was written:
     /// the value's, or 0 for records.
     fn exit_code(&self) -> u8 {
         match &self.0 {
-            Inner::Value(value) => value.exit_code(),
+            Inner::Single(value) => value.exit_code(),
             Inner::Records(_) => 0,
         }
     }
@@ -205,7 +205,7 @@ impl fmt::Debug for Reply<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("Reply")
             .field(&match self.0 {
-                Inner::Value(_) => "value",
+                Inner::Single(_) => "value",
                 Inner::Records(_) => "records",
             })
             .finish()
@@ -403,7 +403,7 @@ impl sealed::Sealed for Reply<'_> {
 
     fn deliver(self, view: &View) -> io::Result<Option<anyhow::Error>> {
         match self.0 {
-            Inner::Value(value) => view.show_record(&*value).map(|()| None),
+            Inner::Single(value) => view.show_record(&*value).map(|()| None),
             Inner::Records(records) => view.run_records(records),
         }
     }
@@ -416,7 +416,7 @@ impl sealed::Sealed for Reply<'_> {
         on_progress: &mut dyn FnMut(usize, &serde_json::Value),
     ) -> anyhow::Result<CapturedMcp> {
         match self.0 {
-            Inner::Value(value) => capture_one(&*value, options, max_response_bytes),
+            Inner::Single(value) => capture_one(&*value, options, max_response_bytes),
             Inner::Records(records) => {
                 capture_records(records, options, max_response_bytes, on_progress)
             }
@@ -665,7 +665,7 @@ impl View {
     /// Write `value` as a stream of one record. It goes through the format's
     /// writer without the driver of [`Records`], so a CLI that never returns
     /// records does not link the collecting path.
-    pub(super) fn stream_value(self, value: &dyn Record) -> io::Result<()> {
+    pub(super) fn stream_single(self, value: &dyn Record) -> io::Result<()> {
         let view = self.settled()?;
         let (format, defaulted) = view.chosen()?;
         if view.hides(format, defaulted) {

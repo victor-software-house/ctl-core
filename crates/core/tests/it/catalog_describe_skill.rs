@@ -387,20 +387,20 @@ enum SurfaceParityCommands {
         #[arg(long, action = ArgAction::SetTrue)]
         archived: bool,
     },
-    /// Mutate one item.
-    Item {
+    /// Mutate one entry.
+    Entry {
         #[command(subcommand)]
-        command: SurfaceParityItemCommand,
+        command: SurfaceParityEntryCommand,
     },
     #[command(hide = true)]
     Internal,
 }
 
 #[derive(Subcommand)]
-enum SurfaceParityItemCommand {
-    /// Create one item.
+enum SurfaceParityEntryCommand {
+    /// Create one entry.
     Add {
-        /// Item name.
+        /// Entry name.
         name: String,
     },
 }
@@ -430,20 +430,20 @@ fn catalog_extracts_arguments_groups_top_level_and_inherited_globals() {
     let top_names: Vec<&str> = top.iter().map(|item| item.name).collect();
     assert_eq!(
         top_names,
-        vec!["status", "item", "internal"],
+        vec!["status", "entry", "internal"],
         "top_level preserves Clap declaration order across leaves and groups"
     );
     assert_eq!(top[0].visible_aliases, ["ls"]);
     assert_eq!(top[0].aliases, ["state", "ls"]);
     assert!(!top[0].hidden);
-    assert_eq!(top[1].about, Some("Mutate one item"));
+    assert_eq!(top[1].about, Some("Mutate one entry"));
     assert!(top[2].hidden);
 
     let status = catalog.command(&["status"]).expect("status entry exists");
     assert_eq!(status.visible_aliases, ["ls"]);
     assert_eq!(status.arguments.len(), 1);
     assert_eq!(status.arguments[0].long.as_deref(), Some("archived"));
-    assert!(!status.arguments[0].takes_values);
+    assert!(!status.arguments[0].accepts_input);
     assert_eq!(
         status.arguments[0].requirement,
         ArgumentRequirement::Optional
@@ -456,16 +456,16 @@ fn catalog_extracts_arguments_groups_top_level_and_inherited_globals() {
     assert_eq!(status.inherited_arguments[0].scope, ArgumentScope::Global);
 
     let add = catalog
-        .command(&["item", "add"])
-        .expect("item add entry exists");
+        .command(&["entry", "add"])
+        .expect("entry add command exists");
     assert_eq!(add.arguments[0].index, Some(1));
     assert_eq!(add.arguments[0].requirement, ArgumentRequirement::Required);
     assert_eq!(add.inherited_arguments.len(), 1);
     assert_eq!(add.inherited_arguments[0].long.as_deref(), Some("profile"));
 
-    let item_group = catalog.group(&["item"]).expect("item group exists");
-    assert_eq!(item_group.about.as_deref(), Some("Mutate one item"));
-    assert_eq!(item_group.inherited_arguments.len(), 1);
+    let entry_group = catalog.group(&["entry"]).expect("entry group exists");
+    assert_eq!(entry_group.about.as_deref(), Some("Mutate one entry"));
+    assert_eq!(entry_group.inherited_arguments.len(), 1);
 
     let serialized = serde_json::to_value(&catalog).expect("catalog serializes to JSON");
     assert_eq!(serialized["name"], "toy");

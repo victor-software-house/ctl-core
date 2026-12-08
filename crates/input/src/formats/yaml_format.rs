@@ -52,7 +52,7 @@ impl Format for Yaml {
         wanted: Wanted,
     ) -> Result<Resolved<'a>, Mismatch> {
         let spelled = Spelled {
-            value: scalar.value(),
+            value: scalar.text(),
             style: spelled_style(scalar.style()),
             tag: tag.map(Tag::as_str),
         };
@@ -75,7 +75,7 @@ impl Format for Yaml {
                 Inferred::Float(value) => Ok(Resolved::Float(value)),
                 Inferred::String(Cow::Owned(text)) => Ok(Resolved::Str(Cow::Owned(text))),
                 Inferred::String(Cow::Borrowed(_)) => {
-                    Ok(Resolved::Str(Cow::Borrowed(scalar.value())))
+                    Ok(Resolved::Str(Cow::Borrowed(scalar.text())))
                 }
             },
             Wanted::Bool => rules
@@ -101,7 +101,7 @@ impl Format for Yaml {
                 .ok_or_else(|| Mismatch::new(wanted)),
             Wanted::Str => match rules.string(&spelled, at).map_err(mismatch)? {
                 Cow::Owned(text) => Ok(Resolved::Str(Cow::Owned(text))),
-                Cow::Borrowed(_) => Ok(Resolved::Str(Cow::Borrowed(scalar.value()))),
+                Cow::Borrowed(_) => Ok(Resolved::Str(Cow::Borrowed(scalar.text()))),
             },
         }
     }

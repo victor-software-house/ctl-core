@@ -116,7 +116,7 @@ fn path_suggester_populates_ansi_free_json_suggestions() {
     else {
         panic!("expected error envelope, got {envelope:?}");
     };
-    assert_eq!(error.kind.as_deref(), Some("usage"));
+    assert_eq!(error.code.as_deref(), Some("usage"));
     let parse = error.parse.expect("parse failure populated");
     assert_eq!(parse.reason, "missing_required_argument");
     assert_eq!(

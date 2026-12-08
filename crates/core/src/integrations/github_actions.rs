@@ -27,12 +27,12 @@ const DELIMITER_PREFIX: &str = "CTL_CORE_EOF";
 /// matched ASCII case-insensitively after trimming).
 #[must_use]
 pub fn is_github_actions() -> bool {
-    is_github_actions_value(env::var("GITHUB_ACTIONS").ok().as_deref())
+    is_github_actions_flag(env::var("GITHUB_ACTIONS").ok().as_deref())
 }
 
 /// Pure helper matching [`is_github_actions`] against an explicit value.
 #[must_use]
-pub fn is_github_actions_value(value: Option<&str>) -> bool {
+pub fn is_github_actions_flag(value: Option<&str>) -> bool {
     value
         .map(str::trim)
         .is_some_and(|raw| raw.eq_ignore_ascii_case("true"))
@@ -291,7 +291,7 @@ impl OutputWriter {
 }
 
 /// Escape message data for a GitHub Actions workflow command (`%`, `\r`, `\n`).
-fn escape_command_data(text: &str) -> String {
+fn escape_command_body(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {
@@ -324,7 +324,7 @@ fn escape_command_property(text: &str) -> String {
 /// and a trailing newline.
 #[must_use]
 pub fn format_error_annotation(title: Option<&str>, message: &str) -> String {
-    let data = escape_command_data(message);
+    let data = escape_command_body(message);
     let mut line = String::new();
     match title.filter(|value| !value.is_empty()) {
         Some(title) => {

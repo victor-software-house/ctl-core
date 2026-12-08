@@ -4,11 +4,11 @@ use std::borrow::Cow;
 
 use serde::de::{self, DeserializeSeed, Deserializer, Unexpected, Visitor};
 
-use super::access::{Entries, Items, Variant};
+use super::access::{Elements, Entries, Variant};
 use super::error::{Error, Place};
 use super::{keyed, tagged};
 use crate::format::{Fault, Format, Resolved, Wanted};
-use crate::tree::{Node, NodeKind, Scalar, Tag};
+use crate::tree::{Node, NodeBody, Scalar, Tag};
 
 /// What holds the node, which says where a missing field of it sits.
 #[derive(Clone, Copy)]
@@ -16,7 +16,7 @@ pub(super) enum Parent<'de> {
     /// Nothing: the node is the root of the tree.
     Root,
     /// A sequence, or a key: a node with no key of its own.
-    Item,
+    Element,
     /// The mapping entry whose value the node is, with the key's node.
     Key(&'de Node),
 }
@@ -59,7 +59,7 @@ impl<'de> NodeDe<'de> {
     fn place_of_missing(&self) -> Place {
         match self.parent {
             Parent::Root => Place::start(),
-            Parent::Item => self.place(),
+            Parent::Element => self.place(),
             Parent::Key(key) => Place::of(key).defining(self.node),
         }
     }
@@ -78,20 +78,20 @@ impl<'de> NodeDe<'de> {
         self.format
     }
 
-    /// What the node is, for a fault that expected another kind.
+    /// What the node is, for a fault that expected another shape.
     pub(super) fn found(&self) -> String {
-        match self.node.kind() {
-            NodeKind::Scalar(_) => "a scalar".to_owned(),
-            NodeKind::Sequence(_) => "a sequence".to_owned(),
-            NodeKind::Mapping(_) => "a mapping".to_owned(),
+        match self.node.body() {
+            NodeBody::Scalar(_) => "a scalar".to_owned(),
+            NodeBody::Sequence(_) => "a sequence".to_owned(),
+            NodeBody::Mapping(_) => "a mapping".to_owned(),
         }
     }
 
     fn unexpected(&self) -> Unexpected<'static> {
-        match self.node.kind() {
-            NodeKind::Scalar(_) => Unexpected::Other("a scalar"),
-            NodeKind::Sequence(_) => Unexpected::Other("a sequence"),
-            NodeKind::Mapping(_) => Unexpected::Other("a mapping"),
+        match self.node.body() {
+            NodeBody::Scalar(_) => Unexpected::Other("a scalar"),
+            NodeBody::Sequence(_) => Unexpected::Other("a sequence"),
+            NodeBody::Mapping(_) => Unexpected::Other("a mapping"),
         }
     }
 
@@ -131,25 +131,25 @@ impl<'de> NodeDe<'de> {
     /// The scalar read as `wanted` and handed to `visitor`, which refuses it
     /// with its own words when it is the wrong type.
     fn scalar_as<V: Visitor<'de>>(self, wanted: Wanted, visitor: V) -> Result<V::Value, Error> {
-        match self.node.kind() {
-            NodeKind::Scalar(scalar) => visit(self.resolve(scalar, wanted)?, visitor),
-            NodeKind::Sequence(_) | NodeKind::Mapping(_) => {
+        match self.node.body() {
+            NodeBody::Scalar(scalar) => visit(self.resolve(scalar, wanted)?, visitor),
+            NodeBody::Sequence(_) | NodeBody::Mapping(_) => {
                 Err(de::Error::invalid_type(self.unexpected(), &visitor))
             }
         }
     }
 
     fn any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        match self.node.kind() {
-            NodeKind::Mapping(_) => self.mapping(visitor),
-            NodeKind::Sequence(_) => self.sequence(None, visitor),
-            NodeKind::Scalar(_) => self.scalar_as(Wanted::Any, visitor),
+        match self.node.body() {
+            NodeBody::Mapping(_) => self.mapping(visitor),
+            NodeBody::Sequence(_) => self.sequence(None, visitor),
+            NodeBody::Scalar(_) => self.scalar_as(Wanted::Any, visitor),
         }
     }
 
     fn bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        match self.node.kind() {
-            NodeKind::Scalar(scalar) => match self.resolve(scalar, Wanted::Str)? {
+        match self.node.body() {
+            NodeBody::Scalar(scalar) => match self.resolve(scalar, Wanted::Str)? {
                 Resolved::Str(Cow::Borrowed(text)) => visitor.visit_borrowed_bytes(text.as_bytes()),
                 Resolved::Str(Cow::Owned(text)) => visitor.visit_byte_buf(text.into_bytes()),
                 resolved @ (Resolved::Null
@@ -158,14 +158,14 @@ impl<'de> NodeDe<'de> {
                 | Resolved::Uint(_)
                 | Resolved::Float(_)) => visit(resolved, visitor),
             },
-            NodeKind::Sequence(_) | NodeKind::Mapping(_) => {
+            NodeBody::Sequence(_) | NodeBody::Mapping(_) => {
                 Err(de::Error::invalid_type(self.unexpected(), &visitor))
             }
         }
     }
 
     fn option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        if let NodeKind::Scalar(scalar) = self.node.kind()
+        if let NodeBody::Scalar(scalar) = self.node.body()
             && self
                 .format
                 .resolve(scalar, self.tag(), Wanted::Null)
@@ -179,8 +179,8 @@ impl<'de> NodeDe<'de> {
     /// The entries of a mapping, as serde reads a map or a struct, or an
     /// error that expects a mapping.
     fn mapping<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        let NodeKind::Mapping(entries) = self.node.kind() else {
-            return Err(Error::expected_kind("a mapping", self.found()));
+        let NodeBody::Mapping(entries) = self.node.body() else {
+            return Err(Error::expected_shape("a mapping", self.found()));
         };
         let mut access = Entries::new(entries, self.format);
         visitor
@@ -208,30 +208,30 @@ impl<'de> NodeDe<'de> {
         length: Option<usize>,
         visitor: V,
     ) -> Result<V::Value, Error> {
-        let NodeKind::Sequence(items) = self.node.kind() else {
-            return Err(Error::expected_kind("a sequence", self.found()));
+        let NodeBody::Sequence(items) = self.node.body() else {
+            return Err(Error::expected_shape("a sequence", self.found()));
         };
-        let mut access = Items::new(items, self.format, length);
+        let mut access = Elements::new(items, self.format, length);
         let value = visitor.visit_seq(&mut access)?;
         access.finish()?;
         Ok(value)
     }
 
     fn enumeration<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        match self.node.kind() {
-            NodeKind::Scalar(_) => visitor.visit_enum(Variant::unit(self)),
-            NodeKind::Mapping(entries) => match entries.as_slice() {
+        match self.node.body() {
+            NodeBody::Scalar(_) => visitor.visit_enum(Variant::unit(self)),
+            NodeBody::Mapping(entries) => match entries.as_slice() {
                 [(key, value)] => {
-                    let key_de = Self::new(key, self.format, Parent::Item);
+                    let key_de = Self::new(key, self.format, Parent::Element);
                     let value_de = Self::new(value, self.format, Parent::Key(key));
                     visitor.visit_enum(Variant::new(key_de, value_de))
                 }
-                _ => Err(Error::expected_kind(
+                _ => Err(Error::expected_shape(
                     "a variant name or a mapping with one entry",
                     format!("a mapping with {} entries", entries.len()),
                 )),
             },
-            NodeKind::Sequence(_) => Err(Error::expected_kind(
+            NodeBody::Sequence(_) => Err(Error::expected_shape(
                 "a variant name or a mapping with one entry",
                 self.found(),
             )),
@@ -323,7 +323,7 @@ impl<'de> Deserializer<'de> for NodeDe<'de> {
         self.located(|node| {
             if name == tagged::NAME && node.tagged {
                 let tag = node.node.tag().map(|tag| tag.as_str().to_owned());
-                visitor.visit_seq(tagged::Items::new(node.untagged(), tag))
+                visitor.visit_seq(tagged::Elements::new(node.untagged(), tag))
             } else {
                 visitor.visit_newtype_struct(node)
             }

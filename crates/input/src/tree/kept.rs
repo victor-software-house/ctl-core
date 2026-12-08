@@ -57,7 +57,7 @@ impl Held {
                 refusal.fault(),
                 Fault::Limit {
                     name: _,
-                    value: _,
+                    limit: _,
                     raise: _,
                 } | Fault::TooLarge {
                     bytes: _,

@@ -235,7 +235,7 @@ impl Iterator for Chars<'_> {
                 Some(_) => {}
                 None => {
                     let (first, rest) = self.rest.split_first()?;
-                    self.current = first.value().chars();
+                    self.current = first.text().chars();
                     self.rest = rest;
                 }
             }

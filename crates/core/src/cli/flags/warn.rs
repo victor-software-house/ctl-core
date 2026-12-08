@@ -167,18 +167,18 @@ where
             seen.dry.push(arg.to_owned());
             continue;
         }
-        if take_value(&mut args, arg, &["-c", "--color"]) {
+        if takes_argument(&mut args, arg, &["-c", "--color"]) {
             seen.color.push("--color".into());
             continue;
         }
-        if take_value(&mut args, arg, &["-f", "--format"]) {
+        if takes_argument(&mut args, arg, &["-f", "--format"]) {
             seen.format.push("--format".into());
         }
     }
     seen
 }
 
-fn take_value<'a, I>(args: &mut Peekable<I>, arg: &str, names: &[&str]) -> bool
+fn takes_argument<'a, I>(args: &mut Peekable<I>, arg: &str, names: &[&str]) -> bool
 where
     I: Iterator<Item = &'a str>,
 {

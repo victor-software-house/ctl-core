@@ -14,7 +14,7 @@ use self::encode::{Encoded, On, Refusal};
 use super::schema::arg_filter::named;
 use crate::flags::{Placed, levels, placed};
 use crate::input::format::Format;
-use crate::input::tree::{Node, NodeKind};
+use crate::input::tree::{Node, NodeBody};
 use crate::input::{self, FieldPath, Input, InputError, Problem};
 
 mod blame;
@@ -80,7 +80,7 @@ impl Joined {
             .1;
         let path = FieldPath::root().key(key.as_str());
         let message = blame::message(error);
-        let problem = if blamed.on_value {
+        let problem = if blamed.on_input {
             self.input.problem_at(&path, message)
         } else {
             key_problem(&self.input, &path, message)
@@ -106,8 +106,8 @@ fn refused(input: &Input, name: &str, refusal: Refusal) -> Problem {
     let path = FieldPath::root().key(name);
     match refusal.on {
         On::Key => key_problem(input, &path, refusal.message),
-        On::Value => input.problem_at(&path, refusal.message),
-        On::Item(index) => input.problem_at(&path.index(index), refusal.message),
+        On::Body => input.problem_at(&path, refusal.message),
+        On::Element(index) => input.problem_at(&path.index(index), refusal.message),
     }
 }
 
@@ -168,7 +168,7 @@ impl<'a> Reading<'a> {
     fn plan(&self, entries: &'a [(Node, Node)], problems: &mut Vec<Problem>) -> Vec<Planned<'a>> {
         let mut planned = Vec::new();
         for (key, value) in entries {
-            let NodeKind::Scalar(scalar) = key.kind() else {
+            let NodeBody::Scalar(scalar) = key.body() else {
                 problems.push(Problem {
                     line: None,
                     column: None,
@@ -177,7 +177,7 @@ impl<'a> Reading<'a> {
                 });
                 continue;
             };
-            let name = scalar.value();
+            let name = scalar.text();
             let Some(arg) = named(self.level, name, self.reserved) else {
                 let message = format!(
                     "unknown key `{name}`; `{}` takes no argument of that name",
@@ -411,7 +411,7 @@ fn join_on_levels(
         deepest: levels.len() - 1,
     };
     let (argv, supplied, path) = input.tree(|root| {
-        let NodeKind::Mapping(entries) = root.kind() else {
+        let NodeBody::Mapping(entries) = root.body() else {
             return Err(InputError::try_new(
                 input.name(),
                 [input.problem_at(

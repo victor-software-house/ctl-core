@@ -243,7 +243,7 @@ impl Renderer {
         };
         let separator = theme.role_style(Role::Plain);
         let mut text = StyledText::styled(label, theme.label_style(notice.level()));
-        if let Some(code) = notice.code_value() {
+        if let Some(code) = notice.code_str() {
             text.push(" · ", separator);
             text.push(code, theme.role_style(Role::Muted));
         }
@@ -270,8 +270,8 @@ impl Renderer {
             };
             let style = theme.role_style(role);
             match span.link() {
-                Some(link) => target.push_linked(span.value(), style, link.clone()),
-                None => target.push(span.value(), style),
+                Some(link) => target.push_linked(span.text(), style, link.clone()),
+                None => target.push(span.text(), style),
             }
         }
     }

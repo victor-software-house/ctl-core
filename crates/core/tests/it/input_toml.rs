@@ -700,7 +700,7 @@ fn a_toml_value_span_holds_its_quotes() {
         .top_level()
         .unwrap()
         .into_iter()
-        .map(|entry| input.text()[entry.value].to_owned())
+        .map(|entry| input.text()[entry.span].to_owned())
         .collect();
     assert_eq!(spans, [r#""x""#, "'y'"]);
 }

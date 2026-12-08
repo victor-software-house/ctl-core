@@ -18,7 +18,7 @@ pub(super) struct Entries<'de> {
     rest: slice::Iter<'de, (Node, Node)>,
     format: &'static dyn Format,
     key: Option<&'de Node>,
-    value: Option<&'de Node>,
+    node: Option<&'de Node>,
 }
 
 impl<'de> Entries<'de> {
@@ -27,7 +27,7 @@ impl<'de> Entries<'de> {
             rest: entries.iter(),
             format,
             key: None,
-            value: None,
+            node: None,
         }
     }
 
@@ -48,14 +48,14 @@ impl<'de> MapAccess<'de> for Entries<'de> {
             return Ok(None);
         };
         self.key = Some(key);
-        self.value = Some(value);
-        NodeDe::new(key, self.format, Parent::Item)
+        self.node = Some(value);
+        NodeDe::new(key, self.format, Parent::Element)
             .seeded(seed)
             .map(Some)
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
-        next_map_value_seed(self.key, self.value.take(), self.format, seed)
+        next_map_value_seed(self.key, self.node.take(), self.format, seed)
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -76,16 +76,16 @@ pub(super) fn next_map_value_seed<'de, V: DeserializeSeed<'de>>(
     NodeDe::new(value, format, Parent::Key(key)).seeded(seed)
 }
 
-/// The items of a sequence, in the order written.
-pub(super) struct Items<'de> {
+/// The elements of a sequence, in the order written.
+pub(super) struct Elements<'de> {
     rest: slice::Iter<'de, Node>,
     format: &'static dyn Format,
     total: usize,
     length: Option<usize>,
 }
 
-impl<'de> Items<'de> {
-    /// The items of a sequence, which a tuple of `length` items reads, or
+impl<'de> Elements<'de> {
+    /// The elements of a sequence, which a tuple of `length` elements reads, or
     /// else any number.
     pub(super) fn new(
         items: &'de [Node],
@@ -113,7 +113,7 @@ impl<'de> Items<'de> {
     }
 }
 
-impl<'de> SeqAccess<'de> for Items<'de> {
+impl<'de> SeqAccess<'de> for Elements<'de> {
     type Error = Error;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
@@ -121,7 +121,7 @@ impl<'de> SeqAccess<'de> for Items<'de> {
         seed: T,
     ) -> Result<Option<T::Value>, Error> {
         match self.rest.next() {
-            Some(item) => NodeDe::new(item, self.format, Parent::Item)
+            Some(item) => NodeDe::new(item, self.format, Parent::Element)
                 .seeded(seed)
                 .map(Some),
             None => Ok(None),

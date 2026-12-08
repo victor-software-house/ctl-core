@@ -10,7 +10,7 @@ use std::num::NonZeroU8;
 /// Return it through `anyhow`, as the error itself or as context on its
 /// cause. [`App`](crate::app::App) looks for it in the error's chain, at any
 /// depth. It exits with the code, and a JSON envelope carries the `kind` value
-/// in [`ErrorBody::kind`](crate::model::ErrorBody::kind). As for any other
+/// in [`ErrorBody::code`](crate::model::ErrorBody::code). As for any other
 /// error, the envelope's message is the outermost error and the rest of the
 /// chain is its [`causes`](crate::model::ErrorBody::causes). A handler error
 /// that carries none exits 1 with no `kind`.
@@ -24,13 +24,13 @@ use std::num::NonZeroU8;
 /// const NO_ROOM: NonZeroU8 = NonZeroU8::new(75).unwrap();
 ///
 /// let refused = CommandError::new("the budget has no room")
-///     .kind("no_room")
+///     .code("no_room")
 ///     .exit_code(NO_ROOM);
 /// assert_eq!(refused.to_string(), "the budget has no room");
 ///
 /// let read: anyhow::Result<()> = Err(anyhow::anyhow!("connection refused"));
 /// let error = read
-///     .context(CommandError::new("cannot reach the daemon").kind("unreachable"))
+///     .context(CommandError::new("cannot reach the daemon").code("unreachable"))
 ///     .unwrap_err();
 /// assert_eq!(
 ///     format!("{error:#}"),
@@ -40,7 +40,7 @@ use std::num::NonZeroU8;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CommandError {
     message: String,
-    kind: Option<String>,
+    code: Option<String>,
     exit_code: NonZeroU8,
 }
 
@@ -50,15 +50,15 @@ impl CommandError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
-            kind: None,
+            code: None,
             exit_code: NonZeroU8::MIN,
         }
     }
 
     /// Set the `kind` value a JSON envelope carries, such as `not_found`.
     #[must_use]
-    pub fn kind(mut self, kind: impl Into<String>) -> Self {
-        self.kind = Some(kind.into());
+    pub fn code(mut self, code: impl Into<String>) -> Self {
+        self.code = Some(code.into());
         self
     }
 
@@ -78,13 +78,13 @@ impl CommandError {
             .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Self>()))
     }
 
-    /// The `kind` value, as [`Self::kind`] set it.
-    pub(crate) fn kind_name(&self) -> Option<&str> {
-        self.kind.as_deref()
+    /// The `kind` value, as [`Self::code`] set it.
+    pub(crate) fn code_name(&self) -> Option<&str> {
+        self.code.as_deref()
     }
 
     /// The exit code, as [`Self::exit_code`] set it, or 1.
-    pub(crate) const fn code(&self) -> NonZeroU8 {
+    pub(crate) const fn exit_status(&self) -> NonZeroU8 {
         self.exit_code
     }
 }
@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn find_reads_the_error_its_context_and_a_deeper_context() {
         let code = NonZeroU8::new(75).unwrap();
-        let refused = CommandError::new("no room").kind("no_room").exit_code(code);
+        let refused = CommandError::new("no room").code("no_room").exit_code(code);
         let direct = anyhow::Error::new(refused.clone());
         assert_eq!(CommandError::find(&direct), Some(&refused));
         let wrapped = Err::<(), _>(anyhow!("refused"))
@@ -118,8 +118,8 @@ mod tests {
             .unwrap_err();
         assert_eq!(CommandError::find(&wrapped), Some(&refused));
         assert_eq!(CommandError::find(&anyhow!("plain")), None);
-        assert_eq!(refused.kind_name(), Some("no_room"));
-        assert_eq!(refused.code(), code);
-        assert_eq!(CommandError::new("x").code(), NonZeroU8::MIN);
+        assert_eq!(refused.code_name(), Some("no_room"));
+        assert_eq!(refused.exit_status(), code);
+        assert_eq!(CommandError::new("x").exit_status(), NonZeroU8::MIN);
     }
 }
