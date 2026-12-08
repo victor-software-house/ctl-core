@@ -8,7 +8,7 @@ use ctl_core::format::FormatName;
 #[case::tsv(FormatName::TSV, "tsv")]
 #[case::csv(FormatName::CSV, "csv")]
 #[case::markdown(FormatName::MARKDOWN, "markdown")]
-fn the_built_in_names_read_as_their_text(#[case] name: FormatName, #[case] text: &str) {
+fn the_built_in_names_read_as_their_text(#[case] name: FormatName, #[case] text: &'static str) {
     assert_eq!(name.as_str(), text);
     assert_eq!(name.to_string(), text);
     assert_eq!(FormatName::new(text), name);

@@ -226,6 +226,7 @@ fn render_service_result<C, R>(
     result: result::Result<R, McpTransportError>,
 ) -> ExitCode
 where
+    C: Parser + CommandFactory,
     R: Present,
 {
     match result {

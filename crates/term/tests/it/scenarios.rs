@@ -124,7 +124,7 @@ fn a_24_bit_colour_on_a_16_colour_terminal_is_a_named_colour() {
 #[case::ansi256(&[("TERM", "xterm-256color")], "\u{1b}[38;5;196malert\u{1b}[0m\n")]
 #[case::ansi16(&[("TERM", "xterm")], "\u{1b}[91malert\u{1b}[0m\n")]
 fn a_colour_is_converted_for_each_depth_the_environment_names(
-    #[case] variables: &[(&str, &str)],
+    #[case] variables: &'static [(&'static str, &'static str)],
     #[case] expected: &str,
 ) {
     let text = Text::styled("alert", fg(RgbColor(255, 0, 0)));
@@ -239,7 +239,9 @@ fn an_error_becomes_an_io_error_of_the_same_kind() {
 #[case::truecolor(&[("COLORTERM", "truecolor")])]
 #[case::ansi256(&[("TERM", "xterm-256color")])]
 #[case::ansi16(&[])]
-fn named_colours_are_the_same_at_every_depth(#[case] variables: &[(&str, &str)]) {
+fn named_colours_are_the_same_at_every_depth(
+    #[case] variables: &'static [(&'static str, &'static str)],
+) {
     let text = Text::styled("ok", fg(AnsiColor::Green));
     let expected = "\u{1b}[32mok\u{1b}[0m\n";
     let console = console(PIPE, ColorMode::Always, variables);
