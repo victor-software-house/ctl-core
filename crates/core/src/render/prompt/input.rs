@@ -195,7 +195,17 @@ impl LineBuffer {
             };
         }
 
-        let left_budget = avail.saturating_sub(2);
+        let right_total: u16 = widths[self.cursor..]
+            .iter()
+            .copied()
+            .fold(0u16, u16::saturating_add);
+        let right_reserve = if self.cursor < widths.len() {
+            let desired = (avail / 3).max(2);
+            right_total.min(desired).saturating_add(1)
+        } else {
+            1
+        };
+        let left_budget = avail.saturating_sub(right_reserve.saturating_add(1));
         let mut start = self.cursor;
         let mut left_width = 0u16;
         while start > 0 {
@@ -209,6 +219,7 @@ impl LineBuffer {
 
         let left_indicator = u16::from(start > 0);
         let mut used = left_indicator.saturating_add(left_width);
+        let max_line = if self.cursor == widths.len() { avail.saturating_sub(1) } else { avail };
         let mut end = self.cursor;
         while end < widths.len() {
             let next_width = widths[end];
@@ -216,7 +227,7 @@ impl LineBuffer {
             if used
                 .saturating_add(next_width)
                 .saturating_add(right_indicator)
-                >= avail
+                > max_line
             {
                 break;
             }
@@ -355,7 +366,9 @@ impl Widget for Input {
         }
 
         if ctx.show_hints() {
-            let hint_text = self.hint_override.as_deref().unwrap_or("⏎ confirm");
+            let default_hint =
+                if ctx.box_chars() == BoxChars::Ascii { "enter confirm" } else { "⏎ confirm" };
+            let hint_text = self.hint_override.as_deref().unwrap_or(default_hint);
             lines.push(ctx.footer_hint_line(hint_text, tone));
         } else {
             lines.push(ctx.active_rail_end(tone));

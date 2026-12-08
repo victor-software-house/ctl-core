@@ -213,5 +213,5 @@ fn redraw_with_cursor_wraps_and_finish_advances_past_lower_rows() {
             Some(CursorPosition::new(1, 1)),
         )
         .expect("append ignores cursor");
-    assert_eq!(plain.iter().filter(|&&b| b == 0x1b).count(), 0);
+    assert!(!plain.contains(&0x1b));
 }

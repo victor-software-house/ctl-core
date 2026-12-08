@@ -101,7 +101,12 @@ impl Widget for Password {
         }
 
         if ctx.show_hints() {
-            let hint_text = self.hint_override.as_deref().unwrap_or("⏎ confirm");
+            let default_hint = if ctx.box_chars() == ctl_text::BoxChars::Ascii {
+                "enter confirm"
+            } else {
+                "⏎ confirm"
+            };
+            let hint_text = self.hint_override.as_deref().unwrap_or(default_hint);
             lines.push(ctx.footer_hint_line(hint_text, tone));
         } else {
             lines.push(ctx.active_rail_end(tone));

@@ -105,7 +105,11 @@ impl Widget for Confirm {
 
         if ctx.show_hints() {
             let sep = ctx.glyphs().separator_glyph();
-            let default_hint = format!("←→ toggle {sep} y/n {sep} ⏎ confirm");
+            let default_hint = if ctx.box_chars() == ctl_text::BoxChars::Ascii {
+                format!("left/right toggle {sep} y/n {sep} enter confirm")
+            } else {
+                format!("←→ toggle {sep} y/n {sep} ⏎ confirm")
+            };
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
             lines.push(ctx.footer_hint_line(hint_text, RailTone::Active));
         } else {

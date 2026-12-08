@@ -132,10 +132,12 @@ impl<T: Clone> Widget for Select<T> {
         lines.push(ctx.header_active(&self.prompt, None, RailTone::Active));
 
         let (start, end) = viewport_range(self.choices.len(), self.cursor, ctx.max_visible());
+        let is_ascii = ctx.box_chars() == ctl_text::BoxChars::Ascii;
         if start > 0 {
+            let arrow = if is_ascii { "^" } else { "↑" };
             let mut up = ctx.active_rail_prefix(RailTone::Active);
             up.push(Span::new(
-                format!("↑ {start} more"),
+                format!("{arrow} {start} more"),
                 ctx.theme().muted_style(),
             ));
             lines.push(up);
@@ -164,29 +166,29 @@ impl<T: Clone> Widget for Select<T> {
             let pad = usize::from(label_column.saturating_sub(label_span.width()));
             row.push(label_span);
             if let Some(hint) = choice.hint_text() {
-                if pad > 0 {
-                    row.push(Span::new(" ".repeat(pad), Style::new()));
-                }
-                row.push(Span::new(
-                    format!("  {} {hint}", ctx.glyphs().separator_glyph()),
-                    ctx.theme().muted_style(),
-                ));
+                push_aligned_hint(&mut row, pad, hint, ctx);
             }
             lines.push(row);
         }
 
         if end < self.choices.len() {
             let remaining = self.choices.len() - end;
+            let arrow = if is_ascii { "v" } else { "↓" };
             let mut down = ctx.active_rail_prefix(RailTone::Active);
             down.push(Span::new(
-                format!("↓ {remaining} more"),
+                format!("{arrow} {remaining} more"),
                 ctx.theme().muted_style(),
             ));
             lines.push(down);
         }
 
         if ctx.show_hints() {
-            let default_hint = format!("↑↓ move {} ⏎ select", ctx.glyphs().separator_glyph());
+            let sep = ctx.glyphs().separator_glyph();
+            let default_hint = if is_ascii {
+                format!("up/down move {sep} enter select")
+            } else {
+                format!("↑↓ move {sep} ⏎ select")
+            };
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
             lines.push(ctx.footer_hint_line(hint_text, RailTone::Active));
         } else {
@@ -270,4 +272,59 @@ pub(super) fn hint_column_width<T>(choices: &[Choice<T>]) -> u16 {
         .max()
         .unwrap_or(0)
         .min(MAX_ALIGNED_LABEL)
+}
+
+/// Append an aligned secondary choice hint, clipping cleanly with an ellipsis
+/// on narrow terminals so choice rows stay on a single railed line.
+pub(super) fn push_aligned_hint(row: &mut Line, pad: usize, hint: &str, ctx: &FrameContext<'_>) {
+    const MIN_HINT_CELLS: u16 = 6;
+    let is_ascii = ctx.box_chars() == ctl_text::BoxChars::Ascii;
+    let sep = format!("  {} ", ctx.glyphs().separator_glyph());
+    let sep_width = Span::new(&sep, Style::new()).width();
+    let pad_width = u16::try_from(pad).unwrap_or(u16::MAX);
+    let aligned_prefix = row
+        .width()
+        .saturating_add(pad_width)
+        .saturating_add(sep_width);
+    let (use_pad, remaining) = if ctx.width().saturating_sub(aligned_prefix) >= MIN_HINT_CELLS {
+        (pad, ctx.width().saturating_sub(aligned_prefix))
+    } else {
+        let compact_prefix = row.width().saturating_add(sep_width);
+        let compact_rem = ctx.width().saturating_sub(compact_prefix);
+        if compact_rem < MIN_HINT_CELLS {
+            return;
+        }
+        (0, compact_rem)
+    };
+
+    if use_pad > 0 {
+        row.push(Span::new(" ".repeat(use_pad), Style::new()));
+    }
+    let clipped = clip_with_ellipsis(hint, remaining, is_ascii);
+    row.push(Span::new(
+        format!("{sep}{clipped}"),
+        ctx.theme().muted_style(),
+    ));
+}
+
+fn clip_with_ellipsis(text: &str, max_width: u16, is_ascii: bool) -> String {
+    if Span::new(text, Style::new()).width() <= max_width {
+        return text.to_owned();
+    }
+    let ellipsis = if is_ascii { "..." } else { "…" };
+    let ellipsis_width = Span::new(ellipsis, Style::new()).width();
+    let budget = max_width.saturating_sub(ellipsis_width);
+    let mut out = String::new();
+    let mut used = 0u16;
+    let mut buf = [0u8; 4];
+    for ch in text.chars() {
+        let width = Span::new(ch.encode_utf8(&mut buf), Style::new()).width();
+        if used.saturating_add(width) > budget {
+            break;
+        }
+        out.push(ch);
+        used = used.saturating_add(width);
+    }
+    let trimmed = out.trim_end();
+    format!("{trimmed}{ellipsis}")
 }

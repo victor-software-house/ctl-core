@@ -2,10 +2,10 @@
 //! and min/max validation bounds.
 
 use ctl_term::Key;
-use ctl_text::{Line, Span, Style};
+use ctl_text::{BoxChars, Line, Span, Style};
 
 use super::error::PromptError;
-use super::select::{Choice, hint_column_width, viewport_range};
+use super::select::{Choice, hint_column_width, push_aligned_hint, viewport_range};
 use super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 
 /// Interactive checkbox prompt returning zero or more selected choice values.
@@ -91,15 +91,17 @@ impl<T: Clone> Widget for MultiSelect<T> {
 
     fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
         let tone = if self.warning.is_some() { RailTone::Warning } else { RailTone::Active };
-        let count_badge = format!("({} selected)", self.selected_count());
+        let count_badge = format!("{} selected", self.selected_count());
+        let is_ascii = ctx.box_chars() == BoxChars::Ascii;
         let mut lines = Vec::new();
         lines.push(ctx.header_active(&self.prompt, Some(&count_badge), tone));
 
         let (start, end) = viewport_range(self.choices.len(), self.cursor, ctx.max_visible());
         if start > 0 {
+            let arrow = if is_ascii { "^" } else { "↑" };
             let mut up = ctx.active_rail_prefix(tone);
             up.push(Span::new(
-                format!("↑ {start} more"),
+                format!("{arrow} {start} more"),
                 ctx.theme().muted_style(),
             ));
             lines.push(up);
@@ -128,22 +130,17 @@ impl<T: Clone> Widget for MultiSelect<T> {
             let pad = usize::from(label_column.saturating_sub(label_span.width()));
             row.push(label_span);
             if let Some(hint) = choice.hint_text() {
-                if pad > 0 {
-                    row.push(Span::new(" ".repeat(pad), Style::new()));
-                }
-                row.push(Span::new(
-                    format!("  {} {hint}", ctx.glyphs().separator_glyph()),
-                    ctx.theme().muted_style(),
-                ));
+                push_aligned_hint(&mut row, pad, hint, ctx);
             }
             lines.push(row);
         }
 
         if end < self.choices.len() {
             let remaining = self.choices.len() - end;
+            let arrow = if is_ascii { "v" } else { "↓" };
             let mut down = ctx.active_rail_prefix(tone);
             down.push(Span::new(
-                format!("↓ {remaining} more"),
+                format!("{arrow} {remaining} more"),
                 ctx.theme().muted_style(),
             ));
             lines.push(down);
@@ -155,7 +152,11 @@ impl<T: Clone> Widget for MultiSelect<T> {
 
         if ctx.show_hints() {
             let sep = ctx.glyphs().separator_glyph();
-            let default_hint = format!("↑↓ move {sep} space toggle {sep} a all {sep} ⏎ confirm");
+            let default_hint = if is_ascii {
+                format!("up/down move {sep} space toggle {sep} a all {sep} enter confirm")
+            } else {
+                format!("↑↓ move {sep} space toggle {sep} a all {sep} ⏎ confirm")
+            };
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
             lines.push(ctx.footer_hint_line(hint_text, tone));
         } else {

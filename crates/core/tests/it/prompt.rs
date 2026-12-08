@@ -266,8 +266,11 @@ fn input_and_password_widgets_mask_and_validate() {
 #[test]
 fn narrow_input_scrolls_horizontally_and_select_aligns_hints() {
     let mut keys = Vec::new();
-    keys.extend_from_slice(b"abcdefghijklmnopqrstuvwxyz0123456789\r");
-    keys.extend_from_slice(b"\r");
+    keys.extend_from_slice(b"abcdefghijklmnopqrstuvwxyz0123456789");
+    for _ in 0..8 {
+        keys.extend_from_slice(b"\x1b[D");
+    }
+    keys.extend_from_slice(b"\r\r");
 
     let terminal = test_terminal(TermColor::Never, 24);
     let options = PromptOptions::new().color(ColorMode::Never).width(24);
@@ -284,25 +287,30 @@ fn narrow_input_scrolls_horizontally_and_select_aligns_hints() {
             vec![
                 Choice::new("a", "a").hint("short"),
                 Choice::new("long", "longer").hint("aligned"),
+                Choice::new("clip", "clip").hint("very long descriptive explanation"),
             ],
         ))
         .expect("aligned select succeeds");
     assert_eq!(picked, "a");
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
-    assert!(output.contains("│  ‹"));
-    let short_col = output
+    let scrolled_mid = output
         .lines()
-        .find(|line| line.contains("short"))
-        .and_then(|line| line.split('·').next())
-        .map(|prefix| prefix.chars().count());
-    let aligned_col = output
+        .find(|line| line.starts_with("│  ‹") && line.ends_with('›'));
+    assert_eq!(scrolled_mid, Some("│  ‹qrstuvwxyz012345678›"));
+
+    let choice_rows: Vec<&str> = output
         .lines()
-        .find(|line| line.contains("aligned"))
-        .and_then(|line| line.split('·').next())
-        .map(|prefix| prefix.chars().count());
-    assert!(short_col.is_some());
-    assert_eq!(short_col, aligned_col);
+        .filter(|line| line.starts_with("│  ● ") || line.starts_with("│  ○ "))
+        .collect();
+    assert_eq!(
+        choice_rows,
+        [
+            "│  ● a       · short",
+            "│  ○ longer  · aligned",
+            "│  ○ clip    · very lon…",
+        ]
+    );
 }
 
 #[test]
@@ -351,6 +359,7 @@ fn plain_ascii_mode_emits_zero_escape_bytes() {
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
     assert_eq!(output, strip_ansi(&output));
+    assert!(output.is_ascii());
     assert_eq!(output.lines().next(), Some("+   setup "));
     assert_eq!(output.lines().last(), Some("+  x  Aborted by user"));
     assert_eq!(
@@ -359,6 +368,61 @@ fn plain_ascii_mode_emits_zero_escape_bytes() {
             ("v  Format", "|  beta"),
             ("v  Tags", "|  (none)"),
             ("v  Proceed?", "|  Abort"),
+        ]
+    );
+
+    let ascii_hints_options = PromptOptions::new()
+        .color(ColorMode::Never)
+        .box_chars(BoxChars::Ascii)
+        .max_visible(2)
+        .width(44);
+    let mut ascii_session = PromptSession::with_io(
+        Cursor::new(b"jj\r\r\r\r\r".to_vec()),
+        Vec::new(),
+        pipe_terminal(TermColor::Never, 44),
+        ascii_hints_options,
+    );
+    let _ = ascii_session
+        .ask(Select::new(
+            "Step",
+            vec![
+                Choice::new(1, "one").hint("very long ascii hint clipped cleanly"),
+                Choice::new(2, "two"),
+                Choice::new(3, "three"),
+            ],
+        ))
+        .expect("ascii select");
+    let _ = ascii_session
+        .ask(MultiSelect::new(
+            "Many",
+            vec![
+                Choice::new(1, "one"),
+                Choice::new(2, "two"),
+                Choice::new(3, "three"),
+            ],
+        ))
+        .expect("ascii multiselect");
+    let _ = ascii_session.ask(Input::new("Name")).expect("ascii input");
+    let _ = ascii_session
+        .ask(Password::new("Secret"))
+        .expect("ascii password");
+    let _ = ascii_session
+        .ask(Confirm::new("Ship?"))
+        .expect("ascii confirm");
+    let ascii_output = String::from_utf8(ascii_session.into_writer()).expect("valid utf-8");
+    assert!(ascii_output.is_ascii());
+    let mut ascii_footers: Vec<&str> = ascii_output
+        .lines()
+        .filter(|line| line.starts_with("+  "))
+        .collect();
+    ascii_footers.dedup();
+    assert_eq!(
+        ascii_footers,
+        [
+            "+  up/down move - enter select",
+            "+  up/down move - space toggle - a all - enter confirm",
+            "+  enter confirm",
+            "+  left/right toggle - y/n - enter confirm",
         ]
     );
 }

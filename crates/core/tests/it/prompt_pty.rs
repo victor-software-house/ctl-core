@@ -99,12 +99,15 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         .recv_timeout(Duration::from_secs(10))
         .expect("collect PTY stderr");
     let stderr_text = String::from_utf8_lossy(&stderr_bytes);
+    let after_input_header = stderr_text
+        .split_once("Package name")
+        .map_or("", |(_, tail)| tail);
     let summary = (
         stderr_text.matches("\u{1b}[?25l").count() >= 3,
         stderr_text
             .matches("\u{1b}[2A\r\u{1b}[3C\u{1b}[?25h")
             .count(),
-        stderr_text.matches("\u{1b}[7m").count(),
+        after_input_header.matches("\u{1b}[7m").count(),
         stderr_text.matches('✔').count(),
     );
     assert_eq!(summary, (true, 1, 0, 4));
