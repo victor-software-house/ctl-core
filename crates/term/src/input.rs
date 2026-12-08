@@ -252,12 +252,8 @@ impl<R: Read> KeyReader<R> {
             b'[' => self.read_csi(),
             b'O' => self.read_ss3(),
             other => {
-                if self.probe == EscapeProbe::Direct {
-                    self.pending = Some(other);
-                    Ok(Key::Escape)
-                } else {
-                    Ok(Key::Unknown)
-                }
+                self.pending = Some(other);
+                Ok(Key::Escape)
             }
         }
     }

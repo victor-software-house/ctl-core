@@ -48,11 +48,11 @@ impl PromptSession<RawStdin, Stderr> {
         if !RawGuard::is_stdin_terminal() || !Probe::of(Stream::Stderr).is_terminal() {
             return Err(PromptError::NotInteractive);
         }
-        let mut detect = DetectOptions::new();
-        if let Some(width) = options.explicit_width() {
-            detect = detect.width(width);
-        }
-        let terminal = Terminal::from_process(Stream::Stderr, options.color_mode().into(), detect);
+        let terminal = Terminal::from_process(
+            Stream::Stderr,
+            options.color_mode().into(),
+            DetectOptions::new(),
+        );
         let theme = options.resolved_prompt_theme();
         let glyphs = options.resolved_glyphs();
         let region = LiveRegion::for_terminal(terminal);
@@ -255,17 +255,26 @@ impl<R: Read, W: Write> PromptSession<R, W> {
                 WidgetStep::Continue => {}
                 WidgetStep::Submit(value) => {
                     let committed = widget.render_submitted(&ctx, &value);
-                    self.region.commit(&mut self.writer, &committed)?;
+                    if let Err(err) = self.region.commit(&mut self.writer, &committed) {
+                        let _ = self.region.finish(&mut self.writer);
+                        return Err(PromptError::from(err));
+                    }
                     break StepOutcome::Submitted(value);
                 }
                 WidgetStep::Back => {
-                    self.region.clear(&mut self.writer)?;
+                    if let Err(err) = self.region.clear(&mut self.writer) {
+                        let _ = self.region.finish(&mut self.writer);
+                        return Err(PromptError::from(err));
+                    }
                     self.region.finish(&mut self.writer)?;
                     break StepOutcome::Back;
                 }
                 WidgetStep::Cancel => {
                     let cancelled = widget.render_cancelled(&ctx);
-                    self.region.commit(&mut self.writer, &cancelled)?;
+                    if let Err(err) = self.region.commit(&mut self.writer, &cancelled) {
+                        let _ = self.region.finish(&mut self.writer);
+                        return Err(PromptError::from(err));
+                    }
                     break StepOutcome::Cancelled;
                 }
             }

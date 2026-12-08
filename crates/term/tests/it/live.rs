@@ -39,11 +39,37 @@ fn in_place_redraw_hides_cursor_rewinds_and_commits() {
     assert!(!region.is_cursor_hidden());
 
     let text = String::from_utf8(out).expect("valid utf-8 output");
-    assert!(text.starts_with("\u{1b}[?25l"));
-    assert!(text.contains("\r\u{1b}[2A\u{1b}[J"));
-    assert!(text.contains("\r\u{1b}[1A\u{1b}[J"));
-    assert!(text.contains("\u{1b}[32mdone\u{1b}[0m"));
-    assert!(text.ends_with("\u{1b}[?25h"));
+    let expected = "\u{1b}[?25lline 1\nline 2\n\r\u{1b}[2A\u{1b}[Jupdated\n\r\u{1b}[1A\u{1b}[J\u{1b}[32mdone\u{1b}[0m\n\u{1b}[?25h";
+    assert_eq!(text, expected);
+}
+
+#[test]
+fn wrapped_lines_rewind_by_physical_row_count() {
+    let mut region = LiveRegion::new(Encoder::new(None)).with_columns(10);
+    let mut out = Vec::new();
+
+    assert_eq!(region.columns(), Some(10));
+    region
+        .redraw(
+            &mut out,
+            &[
+                line("1234567890123456789012345"),
+                line("1234567890"),
+                line(""),
+            ],
+        )
+        .expect("wrapped redraw succeeds");
+    assert_eq!(region.drawn_lines(), 5);
+
+    region
+        .commit(&mut out, &[line("ok")])
+        .expect("commit after wrapped redraw succeeds");
+    assert_eq!(region.drawn_lines(), 0);
+
+    let text = String::from_utf8(out).expect("valid utf-8");
+    let expected =
+        "\u{1b}[?25l1234567890123456789012345\n1234567890\n\n\r\u{1b}[5A\u{1b}[Jok\n\u{1b}[?25h";
+    assert_eq!(text, expected);
 }
 
 #[test]
@@ -65,9 +91,11 @@ fn append_mode_writes_no_cursor_control_escapes() {
     region.finish(&mut out).expect("finish succeeds");
 
     let text = String::from_utf8(out).expect("valid utf-8 output");
-    assert!(!text.contains('\x1b'));
-    let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines, ["intro", "frame 1", "final"]);
+    assert_eq!(text.matches('\x1b').count(), 0);
+    assert_eq!(
+        text.lines().collect::<Vec<_>>(),
+        ["intro", "frame 1", "final"]
+    );
     assert!(text.ends_with('\n'));
 }
 
@@ -90,13 +118,11 @@ fn clear_and_cursor_controls_are_idempotent() {
     assert!(!region.is_cursor_hidden());
 
     let text = String::from_utf8(out).expect("valid utf-8");
-    assert_eq!(text.matches("\u{1b}[?25l").count(), 1);
-    assert_eq!(text.matches("\u{1b}[?25h").count(), 1);
-    assert!(text.contains("\r\u{1b}[3A\u{1b}[J"));
+    assert_eq!(text, "\u{1b}[?25la\nb\nc\n\r\u{1b}[3A\u{1b}[J\u{1b}[?25h");
 }
 
 #[test]
-fn for_terminal_selects_mode_from_attachment() {
+fn for_terminal_selects_mode_and_columns_from_probe() {
     let env = |_: &str| None;
     let tty = Terminal::from_probe(
         Probe::terminal(Some(80)),
@@ -110,6 +136,10 @@ fn for_terminal_selects_mode_from_attachment() {
         DetectOptions::new(),
         &env,
     );
-    assert_eq!(LiveRegion::for_terminal(tty).mode(), RedrawMode::InPlace);
-    assert_eq!(LiveRegion::for_terminal(pipe).mode(), RedrawMode::Append);
+    let tty_region = LiveRegion::for_terminal(tty);
+    let pipe_region = LiveRegion::for_terminal(pipe);
+    assert_eq!(tty_region.mode(), RedrawMode::InPlace);
+    assert_eq!(tty_region.columns(), Some(80));
+    assert_eq!(pipe_region.mode(), RedrawMode::Append);
+    assert_eq!(pipe_region.columns(), None);
 }

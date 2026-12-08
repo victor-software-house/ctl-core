@@ -22,6 +22,8 @@ use ctl_term::{Encoder, Hyperlinks};
 #[cfg(feature = "view")]
 use ctl_text::{Context, Renderable};
 
+#[cfg(feature = "prompt-core")]
+pub mod prompt;
 mod table_options;
 mod widgets;
 #[cfg(feature = "view")]

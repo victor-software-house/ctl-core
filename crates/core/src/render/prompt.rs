@@ -46,7 +46,7 @@ pub use glyphs::PromptGlyphs;
 pub use input::Input;
 #[cfg(feature = "prompt-select")]
 pub use multiselect::MultiSelect;
-pub use options::{HintVisibility, PromptOptions};
+pub use options::{DEFAULT_MAX_VISIBLE, HintVisibility, PromptOptions};
 #[cfg(feature = "prompt-input")]
 pub use password::Password;
 #[cfg(feature = "prompt-select")]

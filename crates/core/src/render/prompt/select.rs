@@ -202,6 +202,10 @@ impl<T: Clone> Widget for Select<T> {
         if len == 0 {
             return WidgetStep::Cancel;
         }
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "ctl_term::Key is non-exhaustive"
+        )]
         match key {
             Key::Up | Key::Char('k') => {
                 self.cursor = if self.cursor == 0 { len - 1 } else { self.cursor - 1 };
@@ -230,16 +234,7 @@ impl<T: Clone> Widget for Select<T> {
             Key::Enter => WidgetStep::Submit(self.choices[self.cursor].value().clone()),
             Key::BackTab if navigation == NavigationMode::AllowBack => WidgetStep::Back,
             Key::Escape | Key::Ctrl('c') | Key::Eof => WidgetStep::Cancel,
-            Key::Left
-            | Key::Right
-            | Key::Space
-            | Key::Tab
-            | Key::BackTab
-            | Key::Backspace
-            | Key::Delete
-            | Key::Ctrl(_)
-            | Key::Char(_)
-            | Key::Unknown => WidgetStep::Continue,
+            _ => WidgetStep::Continue,
         }
     }
 }

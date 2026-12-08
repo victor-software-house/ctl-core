@@ -91,22 +91,23 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         .read_to_end(&mut stdout_bytes)
         .expect("read child stdout");
     let stdout_text = String::from_utf8(stdout_bytes).expect("utf-8 stdout");
-    assert!(
-        stdout_text.contains("RESULT:yaml:true"),
-        "stdout holds clean result: {stdout_text:?}"
-    );
-    assert!(
-        !stdout_text.contains('\x1b'),
-        "stdout never receives prompt ANSI bytes"
-    );
+    let result_lines: Vec<&str> = stdout_text
+        .lines()
+        .filter(|line| line.starts_with("RESULT:"))
+        .collect();
+    assert_eq!(result_lines, ["RESULT:yaml:true"]);
+    assert_eq!(stdout_text.matches('\x1b').count(), 0);
 
     let stderr_bytes = done_rx
         .recv_timeout(Duration::from_secs(10))
         .expect("collect PTY stderr");
     let stderr_text = String::from_utf8_lossy(&stderr_bytes);
-    assert!(stderr_text.contains("\u{1b}[?25l"), "hides cursor");
-    assert!(stderr_text.contains("\u{1b}[?25h"), "restores cursor");
-    assert!(stderr_text.contains('✔'), "draws completed step marker");
+    let counts = (
+        stderr_text.matches("\u{1b}[?25l").count(),
+        stderr_text.matches("\u{1b}[?25h").count(),
+        stderr_text.matches('✔').count(),
+    );
+    assert_eq!(counts, (2, 2, 3));
 }
 
 #[expect(

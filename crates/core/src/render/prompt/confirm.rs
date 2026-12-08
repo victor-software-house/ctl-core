@@ -115,6 +115,10 @@ impl Widget for Confirm {
     }
 
     fn handle_key(&mut self, key: Key, navigation: NavigationMode) -> WidgetStep<Self::Output> {
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "ctl_term::Key is non-exhaustive"
+        )]
         match key {
             Key::Left | Key::Right | Key::Space | Key::Tab | Key::Char('h' | 'l') => {
                 self.value = !self.value;
@@ -131,18 +135,7 @@ impl Widget for Confirm {
             Key::Enter => WidgetStep::Submit(self.value),
             Key::BackTab if navigation == NavigationMode::AllowBack => WidgetStep::Back,
             Key::Escape | Key::Ctrl('c') | Key::Eof => WidgetStep::Cancel,
-            Key::Up
-            | Key::Down
-            | Key::Home
-            | Key::End
-            | Key::PageUp
-            | Key::PageDown
-            | Key::BackTab
-            | Key::Backspace
-            | Key::Delete
-            | Key::Ctrl(_)
-            | Key::Char(_)
-            | Key::Unknown => WidgetStep::Continue,
+            _ => WidgetStep::Continue,
         }
     }
 }

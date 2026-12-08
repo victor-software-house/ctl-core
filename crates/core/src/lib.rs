@@ -291,7 +291,7 @@ pub mod help;
 pub mod parser;
 pub mod prelude;
 #[cfg(feature = "prompt-core")]
-pub mod prompt;
+pub use render::prompt;
 #[cfg(feature = "render")]
 pub mod render;
 #[cfg(feature = "schema")]

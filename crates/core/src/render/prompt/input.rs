@@ -36,6 +36,10 @@ impl LineBuffer {
     }
 
     pub(super) fn apply_edit_key(&mut self, key: Key) -> bool {
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "ctl_term::Key is non-exhaustive"
+        )]
         match key {
             Key::Char(ch) => {
                 self.chars.insert(self.cursor, ch);
@@ -104,17 +108,7 @@ impl LineBuffer {
                 }
                 true
             }
-            Key::Up
-            | Key::Down
-            | Key::PageUp
-            | Key::PageDown
-            | Key::Enter
-            | Key::Tab
-            | Key::BackTab
-            | Key::Escape
-            | Key::Ctrl(_)
-            | Key::Unknown
-            | Key::Eof => false,
+            _ => false,
         }
     }
 

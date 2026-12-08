@@ -1,6 +1,6 @@
 //! Integration tests for `ctl_core::prompt`: widgets, rail rendering,
 //! embedded documents, forms, presets, colour/plain parity, custom widgets,
-//! and error handling.
+//! cursor recovery, and error handling.
 
 use std::io::{self, Cursor, ErrorKind, Write};
 
@@ -8,9 +8,9 @@ use ctl_core::Theme;
 use ctl_core::color::ColorMode;
 use ctl_core::document::{Document, Fields, Notice, NoticeLevel, Table};
 use ctl_core::prompt::{
-    Choice, Confirm, Form, FrameContext, HintVisibility, Input, MultiSelect, NavigationMode,
-    Password, PromptError, PromptGlyphs, PromptOptions, PromptSession, PromptTheme, RailTone,
-    Select, StepMeta, StepNav, ValueTone, Widget, WidgetStep,
+    Choice, Confirm, DEFAULT_MAX_VISIBLE, Form, FrameContext, HintVisibility, Input, MultiSelect,
+    NavigationMode, Password, PromptError, PromptGlyphs, PromptOptions, PromptSession, PromptTheme,
+    RailTone, Select, StepMeta, StepNav, ValueTone, Widget, WidgetStep,
 };
 use ctl_core::render::RenderOptions;
 use ctl_core::term::{ColorMode as TermColor, DetectOptions, Key, Probe, Terminal};
@@ -37,6 +37,35 @@ fn pipe_terminal(mode: TermColor, width: u16) -> Terminal {
     )
 }
 
+fn strip_ansi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            let _ = chars.next();
+            for next in chars.by_ref() {
+                if ('@'..='~').contains(&next) {
+                    break;
+                }
+            }
+        } else if ch != '\r' {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn committed_pairs<'a>(text: &'a str, done_prefix: &str) -> Vec<(&'a str, &'a str)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut pairs = Vec::new();
+    for pair in lines.windows(2) {
+        if pair[0].starts_with(done_prefix) {
+            pairs.push((pair[0], pair[1]));
+        }
+    }
+    pairs
+}
+
 #[derive(Debug)]
 struct FailingWriter(ErrorKind);
 
@@ -50,17 +79,30 @@ impl Write for FailingWriter {
     }
 }
 
+#[derive(Debug)]
+struct FailOnWrite {
+    fail_on: usize,
+    writes: usize,
+    captured: Vec<u8>,
+}
+
+impl Write for FailOnWrite {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.writes += 1;
+        if self.writes == self.fail_on {
+            return Err(io::Error::new(ErrorKind::BrokenPipe, "write failed"));
+        }
+        self.captured.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[test]
 fn full_session_with_document_widgets_and_no_triangle_symbol() {
-    // Sequence:
-    // 1. Select: Down -> Enter (picks "yaml")
-    // 2. MultiSelect (required, max 2): Enter (warning!), Space (item 0), Down,
-    //    Space (item 1), Down, Space (item 2 -> 3 selected), Enter (max
-    //    warning!), Space (deselect item 2 -> 2 selected), Enter (ok)
-    // 3. Confirm (default yes): Left (No), y (Yes), Enter -> true
-    // 4. Input (validated): Enter on empty (warning!), type "org/repo", Left,
-    //    Left, Backspace, type "X", End, Enter -> "org/rXpo"
-    // 5. Password (validated): Enter on empty (warning!), type "s3cr3t", Enter
     let mut keys = Vec::new();
     keys.extend_from_slice(b"\x1b[B\r");
     keys.extend_from_slice(b"\r \x1b[B \x1b[B \r \r");
@@ -153,19 +195,44 @@ fn full_session_with_document_widgets_and_no_triangle_symbol() {
         .expect("outro writes");
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
-    assert!(output.contains('\x1b'));
-    assert!(output.contains(" ver init "));
-    assert!(output.contains("Detected repository"));
-    assert!(output.contains("org/verctl"));
-    assert!(output.contains("select at least 1 item"));
-    assert!(output.contains("select at most 2 items"));
-    assert!(output.contains("expected owner/repo"));
-    assert!(output.contains("token too short"));
-    assert!(output.contains("(hidden)"));
-    assert!(!output.contains("s3cr3t"));
-    assert!(output.contains('✔'));
-    assert!(output.contains('!'));
-    assert!(!output.contains('▲'));
+    let plain = strip_ansi(&output);
+    assert_ne!(output, plain);
+    assert_eq!(plain.lines().next(), Some("┌   ver init   v0.10.0"));
+    assert_eq!(plain.lines().last(), Some("└  ✔  Configuration written"));
+    assert_eq!(plain.matches('▲').count(), 0);
+    assert_eq!(plain.matches("s3cr3t").count(), 0);
+
+    let card_titles: Vec<&str> = plain
+        .lines()
+        .filter(|line| line.starts_with("◇  "))
+        .map(|line| line.split(" ─").next().unwrap_or(line))
+        .collect();
+    assert_eq!(card_titles, ["◇  Tip", "◇  Detected repository"]);
+
+    let warnings: Vec<&str> = plain
+        .lines()
+        .filter(|line| line.starts_with("│  !  "))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "│  !  select at least 1 item",
+            "│  !  select at most 2 items",
+            "│  !  expected owner/repo",
+            "│  !  token too short",
+        ]
+    );
+
+    assert_eq!(
+        committed_pairs(&plain, "✔  "),
+        [
+            ("✔  Config format", "│  YAML"),
+            ("✔  Release targets", "│  linux-x64, macos-arm64"),
+            ("✔  Write changes?", "│  Yes"),
+            ("✔  Repository slug", "│  org/rXpo"),
+            ("✔  Registry token", "│  (hidden)"),
+        ]
+    );
 }
 
 #[test]
@@ -213,11 +280,17 @@ fn plain_ascii_mode_emits_zero_escape_bytes() {
         .expect("outro_cancel");
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
-    assert!(!output.contains('\x1b'));
-    assert!(output.contains("+  Summary"));
-    assert!(output.contains("(none)"));
-    assert!(output.contains("Abort"));
-    assert!(output.contains("Aborted by user"));
+    assert_eq!(output, strip_ansi(&output));
+    assert_eq!(output.lines().next(), Some("+   setup "));
+    assert_eq!(output.lines().last(), Some("+  x  Aborted by user"));
+    assert_eq!(
+        committed_pairs(&output, "v  "),
+        [
+            ("v  Format", "|  beta"),
+            ("v  Tags", "|  (none)"),
+            ("v  Proceed?", "|  Abort"),
+        ]
+    );
 }
 
 #[test]
@@ -229,11 +302,6 @@ fn form_supports_conditional_steps_and_backtab_navigation() {
         tag: String,
     }
 
-    // Step 1 (Confirm publish, default No): Enter -> false (Step 2 skipped!)
-    // Step 3 (Input tag): Shift+Tab (\x1b[Z) -> goes back directly to Step 1!
-    // Step 1 again: Right (Yes), Enter -> true (Step 2 is now enabled!)
-    // Step 2 (Select registry): Down -> Enter ("npm")
-    // Step 3 (Input tag): default "v0.1.0", Enter -> "v0.1.0"
     let keys = b"\r\x1b[Z\x1b[C\r\x1b[B\r\r".to_vec();
     let terminal = pipe_terminal(TermColor::Never, 72);
     let options = PromptOptions::new().color(ColorMode::Never).width(72);
@@ -277,11 +345,27 @@ fn form_supports_conditional_steps_and_backtab_navigation() {
     );
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
-    assert!(output.contains("(1/2)"));
-    assert!(output.contains("(2/2)"));
-    assert!(output.contains("(2/3)"));
-    assert!(output.contains("(3/3)"));
-    assert!(output.contains("shift+tab back"));
+    let headers: Vec<&str> = output
+        .lines()
+        .filter(|line| line.starts_with("◆  "))
+        .collect();
+    assert_eq!(
+        headers,
+        [
+            "◆  Publish package?  (1/2)",
+            "◆  Release tag  (2/2)",
+            "◆  Publish package?  (1/2)",
+            "◆  Publish package?  (1/2)",
+            "◆  Registry  (2/3)",
+            "◆  Registry  (2/3)",
+            "◆  Release tag  (3/3)",
+        ]
+    );
+    let back_hints = output
+        .lines()
+        .filter(|line| line.ends_with(" · shift+tab back"))
+        .count();
+    assert_eq!(back_hints, 4);
 }
 
 #[test]
@@ -320,11 +404,6 @@ fn form_custom_step_and_cancellation() {
 
 #[test]
 fn scrolling_viewport_toggle_all_and_input_line_editing() {
-    // Select across 10 items with max_visible = 4: PageDown -> End -> Up ->
-    // Home -> Down -> Enter (index 1) MultiSelect across 6 items with
-    // max_visible = 3: 'a' (select all), 'a' (clear all), End, Space -> item 5
-    // Input with initial "hello world": Ctrl+W ("hello "), type "rust", Ctrl+U,
-    // type "ok", Enter -> "ok"
     let mut keys = Vec::new();
     keys.extend_from_slice(b"\x1b[6~\x1b[F\x1b[A\x1b[H\x1b[B\r");
     keys.extend_from_slice(b"aa\x1b[F \r");
@@ -359,14 +438,19 @@ fn scrolling_viewport_toggle_all_and_input_line_editing() {
     assert_eq!(edited, "ok");
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
-    assert!(output.contains("more"));
-    assert!(output.contains("custom hint"));
-    assert!(output.contains("multi hint"));
-    assert!(output.contains("edit hint"));
+    let mut hints: Vec<&str> = output
+        .lines()
+        .filter(|line| line.ends_with(" hint"))
+        .collect();
+    hints.dedup();
+    assert_eq!(hints, ["│  custom hint", "│  multi hint", "│  edit hint"]);
+    let first_overflow = output.lines().find(|line| line.ends_with(" more"));
+    assert_eq!(first_overflow, Some("│  ↓ 7 more"));
 }
 
 #[test]
-fn theme_glyph_presets_and_error_variants() {
+fn theme_glyph_presets_error_variants_and_cursor_recovery() {
+    assert_eq!(DEFAULT_MAX_VISIBLE, 8);
     let cliclack = PromptGlyphs::cliclack()
         .intro("┌")
         .rail("│")
@@ -397,26 +481,19 @@ fn theme_glyph_presets_and_error_variants() {
         .value(magenta)
         .focused(magenta)
         .cursor(magenta);
-    assert_eq!(custom_theme.pill_style(), magenta);
-    assert_eq!(custom_theme.cursor_style(), magenta);
-
     let options = PromptOptions::new()
         .theme(Theme::new())
         .prompt_theme(custom_theme)
         .glyphs(cliclack)
         .render_options(RenderOptions::new(ColorMode::Never));
     assert_eq!(options.resolved_prompt_theme(), custom_theme);
+    assert_eq!(Choice::new(42u8, "answer").into_value(), 42u8);
 
-    let choice = Choice::new(42u8, "answer");
-    assert_eq!(choice.into_value(), 42u8);
-
-    // Non-interactive stderr check (under cargo test, stdin/stderr are piped).
     assert_eq!(
         PromptSession::stderr(PromptOptions::new()).unwrap_err(),
         PromptError::NotInteractive
     );
 
-    // Empty choices return EmptyChoices cleanly without panicking.
     let terminal = pipe_terminal(TermColor::Never, 60);
     let mut session = PromptSession::with_io(
         Cursor::new(Vec::<u8>::new()),
@@ -437,7 +514,6 @@ fn theme_glyph_presets_and_error_variants() {
         PromptError::EmptyChoices
     );
 
-    // I/O errors preserve ErrorKind via io_failure().
     let mut failing = PromptSession::with_io(
         Cursor::new(b"\r".to_vec()),
         FailingWriter(ErrorKind::BrokenPipe),
@@ -447,7 +523,27 @@ fn theme_glyph_presets_and_error_variants() {
     let io_err = failing.intro("test", None).unwrap_err();
     assert_eq!(io_err, PromptError::Io(ErrorKind::BrokenPipe));
     assert_eq!(io_err.io_failure(), Some(ErrorKind::BrokenPipe));
-    assert!(io_err.to_string().contains("prompt terminal I/O failed"));
+
+    let tty = test_terminal(TermColor::Never, 60);
+    let mut commit_fail = PromptSession::with_io(
+        Cursor::new(b"\r".to_vec()),
+        FailOnWrite {
+            fail_on: 2,
+            writes: 0,
+            captured: Vec::new(),
+        },
+        tty,
+        PromptOptions::new(),
+    );
+    assert_eq!(
+        commit_fail
+            .ask(Confirm::new("Proceed?").default_yes())
+            .unwrap_err(),
+        PromptError::Io(ErrorKind::BrokenPipe)
+    );
+    let recovered = String::from_utf8(commit_fail.into_writer().captured).expect("utf-8");
+    assert!(recovered.starts_with("\u{1b}[?25l"));
+    assert!(recovered.ends_with("\u{1b}[?25h"));
 }
 
 #[test]
@@ -485,6 +581,10 @@ fn custom_widget_runs_through_prompt_session() {
             key: Key,
             _navigation: NavigationMode,
         ) -> WidgetStep<Self::Output> {
+            #[expect(
+                clippy::wildcard_enum_match_arm,
+                reason = "ctl_term::Key is non-exhaustive"
+            )]
             match key {
                 Key::Char('+') => {
                     self.count = self.count.saturating_add(1);
