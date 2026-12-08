@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use ctl_input::format::{Fault, Format, TOML, YAML};
+use indoc::indoc;
 use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde_json::{Value, json};
@@ -129,18 +130,37 @@ fn an_enum_is_a_name_or_a_mapping_of_one_entry() {
         |format: &'static dyn Format, text: &str| typed::<Drawing>(format, text).unwrap().shape;
     assert_eq!(read(&YAML, "shape: Empty\n"), Shape::Empty);
     assert_eq!(read(&YAML, "shape: {Num: 3}\n"), Shape::Num(3));
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(read(&YAML, "shape:\n  Pair: [1, 2]\n"), Shape::Pair(1, 2));
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        read(&YAML, "shape:\n  Rect: {w: 1, h: 2}\n"),
+        read(
+            &YAML,
+            indoc! {"
+                shape:
+                  Pair: [1, 2]
+            "}
+        ),
+        Shape::Pair(1, 2)
+    );
+    assert_eq!(
+        read(
+            &YAML,
+            indoc! {"
+                shape:
+                  Rect: {w: 1, h: 2}
+            "}
+        ),
         Shape::Rect { w: 1, h: 2 }
     );
     assert_eq!(read(&TOML, "shape = 'Empty'\n"), Shape::Empty);
     assert_eq!(read(&TOML, "shape = { Num = 3 }\n"), Shape::Num(3));
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        read(&TOML, "[shape.Rect]\nw = 1\nh = 2\n"),
+        read(
+            &TOML,
+            indoc! {"
+                [shape.Rect]
+                w = 1
+                h = 2
+            "}
+        ),
         Shape::Rect { w: 1, h: 2 }
     );
 }
@@ -197,16 +217,20 @@ fn a_newtype_struct_is_read_as_what_it_wraps() {
 
 #[test]
 fn an_ignored_value_is_never_read() {
-    let value =
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        typed::<Server>(&YAML, "host: h\nport: 1\nextra: .inf\nmore: !!int nope\n").unwrap();
+    let text = indoc! {"
+        host: h
+        port: 1
+        extra: .inf
+        more: !!int nope
+    "};
+    let value = typed::<Server>(&YAML, text).unwrap();
     assert_eq!(value.port, 1);
 }
 
 #[test]
 fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
     #[derive(Debug, Deserialize, PartialEq)]
-    // ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+    // ast-grep-ignore: serde-buffered-input -- tests serde(flatten) structs
     struct Assets {
         name: String,
         #[serde(flatten)]
@@ -214,16 +238,23 @@ fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
     }
     #[derive(Debug, Deserialize, PartialEq)]
     #[serde(untagged)]
-    // ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+    // ast-grep-ignore: serde-buffered-input -- tests serde(untagged) enums
     enum Setting {
         List(Vec<String>),
         Word(String),
     }
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let assets = typed::<Assets>(&YAML, "name: n\nlinux: [a]\nmac: [b, c]\n").unwrap();
+    let assets_yaml = indoc! {"
+        name: n
+        linux: [a]
+        mac: [b, c]
+    "};
+    let assets = typed::<Assets>(&YAML, assets_yaml).unwrap();
     assert_eq!(assets.targets.len(), 2);
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let settings = typed::<BTreeMap<String, Setting>>(&YAML, "a: [x]\nb: y\n").unwrap();
+    let settings_yaml = indoc! {"
+        a: [x]
+        b: y
+    "};
+    let settings = typed::<BTreeMap<String, Setting>>(&YAML, settings_yaml).unwrap();
     assert_eq!(settings["a"], Setting::List(vec!["x".to_owned()]));
     assert_eq!(settings["b"], Setting::Word("y".to_owned()));
     let refusal = refused::<BTreeMap<String, Setting>>(&YAML, "up: .inf\n");
@@ -235,8 +266,10 @@ fn a_flattened_map_and_an_untagged_enum_read_through_a_typeless_buffer() {
 
 #[test]
 fn a_typeless_read_of_a_mapping_keeps_the_nesting() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "z: 1\na: {c: [1, {d: 2}]}\n";
+    let text = indoc! {"
+        z: 1
+        a: {c: [1, {d: 2}]}
+    "};
     let value = typed::<Value>(&YAML, text).unwrap();
     assert_eq!(value, json!({"z": 1, "a": {"c": [1, {"d": 2}]}}));
 }
@@ -272,14 +305,23 @@ impl<'de> Deserialize<'de> for Visited {
 #[test]
 fn entries_are_visited_in_the_order_they_are_written() {
     let written = |keys: &[&str]| Visited(keys.iter().map(|key| (*key).to_owned()).collect());
+    let yaml = indoc! {"
+        z: 1
+        a: {c: 1}
+        m: [1]
+    "};
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        typed::<Visited>(&YAML, "z: 1\na: {c: 1}\nm: [1]\n").unwrap(),
+        typed::<Visited>(&YAML, yaml).unwrap(),
         written(&["z", "a", "m"])
     );
+    let toml = indoc! {"
+        z = 1
+        a = 2
+        [m]
+        b = 3
+    "};
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        typed::<Visited>(&TOML, "z = 1\na = 2\n[m]\nb = 3\n").unwrap(),
+        typed::<Visited>(&TOML, toml).unwrap(),
         written(&["z", "a", "m"])
     );
 }

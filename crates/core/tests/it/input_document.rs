@@ -287,12 +287,19 @@ fn flat(text: &str) -> String {
 #[track_caller]
 fn has(haystack: &str, needle: &str) {
     let flat = flat(haystack);
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert!(flat.contains(needle), "missing {needle:?} in:\n{haystack}");
+    assert!(
+        flat.contains(needle),
+        "{}",
+        formatdoc! {"
+            missing {needle:?} in:
+            {haystack}"}
+    );
 }
 
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-const TASK: &str = "title: Fix the cache\npriority: 2\n";
+const TASK: &str = indoc! {"
+    title: Fix the cache
+    priority: 2
+"};
 
 #[test]
 fn the_flags_are_there() {
@@ -317,7 +324,7 @@ fn a_cli_removes_them() {
 #[test]
 fn a_flag_from_the_document() {
     ran!(out = case(&[("task.yaml", TASK)], &["add", "--input", "@task.yaml"]));
-    has(&out.stdout, "title: Some(\"Fix the cache\")");
+    has(&out.stdout, r#"title: Some("Fix the cache")"#);
     has(&out.stdout, "priority: Some(2)");
 }
 
@@ -374,7 +381,7 @@ fn the_input_flag_wins_over_its_variable() {
 fn stdin_is_read_with_a_format() {
     ran!(
         out = case(&[], &["add", "--input", "-", "--input-format", "json"])
-            .stdin("{\"priority\": 4}")
+            .stdin(r#"{"priority": 4}"#)
     );
     has(&out.stdout, "priority: Some(4)");
 }
@@ -382,11 +389,21 @@ fn stdin_is_read_with_a_format() {
 #[test]
 fn a_document_is_read_in_yaml_json_and_toml() {
     for (name, body) in [
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("task.yaml", "title: x\npriority: 7\n"),
-        ("task.json", "{\"title\": \"x\", \"priority\": 7}"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("task.toml", "title = \"x\"\npriority = 7\n"),
+        (
+            "task.yaml",
+            indoc! {"
+                title: x
+                priority: 7
+            "},
+        ),
+        ("task.json", r#"{"title": "x", "priority": 7}"#),
+        (
+            "task.toml",
+            indoc! {r#"
+                title = "x"
+                priority = 7
+            "#},
+        ),
     ] {
         ran!(
             out = case(&[(name, body)], &["add", "--input", &format!("@{name}")]).label(name),
@@ -426,7 +443,7 @@ fn a_list() {
             &["add", "--input", "@task.yaml"],
         )
     );
-    has(&out.stdout, "label: [\"cache\", \"perf\"]");
+    has(&out.stdout, r#"label: ["cache", "perf"]"#);
 }
 
 #[test]
@@ -437,19 +454,24 @@ fn a_positional_from_the_document() {
             &["show", "--input", "@show.yaml"],
         )
     );
-    has(&out.stdout, "id: \"QCTL-012\"");
+    has(&out.stdout, r#"id: "QCTL-012""#);
 }
 
 #[test]
 fn positionals_follow_their_index_order_whatever_the_key_order() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("copy.yaml", "to: b\nfrom: a\n")],
+            &[(
+                "copy.yaml",
+                indoc! {"
+                    to: b
+                    from: a
+                "},
+            )],
             &["copy", "--input", "@copy.yaml"],
         )
     );
-    has(&out.stdout, "from: \"a\", to: \"b\"");
+    has(&out.stdout, r#"from: "a", to: "b""#);
 }
 
 #[test]
@@ -460,7 +482,7 @@ fn a_sequence_fills_a_positional_with_many_values() {
             &["rows", "--input", "@rows.yaml"],
         )
     );
-    has(&out.stdout, "rows: [\"a\", \"b\", \"c\"]");
+    has(&out.stdout, r#"rows: ["a", "b", "c"]"#);
 }
 
 #[test]
@@ -477,7 +499,7 @@ fn a_subcommand_two_levels_deep() {
             &["group", "label", "--input", "@label.yaml"],
         )
     );
-    has(&out.stdout, "title: Some(\"deep\")");
+    has(&out.stdout, r#"title: Some("deep")"#);
 }
 
 #[test]
@@ -488,7 +510,7 @@ fn an_inferred_subcommand() {
             &["gr", "la", "--input", "@label.yaml"],
         )
     );
-    has(&out.stdout, "title: Some(\"deep\")");
+    has(&out.stdout, r#"title: Some("deep")"#);
 }
 
 #[test]
@@ -550,21 +572,31 @@ fn a_counted_flag_repeats() {
 fn a_delimited_option_reads_a_sequence_and_an_appended_one_reads_each_item() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "tag: [a, b]\nlabel: solo\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    tag: [a, b]
+                    label: solo
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
     );
-    has(&out.stdout, "tag: [\"a\", \"b\"]");
-    has(&out.stdout, "label: [\"solo\"]");
+    has(&out.stdout, r#"tag: ["a", "b"]"#);
+    has(&out.stdout, r#"label: ["solo"]"#);
 }
 
 #[test]
 fn a_null_leaves_the_key_out() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: ~\npriority: null\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    title: ~
+                    priority: null
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
     );

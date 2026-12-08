@@ -168,6 +168,7 @@ fn execute(byte: u8) -> Next {
 
 #[cfg(test)]
 mod tests {
+    use indoc::indoc;
     use rstest::rstest;
 
     use super::strip;
@@ -181,8 +182,11 @@ mod tests {
     #[case::unicode_preserved("café \u{85}\u{2028}", "café \u{85}\u{2028}")]
     #[case::osc8_hyperlink("\u{1b}]8;;id\u{7}link\u{1b}]8;;\u{1b}\\", "link")]
     #[case::osc_utf8_payload("\u{1b}]é\u{7}x", "x")]
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    #[case::csi_embedded_newline("\u{1b}[1\nm", "\nm")]
+    #[case::csi_embedded_newline(indoc! {"
+        \u{1b}[1
+        m"}, indoc! {"
+
+        m"})]
     #[case::csi_cancelled_by_can("\u{1b}[1\u{18}m", "m")]
     #[case::escape_intermediate("\u{1b}(Bx", "x")]
     #[case::dcs_st_terminated("\u{1b}Pq#0\u{1b}\\x", "x")]
@@ -190,8 +194,9 @@ mod tests {
     #[case::dcs_utf8_payload("\u{1b}P1;2|\u{201c}x", "x")]
     #[case::apc_utf8_payload("\u{1b}_a\u{201c}b", "b")]
     #[case::apc_check_payload("\u{1b}_\u{2713}b", "b")]
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    #[case::pm_multiline("\u{1b}^\nb\u{1b}\\c", "c")]
+    #[case::pm_multiline(indoc! {"
+        \u{1b}^
+        b\u{1b}\\c"}, "c")]
     #[case::trailing_escape("a\u{1b}", "a")]
     fn strips_what_anstream_strips_idempotently(#[case] input: &str, #[case] expected: &str) {
         let once = strip(input);

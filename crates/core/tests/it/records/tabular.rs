@@ -1,7 +1,7 @@
 //! Streaming delivery, format selection, and tabular/pretty stream behavior.
 use std::sync::atomic::Ordering;
 
-use ctl_core::prelude::{ExitCode, FormatName, Formats, JsonLayout};
+use ctl_core::prelude::{ExitCode, FormatName, Formats, JsonLayout, formatdoc, indoc};
 
 use super::{
     PULLS, app, failed_envelope, failed_stderr, has_string_type, json_lines, run, run_app,
@@ -102,7 +102,9 @@ fn a_format_with_no_stream_form_writes_each_record_as_it_arrives() {
         &[],
     );
     assert!(
-        lines.iter().all(|line| line.starts_with("yaml:{\"type\":")),
+        lines
+            .iter()
+            .all(|line| line.starts_with(r#"yaml:{"type":"#)),
         "{lines:?}"
     );
 }
@@ -116,7 +118,7 @@ fn an_endless_stream_ends_quietly_when_the_reader_closes_the_pipe() {
         });
     };
     let first = live.read_line();
-    assert!(first.contains("\"header\""), "{first}");
+    assert!(first.contains(r#""header""#), "{first}");
     let ended = live.finish();
     assert!(ended.status.success(), "{}", ended.stderr);
     assert_eq!(ended.stderr, "");
@@ -191,7 +193,7 @@ fn a_failed_value_under_stream_goes_to_stderr_with_its_own_code() {
     };
     assert_eq!(child::case_stdout(&output), "");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("\"pending\""), "{stderr}");
+    assert!(stderr.contains(r#""pending""#), "{stderr}");
 }
 
 #[test]
@@ -283,7 +285,7 @@ fn a_variable_names_the_format_under_stream() {
     assert!(
         stdout
             .lines()
-            .all(|line| line.starts_with("yaml:{\"type\":")),
+            .all(|line| line.starts_with(r#"yaml:{"type":"#)),
         "{stdout}"
     );
 }
@@ -436,13 +438,33 @@ fn assert_two_tables_same_bytes_streamed(test: &str, format: &str, expected: &st
     assert_eq!(streamed, expected, "{format}");
 }
 
+const TWO_TABLES_TSV: &str = indoc! {"
+    k\tv
+    a\t1
+
+    k\tv
+    b\t2
+"};
+
+const TWO_TABLES_MARKDOWN: &str = indoc! {"
+    # one
+
+    | k | v |
+    | --- | --- |
+    | a | 1 |
+
+    # two
+
+    | k | v |
+    | --- | --- |
+    | b | 2 |
+"};
+
 tabular_child_tests! {
     assert_two_tables_same_bytes_streamed;
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_tsv => ("tsv", "k\tv\na\t1\n\nk\tv\nb\t2\n");
+    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_tsv => ("tsv", TWO_TABLES_TSV);
     a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_csv => ("csv", "k,v\r\na,1\r\n\r\nk,v\r\nb,2\r\n");
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_markdown => ("markdown", "# one\n\n| k | v |\n| --- | --- |\n| a | 1 |\n\n# two\n\n| k | v |\n| --- | --- |\n| b | 2 |\n");
+    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_markdown => ("markdown", TWO_TABLES_MARKDOWN);
 }
 
 fn assert_adjacent_tables_not_merged(test: &str, format: &str, expected: &str) {
@@ -452,13 +474,31 @@ fn assert_adjacent_tables_not_merged(test: &str, format: &str, expected: &str) {
     assert_eq!(stdout, expected, "{format}");
 }
 
+const ADJACENT_TABLES_TSV: &str = indoc! {"
+    type\tn
+    header\t3
+    first\t1
+
+    type\tn
+    second\t1
+"};
+
+const ADJACENT_TABLES_MARKDOWN: &str = indoc! {"
+    | type | n |
+    | --- | --- |
+    | header | 3 |
+    | first | 1 |
+
+    | type | n |
+    | --- | --- |
+    | second | 1 |
+"};
+
 tabular_child_tests! {
     assert_adjacent_tables_not_merged;
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_tsv => ("tsv", "type\tn\nheader\t3\nfirst\t1\n\ntype\tn\nsecond\t1\n");
+    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_tsv => ("tsv", ADJACENT_TABLES_TSV);
     two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_csv => ("csv", "type,n\r\nheader,3\r\nfirst,1\r\n\r\ntype,n\r\nsecond,1\r\n");
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_markdown => ("markdown", "| type | n |\n| --- | --- |\n| header | 3 |\n| first | 1 |\n\n| type | n |\n| --- | --- |\n| second | 1 |\n");
+    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_markdown => ("markdown", ADJACENT_TABLES_MARKDOWN);
 }
 
 fn assert_wider_row_starts_new_table(test: &str, format: &str, exact: Option<&str>) {
@@ -475,13 +515,35 @@ fn assert_wider_row_starts_new_table(test: &str, format: &str, exact: Option<&st
     }
 }
 
+const WIDER_ROW_TSV: &str = indoc! {"
+    type\tn
+    header\t3
+
+    type\tn\t
+    wide\t1\textra
+"};
+
 tabular_child_tests! {
     assert_wider_row_starts_new_table;
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    a_row_wider_than_the_header_starts_a_new_table_in_tsv => ("tsv", Some("type\tn\nheader\t3\n\ntype\tn\t\nwide\t1\textra\n"));
+    a_row_wider_than_the_header_starts_a_new_table_in_tsv => ("tsv", Some(WIDER_ROW_TSV));
     a_row_wider_than_the_header_starts_a_new_table_in_csv => ("csv", None);
     a_row_wider_than_the_header_starts_a_new_table_in_markdown => ("markdown", None);
 }
+
+const EVENTS_TSV: &str = indoc! {"
+    type\tn
+    header\t3
+    tick\t1
+    tick\t2
+"};
+
+const EVENTS_MARKDOWN: &str = indoc! {"
+    | type | n |
+    | --- | --- |
+    | header | 3 |
+    | tick | 1 |
+    | tick | 2 |
+"};
 
 #[test]
 fn a_block_the_dialect_leaves_out_does_not_end_a_csv_table() {
@@ -498,8 +560,7 @@ fn a_block_the_dialect_leaves_out_does_not_end_a_tsv_table() {
     let Some(stdout) = streamed(test, "heading", "tsv") else {
         return;
     };
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(stdout, "type\tn\nheader\t3\ntick\t1\ntick\t2\n");
+    assert_eq!(stdout, EVENTS_TSV);
 }
 
 #[test]
@@ -508,15 +569,21 @@ fn an_empty_heading_does_not_end_a_markdown_table() {
     let Some(stdout) = streamed(test, "empty-heading", "markdown") else {
         return;
     };
-    assert_eq!(
-        stdout,
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n| tick | 2 |\n"
-    );
+    assert_eq!(stdout, EVENTS_MARKDOWN);
 }
 
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-const MARKDOWN_AFTER_HEADING: &str = "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n\n# aside\n\n| type | n |\n| --- | --- |\n| tick | 2 |\n";
+const MARKDOWN_AFTER_HEADING: &str = indoc! {"
+    | type | n |
+    | --- | --- |
+    | header | 3 |
+    | tick | 1 |
+
+    # aside
+
+    | type | n |
+    | --- | --- |
+    | tick | 2 |
+"};
 
 #[test]
 fn a_markdown_heading_ends_the_table() {
@@ -545,23 +612,33 @@ fn assert_empty_record_changes_nothing(test: &str, format: &str, expected: &str)
 
 tabular_child_tests! {
     assert_empty_record_changes_nothing;
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    an_empty_record_changes_nothing_in_a_tsv_stream => ("tsv", "type\tn\nheader\t3\ntick\t1\ntick\t2\n");
+    an_empty_record_changes_nothing_in_a_tsv_stream => ("tsv", EVENTS_TSV);
     an_empty_record_changes_nothing_in_a_csv_stream => ("csv", "type,n\r\nheader,3\r\ntick,1\r\ntick,2\r\n");
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    an_empty_record_changes_nothing_in_a_markdown_stream => ("markdown", "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n| tick | 2 |\n");
+    an_empty_record_changes_nothing_in_a_markdown_stream => ("markdown", EVENTS_MARKDOWN);
 }
 
 /// What `pretty` writes for each record of the toy's table.
-const PRETTY_HEADER: &str =
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "┌────────┬───┐\n│ type   ┆ n │\n╞════════╪═══╡\n│ header ┆ 3 │\n└────────┴───┘\n";
-const PRETTY_TICK_ONE: &str =
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "┌──────┬───┐\n│ type ┆ n │\n╞══════╪═══╡\n│ tick ┆ 1 │\n└──────┴───┘\n";
-const PRETTY_TICK_TWO: &str =
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "┌──────┬───┐\n│ type ┆ n │\n╞══════╪═══╡\n│ tick ┆ 2 │\n└──────┴───┘\n";
+const PRETTY_HEADER: &str = indoc! {"
+    ┌────────┬───┐
+    │ type   ┆ n │
+    ╞════════╪═══╡
+    │ header ┆ 3 │
+    └────────┴───┘
+"};
+const PRETTY_TICK_ONE: &str = indoc! {"
+    ┌──────┬───┐
+    │ type ┆ n │
+    ╞══════╪═══╡
+    │ tick ┆ 1 │
+    └──────┴───┘
+"};
+const PRETTY_TICK_TWO: &str = indoc! {"
+    ┌──────┬───┐
+    │ type ┆ n │
+    ╞══════╪═══╡
+    │ tick ┆ 2 │
+    └──────┴───┘
+"};
 
 #[test]
 fn pretty_writes_no_blank_line_for_an_empty_header_record() {
@@ -569,8 +646,12 @@ fn pretty_writes_no_blank_line_for_an_empty_header_record() {
     let Some(stdout) = streamed(test, "empty-header", "pretty") else {
         return;
     };
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(stdout, format!("{PRETTY_TICK_ONE}\n{PRETTY_TICK_TWO}"));
+    assert_eq!(
+        stdout,
+        formatdoc! {"
+            {PRETTY_TICK_ONE}
+            {PRETTY_TICK_TWO}"}
+    );
 }
 
 #[test]
@@ -581,7 +662,9 @@ fn pretty_writes_one_blank_line_for_an_empty_record_between_two_ticks() {
     };
     assert_eq!(
         stdout,
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        format!("{PRETTY_HEADER}\n{PRETTY_TICK_ONE}\n{PRETTY_TICK_TWO}")
+        formatdoc! {"
+            {PRETTY_HEADER}
+            {PRETTY_TICK_ONE}
+            {PRETTY_TICK_TWO}"}
     );
 }

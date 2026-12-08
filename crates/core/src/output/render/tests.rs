@@ -301,8 +301,14 @@ fn narrow_table_stacks() {
     let rendered = Document::new()
         .table(table)
         .render(RenderOptions::new(ColorMode::Never).width(40));
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(rendered, "  -f --format\n    Output representation\n");
+    let expected = formatdoc! {"
+        {label}-f --format
+        {description}Output representation
+        ",
+        label = "  ",
+        description = "    ",
+    };
+    assert_eq!(rendered, expected);
 }
 
 #[test]

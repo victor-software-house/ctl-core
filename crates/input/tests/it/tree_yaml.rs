@@ -27,20 +27,27 @@ const SCALAR_STYLES: &str = indoc! {"
       ed
 "};
 
+const LITERAL_VALUE: &str = indoc! {"
+    one
+    two
+"};
+
+const LITERAL_SPELLED: &str = indoc! {"
+    |
+      one
+      two"};
+
+const FOLDED_SPELLED: &str = indoc! {"
+    >-
+      fold
+      ed"};
+
 #[rstest]
 #[case::plain("plain", "demo", ScalarStyle::Plain, "demo")]
 #[case::double("double", "a\tb", ScalarStyle::DoubleQuoted, "\"a\\tb\"")]
 #[case::single("single", "it's", ScalarStyle::SingleQuoted, "'it''s'")]
-#[case::literal(
-    "literal",
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "one\ntwo\n",
-    ScalarStyle::Literal,
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "|\n  one\n  two"
-)]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::folded("folded", "fold ed", ScalarStyle::Folded, ">-\n  fold\n  ed")]
+#[case::literal("literal", LITERAL_VALUE, ScalarStyle::Literal, LITERAL_SPELLED)]
+#[case::folded("folded", "fold ed", ScalarStyle::Folded, FOLDED_SPELLED)]
 fn scalars_keep_the_bytes_and_the_style_they_were_written_in(
     #[case] key: &str,
     #[case] processed: &str,
@@ -56,8 +63,11 @@ fn scalars_keep_the_bytes_and_the_style_they_were_written_in(
 
 #[test]
 fn keys_are_scalar_nodes_with_their_own_spans() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "'a.b': 1\n\"c d\": 2\nplain: 3\n";
+    let text = indoc! {r#"
+        'a.b': 1
+        "c d": 2
+        plain: 3
+    "#};
     let root = read(&YAML, text);
     let keys: Vec<_> = entries(&root)
         .iter()
@@ -67,7 +77,7 @@ fn keys_are_scalar_nodes_with_their_own_spans() {
         keys,
         [
             ("a.b", ScalarStyle::SingleQuoted, "'a.b'"),
-            ("c d", ScalarStyle::DoubleQuoted, "\"c d\""),
+            ("c d", ScalarStyle::DoubleQuoted, r#""c d""#),
             ("plain", ScalarStyle::Plain, "plain"),
         ]
     );
@@ -99,8 +109,11 @@ fn flow_and_block_collections_keep_their_items_in_order() {
 
 #[test]
 fn a_tag_is_kept_in_the_spelling_serde_saphyr_gives() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "local: !override 0\nstring: !!str 12\nuntagged: 1\n";
+    let text = indoc! {"
+        local: !override 0
+        string: !!str 12
+        untagged: 1
+    "};
     let root = read(&YAML, text);
     let tag = |key| get(&root, key).tag().map(Tag::as_str);
     assert_eq!(tag("local"), Some("!override"));
@@ -111,8 +124,10 @@ fn a_tag_is_kept_in_the_spelling_serde_saphyr_gives() {
 
 #[test]
 fn an_alias_replays_its_anchor_and_marks_where_it_was_used() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a: &x [1, 2]\nb: *x\n";
+    let text = indoc! {"
+        a: &x [1, 2]
+        b: *x
+    "};
     let root = read(&YAML, text);
     let anchored = get(&root, "a");
     assert!(anchored.used_at().is_none());
@@ -160,8 +175,10 @@ fn the_outermost_alias_wins_over_a_nested_one() {
 
 #[test]
 fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "名前: \"é\"\n\"🔑\": 名前\n";
+    let text = indoc! {r#"
+        名前: "é"
+        "🔑": 名前
+    "#};
     let root = read(&YAML, text);
     let seen: Vec<_> = entries(&root)
         .iter()
@@ -175,16 +192,19 @@ fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
     assert_eq!(
         seen,
         [
-            (("名前", "名前"), ("é", "\"é\"")),
-            (("🔑", "\"🔑\""), ("名前", "名前")),
+            (("名前", "名前"), ("é", r#""é""#)),
+            (("🔑", r#""🔑""#), ("名前", "名前")),
         ]
     );
 }
 
 #[test]
 fn a_yaml_scalar_has_no_syntax_type() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let root = read(&YAML, "a: 1\nb: '1'\n");
+    let text = indoc! {"
+        a: 1
+        b: '1'
+    "};
+    let root = read(&YAML, text);
     for (key, node) in entries(&root) {
         let NodeKind::Scalar(key_scalar) = key.kind() else {
             panic!("not a scalar");
@@ -199,8 +219,10 @@ fn a_yaml_scalar_has_no_syntax_type() {
 
 #[test]
 fn a_listing_reads_the_same_tree_as_a_strict_reading() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a: 1\nb: [x]\n";
+    let text = indoc! {"
+        a: 1
+        b: [x]
+    "};
     let strict = YAML.read(text, &Limits::NONE, Reading::Strict).unwrap();
     let listing = YAML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     assert_eq!(strict, listing);

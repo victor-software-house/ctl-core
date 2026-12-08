@@ -270,6 +270,8 @@ pub mod app;
 pub use app::catalog;
 #[cfg(feature = "mcp")]
 pub use app::mcp;
+#[cfg(feature = "shell-init")]
+mod assets;
 #[cfg(feature = "cli")]
 mod cli;
 mod integrations;
@@ -397,9 +399,7 @@ pub use view::{
 
 /// The README's example, compiled as a doctest. It needs the default `app`
 /// feature.
-#[doc =
-    // ast-grep-ignore: include-parent-path -- TODO(CTC-075)
-    include_str!("../README.md")
-]
-#[cfg(all(doctest, feature = "app"))]
+#[doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))]
+#[cfg(doctest)]
+#[cfg(feature = "app")]
 pub struct ReadmeDoctests;

@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use ctl_core::format::{JSON, PRETTY};
 use ctl_core::{
     ColorMode, Destination, Document, Envelope, ErrorBody, Fields, JsonLayout, Outcome, Present,
-    View,
+    View, indoc,
 };
 use serde::Serialize;
 
@@ -47,8 +47,12 @@ fn same_model_feeds_pretty_and_json() {
     assert_eq!(json.stream(), Destination::Stdout);
     assert_eq!(
         json.text(),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "{\n  \"pending\": 2,\n  \"failed\": false\n}\n"
+        indoc! {r#"
+            {
+              "pending": 2,
+              "failed": false
+            }
+        "#}
     );
     assert!(!json.text().contains('\u{1b}'));
 }
@@ -139,8 +143,12 @@ fn pretty_json_is_indented_and_never_colored() {
         .unwrap();
     assert_eq!(
         json.text(),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "{\n  \"pending\": 2,\n  \"failed\": false\n}\n"
+        indoc! {r#"
+            {
+              "pending": 2,
+              "failed": false
+            }
+        "#}
     );
     assert!(!json.text().contains('\u{1b}'));
 }

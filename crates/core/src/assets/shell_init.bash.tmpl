@@ -1,0 +1,31 @@
+# Load in ~/.bashrc: eval "$(@BIN@ init bash)"
+@FUNCTION@() {
+    local status=$? declaration
+    if [[ -n ${@FUNCTION@_ran-} ]]; then
+        return "${status}"
+    fi
+    @FUNCTION@_ran=1
+    declaration=$(declare -p PROMPT_COMMAND 2>/dev/null)
+    if [[ ${declaration} == "declare -a"* ]]; then
+        local hooks=() hook
+        for hook in "${PROMPT_COMMAND[@]}"; do
+            [[ ${hook} == @FUNCTION@ ]] || hooks+=("${hook}")
+        done
+        PROMPT_COMMAND=("${hooks[@]}")
+    else
+        printf -v PROMPT_COMMAND %s "${PROMPT_COMMAND//@FUNCTION@;/}"
+    fi
+    if @CONDITION@; then
+        @INVOCATION@
+    fi
+    return "${status}"
+}
+@FUNCTION@_declaration=$(declare -p PROMPT_COMMAND 2>/dev/null)
+if [[ ${@FUNCTION@_declaration} == "declare -a"* ]]; then
+    if [[ " ${PROMPT_COMMAND[*]} " != *" @FUNCTION@ "* ]]; then
+        PROMPT_COMMAND=(@FUNCTION@ "${PROMPT_COMMAND[@]}")
+    fi
+elif [[ ${PROMPT_COMMAND-} != *@FUNCTION@\;* ]]; then
+    printf -v PROMPT_COMMAND %s "@FUNCTION@;${PROMPT_COMMAND-}"
+fi
+unset @FUNCTION@_declaration

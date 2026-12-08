@@ -16,7 +16,9 @@
 mod corpus;
 mod engine;
 
-use ctl_core::prelude::{ColorMode, Frame, RecordStyle, RenderOptions, RowSeparation, TableFit};
+use ctl_core::prelude::{
+    ColorMode, Frame, RecordStyle, RenderOptions, RowSeparation, TableFit, formatdoc,
+};
 
 const WIDTHS: [u16; 4] = [20, 40, 80, 120];
 
@@ -58,10 +60,14 @@ fn every_case_matches_its_engine_file() {
     }
     assert!(
         reports.is_empty(),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "{} engine file(s) do not match\n\n{}",
-        reports.len(),
-        reports.join("\n")
+        "{}",
+        formatdoc! {"
+            {count} engine file(s) do not match
+
+            {joined}",
+            count = reports.len(),
+            joined = reports.join("\n"),
+        }
     );
 }
 

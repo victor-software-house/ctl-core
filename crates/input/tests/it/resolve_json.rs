@@ -10,7 +10,7 @@ use crate::common::{borrowed, get, read};
 
 /// The scalar the JSON text `json` writes as `value`.
 fn scalar(json: &str) -> Scalar {
-    let root = read(&JSON, &format!("{{\"value\": {json}}}"));
+    let root = read(&JSON, &format!(r#"{{"value": {json}}}"#));
     let NodeKind::Scalar(scalar) = get(&root, "value").kind() else {
         panic!("not a scalar");
     };
@@ -58,10 +58,10 @@ impl BoolLiteral {
 }
 
 #[rstest]
-#[case::digits("\"8080\"")]
-#[case::bool_word("\"true\"")]
-#[case::null_word("\"null\"")]
-#[case::empty("\"\"")]
+#[case::digits(r#""8080""#)]
+#[case::bool_word(r#""true""#)]
+#[case::null_word(r#""null""#)]
+#[case::empty(r#""""#)]
 fn a_string_fills_only_a_string_field(#[case] json: &str) {
     let found = scalar(json);
     let text = found.value().to_owned();

@@ -24,6 +24,7 @@ unicode-segmentation.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
+indoc.workspace = true
 proptest.workspace = true
 rstest.workspace = true
 

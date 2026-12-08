@@ -15,45 +15,74 @@ use std::fmt::Write as _;
 
 use clap::builder::PossibleValue;
 use clap::{Arg, ArgAction, ArgGroup, Command, ValueHint};
-use ctl_core::usage;
+use ctl_core::{formatdoc, indoc, usage};
 use kdl::{KdlDocument, KdlNode, KdlValue};
+
+const HOSTILE_NEWLINE: &str = indoc! {"
+    one
+    two"};
+const HOSTILE_TAB_MULTI: &str = indoc! {"
+    a\tb
+    c"};
+const HOSTILE_TRIPLE_HASH: &str = indoc! {r##"
+    x
+    """#
+    y"##};
+#[expect(
+    clippy::needless_raw_string_hashes,
+    reason = "raw string holds four quotes before a hash; clippy miscounts even quote runs inside indoc!"
+)]
+const HOSTILE_QUAD_HASH: &str = indoc! {r##"
+    x
+    """"#
+    y"##};
+const HOSTILE_TRIPLE_TWO_HASH: &str = indoc! {r###"
+    x
+    """##
+    y"###};
+const HOSTILE_WS_ONLY_LINE: &str = indoc! {"
+    a
+    \x20\x20\x20
+    b"};
+const HOSTILE_LEADING_NL: &str = indoc! {"
+
+    a"};
+const HOSTILE_LINE_SEP_MULTI: &str = indoc! {"
+    a\u{2028}b
+    c"};
+const HOSTILE_BIDI_MULTI: &str = indoc! {"
+    a\u{202e}b
+    c"};
+const HOSTILE_CSI_NEWLINE: &str = indoc! {"
+    a\u{1b}[1
+    b"};
 
 /// Strings a spec writer must quote or escape, each with its snapshot label.
 const HOSTILE: &[(&str, &str)] = &[
-    ("quote", "say \"hi\""),
+    ("quote", r#"say "hi""#),
     ("backslash", "a\\b\\\\c"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("newline", "one\ntwo"),
+    ("newline", HOSTILE_NEWLINE),
     ("tab", "a\tb"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("tab-multi", "a\tb\nc"),
+    ("tab-multi", HOSTILE_TAB_MULTI),
     ("unicode", "café \u{65e5}\u{672c} e\u{301}"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("triple-hash", "x\n\"\"\"#\ny"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("quad-hash", "x\n\"\"\"\"#\ny"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("triple-two-hash", "x\n\"\"\"##\ny"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("ws-only-line", "a\n   \nb"),
+    ("triple-hash", HOSTILE_TRIPLE_HASH),
+    ("quad-hash", HOSTILE_QUAD_HASH),
+    ("triple-two-hash", HOSTILE_TRIPLE_TWO_HASH),
+    ("ws-only-line", HOSTILE_WS_ONLY_LINE),
     ("trailing-nl", "a\n"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("leading-nl", "\na"),
+    ("leading-nl", HOSTILE_LEADING_NL),
     ("line-sep", "a\u{2028}b"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("line-sep-multi", "a\u{2028}b\nc"),
+    ("line-sep-multi", HOSTILE_LINE_SEP_MULTI),
     ("para-sep", "a\u{2029}b"),
     ("bidi", "a\u{200e}b\u{202e}c\u{2066}d"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("bidi-multi", "a\u{202e}b\nc"),
+    ("bidi-multi", HOSTILE_BIDI_MULTI),
     ("bom", "a\u{feff}b"),
     ("esc", "a\u{1b}[1mb"),
     (
         "osc-link",
         "\u{1b}]8;;https://example.com\u{1b}\\link\u{1b}]8;;\u{1b}\\",
     ),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("csi-newline", "a\u{1b}[1\nb"),
+    ("csi-newline", HOSTILE_CSI_NEWLINE),
     ("cr", "a\rb"),
     ("del", "a\u{7f}b"),
     ("nel", "a\u{85}b"),
@@ -78,8 +107,12 @@ const HOSTILE: &[(&str, &str)] = &[
 const STRIPPED_HELP: &[(&str, &str)] = &[
     ("esc", "ab"),
     ("osc-link", "link"),
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    ("csi-newline", "a\nb"),
+    (
+        "csi-newline",
+        indoc! {"
+            a
+            b"},
+    ),
     ("del", "ab"),
 ];
 
@@ -90,7 +123,7 @@ const STRIPPED_HELP: &[(&str, &str)] = &[
 const IDENTIFIER: &[&str] = &[
     "1", "-1", "+1", ".5", "-.5", "+.5", "1e3", "0x1F", "1_000", "true", "false", "null", "inf",
     "-inf", "nan", "#true", "#false", "#null", "#inf", "#-inf", "#nan", "", " ", "a b", "=", "a=b",
-    "(", ")", "{", "}", "[", "]", "/", "\\", ";", "\"", "'",
+    "(", ")", "{", "}", "[", "]", "/", "\\", ";", r#"""#, "'",
 ];
 
 /// Value names that read as usage syntax, each with its snapshot label: a
@@ -144,8 +177,10 @@ fn every() -> Command {
         .version("1.2.3")
         .long_version("1.2.3 (abc)")
         .about("Every attribute.")
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        .long_about("Every attribute.\n\nA second paragraph.")
+        .long_about(indoc! {"
+            Every attribute.
+
+            A second paragraph."})
         .before_help("before")
         .before_long_help("before long")
         .after_help("after")
@@ -179,8 +214,9 @@ fn every_flags(command: Command) -> Command {
                 .action(ArgAction::Count)
                 .global(true)
                 .help("More output")
-                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-                .long_help("More output.\nRepeat it."),
+                .long_help(indoc! {"
+                    More output.
+                    Repeat it."}),
         )
         .arg(
             Arg::new("fast")
@@ -545,8 +581,12 @@ fn flag(document: &KdlDocument) -> Option<&KdlNode> {
 fn every_spec_parses_with_no_forbidden_literal() {
     for (label, spec) in corpus() {
         if let Err(error) = KdlDocument::parse_v2(&spec) {
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            panic!("{label}: the spec does not parse as KDL v2: {error:?}\n{spec}");
+            panic!(
+                "{}",
+                formatdoc! {"
+                    {label}: the spec does not parse as KDL v2: {error:?}
+                    {spec}"}
+            );
         }
         assert!(
             !spec.chars().any(is_forbidden_literal),
@@ -565,40 +605,30 @@ fn stripped_help(id: &str, text: &'static str) -> &'static str {
 }
 
 #[rstest::rstest]
-#[case::quote("quote", "say \"hi\"")]
+#[case::quote("quote", r#"say "hi""#)]
 #[case::backslash("backslash", "a\\b\\\\c")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::newline("newline", "one\ntwo")]
+#[case::newline("newline", HOSTILE_NEWLINE)]
 #[case::tab("tab", "a\tb")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::tab_multi("tab-multi", "a\tb\nc")]
+#[case::tab_multi("tab-multi", HOSTILE_TAB_MULTI)]
 #[case::unicode("unicode", "café \u{65e5}\u{672c} e\u{301}")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::triple_hash("triple-hash", "x\n\"\"\"#\ny")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::quad_hash("quad-hash", "x\n\"\"\"\"#\ny")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::triple_two_hash("triple-two-hash", "x\n\"\"\"##\ny")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::ws_only_line("ws-only-line", "a\n   \nb")]
+#[case::triple_hash("triple-hash", HOSTILE_TRIPLE_HASH)]
+#[case::quad_hash("quad-hash", HOSTILE_QUAD_HASH)]
+#[case::triple_two_hash("triple-two-hash", HOSTILE_TRIPLE_TWO_HASH)]
+#[case::ws_only_line("ws-only-line", HOSTILE_WS_ONLY_LINE)]
 #[case::trailing_nl("trailing-nl", "a\n")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::leading_nl("leading-nl", "\na")]
+#[case::leading_nl("leading-nl", HOSTILE_LEADING_NL)]
 #[case::line_sep("line-sep", "a\u{2028}b")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::line_sep_multi("line-sep-multi", "a\u{2028}b\nc")]
+#[case::line_sep_multi("line-sep-multi", HOSTILE_LINE_SEP_MULTI)]
 #[case::para_sep("para-sep", "a\u{2029}b")]
 #[case::bidi("bidi", "a\u{200e}b\u{202e}c\u{2066}d")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::bidi_multi("bidi-multi", "a\u{202e}b\nc")]
+#[case::bidi_multi("bidi-multi", HOSTILE_BIDI_MULTI)]
 #[case::bom("bom", "a\u{feff}b")]
 #[case::esc("esc", "a\u{1b}[1mb")]
 #[case::osc_link(
     "osc-link",
     "\u{1b}]8;;https://example.com\u{1b}\\link\u{1b}]8;;\u{1b}\\"
 )]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::csi_newline("csi-newline", "a\u{1b}[1\nb")]
+#[case::csi_newline("csi-newline", HOSTILE_CSI_NEWLINE)]
 #[case::cr("cr", "a\rb")]
 #[case::del("del", "a\u{7f}b")]
 #[case::nel("nel", "a\u{85}b")]
@@ -642,7 +672,7 @@ fn identifier_words_read_back_as_strings(
     #[values(
         "1", "-1", "+1", ".5", "-.5", "+.5", "1e3", "0x1F", "1_000", "true", "false", "null",
         "inf", "-inf", "nan", "#true", "#false", "#null", "#inf", "#-inf", "#nan", "", " ", "a b",
-        "=", "a=b", "(", ")", "{", "}", "[", "]", "/", "\\", ";", "\"", "'"
+        "=", "a=b", "(", ")", "{", "}", "[", "]", "/", "\\", ";", r#"""#, "'"
     )]
     word: &'static str,
 ) {

@@ -3,6 +3,7 @@
 
 use ctl_input::Limits;
 use ctl_input::format::{Fault, Format, JSON, Reading, Refusal};
+use indoc::{formatdoc, indoc};
 use rstest::rstest;
 
 use crate::common::{items, value};
@@ -32,28 +33,38 @@ fn assert_refused(text: &str, detail: &str, at: &str) {
 
 #[rstest]
 #[case::empty("", "")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::whitespace_only("  \n ", "")]
 #[case::unclosed_array("[", "")]
 #[case::leading_comma("[,1]", ",")]
 #[case::trailing_comma("[1,]", "]")]
 #[case::mismatched_brace("[}", "}")]
 #[case::array_colon("[:]", ":")]
-#[case::missing_object_value("{\"a\":}", "}")]
-#[case::object_comma_value("{\"a\":,}", ",")]
-#[case::double_colon("{\"a\"::1}", ":")]
-#[case::object_closing_bracket("{\"a\": 1, \"b\": ]}", "]")]
+#[case::missing_object_value(r#"{"a":}"#, "}")]
+#[case::object_comma_value(r#"{"a":,}"#, ",")]
+#[case::double_colon(r#"{"a"::1}"#, ":")]
+#[case::object_closing_bracket(r#"{"a": 1, "b": ]}"#, "]")]
 fn a_value_is_expected_where_none_was_written(#[case] text: &str, #[case] at: &str) {
     assert_refused(text, "expected a value", at);
+}
+
+#[test]
+fn whitespace_only_text_expects_a_value() {
+    let text = formatdoc! {
+        "
+            {}
+            {}",
+        "  ",
+        " ",
+    };
+    assert_refused(&text, "expected a value", "");
 }
 
 #[rstest]
 #[case::unclosed_array("[1", "expected `,` or `]`", "")]
 #[case::missing_array_comma("[1 2]", "expected `,` or `]`", "2")]
 #[case::array_closed_by_brace("[1}", "expected `,` or `]`", "}")]
-#[case::unclosed_object("{\"a\": 1", "expected `,` or `}`", "")]
-#[case::missing_object_comma("{\"a\": 1 \"b\": 2}", "expected `,` or `}`", "\"b\"")]
-#[case::object_closed_by_bracket("{\"a\": 1]", "expected `,` or `}`", "]")]
+#[case::unclosed_object(r#"{"a": 1"#, "expected `,` or `}`", "")]
+#[case::missing_object_comma(r#"{"a": 1 "b": 2}"#, "expected `,` or `}`", r#""b""#)]
+#[case::object_closed_by_bracket(r#"{"a": 1]"#, "expected `,` or `}`", "]")]
 fn a_container_that_is_not_closed_says_how_it_could_go_on(
     #[case] text: &str,
     #[case] detail: &str,
@@ -68,27 +79,33 @@ fn a_container_that_is_not_closed_says_how_it_could_go_on(
 #[case::bare_key("{a: 1}", "a")]
 #[case::single_quoted_key("{'a': 1}", "'")]
 #[case::boolean_key("{true: 1}", "true")]
-#[case::trailing_comma("{\"a\": 1,}", "}")]
-#[case::second_key_number("{\"a\": 1, 2: 3}", "2")]
+#[case::trailing_comma(r#"{"a": 1,}"#, "}")]
+#[case::second_key_number(r#"{"a": 1, 2: 3}"#, "2")]
 #[case::leading_comma("{,}", ",")]
 fn a_key_is_a_string_in_double_quotes(#[case] text: &str, #[case] at: &str) {
     assert_refused(text, "expected a key in double quotes", at);
 }
 
 #[rstest]
-#[case::eof_after_key("{\"a\"", "")]
-#[case::missing_colon("{\"a\" 1}", "1")]
-#[case::comma_after_key("{\"a\", \"b\": 1}", ",")]
+#[case::eof_after_key(r#"{"a""#, "")]
+#[case::missing_colon(r#"{"a" 1}"#, "1")]
+#[case::comma_after_key(r#"{"a", "b": 1}"#, ",")]
 fn a_key_is_followed_by_a_colon(#[case] text: &str, #[case] at: &str) {
     assert_refused(text, "expected `:`", at);
 }
 
+const INLINE_LINE_COMMENT: &str = indoc! {r#"
+    {"a": 1 // x
+    }"#};
+
+const LEADING_LINE_COMMENT: &str = indoc! {"
+    // x
+    []"};
+
 #[rstest]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::inline_line_comment("{\"a\": 1 // x\n}", "expected `,` or `}`", "/")]
+#[case::inline_line_comment(INLINE_LINE_COMMENT, "expected `,` or `}`", "/")]
 #[case::block_comment("[1 /* x */]", "expected `,` or `]`", "/")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::leading_line_comment("// x\n[]", "expected a value", "/")]
+#[case::leading_line_comment(LEADING_LINE_COMMENT, "expected a value", "/")]
 #[case::single_quoted_string("['a']", "expected a value", "'")]
 fn a_comment_a_trailing_comma_and_single_quotes_are_refused(
     #[case] text: &str,
@@ -98,15 +115,19 @@ fn a_comment_a_trailing_comma_and_single_quotes_are_refused(
     assert_refused(text, detail, at);
 }
 
+const TRAILING_IDENTIFIER_AFTER_NEWLINES: &str = indoc! {"
+    {}
+
+     x"};
+
 #[rstest]
 #[case::two_objects("{} {}", "{")]
 #[case::number_after_array("[1] 2", "2")]
 #[case::two_numbers("1 2", "2")]
-#[case::two_strings("\"a\"\"b\"", "\"")]
+#[case::two_strings(r#""a""b""#, r#"""#)]
 #[case::trailing_comma_after_null("null,", ",")]
 #[case::extra_closing_bracket("[]]", "]")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::trailing_identifier_after_newlines("{}\n\n x", "x")]
+#[case::trailing_identifier_after_newlines(TRAILING_IDENTIFIER_AFTER_NEWLINES, "x")]
 fn the_text_holds_one_value(#[case] text: &str, #[case] at: &str) {
     assert_refused(text, "text after the value", at);
 }
@@ -138,7 +159,7 @@ fn only_four_characters_are_whitespace(#[case] character: char) {
 #[case::two_dots("[1.5.2]", "number `1.5.2` is not valid JSON", "1.5.2")]
 #[case::minus_in_middle("[1-2]", "number `1-2` is not valid JSON", "1-2")]
 #[case::negative_infinity("[-Infinity]", "number `-` is not valid JSON", "-")]
-#[case::object_leading_zero("{\"port\": 08080}", "number `08080` is not valid JSON", "08080")]
+#[case::object_leading_zero(r#"{"port": 08080}"#, "number `08080` is not valid JSON", "08080")]
 #[case::leading_dot(".5", "expected a value", ".")]
 #[case::leading_plus("[+1]", "expected a value", "+")]
 #[case::infinity("[Infinity]", "expected a value", "Infinity")]
@@ -161,13 +182,16 @@ fn a_literal_is_lower_case_and_ends_at_a_delimiter(#[case] text: &str, #[case] a
     assert_refused(text, "expected a value", at);
 }
 
+const RAW_NEWLINE_STRING: &str = indoc! {r#"
+    ["a
+    b"]"#};
+
 #[rstest]
-#[case::unclosed_root_string("\"abc", "a string is not closed", "\"abc")]
-#[case::unclosed_array_string("[\"abc", "a string is not closed", "\"abc")]
+#[case::unclosed_root_string(r#""abc"#, "a string is not closed", r#""abc"#)]
+#[case::unclosed_array_string(r#"["abc"#, "a string is not closed", r#""abc"#)]
 #[case::unclosed_trailing_backslash("\"abc\\", "a string is not closed", "\"abc\\")]
 #[case::raw_tab("[\"a\tb\"]", "control character U+0009 must be escaped", "\t")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::raw_newline("[\"a\nb\"]", "control character U+000A must be escaped", "\n")]
+#[case::raw_newline(RAW_NEWLINE_STRING, "control character U+000A must be escaped", "\n")]
 #[case::raw_carriage_return("[\"a\rb\"]", "control character U+000D must be escaped", "\r")]
 #[case::raw_nul("[\"a\u{0}b\"]", "control character U+0000 must be escaped", "\u{0}")]
 #[case::raw_unit_separator("[\"a\u{1f}b\"]", "control character U+001F must be escaped", "\u{1f}")]
@@ -222,7 +246,7 @@ fn a_surrogate_pair_and_a_nul_escape_are_decoded() {
 
 #[rstest]
 #[case::trailing_comma("[1,]")]
-#[case::missing_colon("{\"a\" 1}")]
+#[case::missing_colon(r#"{"a" 1}"#)]
 #[case::leading_zero("[01]")]
 #[case::unknown_escape("[\"\\q\"]")]
 #[case::trailing_token("{} 1")]
@@ -259,9 +283,9 @@ fn the_root_container_is_the_first_level_and_an_object_counts_as_one() {
         max_depth: Some(2),
         ..Limits::NONE
     };
-    JSON.read("{\"a\": []}", &limits, Reading::Strict).unwrap();
+    JSON.read(r#"{"a": []}"#, &limits, Reading::Strict).unwrap();
     let refusal = JSON
-        .read("{\"a\": [{}]}", &limits, Reading::Strict)
+        .read(r#"{"a": [{}]}"#, &limits, Reading::Strict)
         .unwrap_err();
     assert_eq!(refusal.span(), Some(7..8));
     assert!(matches!(
@@ -294,7 +318,7 @@ fn a_text_past_max_nodes_is_refused_at_the_node_that_goes_past_it() {
         max_nodes: Some(2),
         ..Limits::NONE
     };
-    let objects = JSON.read("{\"a\": [], \"b\": {}}", &two, Reading::Strict);
+    let objects = JSON.read(r#"{"a": [], "b": {}}"#, &two, Reading::Strict);
     assert_eq!(objects.unwrap_err().span(), Some(15..16));
 }
 

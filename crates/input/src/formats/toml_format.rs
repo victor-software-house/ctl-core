@@ -179,7 +179,7 @@ fn canonical(integer: &DeInteger<'_>) -> String {
 /// How the string or key written at `span` is quoted, from its first bytes.
 fn style(text: &str, span: &Range<usize>) -> ScalarStyle {
     let written = text.get(span.clone()).unwrap_or_default();
-    if written.starts_with("\"\"\"") {
+    if written.starts_with(r#"""""#) {
         ScalarStyle::MultilineBasic
     } else if written.starts_with("'''") {
         ScalarStyle::MultilineLiteral

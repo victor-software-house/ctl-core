@@ -1,5 +1,7 @@
 //! Conflicts, refused keys and values, and structured error envelopes for
 //! `--input`.
+use ctl_core::{formatdoc, indoc};
+
 use super::{Case, FAIL, TASK, case, flat, has, run_in};
 use crate::common::child;
 
@@ -21,11 +23,23 @@ macro_rules! ran {
     };
 }
 
+const TASK_WITH_PR: &str = indoc! {"
+    title: x
+    priority: 2
+    label: a
+    pr: true
+"};
+
 #[track_caller]
 fn lacks(haystack: &str, needle: &str) {
     let flat = flat(haystack);
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert!(!flat.contains(needle), "found {needle:?} in:\n{haystack}");
+    assert!(
+        !flat.contains(needle),
+        "{}",
+        formatdoc! {"
+            found {needle:?} in:
+            {haystack}"}
+    );
 }
 
 /// How many problems the error view wrote for the file `name`.
@@ -44,8 +58,7 @@ fn stdin_needs_a_format() {
 fn dropped_by_default() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: x\npriority: 2\nlabel: a\npr: true\n")],
+            &[("task.yaml", TASK_WITH_PR)],
             &["add", "--input", "@task.yaml", "--no-pr"],
         )
     );
@@ -57,8 +70,7 @@ fn dropped_by_default() {
 fn refused_when_the_cli_asks() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: x\npriority: 2\nlabel: a\npr: true\n")],
+            &[("task.yaml", TASK_WITH_PR)],
             &["add", "--input", "@task.yaml", "--no-pr"],
         )
         .vars(&[(FAIL, "1")])
@@ -104,15 +116,20 @@ fn a_key_loses_to_an_argument_it_conflicts_with() {
         )
     );
     has(&out.stdout, "after: None");
-    has(&out.stdout, "before: Some(\"b\")");
+    has(&out.stdout, r#"before: Some("b")"#);
 }
 
 #[test]
 fn two_keys_of_the_document_that_conflict_are_placed_on_the_key() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "before: b\nafter: a\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    before: b
+                    after: a
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -163,8 +180,13 @@ fn a_double_dash_on_the_command_line_refuses_a_positional_key() {
 fn an_unknown_key() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: x\ndue: friday\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    title: x
+                    due: friday
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -176,8 +198,14 @@ fn an_unknown_key() {
 fn two_unknown_keys_are_reported_together() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "due: friday\ntitle: x\nowner: me\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    due: friday
+                    title: x
+                    owner: me
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -190,8 +218,14 @@ fn two_unknown_keys_are_reported_together() {
 fn a_value_clap_refuses() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: x\nlabel: a\npriority: high\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    title: x
+                    label: a
+                    priority: high
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -204,8 +238,13 @@ fn a_value_clap_refuses() {
 fn a_value_under_num_args_is_placed_on_its_key() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: x\npair: a\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    title: x
+                    pair: a
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -254,8 +293,13 @@ fn an_input_format_no_format_has_is_refused() {
 fn a_root_that_is_not_a_mapping_is_refused() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "- a\n- b\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    - a
+                    - b
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -281,8 +325,13 @@ fn a_global_key_loses_to_the_same_flag_before_the_subcommand() {
 fn a_count_of_256_is_refused_on_its_key() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "title: x\nverbose: 256\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    title: x
+                    verbose: 256
+                "},
+            )],
             &["add", "--input", "@task.yaml"],
         )
         .code(2)
@@ -367,8 +416,13 @@ fn a_parse_error_under_json_carries_no_escape_byte() {
 fn a_refused_document_under_json_has_a_problem_for_each_fault() {
     ran!(
         out = case(
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            &[("task.yaml", "due: friday\nsize: big\n")],
+            &[(
+                "task.yaml",
+                indoc! {"
+                    due: friday
+                    size: big
+                "},
+            )],
             &["add", "--input", "@task.yaml", "--format", "json"],
         )
         .code(2)

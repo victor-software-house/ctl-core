@@ -199,7 +199,7 @@ fn yaml_quote(text: &str) -> String {
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
         .replace('\n', " ");
-    format!("\"{escaped}\"")
+    format!(r#""{escaped}""#)
 }
 
 fn escape_cell(text: &str) -> String {

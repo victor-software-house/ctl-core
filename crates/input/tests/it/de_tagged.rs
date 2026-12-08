@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use ctl_input::de::Tagged;
 use ctl_input::format::{TOML, YAML};
+use indoc::indoc;
 use serde::Deserialize;
 
 use crate::common::typed;
@@ -53,7 +54,7 @@ fn a_standard_tag_is_spelled_by_its_handle_and_suffix() {
 
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+// ast-grep-ignore: serde-buffered-input -- tests Tagged + serde(untagged)
 enum Setting {
     List(Vec<String>),
     Word(String),
@@ -66,8 +67,11 @@ fn the_value_is_read_without_its_tag_so_an_untagged_enum_reads_it() {
         styles: Tagged<Setting>,
         level: Tagged<Setting>,
     }
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let tags = typed::<Tags>(&YAML, "styles: !override [Acme]\nlevel: warning\n").unwrap();
+    let text = indoc! {"
+        styles: !override [Acme]
+        level: warning
+    "};
+    let tags = typed::<Tags>(&YAML, text).unwrap();
     assert_eq!(
         tags.styles,
         Tagged(
@@ -85,12 +89,12 @@ fn the_value_is_read_without_its_tag_so_an_untagged_enum_reads_it() {
 fn a_tag_inside_a_value_serde_buffers_is_not_passed_on() {
     #[derive(Debug, Deserialize, PartialEq)]
     #[serde(untagged)]
-    // ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+    // ast-grep-ignore: serde-buffered-input -- tests Tagged in untagged enum
     enum Wrapped {
         Item(Tagged<u64>),
     }
     #[derive(Debug, Deserialize, PartialEq)]
-    // ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+    // ast-grep-ignore: serde-buffered-input -- tests Tagged in flatten
     struct Flattened {
         name: String,
         #[serde(flatten)]
@@ -98,8 +102,11 @@ fn a_tag_inside_a_value_serde_buffers_is_not_passed_on() {
     }
     let wrapped = typed::<BTreeMap<String, Wrapped>>(&YAML, "a: !override 0\n").unwrap();
     assert_eq!(wrapped["a"], Wrapped::Item(Tagged(0, None)));
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let flattened = typed::<Flattened>(&YAML, "name: n\nsize: !override 4\n").unwrap();
+    let text = indoc! {"
+        name: n
+        size: !override 4
+    "};
+    let flattened = typed::<Flattened>(&YAML, text).unwrap();
     assert_eq!(flattened.rest["size"], Tagged(4, None));
 }
 

@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use ctl_input::format::{Mismatch, Reading, Refusal, Resolved, Wanted, YAML};
 use ctl_input::tree::{Node, Scalar, Tag};
 use ctl_input::{FieldPath, Format, Input, Limits};
+use indoc::indoc;
 use serde::de::IgnoredAny;
 
 /// A format that reads as YAML does and counts its reads.
@@ -61,8 +62,12 @@ fn first() -> FieldPath {
 #[test]
 fn a_second_placing_reuses_the_tree() {
     static FORMAT: Counting = Counting::new();
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let input = Input::new_with_format("a.count", "files:\n  'a.b':\n    label: ''\n", &FORMAT);
+    let text = indoc! {"
+        files:
+          'a.b':
+            label: ''
+    "};
+    let input = Input::new_with_format("a.count", text, &FORMAT);
     let path = FieldPath::root().key("files").key("a.b").key("label");
     assert_eq!(FORMAT.reads(), 0);
     assert_eq!(input.place(&path).map(|at| at.line), Some(3));
@@ -93,8 +98,11 @@ fn a_parse_reads_the_tree_that_placing_reuses() {
 #[test]
 fn a_parse_after_a_listing_reads_a_strict_tree() {
     static FORMAT: Counting = Counting::new();
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let input = Input::new_with_format("a.count", "prefix: a\nprefix: b\n", &FORMAT);
+    let text = indoc! {"
+        prefix: a
+        prefix: b
+    "};
+    let input = Input::new_with_format("a.count", text, &FORMAT);
     assert_eq!(input.top_level().unwrap().len(), 2);
     let error = input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(error.to_string(), "a.count:2:1: duplicate key `prefix`");
@@ -104,8 +112,11 @@ fn a_parse_after_a_listing_reads_a_strict_tree() {
 #[test]
 fn a_refused_strict_read_does_not_stop_placing() {
     static FORMAT: Counting = Counting::new();
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let input = Input::new_with_format("a.count", "a: 1\na: 2\n", &FORMAT);
+    let text = indoc! {"
+        a: 1
+        a: 2
+    "};
+    let input = Input::new_with_format("a.count", text, &FORMAT);
     let first_error = input.parse::<IgnoredAny>().unwrap_err();
     let second_error = input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(first_error.to_string(), "a.count:2:1: duplicate key `a`");
@@ -132,8 +143,11 @@ fn a_text_over_the_size_limit_reads_no_tree() {
         max_reader_input_bytes: Some(4),
         ..Limits::NONE
     };
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let input = Input::new_with_format("a.count", "a: 1\nb: 2\n", &FORMAT).limits(limits);
+    let text = indoc! {"
+        a: 1
+        b: 2
+    "};
+    let input = Input::new_with_format("a.count", text, &FORMAT).limits(limits);
     assert_eq!(input.place(&first()), None);
     assert_eq!(input.place_key(&first()), None);
     let parse_error = input.parse::<IgnoredAny>().unwrap_err();

@@ -9,6 +9,7 @@ use ctl_input::format::{
 };
 use ctl_input::tree::{Node, NodeKind, Scalar, ScalarStyle, Tag};
 use ctl_input::{Formats, Limits};
+use indoc::indoc;
 use rstest::rstest;
 
 use crate::common::{entries, get, read, source, value};
@@ -252,8 +253,11 @@ fn a_format_written_outside_the_crate_is_found_read_and_resolved() {
     let formats = Formats::builtin().add(&KV);
     let format = formats.of(Path::new("app.kv")).unwrap();
     assert_eq!(format.name(), "kv");
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "name=release\nport=x\nretries=3\n";
+    let text = indoc! {"
+        name=release
+        port=x
+        retries=3
+    "};
     let root = read(format, text);
     let keys: Vec<_> = entries(&root)
         .iter()
@@ -288,10 +292,11 @@ fn scalar_of(node: &Node) -> &Scalar {
 
 #[test]
 fn a_format_outside_the_crate_refuses_with_a_span() {
-    let refusal = KV
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        .read("a=1\nbroken\n", &Limits::NONE, Reading::Strict)
-        .unwrap_err();
+    let text = indoc! {"
+        a=1
+        broken
+    "};
+    let refusal = KV.read(text, &Limits::NONE, Reading::Strict).unwrap_err();
     assert_eq!(refusal.span(), Some(4..10));
     assert_eq!(refusal.defined_at(), None);
     assert!(matches!(refusal.fault(), Fault::Syntax { detail: _ }));

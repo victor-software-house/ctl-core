@@ -2,7 +2,7 @@
 
 use ctl_input::format::TOML;
 use ctl_input::tree::{Node, NodeKind, ScalarStyle, ScalarSyntax};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use rstest::rstest;
 
 use crate::common::{entries, get, items, read, source, value};
@@ -24,24 +24,24 @@ const STRING_KINDS: &str = indoc! {r#"
     raw lines'''
 "#};
 
+const MULTI_VALUE: &str = indoc! {"
+    two
+    lines"};
+
+const MULTI_SPELLED: &str = indoc! {r#"
+    """
+    two
+    lines""""#};
+
+const RAW_SPELLED: &str = indoc! {"
+    '''
+    raw lines'''"};
+
 #[rstest]
 #[case::basic("basic", "a\tb", ScalarStyle::DoubleQuoted, r#""a\tb""#)]
 #[case::literal("literal", "c:\\d", ScalarStyle::SingleQuoted, r"'c:\d'")]
-#[case::multi(
-    "multi",
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "two\nlines",
-    ScalarStyle::MultilineBasic,
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "\"\"\"\ntwo\nlines\"\"\""
-)]
-#[case::raw(
-    "raw",
-    "raw lines",
-    ScalarStyle::MultilineLiteral,
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "'''\nraw lines'''"
-)]
+#[case::multi("multi", MULTI_VALUE, ScalarStyle::MultilineBasic, MULTI_SPELLED)]
+#[case::raw("raw", "raw lines", ScalarStyle::MultilineLiteral, RAW_SPELLED)]
 fn the_four_kinds_of_string_keep_their_source_and_style(
     #[case] key: &str,
     #[case] processed: &str,
@@ -93,8 +93,12 @@ fn numbers_are_canonical_decimal_text_and_plain(
 
 #[test]
 fn entries_keep_the_order_written_and_keys_keep_their_style() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "zebra = 1\n\"quoted.key\" = 2\n'literal key' = 3\napple = 4\n";
+    let text = indoc! {r#"
+        zebra = 1
+        "quoted.key" = 2
+        'literal key' = 3
+        apple = 4
+    "#};
     let root = read(&TOML, text);
     let keys: Vec<_> = entries(&root)
         .iter()
@@ -104,7 +108,7 @@ fn entries_keep_the_order_written_and_keys_keep_their_style() {
         keys,
         [
             ("zebra", ScalarStyle::Plain, "zebra"),
-            ("quoted.key", ScalarStyle::DoubleQuoted, "\"quoted.key\""),
+            ("quoted.key", ScalarStyle::DoubleQuoted, r#""quoted.key""#),
             ("literal key", ScalarStyle::SingleQuoted, "'literal key'"),
             ("apple", ScalarStyle::Plain, "apple"),
         ]
@@ -113,20 +117,20 @@ fn entries_keep_the_order_written_and_keys_keep_their_style() {
 
 #[test]
 fn tables_arrays_of_tables_inline_tables_and_dotted_keys_nest() {
-    let text = indoc! {"
+    let text = indoc! {r#"
         a.b.c = 1
         point = { x = 1, y = 2 }
-        tags = [\"x\", \"y\"]
-
+        tags = ["x", "y"]
+    
         [server]
         port = 8080
-
+    
         [[products]]
-        name = \"a\"
-
+        name = "a"
+    
         [[products]]
-        name = \"b\"
-    "};
+        name = "b"
+    "#};
     let root = read(&TOML, text);
     assert_eq!(source(text, get(get(get(&root, "a"), "b"), "c")), "1");
     let point = get(&root, "point");
@@ -146,8 +150,10 @@ fn tables_arrays_of_tables_inline_tables_and_dotted_keys_nest() {
 
 #[test]
 fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "\"名前\" = \"é\"\n\"🔑\" = '名前'\n";
+    let text = indoc! {r#"
+        "名前" = "é"
+        "🔑" = '名前'
+    "#};
     let root = read(&TOML, text);
     let seen: Vec<_> = entries(&root)
         .iter()
@@ -161,8 +167,8 @@ fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
     assert_eq!(
         seen,
         [
-            (("名前", "\"名前\""), ("é", "\"é\"")),
-            (("🔑", "\"🔑\""), ("名前", "'名前'")),
+            (("名前", r#""名前""#), ("é", r#""é""#)),
+            (("🔑", r#""🔑""#), ("名前", "'名前'")),
         ]
     );
 }
@@ -196,14 +202,18 @@ fn every_scalar_and_key_carries_the_type_its_syntax_gave_it(
 
 #[test]
 fn an_integer_is_canonical_decimal_text_past_the_signed_range() {
-    let text = format!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "unsigned = 2{}\nhex = 0x{}\nbeyond = 1{}\nbeyond_hex = 0x1{}\n",
+    let text = formatdoc! {
+        "
+            unsigned = 2{}
+            hex = 0x{}
+            beyond = 1{}
+            beyond_hex = 0x1{}
+        ",
         "0".repeat(38),
         "F".repeat(32),
         "0".repeat(40),
         "0".repeat(32),
-    );
+    };
     let root = read(&TOML, &text);
     assert_eq!(
         value(get(&root, "unsigned")),

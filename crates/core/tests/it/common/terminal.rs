@@ -17,6 +17,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ctl_core::formatdoc;
 use pty_process::Size;
 use pty_process::blocking::{self, Command, Pty};
 
@@ -91,8 +92,14 @@ impl Terminal {
                 }
                 Ok(None) => {
                     let _ = self.child.kill();
-                    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-                    panic!("the shell did not exit within {WAIT:?}:\n{}", self.text());
+                    panic!(
+                        "{}",
+                        formatdoc! {"
+                            the shell did not exit within {WAIT:?}:
+                            {}",
+                            self.text()
+                        }
+                    );
                 }
                 Err(error) => panic!("wait for the shell: {error}"),
             }
@@ -114,9 +121,12 @@ impl Terminal {
             let left = deadline.saturating_duration_since(Instant::now());
             assert!(
                 self.receive(left),
-                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-                "no prompt within {WAIT:?}:\n{}",
-                self.text()
+                "{}",
+                formatdoc! {"
+                    no prompt within {WAIT:?}:
+                    {}",
+                    self.text()
+                }
             );
         }
     }

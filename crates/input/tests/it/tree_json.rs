@@ -28,7 +28,7 @@ fn style_of(node: &Node) -> ScalarStyle {
 
 #[test]
 fn an_object_keeps_its_entries_in_the_order_written() {
-    let text = "{\"b\": 1, \"a\": 2, \"c\": 3}";
+    let text = r#"{"b": 1, "a": 2, "c": 3}"#;
     let root = read(&JSON, text);
     let keys: Vec<_> = entries(&root).iter().map(|(key, _)| value(key)).collect();
     assert_eq!(keys, ["b", "a", "c"]);
@@ -37,11 +37,11 @@ fn an_object_keeps_its_entries_in_the_order_written() {
 
 #[test]
 fn a_string_spans_its_quotes_and_a_key_is_the_same_kind_of_scalar() {
-    let text = "{\"name\": \"release\"}";
+    let text = r#"{"name": "release"}"#;
     let root = read(&JSON, text);
     let (key, found) = &entries(&root)[0];
-    assert_eq!(source(text, key), "\"name\"");
-    assert_eq!(source(text, found), "\"release\"");
+    assert_eq!(source(text, key), r#""name""#);
+    assert_eq!(source(text, found), r#""release""#);
     assert_eq!(style_of(key), ScalarStyle::DoubleQuoted);
     assert_eq!(syntax_of(key), Some(ScalarSyntax::Text));
     assert_eq!(style_of(found), ScalarStyle::DoubleQuoted);
@@ -50,7 +50,7 @@ fn a_string_spans_its_quotes_and_a_key_is_the_same_kind_of_scalar() {
 
 #[test]
 fn an_array_is_a_sequence_and_an_empty_one_has_no_items() {
-    let text = "{\"a\": [1, [], {}], \"b\": []}";
+    let text = r#"{"a": [1, [], {}], "b": []}"#;
     let root = read(&JSON, text);
     let list = items(get(&root, "a"));
     assert_eq!(list.len(), 3);
@@ -109,7 +109,7 @@ fn a_node_carries_no_tag() {
 }
 
 #[rstest]
-#[case::string("\"a\"", "a")]
+#[case::string(r#""a""#, "a")]
 #[case::number(" 12 ", "12")]
 #[case::boolean("true", "true")]
 #[case::null("null", "null")]
@@ -122,10 +122,12 @@ fn escapes_are_decoded_in_the_value_and_kept_in_the_span() {
     let text = r#"["a\nb", "\u00e9", "\ud834\udd1e", "\/\"\\\b\f\r\t", "é\u0041"]"#;
     let root = read(&JSON, text);
     let decoded: Vec<_> = items(&root).iter().map(value).collect();
+    let two_lines = indoc! {"
+        a
+        b"};
     assert_eq!(
         decoded,
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ["a\nb", "é", "\u{1d11e}", "/\"\\\u{8}\u{c}\r\t", "éA"]
+        [two_lines, "é", "\u{1d11e}", "/\"\\\u{8}\u{c}\r\t", "éA"]
     );
     assert_eq!(source(text, &items(&root)[1]), r#""\u00e9""#);
 }
@@ -146,14 +148,15 @@ fn whitespace_is_space_tab_line_feed_and_carriage_return() {
 fn a_leading_byte_order_mark_is_skipped_and_spans_stay_in_the_text() {
     let text = "\u{feff}{\"a\": 1}";
     let root = read(&JSON, text);
-    assert_eq!(source(text, &root), "{\"a\": 1}");
+    assert_eq!(source(text, &root), r#"{"a": 1}"#);
     assert_eq!(source(text, get(&root, "a")), "1");
 }
 
 #[test]
 fn a_strict_reading_refuses_a_key_written_twice_on_the_second() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "{\"name\": \"a\",\n\"\\u006eame\": \"b\"}";
+    let text = indoc! {r#"
+        {"name": "a",
+        "\u006eame": "b"}"#};
     let refusal = JSON.read(text, &Limits::NONE, Reading::Strict).unwrap_err();
     assert_eq!(
         refusal.fault(),
@@ -166,14 +169,15 @@ fn a_strict_reading_refuses_a_key_written_twice_on_the_second() {
 
 #[test]
 fn a_duplicate_key_in_another_object_is_no_duplicate() {
-    let root = read(&JSON, "{\"a\": {\"a\": 1}, \"b\": {\"a\": 2}}");
+    let root = read(&JSON, r#"{"a": {"a": 1}, "b": {"a": 2}}"#);
     assert_eq!(entries(&root).len(), 2);
 }
 
 #[test]
 fn a_listing_reading_keeps_both_entries() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "{\"name\": \"a\",\n\"\\u006eame\": \"b\"}";
+    let text = indoc! {r#"
+        {"name": "a",
+        "\u006eame": "b"}"#};
     let root = JSON
         .read(text, &Limits::NONE, Reading::Listing)
         .unwrap_or_else(|refusal| panic!("{refusal}"));
@@ -212,6 +216,6 @@ fn a_nested_text_keeps_every_span() {
     let list = items(get(&root, "a"));
     assert_eq!(source(text, &list[0]), "1");
     assert_eq!(source(text, get(&list[1], "b")), "null");
-    assert_eq!(source(text, get(&root, "c")), "\"d\"");
+    assert_eq!(source(text, get(&root, "c")), r#""d""#);
     assert_eq!(source(text, &root), text.trim_end());
 }

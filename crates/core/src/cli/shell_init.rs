@@ -65,6 +65,7 @@
 use std::error::Error;
 use std::fmt;
 
+use crate::assets::BASH_INIT_TEMPLATE;
 use crate::formatdoc;
 use crate::shell::{Script, Shell};
 
@@ -287,39 +288,11 @@ impl Hook {
         let function = self.function();
         let condition = self.bash_zsh_condition(&format!("type -P {bin} >/dev/null"));
         let invocation = self.invocation();
-        formatdoc! {r#"
-            # Load in ~/.bashrc: eval "$({bin} init bash)"
-            {function}() {{
-                local status=$? declaration
-                if [[ -n ${{{function}_ran-}} ]]; then
-                    return "${{status}}"
-                fi
-                {function}_ran=1
-                declaration=$(declare -p PROMPT_COMMAND 2>/dev/null)
-                if [[ ${{declaration}} == "declare -a"* ]]; then
-                    local hooks=() hook
-                    for hook in "${{PROMPT_COMMAND[@]}}"; do
-                        [[ ${{hook}} == {function} ]] || hooks+=("${{hook}}")
-                    done
-                    PROMPT_COMMAND=("${{hooks[@]}}")
-                else
-                    printf -v PROMPT_COMMAND %s "${{PROMPT_COMMAND//{function};/}}"
-                fi
-                if {condition}; then
-                    {invocation}
-                fi
-                return "${{status}}"
-            }}
-            {function}_declaration=$(declare -p PROMPT_COMMAND 2>/dev/null)
-            if [[ ${{{function}_declaration}} == "declare -a"* ]]; then
-                if [[ " ${{PROMPT_COMMAND[*]}} " != *" {function} "* ]]; then
-                    PROMPT_COMMAND=({function} "${{PROMPT_COMMAND[@]}}")
-                fi
-            elif [[ ${{PROMPT_COMMAND-}} != *{function}\;* ]]; then
-                printf -v PROMPT_COMMAND %s "{function};${{PROMPT_COMMAND-}}"
-            fi
-            unset {function}_declaration
-            "#}
+        BASH_INIT_TEMPLATE
+            .replace("@BIN@", bin)
+            .replace("@FUNCTION@", &function)
+            .replace("@CONDITION@", &condition)
+            .replace("@INVOCATION@", &invocation)
     }
 
     fn zsh(&self) -> String {

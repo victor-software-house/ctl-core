@@ -4,6 +4,7 @@
 use ctl_term::{ColorDepth, ColorMode, DetectOptions, Encoder, Hyperlinks, Probe, Terminal};
 use ctl_text::anstyle::{AnsiColor, Effects};
 use ctl_text::{Context, Line, Link, Renderable, Span, Style, Text};
+use indoc::formatdoc;
 use rstest::rstest;
 
 use crate::common::{ESC, PIPE, TERMINAL, console, fg, red, terminal};
@@ -252,8 +253,11 @@ fn a_link_open_at_the_end_of_a_line_is_closed_there() {
     ];
     assert_eq!(
         encode(Hyperlinks::On, Some(ColorDepth::Ansi16), &lines),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        format!("{OPEN}first{CLOSE}\n{OPEN}second{CLOSE}\n{ESC}[32mthird{ESC}[0m\n")
+        formatdoc! {"
+            {OPEN}first{CLOSE}
+            {OPEN}second{CLOSE}
+            {ESC}[32mthird{ESC}[0m
+        "}
     );
 }
 
@@ -276,7 +280,9 @@ fn a_wrapped_linked_span_closes_its_link_on_every_line() {
     assert_eq!(lines.len(), 2);
     assert_eq!(
         encode(Hyperlinks::On, Some(ColorDepth::TrueColor), &lines),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        format!("{OPEN}alpha beta{CLOSE}\n{OPEN}gamma delta{CLOSE}\n")
+        formatdoc! {"
+            {OPEN}alpha beta{CLOSE}
+            {OPEN}gamma delta{CLOSE}
+        "}
     );
 }

@@ -393,8 +393,13 @@ fn problem_reports_keep_their_wording() {
         "},
         ),
         report::<Port>("port.yaml", "port: eighty\n"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        report::<Strict>("strict.yaml", "name: a\n\"ex\\u2028tra\": b\n"),
+        report::<Strict>(
+            "strict.yaml",
+            indoc! {r#"
+                name: a
+                "ex\u2028tra": b
+            "#},
+        ),
         report::<Moded>("mode.yaml", "mode: \"sl\\aow\"\n"),
         report::<Copied>(
             "alias.yaml",
@@ -499,8 +504,12 @@ fn a_path_the_file_lacks_gives_the_key_of_its_nearest_ancestor() {
 fn an_item_has_no_key_and_a_flow_mapping_is_placed_on_its_line() {
     let input = Input::new(
         "list.yaml",
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "vocab:\n  - a\n  - b\nflow: {styles: [x], vocab: []}\n",
+        indoc! {"
+            vocab:
+              - a
+              - b
+            flow: {styles: [x], vocab: []}
+        "},
     );
     let list = FieldPath::root().key("vocab");
     assert_eq!(pair(input.place_key(&list)).map(|at| at.0), Some(1));
@@ -539,8 +548,14 @@ fn a_text_that_does_not_parse_places_nothing() {
 fn a_frontmatter_place_keeps_the_line_of_the_whole_file() {
     let file = Input::new(
         "note.md",
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "---\nfiles:\n  'a.b':\n    label: x\n---\nbody\n",
+        indoc! {"
+            ---
+            files:
+              'a.b':
+                label: x
+            ---
+            body
+        "},
     );
     let (matter, _) = file.frontmatter().unwrap();
     let at = matter.place(&glob_label("a.b")).unwrap();
@@ -559,7 +574,7 @@ struct Shipped {
 }
 
 #[derive(Debug, Deserialize, Validate)]
-// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+// ast-grep-ignore: serde-buffered-input -- tests Input::flattened span mapping
 struct Assets {
     #[serde(flatten)]
     #[garde(dive)]
@@ -567,7 +582,7 @@ struct Assets {
 }
 
 #[derive(Debug, Default, Deserialize, Validate)]
-// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+// ast-grep-ignore: serde-buffered-input -- tests Input::flattened span mapping
 struct Jobs {
     #[serde(flatten)]
     #[garde(dive)]

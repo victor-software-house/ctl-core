@@ -36,6 +36,7 @@ rustix = { workspace = true, optional = true }
 terminal_size = { workspace = true, optional = true }
 
 [dev-dependencies]
+indoc.workspace = true
 proptest.workspace = true
 rstest.workspace = true
 

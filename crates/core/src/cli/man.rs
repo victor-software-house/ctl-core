@@ -310,7 +310,7 @@ fn write_header(out: &mut String, title: &str, bin: &str, version: Option<&str>)
     };
     let _ = writeln!(
         out,
-        ".TH \"{title}\" 1 \"\" \"{}\" \"User Commands\"",
+        r#".TH "{title}" 1 "" "{}" "User Commands""#,
         escape_quoted(&source)
     );
     let _ = writeln!(out, ".ie \\n(.g .ds Aq \\(aq");
@@ -607,7 +607,7 @@ fn escape_quoted(text: &str) -> String {
     for ch in clean.chars() {
         match ch {
             '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\"\""),
+            '"' => out.push_str(r#""""#),
             '-' => out.push_str("\\-"),
             other => out.push(other),
         }
