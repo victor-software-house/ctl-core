@@ -297,7 +297,7 @@ fn narrow_input_scrolls_horizontally_and_select_aligns_hints() {
     let plain = strip_ansi(&output);
     let scrolled_mid = plain
         .lines()
-        .find(|line| line.starts_with("│  ‹") && line.ends_with('›'));
+        .rfind(|line| line.starts_with("│  ‹") && line.ends_with('›'));
     assert_eq!(scrolled_mid, Some("│  ‹opqrstuvwxyz0123456›"));
 
     let choice_rows: Vec<&str> = plain
@@ -371,7 +371,10 @@ fn plain_ascii_mode_emits_zero_escape_bytes() {
             ("v  Proceed?", "|  Abort"),
         ]
     );
+}
 
+#[test]
+fn ascii_mode_renders_ascii_hints_and_scroll_markers() {
     let ascii_hints_options = PromptOptions::new()
         .color(ColorMode::Never)
         .box_chars(BoxChars::Ascii)
