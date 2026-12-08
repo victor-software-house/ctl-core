@@ -3,6 +3,7 @@
 
 use ctl_term::{ColorDepth, Encoder, RESET};
 use ctl_text::anstyle::{Ansi256Color, AnsiColor, Effects, Reset, RgbColor, Style};
+use rstest::rstest;
 
 use crate::common::{fg, line, red};
 
@@ -198,18 +199,11 @@ fn a_24_bit_colour_is_written_at_each_depth() {
 }
 
 /// One 256-palette colour at each depth.
-#[test]
-fn a_palette_colour_is_written_at_each_depth() {
+#[rstest]
+#[case::truecolor(ColorDepth::TrueColor, "\u{1b}[38;5;196mx\u{1b}[0m\n")]
+#[case::ansi256(ColorDepth::Ansi256, "\u{1b}[38;5;196mx\u{1b}[0m\n")]
+#[case::ansi16(ColorDepth::Ansi16, "\u{1b}[91mx\u{1b}[0m\n")]
+fn a_palette_colour_is_written_at_each_depth(#[case] depth: ColorDepth, #[case] expected: &str) {
     let lines = [line(&[("x", fg(Ansi256Color(196)))])];
-    for depth in [ColorDepth::TrueColor, ColorDepth::Ansi256] {
-        assert_eq!(
-            encode(Some(depth), &lines),
-            "\u{1b}[38;5;196mx\u{1b}[0m\n",
-            "{depth:?}"
-        );
-    }
-    assert_eq!(
-        encode(Some(ColorDepth::Ansi16), &lines),
-        "\u{1b}[91mx\u{1b}[0m\n"
-    );
+    assert_eq!(encode(Some(depth), &lines), expected, "{depth:?}");
 }

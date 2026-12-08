@@ -4,6 +4,7 @@
 
 use ctl_input::format::{Format, JSON, Mismatch, Resolved, Wanted};
 use ctl_input::tree::{NodeKind, Scalar, ScalarStyle};
+use rstest::rstest;
 
 use crate::common::{borrowed, get, read};
 
@@ -41,38 +42,57 @@ fn refuses_all_but(found: &Scalar, allowed: &[Wanted]) {
     }
 }
 
-#[test]
-fn a_string_fills_only_a_string_field() {
-    for json in ["\"8080\"", "\"true\"", "\"null\"", "\"\""] {
-        let found = scalar(json);
-        let text = found.value().to_owned();
-        assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed(&text)), "{json}");
-        assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed(&text)), "{json}");
-        refuses_all_but(&found, &[Wanted::Str, Wanted::Any]);
+#[derive(Clone, Copy)]
+enum BoolLiteral {
+    True,
+    False,
+}
+
+impl BoolLiteral {
+    const fn resolved(self) -> Resolved<'static> {
+        match self {
+            Self::True => Resolved::Bool(true),
+            Self::False => Resolved::Bool(false),
+        }
     }
 }
 
-#[test]
-fn a_boolean_fills_only_a_bool_field() {
-    for (json, expected) in [("true", true), ("false", false)] {
-        let found = scalar(json);
-        assert_eq!(resolve(&found, Wanted::Bool), Ok(Resolved::Bool(expected)));
-        assert_eq!(resolve(&found, Wanted::Any), Ok(Resolved::Bool(expected)));
-        refuses_all_but(&found, &[Wanted::Bool, Wanted::Any]);
-    }
+#[rstest]
+#[case::digits("\"8080\"")]
+#[case::bool_word("\"true\"")]
+#[case::null_word("\"null\"")]
+#[case::empty("\"\"")]
+fn a_string_fills_only_a_string_field(#[case] json: &str) {
+    let found = scalar(json);
+    let text = found.value().to_owned();
+    assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed(&text)), "{json}");
+    assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed(&text)), "{json}");
+    refuses_all_but(&found, &[Wanted::Str, Wanted::Any]);
 }
 
-#[test]
-fn an_integer_fills_an_integer_or_a_float_field() {
-    for (json, number) in [("8080", 8080_i32), ("-1", -1), ("0", 0), ("-0", 0)] {
-        let found = scalar(json);
-        let int = Resolved::Int(i128::from(number));
-        assert_eq!(resolve(&found, Wanted::Int), Ok(int.clone()));
-        assert_eq!(resolve(&found, Wanted::Any), Ok(int));
-        let float = Resolved::Float(f64::from(number));
-        assert_eq!(resolve(&found, Wanted::Float), Ok(float));
-        refuses_all_but(&found, &[Wanted::Int, Wanted::Float, Wanted::Any]);
-    }
+#[rstest]
+#[case::true_literal("true", BoolLiteral::True)]
+#[case::false_literal("false", BoolLiteral::False)]
+fn a_boolean_fills_only_a_bool_field(#[case] json: &str, #[case] expected: BoolLiteral) {
+    let found = scalar(json);
+    assert_eq!(resolve(&found, Wanted::Bool), Ok(expected.resolved()));
+    assert_eq!(resolve(&found, Wanted::Any), Ok(expected.resolved()));
+    refuses_all_but(&found, &[Wanted::Bool, Wanted::Any]);
+}
+
+#[rstest]
+#[case::positive("8080", 8080)]
+#[case::negative("-1", -1)]
+#[case::zero("0", 0)]
+#[case::negative_zero("-0", 0)]
+fn an_integer_fills_an_integer_or_a_float_field(#[case] json: &str, #[case] number: i32) {
+    let found = scalar(json);
+    let int = Resolved::Int(i128::from(number));
+    assert_eq!(resolve(&found, Wanted::Int), Ok(int.clone()));
+    assert_eq!(resolve(&found, Wanted::Any), Ok(int));
+    let float = Resolved::Float(f64::from(number));
+    assert_eq!(resolve(&found, Wanted::Float), Ok(float));
+    refuses_all_but(&found, &[Wanted::Int, Wanted::Float, Wanted::Any]);
 }
 
 #[test]
@@ -114,36 +134,34 @@ fn an_integer_between_i128_and_u128_reads_as_a_u128_and_then_as_a_float() {
     ));
 }
 
-#[test]
-fn a_float_fills_only_a_float_field() {
-    for (json, number) in [
-        ("1.5", 1.5),
-        ("-0.25", -0.25),
-        ("1e3", 1000.0),
-        ("2E-1", 0.2),
-    ] {
-        let found = scalar(json);
-        assert_eq!(resolve(&found, Wanted::Float), Ok(Resolved::Float(number)));
-        assert_eq!(resolve(&found, Wanted::Any), Ok(Resolved::Float(number)));
-        refuses_all_but(&found, &[Wanted::Float, Wanted::Any]);
-    }
+#[rstest]
+#[case::positive("1.5", 1.5)]
+#[case::negative("-0.25", -0.25)]
+#[case::positive_exponent("1e3", 1000.0)]
+#[case::negative_exponent("2E-1", 0.2)]
+fn a_float_fills_only_a_float_field(#[case] json: &str, #[case] number: f64) {
+    let found = scalar(json);
+    assert_eq!(resolve(&found, Wanted::Float), Ok(Resolved::Float(number)));
+    assert_eq!(resolve(&found, Wanted::Any), Ok(Resolved::Float(number)));
+    refuses_all_but(&found, &[Wanted::Float, Wanted::Any]);
 }
 
-#[test]
-fn a_float_that_overflows_to_infinity_is_refused() {
-    for json in ["1e400", "-1e400", "1E999"] {
-        let found = scalar(json);
-        assert_eq!(
-            resolve(&found, Wanted::Float),
-            Err(Mismatch::new(Wanted::Float)),
-            "{json}"
-        );
-        assert_eq!(
-            resolve(&found, Wanted::Any),
-            Err(Mismatch::new(Wanted::Any).with_detail(format!("number `{json}` is out of range"))),
-            "{json}"
-        );
-    }
+#[rstest]
+#[case::positive_e400("1e400")]
+#[case::negative_e400("-1e400")]
+#[case::uppercase_e999("1E999")]
+fn a_float_that_overflows_to_infinity_is_refused(#[case] json: &str) {
+    let found = scalar(json);
+    assert_eq!(
+        resolve(&found, Wanted::Float),
+        Err(Mismatch::new(Wanted::Float)),
+        "{json}"
+    );
+    assert_eq!(
+        resolve(&found, Wanted::Any),
+        Err(Mismatch::new(Wanted::Any).with_detail(format!("number `{json}` is out of range"))),
+        "{json}"
+    );
 }
 
 #[test]

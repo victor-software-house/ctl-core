@@ -8,51 +8,43 @@ use ctl_text::{
     Context, Line, Link, LinkError, MAX_LINK_LEN, Overflow, Renderable, Span, Style, TAB_WIDTH,
     Text,
 };
+use rstest::rstest;
 
-#[test]
-fn accepts_the_three_schemes() {
-    for url in [
-        "http://example.test",
-        "https://example.test/a?b=c;d#e",
-        "FILE:///tmp/a",
-        "HtTpS://example.test",
-    ] {
-        assert_eq!(
-            Link::new(url).map(|link| link.to_string()),
-            Ok(url.to_owned())
-        );
-    }
+#[rstest]
+#[case::http("http://example.test")]
+#[case::https_query_fragment("https://example.test/a?b=c;d#e")]
+#[case::file_uppercase("FILE:///tmp/a")]
+#[case::https_mixed_case("HtTpS://example.test")]
+fn accepts_the_three_schemes(#[case] url: &str) {
+    assert_eq!(
+        Link::new(url).map(|link| link.to_string()),
+        Ok(url.to_owned())
+    );
 }
 
-#[test]
-fn refuses_every_other_scheme_and_an_empty_rest() {
-    for url in [
-        "",
-        "example.test",
-        "ftp://example.test",
-        "javascript:alert(1)",
-        "mailto:a@example.test",
-        "https:example.test",
-        "https://",
-        "file://",
-        "xhttps://example.test",
-    ] {
-        assert_eq!(Link::new(url), Err(LinkError::Scheme), "{url:?}");
-    }
+#[rstest]
+#[case::empty("")]
+#[case::bare_host("example.test")]
+#[case::ftp("ftp://example.test")]
+#[case::javascript("javascript:alert(1)")]
+#[case::mailto("mailto:a@example.test")]
+#[case::missing_slashes("https:example.test")]
+#[case::empty_https("https://")]
+#[case::empty_file("file://")]
+#[case::unknown_prefix("xhttps://example.test")]
+fn refuses_every_other_scheme_and_an_empty_rest(#[case] url: &str) {
+    assert_eq!(Link::new(url), Err(LinkError::Scheme), "{url:?}");
 }
 
-#[test]
-fn refuses_a_character_that_could_end_the_sequence() {
-    for (url, character) in [
-        ("https://example.test/\u{1b}\\", '\u{1b}'),
-        ("https://example.test/\u{7}", '\u{7}'),
-        ("https://example.test/\u{9c}", '\u{9c}'),
-        ("https://example.test/\n", '\n'),
-        ("https://example.test/\u{202e}", '\u{202e}'),
-        ("https://example.test/\u{2028}", '\u{2028}'),
-    ] {
-        assert_eq!(Link::new(url), Err(LinkError::Unsafe(character)), "{url:?}");
-    }
+#[rstest]
+#[case::esc_st("https://example.test/\u{1b}\\", '\u{1b}')]
+#[case::bel("https://example.test/\u{7}", '\u{7}')]
+#[case::c1_st("https://example.test/\u{9c}", '\u{9c}')]
+#[case::newline("https://example.test/\n", '\n')]
+#[case::rlo("https://example.test/\u{202e}", '\u{202e}')]
+#[case::line_sep("https://example.test/\u{2028}", '\u{2028}')]
+fn refuses_a_character_that_could_end_the_sequence(#[case] url: &str, #[case] character: char) {
+    assert_eq!(Link::new(url), Err(LinkError::Unsafe(character)), "{url:?}");
 }
 
 #[test]
@@ -155,29 +147,29 @@ fn a_span_keeps_its_link_and_prints_only_its_text() {
     assert_eq!(Span::from("see notes").link(), None);
 }
 
-#[test]
-fn a_linked_span_wrapped_across_lines_carries_the_link_on_each_line() {
+#[rstest]
+fn a_linked_span_wrapped_across_lines_carries_the_link_on_each_line(
+    #[values(Overflow::KeepWords, Overflow::Fold)] overflow: Overflow,
+) {
     let anchor = release();
     let linked = Text::linked("alpha beta gamma delta epsilon", blue(), anchor.clone());
     let plain = Text::styled("alpha beta gamma delta epsilon", blue());
-    for overflow in [Overflow::KeepWords, Overflow::Fold] {
-        let lines = rendered(&linked.clone().overflow(overflow), 11);
-        assert_eq!(lines.len(), 3, "{lines:?}");
-        for line in &lines {
-            assert_ne!(line.spans().len(), 0);
-            assert!(
-                line.spans().iter().all(|span| span.link() == Some(&anchor)),
-                "{line:?}"
-            );
-        }
-        let widths = |lines: &[Line]| lines.iter().map(Line::width).collect::<Vec<_>>();
-        let unlinked = rendered(&plain.clone().overflow(overflow), 11);
-        assert_eq!(widths(&lines), widths(&unlinked));
-        assert_eq!(
-            lines.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            unlinked.iter().map(ToString::to_string).collect::<Vec<_>>()
+    let lines = rendered(&linked.overflow(overflow), 11);
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    for line in &lines {
+        assert_ne!(line.spans().len(), 0);
+        assert!(
+            line.spans().iter().all(|span| span.link() == Some(&anchor)),
+            "{line:?}"
         );
     }
+    let widths = |lines: &[Line]| lines.iter().map(Line::width).collect::<Vec<_>>();
+    let unlinked = rendered(&plain.overflow(overflow), 11);
+    assert_eq!(widths(&lines), widths(&unlinked));
+    assert_eq!(
+        lines.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        unlinked.iter().map(ToString::to_string).collect::<Vec<_>>()
+    );
 }
 
 #[test]

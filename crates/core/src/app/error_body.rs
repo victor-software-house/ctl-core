@@ -333,76 +333,63 @@ mod tests {
 
         use super::super::parse_failure;
 
+        #[derive(Clone, Copy)]
         enum Home {
             Field(&'static str),
             Without(&'static str),
         }
 
-        const KINDS: [(ContextKind, Home); 17] = [
-            (ContextKind::InvalidSubcommand, Home::Field("subcommand")),
-            (ContextKind::InvalidArg, Home::Field("argument")),
-            (ContextKind::PriorArg, Home::Field("conflicts_with")),
-            (
-                ContextKind::ValidSubcommand,
-                Home::Field("valid_subcommands"),
-            ),
-            (ContextKind::ValidValue, Home::Field("valid_values")),
-            (ContextKind::InvalidValue, Home::Field("value")),
-            (ContextKind::ActualNumValues, Home::Field("actual_values")),
-            (
-                ContextKind::ExpectedNumValues,
-                Home::Field("expected_values"),
-            ),
-            (ContextKind::MinValues, Home::Field("min_values")),
-            (
-                ContextKind::SuggestedCommand,
-                Home::Field("suggested_commands"),
-            ),
-            (
-                ContextKind::SuggestedSubcommand,
-                Home::Field("suggested_subcommands"),
-            ),
-            (
-                ContextKind::SuggestedArg,
-                Home::Field("suggested_arguments"),
-            ),
-            (ContextKind::SuggestedValue, Home::Field("suggested_values")),
-            (ContextKind::TrailingArg, Home::Field("trailing_argument")),
-            (ContextKind::Suggested, Home::Field("tips")),
-            (
-                ContextKind::Usage,
-                Home::Without("ctl-core renders the usage line itself, as ErrorBody::usage"),
-            ),
-            (ContextKind::Custom, Home::Field("notes")),
-        ];
-
-        #[test]
-        #[expect(
-            clippy::wildcard_enum_match_arm,
-            reason = "only the three counts take a number, and every other kind a list"
+        #[rstest::rstest]
+        #[case::invalid_subcommand(ContextKind::InvalidSubcommand, Home::Field("subcommand"))]
+        #[case::invalid_arg(ContextKind::InvalidArg, Home::Field("argument"))]
+        #[case::prior_arg(ContextKind::PriorArg, Home::Field("conflicts_with"))]
+        #[case::valid_subcommand(ContextKind::ValidSubcommand, Home::Field("valid_subcommands"))]
+        #[case::valid_value(ContextKind::ValidValue, Home::Field("valid_values"))]
+        #[case::invalid_value(ContextKind::InvalidValue, Home::Field("value"))]
+        #[case::actual_num_values(ContextKind::ActualNumValues, Home::Field("actual_values"))]
+        #[case::expected_num_values(ContextKind::ExpectedNumValues, Home::Field("expected_values"))]
+        #[case::min_values(ContextKind::MinValues, Home::Field("min_values"))]
+        #[case::suggested_command(ContextKind::SuggestedCommand, Home::Field("suggested_commands"))]
+        #[case::suggested_subcommand(
+            ContextKind::SuggestedSubcommand,
+            Home::Field("suggested_subcommands")
         )]
-        fn every_kind_of_clap_context_has_a_field_or_a_reason() {
-            for (kind, home) in KINDS {
-                let value = match kind {
-                    ContextKind::ActualNumValues
-                    | ContextKind::ExpectedNumValues
-                    | ContextKind::MinValues => ContextValue::Number(3),
-                    _ => ContextValue::Strings(vec!["one".to_owned(), "two".to_owned()]),
-                };
-                let mut error = clap::Error::new(ErrorKind::UnknownArgument);
-                error.insert(kind, value);
-                let parse = serde_json::to_value(parse_failure(&error)).unwrap();
-                match home {
-                    Home::Field(field) => assert!(
-                        parse.get(field).is_some_and(|part| !part.is_null()),
-                        "{kind:?} has no {field}: {parse}"
-                    ),
-                    Home::Without(reason) => assert_eq!(
-                        parse,
-                        serde_json::json!({"reason": "unknown_argument"}),
-                        "{kind:?}: {reason}"
-                    ),
-                }
+        #[case::suggested_arg(ContextKind::SuggestedArg, Home::Field("suggested_arguments"))]
+        #[case::suggested_value(ContextKind::SuggestedValue, Home::Field("suggested_values"))]
+        #[case::trailing_arg(ContextKind::TrailingArg, Home::Field("trailing_argument"))]
+        #[case::suggested(ContextKind::Suggested, Home::Field("tips"))]
+        #[case::usage(
+            ContextKind::Usage,
+            Home::Without("ctl-core renders the usage line itself, as ErrorBody::usage")
+        )]
+        #[case::custom(ContextKind::Custom, Home::Field("notes"))]
+        fn every_kind_of_clap_context_has_a_field_or_a_reason(
+            #[case] kind: ContextKind,
+            #[case] home: Home,
+        ) {
+            #[expect(
+                clippy::wildcard_enum_match_arm,
+                reason = "only the three counts take a number, and every other kind a list"
+            )]
+            let value = match kind {
+                ContextKind::ActualNumValues
+                | ContextKind::ExpectedNumValues
+                | ContextKind::MinValues => ContextValue::Number(3),
+                _ => ContextValue::Strings(vec!["one".to_owned(), "two".to_owned()]),
+            };
+            let mut error = clap::Error::new(ErrorKind::UnknownArgument);
+            error.insert(kind, value);
+            let parse = serde_json::to_value(parse_failure(&error)).unwrap();
+            match home {
+                Home::Field(field) => assert!(
+                    parse.get(field).is_some_and(|part| !part.is_null()),
+                    "{kind:?} has no {field}: {parse}"
+                ),
+                Home::Without(reason) => assert_eq!(
+                    parse,
+                    serde_json::json!({"reason": "unknown_argument"}),
+                    "{kind:?}: {reason}"
+                ),
             }
         }
 

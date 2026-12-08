@@ -1,11 +1,11 @@
 //! Built-in `<cli> mcp` command parser and dispatcher for `feature =
 //! "mcp-unixd"`.
 
-use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
+use std::{env, result};
 
 use anyhow::Result;
 use clap::{
@@ -18,7 +18,7 @@ use super::unixd::{
 use crate::app::{App, CommandError, error_body, requested_format};
 use crate::flags::OutputArgs;
 use crate::format::{FormatName, PRETTY};
-use crate::view::{Respond, View};
+use crate::view::{Present, Respond, View};
 use crate::{help, parser};
 
 pub(crate) fn run_mcp_dispatch<C, F, T>(app: App<C>, raw: Vec<OsString>, execute: F) -> ExitCode
@@ -194,13 +194,8 @@ where
             }
         },
     };
-    match install_service(&app.bin, &program, &config) {
-        Ok(report) => match view.show_paged(&report) {
-            Ok(code) => code,
-            Err(error) => app.written(Err(error), ExitCode::FAILURE),
-        },
-        Err(error) => app.failed(&view, &transport_anyhow(&error)),
-    }
+    let result = install_service(&app.bin, &program, &config);
+    render_service_result(app, &view, result)
 }
 
 fn run_uninstall<C>(
@@ -221,12 +216,25 @@ where
         Err(code) => return code,
     };
     let config = apply_install_overrides(&app.mcp.daemon, sub);
-    match uninstall_service(&app.bin, &config) {
+    let result = uninstall_service(&app.bin, &config);
+    render_service_result(app, &view, result)
+}
+
+fn render_service_result<C, R>(
+    app: &App<C>,
+    view: &View,
+    result: result::Result<R, McpTransportError>,
+) -> ExitCode
+where
+    C: Parser + CommandFactory,
+    R: Present,
+{
+    match result {
         Ok(report) => match view.show_paged(&report) {
             Ok(code) => code,
             Err(error) => app.written(Err(error), ExitCode::FAILURE),
         },
-        Err(error) => app.failed(&view, &transport_anyhow(&error)),
+        Err(error) => app.failed(view, &transport_anyhow(&error)),
     }
 }
 
@@ -432,63 +440,61 @@ mod tests {
     use crate::color::ColorMode;
     use crate::format::JSON;
 
-    #[test]
-    fn transport_anyhow_assigns_structured_error_kinds_for_every_variant() {
-        let cases = [
-            (
-                McpTransportError::ApprovalRequired {
-                    label: "com.example.mcp".to_owned(),
-                },
-                "approval_required",
-            ),
-            (
-                McpTransportError::DaemonAlreadyRunning {
-                    path: PathBuf::from("/tmp/a.sock"),
-                },
-                "daemon_running",
-            ),
-            (
-                McpTransportError::SocketPathTooLong {
-                    path: PathBuf::from("/tmp/long.sock"),
-                    limit: 100,
-                },
-                "transport",
-            ),
-            (
-                McpTransportError::UnsafePath {
-                    path: PathBuf::from("/tmp/bad"),
-                    source: PathError::UnsafePath,
-                },
-                "transport",
-            ),
-            (
-                McpTransportError::Activation(ActivationError::NotActivated),
-                "transport",
-            ),
-            (
-                McpTransportError::Bridge(BridgeError::Io(io::Error::from(
-                    io::ErrorKind::NotFound,
-                ))),
-                "transport",
-            ),
-            (
-                McpTransportError::Service(InstallError::InvalidUnitValue("Label".to_owned())),
-                "transport",
-            ),
-            (
-                McpTransportError::Io {
-                    context: "testing",
-                    source: io::Error::other("boom"),
-                },
-                "transport",
-            ),
-        ];
-
-        for (error, expected_kind) in cases {
-            let wrapped = transport_anyhow(&error);
-            let found = CommandError::find(&wrapped).expect("wrapped error carries CommandError");
-            assert_eq!(found.kind_name(), Some(expected_kind));
-        }
+    #[rstest::rstest]
+    #[case::approval_required(
+        McpTransportError::ApprovalRequired {
+            label: "com.example.mcp".to_owned(),
+        },
+        "approval_required",
+    )]
+    #[case::daemon_running(
+        McpTransportError::DaemonAlreadyRunning {
+            path: PathBuf::from("/tmp/a.sock"),
+        },
+        "daemon_running",
+    )]
+    #[case::socket_path_too_long(
+        McpTransportError::SocketPathTooLong {
+            path: PathBuf::from("/tmp/long.sock"),
+            limit: 100,
+        },
+        "transport",
+    )]
+    #[case::unsafe_path(
+        McpTransportError::UnsafePath {
+            path: PathBuf::from("/tmp/bad"),
+            source: PathError::UnsafePath,
+        },
+        "transport",
+    )]
+    #[case::activation(
+        McpTransportError::Activation(ActivationError::NotActivated),
+        "transport"
+    )]
+    #[case::bridge(
+        McpTransportError::Bridge(BridgeError::Io(io::Error::from(io::ErrorKind::NotFound,))),
+        "transport"
+    )]
+    #[case::service(
+        McpTransportError::Service(InstallError::InvalidUnitValue("Label".to_owned())),
+        "transport",
+    )]
+    #[case::io(
+        McpTransportError::Io {
+            context: "testing",
+            source: io::Error::other("boom"),
+        },
+        "transport",
+    )]
+    fn transport_anyhow_assigns_structured_error_kinds_for_every_variant(
+        #[case]
+        #[by_ref]
+        error: &McpTransportError,
+        #[case] expected_kind: &str,
+    ) {
+        let wrapped = transport_anyhow(error);
+        let found = CommandError::find(&wrapped).expect("wrapped error carries CommandError");
+        assert_eq!(found.kind_name(), Some(expected_kind));
     }
 
     #[test]

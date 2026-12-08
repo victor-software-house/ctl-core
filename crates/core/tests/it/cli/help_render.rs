@@ -18,12 +18,15 @@ fn lists_commands() {
     assert!(missing.is_empty(), "missing {missing:?} in {text}");
 }
 
-#[test]
-fn lists_output_flags() {
+#[rstest::rstest]
+#[case::format("--format")]
+#[case::color("--color")]
+#[case::no_color("--no-color")]
+#[case::quiet("--quiet")]
+#[case::dry_run("--dry-run")]
+fn lists_output_flags(#[case] needle: &str) {
     let text = help();
-    for needle in ["--format", "--color", "--no-color", "--quiet", "--dry-run"] {
-        assert!(text.contains(needle), "missing {needle}");
-    }
+    assert!(text.contains(needle), "missing {needle}");
 }
 
 #[test]

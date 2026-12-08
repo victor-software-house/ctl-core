@@ -138,70 +138,73 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
         lines.first().copied(),
         Some(".TH \"WIDGET\" 1 \"\" \"widget 2.4.0\" \"User Commands\"")
     );
-    let required_lines = [
-        "widget \\- Manage widgets",
-        "\\fBwidget\\fR [\\fIOPTIONS\\fR] <\\fICOMMAND\\fR>",
-        "\\&.leading dot and \\*(Aqquote\\*(Aq with C:\\\\path and \\-\\-flag\\-name.",
-        "\\fB\\-g\\fR, \\fB\\-\\-config\\fR \\fICONFIG\\fR",
-        "[env: WIDGET_CONFIG]",
-        "\\fBstatus\\fR",
-        "\\fBitem\\fR",
-        "\\fBWIDGET_CONFIG\\fR",
-        "\\fBwidget\\-status\\fR(1), \\fBwidget\\-item\\fR(1)",
-    ];
-    for expected in required_lines {
-        assert!(
-            lines.contains(&expected),
-            "missing line {expected:?} in: {}",
-            page.content
-        );
-    }
     assert!(!lines.contains(&"\\fBsecret\\fR"));
 }
 
-#[test]
-fn command_group_and_render_all_emit_subpages() {
+#[rstest::rstest]
+#[case::name("widget \\- Manage widgets")]
+#[case::synopsis("\\fBwidget\\fR [\\fIOPTIONS\\fR] <\\fICOMMAND\\fR>")]
+#[case::escaped_text(
+    "\\&.leading dot and \\*(Aqquote\\*(Aq with C:\\\\path and \\-\\-flag\\-name."
+)]
+#[case::global_option("\\fB\\-g\\fR, \\fB\\-\\-config\\fR \\fICONFIG\\fR")]
+#[case::env_tag("[env: WIDGET_CONFIG]")]
+#[case::status_subcommand("\\fBstatus\\fR")]
+#[case::item_group("\\fBitem\\fR")]
+#[case::env_section("\\fBWIDGET_CONFIG\\fR")]
+#[case::see_also("\\fBwidget\\-status\\fR(1), \\fBwidget\\-item\\fR(1)")]
+fn root_man_page_includes_expected_line(#[case] expected: &str) {
     let catalog = man_app().catalog();
+    let page = render_root(&catalog);
+    assert!(
+        page.content.lines().any(|line| line == expected),
+        "missing line {expected:?} in: {}",
+        page.content
+    );
+}
 
+#[rstest::rstest]
+#[case::global_options(".SH GLOBAL OPTIONS")]
+#[case::create_subcommand("\\fBcreate\\fR")]
+#[case::see_also("\\fBwidget\\fR(1), \\fBwidget\\-item\\-create\\fR(1)")]
+fn group_man_page_includes_expected_line(#[case] expected: &str) {
+    let catalog = man_app().catalog();
     let Some(group) = catalog.group(&["item"]) else {
         panic!("item group missing");
     };
     let group_page = render_group(&catalog, group);
     assert_eq!(group_page.file_name, "widget-item.1");
-    let group_lines: Vec<&str> = group_page.content.lines().collect();
-    for expected in [
-        ".SH GLOBAL OPTIONS",
-        "\\fBcreate\\fR",
-        "\\fBwidget\\fR(1), \\fBwidget\\-item\\-create\\fR(1)",
-    ] {
-        assert!(
-            group_lines.contains(&expected),
-            "missing group line {expected:?} in: {}",
-            group_page.content
-        );
-    }
+    assert!(
+        group_page.content.lines().any(|line| line == expected),
+        "missing group line {expected:?} in: {}",
+        group_page.content
+    );
+}
 
+#[rstest::rstest]
+#[case::synopsis("\\fBwidget item create\\fR [\\fIOPTIONS\\fR] \\fINAME\\fR")]
+#[case::mode_defaults("[default: fast] [possible values: fast, full] [env: WIDGET_MODE]")]
+#[case::example_head("widget item create demo \\\\")]
+#[case::example_tail("  \\-\\-mode full")]
+#[case::exit_code("\\fB3\\fR (\\fIconflict\\fR)")]
+#[case::see_also("\\fBwidget\\fR(1), \\fBwidget\\-item\\fR(1)")]
+fn command_man_page_includes_expected_line(#[case] expected: &str) {
+    let catalog = man_app().catalog();
     let Some(entry) = catalog.command(&["item", "create"]) else {
         panic!("item create missing");
     };
     let cmd_page = render_command(&catalog, entry);
     assert_eq!(cmd_page.file_name, "widget-item-create.1");
-    let cmd_lines: Vec<&str> = cmd_page.content.lines().collect();
-    for expected in [
-        "\\fBwidget item create\\fR [\\fIOPTIONS\\fR] \\fINAME\\fR",
-        "[default: fast] [possible values: fast, full] [env: WIDGET_MODE]",
-        "widget item create demo \\\\",
-        "  \\-\\-mode full",
-        "\\fB3\\fR (\\fIconflict\\fR)",
-        "\\fBwidget\\fR(1), \\fBwidget\\-item\\fR(1)",
-    ] {
-        assert!(
-            cmd_lines.contains(&expected),
-            "missing command line {expected:?} in: {}",
-            cmd_page.content
-        );
-    }
+    assert!(
+        cmd_page.content.lines().any(|line| line == expected),
+        "missing command line {expected:?} in: {}",
+        cmd_page.content
+    );
+}
 
+#[test]
+fn render_all_emits_root_group_and_command_subpages() {
+    let catalog = man_app().catalog();
     let all = render_all(&catalog);
     let files: Vec<&str> = all.iter().map(|page| page.file_name.as_str()).collect();
     assert_eq!(

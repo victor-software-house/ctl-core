@@ -5,21 +5,22 @@ use std::path::Path;
 
 use ctl_core::input::{Formats, Input};
 
-#[test]
-fn disabled_format_extensions_name_the_feature_they_need() {
-    for (file, ext, feature) in [
-        ("app.json", ".json", "input-json"),
-        ("app.jsonc", ".jsonc", "input-jsonc"),
-        ("app.toml", ".toml", "input-toml"),
-    ] {
-        let error = Input::open(Path::new(file)).unwrap_err();
-        assert_eq!(error.problems.len(), 1, "{error}");
-        assert_eq!(error.problems[0].line, None);
-        assert_eq!(
-            error.problems[0].message,
-            format!("`{ext}` needs ctl-core's {feature} feature; name the file *.yaml or *.yml")
-        );
-    }
+#[rstest::rstest]
+#[case::json("app.json", ".json", "input-json")]
+#[case::jsonc("app.jsonc", ".jsonc", "input-jsonc")]
+#[case::toml("app.toml", ".toml", "input-toml")]
+fn disabled_format_extensions_name_the_feature_they_need(
+    #[case] file: &str,
+    #[case] ext: &str,
+    #[case] feature: &str,
+) {
+    let error = Input::open(Path::new(file)).unwrap_err();
+    assert_eq!(error.problems.len(), 1, "{error}");
+    assert_eq!(error.problems[0].line, None);
+    assert_eq!(
+        error.problems[0].message,
+        format!("`{ext}` needs ctl-core's {feature} feature; name the file *.yaml or *.yml")
+    );
 }
 
 #[test]

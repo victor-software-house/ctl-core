@@ -118,31 +118,25 @@ fn script(shell: Shell, bin: &str) -> String {
     shell.script(bin).unwrap().text
 }
 
+#[rstest::rstest]
+#[case::fish("fish", Shell::Fish)]
+#[case::powershell("powershell", Shell::PowerShell)]
+#[case::pwsh("pwsh", Shell::PowerShell)]
+#[case::elvish("elvish", Shell::Elvish)]
+fn a_shell_parses_from_its_name(#[case] value: &str, #[case] shell: Shell) {
+    let toy = Toy::try_parse_from(["toy", "completion", value]).unwrap();
+    assert!(
+        matches!(
+            toy.command,
+            Cmd::Completion(CompletionCommand::Completion(CompletionArgs { shell: found, .. }))
+                if found == shell
+        ),
+        "{value}"
+    );
+}
+
 #[test]
-fn a_shell_parses_from_its_name() {
-    let toy = Toy::try_parse_from(["toy", "completion", "fish"]).unwrap();
-    assert!(matches!(
-        toy.command,
-        Cmd::Completion(CompletionCommand::Completion(CompletionArgs {
-            shell: Shell::Fish,
-            ..
-        }))
-    ));
-    for (value, shell) in [
-        ("powershell", Shell::PowerShell),
-        ("pwsh", Shell::PowerShell),
-        ("elvish", Shell::Elvish),
-    ] {
-        let toy = Toy::try_parse_from(["toy", "completion", value]).unwrap();
-        assert!(
-            matches!(
-                toy.command,
-                Cmd::Completion(CompletionCommand::Completion(CompletionArgs { shell: found, .. }))
-                    if found == shell
-            ),
-            "{value}"
-        );
-    }
+fn an_unknown_shell_name_is_rejected() {
     let error = Toy::try_parse_from(["toy", "completion", "nu"]).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }
@@ -197,40 +191,39 @@ fn elvish_registers_an_argument_completer_that_calls_the_binary_by_name() {
 }
 
 #[test]
-fn the_view_prints_the_script_as_it_is() {
+fn the_pretty_view_prints_the_script_without_escapes() {
     let script = Shell::Zsh.script("toy").unwrap();
     let pretty = shell::view(Some(FormatName::PRETTY))
         .capture(&script)
         .unwrap();
     assert_eq!(pretty.text(), script.text);
     assert!(!pretty.text().contains('\u{1b}'));
+}
 
-    for other in [
-        None,
-        Some(FormatName::TSV),
-        Some(FormatName::CSV),
-        Some(FormatName::MARKDOWN),
-        Some(FormatName::new("yaml")),
-    ] {
-        let plain = shell::view(other).quiet(true).capture(&script).unwrap();
-        assert_eq!(plain.text(), script.text, "{other:?}");
-    }
+#[rstest::rstest]
+#[case::default_none(None)]
+#[case::tsv(Some(FormatName::TSV))]
+#[case::csv(Some(FormatName::CSV))]
+#[case::markdown(Some(FormatName::MARKDOWN))]
+#[case::yaml(Some(FormatName::new("yaml")))]
+fn non_json_views_print_the_script_under_quiet(#[case] other: Option<FormatName>) {
+    let script = Shell::Zsh.script("toy").unwrap();
+    let plain = shell::view(other).quiet(true).capture(&script).unwrap();
+    assert_eq!(plain.text(), script.text, "{other:?}");
+}
 
+#[rstest::rstest]
+#[case::zsh(Shell::Zsh, "zsh")]
+#[case::powershell(Shell::PowerShell, "powershell")]
+#[case::elvish(Shell::Elvish, "elvish")]
+fn the_json_view_encodes_shell_name_and_script(#[case] shell: Shell, #[case] name: &str) {
+    let script = shell.script("toy").unwrap();
     let json = shell::view(Some(FormatName::JSON))
         .capture(&script)
         .unwrap();
     let value: serde_json::Value = serde_json::from_str(json.text()).unwrap();
-    assert_eq!(value["shell"], "zsh");
+    assert_eq!(value["shell"], name);
     assert_eq!(value["text"], script.text);
-
-    for (shell, name) in [(Shell::PowerShell, "powershell"), (Shell::Elvish, "elvish")] {
-        let script = shell.script("toy").unwrap();
-        let json = shell::view(Some(FormatName::JSON))
-            .capture(&script)
-            .unwrap();
-        let value: serde_json::Value = serde_json::from_str(json.text()).unwrap();
-        assert_eq!(value["shell"], name);
-    }
 }
 
 #[test]

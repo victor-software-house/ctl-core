@@ -37,6 +37,7 @@ terminal_size = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true
+rstest.workspace = true
 
 [[test]]
 name = "it"

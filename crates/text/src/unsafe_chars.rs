@@ -102,6 +102,7 @@ pub fn strip_unsafe(text: &str, keep: Keep) -> String {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
     use unicode_bidi::format_chars::{ALM, FSI, LRE, LRI, LRM, LRO, PDF, PDI, RLE, RLI, RLM, RLO};
 
     use super::{Keep, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, is_unsafe, strip_unsafe};
@@ -121,11 +122,21 @@ mod tests {
         }
     }
 
-    #[test]
-    fn refuses_every_bidi_formatting_character() {
-        for character in BIDI {
-            assert!(is_unsafe(character), "{character:?} passed");
-        }
+    #[rstest]
+    #[case::alm(ALM)]
+    #[case::lrm(LRM)]
+    #[case::rlm(RLM)]
+    #[case::lre(LRE)]
+    #[case::rle(RLE)]
+    #[case::pdf(PDF)]
+    #[case::lro(LRO)]
+    #[case::rlo(RLO)]
+    #[case::lri(LRI)]
+    #[case::rli(RLI)]
+    #[case::fsi(FSI)]
+    #[case::pdi(PDI)]
+    fn refuses_every_bidi_formatting_character(#[case] character: char) {
+        assert!(is_unsafe(character), "{character:?} passed");
     }
 
     #[test]
@@ -134,20 +145,20 @@ mod tests {
         assert!(is_unsafe(PARAGRAPH_SEPARATOR));
     }
 
-    #[test]
-    fn keeps_the_neighbours_of_each_set() {
-        let neighbours = [
+    #[rstest]
+    fn keeps_the_neighbours_of_each_set(
+        #[values(
             ' ', '~', '\u{a0}', '\u{61b}', '\u{61d}', '\u{200d}', '\u{2010}', '\u{2027}',
-            '\u{202f}', '\u{2065}', '\u{206a}',
-        ];
-        for character in neighbours {
-            assert!(!is_unsafe(character), "{character:?} refused");
-        }
+            '\u{202f}', '\u{2065}', '\u{206a}'
+        )]
+        character: char,
+    ) {
+        assert!(!is_unsafe(character), "{character:?} refused");
     }
 
-    #[test]
-    fn keeps_the_other_format_characters() {
-        let kept = [
+    #[rstest]
+    fn keeps_the_other_format_characters(
+        #[values(
             '\u{ad}',
             '\u{600}',
             '\u{200b}',
@@ -157,11 +168,11 @@ mod tests {
             '\u{feff}',
             '\u{e0001}',
             '\u{e0067}',
-            '\u{e007f}',
-        ];
-        for character in kept {
-            assert!(!is_unsafe(character), "{character:?} refused");
-        }
+            '\u{e007f}'
+        )]
+        character: char,
+    ) {
+        assert!(!is_unsafe(character), "{character:?} refused");
     }
 
     #[test]

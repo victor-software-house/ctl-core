@@ -8,6 +8,7 @@ use ctl_input::format::{Fault, JSON, Reading};
 use ctl_input::tree::{Node, NodeKind, ScalarStyle, ScalarSyntax};
 use ctl_input::{Format, Limits};
 use indoc::indoc;
+use rstest::rstest;
 
 use crate::common::{entries, get, items, read, source, value};
 
@@ -41,10 +42,10 @@ fn a_string_spans_its_quotes_and_a_key_is_the_same_kind_of_scalar() {
     let (key, found) = &entries(&root)[0];
     assert_eq!(source(text, key), "\"name\"");
     assert_eq!(source(text, found), "\"release\"");
-    for node in [key, found] {
-        assert_eq!(style_of(node), ScalarStyle::DoubleQuoted);
-        assert_eq!(syntax_of(node), Some(ScalarSyntax::Text));
-    }
+    assert_eq!(style_of(key), ScalarStyle::DoubleQuoted);
+    assert_eq!(syntax_of(key), Some(ScalarSyntax::Text));
+    assert_eq!(style_of(found), ScalarStyle::DoubleQuoted);
+    assert_eq!(syntax_of(found), Some(ScalarSyntax::Text));
 }
 
 #[test]
@@ -107,16 +108,13 @@ fn a_node_carries_no_tag() {
     assert!(items(&root)[0].tag().is_none());
 }
 
-#[test]
-fn a_root_scalar_is_a_document() {
-    for (text, expected) in [
-        ("\"a\"", "a"),
-        (" 12 ", "12"),
-        ("true", "true"),
-        ("null", "null"),
-    ] {
-        assert_eq!(value(&read(&JSON, text)), expected, "{text}");
-    }
+#[rstest]
+#[case::string("\"a\"", "a")]
+#[case::number(" 12 ", "12")]
+#[case::boolean("true", "true")]
+#[case::null("null", "null")]
+fn a_root_scalar_is_a_document(#[case] text: &str, #[case] expected: &str) {
+    assert_eq!(value(&read(&JSON, text)), expected, "{text}");
 }
 
 #[test]

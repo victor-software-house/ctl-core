@@ -4,6 +4,7 @@
 use ctl_term::{ColorDepth, ColorMode, DetectOptions, Encoder, Hyperlinks, Probe, Terminal};
 use ctl_text::anstyle::{AnsiColor, Effects};
 use ctl_text::{Context, Line, Link, Renderable, Span, Style, Text};
+use rstest::rstest;
 
 use crate::common::{ESC, PIPE, TERMINAL, console, fg, red, terminal};
 
@@ -37,75 +38,67 @@ fn shown(probe: Probe, mode: ColorMode, variables: &[(&str, &str)]) -> bool {
     Terminal::from_probe(probe, mode, DetectOptions::new(), &lookup).hyperlinks()
 }
 
-#[test]
-fn every_allow_listed_terminal_shows_links_on_a_terminal() {
-    let listed: [&[(&str, &str)]; 11] = [
-        &[("TERM_PROGRAM", "iTerm.app")],
-        &[("TERM_PROGRAM", "WezTerm")],
-        &[("TERM_PROGRAM", "vscode")],
-        &[("TERM_PROGRAM", "ghostty")],
-        &[("TERM_PROGRAM", "rex")],
-        &[("TERM", "xterm-kitty")],
-        &[("TERM", "xterm-ghostty")],
-        &[("TERM", "xterm-rex")],
-        &[("VTE_VERSION", "5000")],
-        &[("VTE_VERSION", "7603")],
-        &[("WT_SESSION", "0f5d9cb1-4e4a-4a0e-8b1c-3a0c1c8f5e11")],
-    ];
-    for variables in listed {
-        assert!(shown(TERMINAL, ColorMode::Auto, variables), "{variables:?}");
-    }
+#[rstest]
+#[case::iterm(&[("TERM_PROGRAM", "iTerm.app")])]
+#[case::wezterm(&[("TERM_PROGRAM", "WezTerm")])]
+#[case::vscode(&[("TERM_PROGRAM", "vscode")])]
+#[case::ghostty_program(&[("TERM_PROGRAM", "ghostty")])]
+#[case::rex_program(&[("TERM_PROGRAM", "rex")])]
+#[case::kitty_term(&[("TERM", "xterm-kitty")])]
+#[case::ghostty_term(&[("TERM", "xterm-ghostty")])]
+#[case::rex_term(&[("TERM", "xterm-rex")])]
+#[case::vte_5000(&[("VTE_VERSION", "5000")])]
+#[case::vte_7603(&[("VTE_VERSION", "7603")])]
+#[case::wt_session(&[("WT_SESSION", "0f5d9cb1-4e4a-4a0e-8b1c-3a0c1c8f5e11")])]
+fn every_allow_listed_terminal_shows_links_on_a_terminal(#[case] variables: &[(&str, &str)]) {
+    assert!(shown(TERMINAL, ColorMode::Auto, variables), "{variables:?}");
 }
 
-#[test]
-fn a_terminal_off_the_list_shows_no_links() {
-    let unlisted: [&[(&str, &str)]; 10] = [
-        &[],
-        &[("TERM_PROGRAM", "Apple_Terminal")],
-        &[("TERM_PROGRAM", "tmux")],
-        &[("TERM_PROGRAM", "iterm.app")],
-        &[("TERM", "xterm-256color")],
-        &[("TERM", "screen")],
-        &[("VTE_VERSION", "4999")],
-        &[("VTE_VERSION", "0.50.0")],
-        &[("VTE_VERSION", "")],
-        &[("WT_SESSION", "")],
-    ];
-    for variables in unlisted {
-        assert!(
-            !shown(TERMINAL, ColorMode::Auto, variables),
-            "{variables:?}"
-        );
-    }
+#[rstest]
+#[case::empty(&[])]
+#[case::apple_terminal(&[("TERM_PROGRAM", "Apple_Terminal")])]
+#[case::tmux(&[("TERM_PROGRAM", "tmux")])]
+#[case::iterm_lowercase(&[("TERM_PROGRAM", "iterm.app")])]
+#[case::xterm_256color(&[("TERM", "xterm-256color")])]
+#[case::screen(&[("TERM", "screen")])]
+#[case::vte_4999(&[("VTE_VERSION", "4999")])]
+#[case::vte_dotted(&[("VTE_VERSION", "0.50.0")])]
+#[case::vte_empty(&[("VTE_VERSION", "")])]
+#[case::wt_session_empty(&[("WT_SESSION", "")])]
+fn a_terminal_off_the_list_shows_no_links(#[case] variables: &[(&str, &str)]) {
+    assert!(
+        !shown(TERMINAL, ColorMode::Auto, variables),
+        "{variables:?}"
+    );
 }
 
-#[test]
-fn force_hyperlink_turns_links_on_for_a_terminal_off_the_list() {
-    for value in ["1", "true", "yes", "2"] {
-        let variables = [("FORCE_HYPERLINK", value), ("TERM", "xterm-256color")];
-        assert!(
-            shown(TERMINAL, ColorMode::Auto, &variables),
-            "FORCE_HYPERLINK={value}"
-        );
-    }
+#[rstest]
+fn force_hyperlink_turns_links_on_for_a_terminal_off_the_list(
+    #[values("1", "true", "yes", "2")] value: &str,
+) {
+    let variables = [("FORCE_HYPERLINK", value), ("TERM", "xterm-256color")];
+    assert!(
+        shown(TERMINAL, ColorMode::Auto, &variables),
+        "FORCE_HYPERLINK={value}"
+    );
 }
 
-#[test]
-fn force_hyperlink_zero_or_false_turns_links_off_on_the_list() {
-    for value in ["0", "false"] {
-        for listed in [
-            ("TERM_PROGRAM", "iTerm.app"),
-            ("TERM", "xterm-kitty"),
-            ("VTE_VERSION", "7603"),
-            ("WT_SESSION", "1"),
-        ] {
-            let variables = [("FORCE_HYPERLINK", value), listed];
-            assert!(
-                !shown(TERMINAL, ColorMode::Auto, &variables),
-                "FORCE_HYPERLINK={value} {listed:?}"
-            );
-        }
-    }
+#[rstest]
+fn force_hyperlink_zero_or_false_turns_links_off_on_the_list(
+    #[values("0", "false")] value: &str,
+    #[values(
+        ("TERM_PROGRAM", "iTerm.app"),
+        ("TERM", "xterm-kitty"),
+        ("VTE_VERSION", "7603"),
+        ("WT_SESSION", "1")
+    )]
+    listed: (&str, &str),
+) {
+    let variables = [("FORCE_HYPERLINK", value), listed];
+    assert!(
+        !shown(TERMINAL, ColorMode::Auto, &variables),
+        "FORCE_HYPERLINK={value} {listed:?}"
+    );
 }
 
 #[test]

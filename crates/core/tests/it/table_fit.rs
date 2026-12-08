@@ -12,12 +12,6 @@ use crate::common::child;
 
 const CHILD: child::Scope = child::Scope::new("CTL_CORE_TABLE_FIT_CHILD", "table_fit");
 
-const STYLES: [(&str, Frame); 3] = [
-    ("grid", Frame::Grid),
-    ("header_rule", Frame::HeaderRule),
-    ("plain", Frame::Plain),
-];
-
 fn render(table: Table, width: u16, options: &RenderOptions) -> String {
     Document::new()
         .table(table)
@@ -66,14 +60,15 @@ fn headerless() -> Table {
     ])
 }
 
-#[test]
-fn a_six_column_list_at_each_width_and_style() {
-    for (style, frame) in STYLES {
-        for width in [40, 80, 160] {
-            let rendered = render(six_columns(), width, &options().frame(frame));
-            insta::assert_snapshot!(format!("six_columns_{style}_{width}"), rendered);
-        }
-    }
+#[rstest::rstest]
+fn a_six_column_list_at_each_width_and_style(
+    #[values(("grid", Frame::Grid), ("header_rule", Frame::HeaderRule), ("plain", Frame::Plain))]
+    style_frame: (&str, Frame),
+    #[values(40, 80, 160)] width: u16,
+) {
+    let (style, frame) = style_frame;
+    let rendered = render(six_columns(), width, &options().frame(frame));
+    insta::assert_snapshot!(format!("six_columns_{style}_{width}"), rendered);
 }
 
 #[test]

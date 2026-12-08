@@ -2,26 +2,26 @@
 
 use ctl_term::{ColorDepth, ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 use ctl_text::anstyle::{Ansi256Color, AnsiColor, Color, RgbColor};
+use rstest::rstest;
 
-#[test]
-fn rgb_maps_to_the_nearest_palette_colour() {
-    let cases = [
-        ((0, 0, 0), 16),
-        ((255, 255, 255), 231),
-        ((255, 0, 0), 196),
-        ((0, 255, 0), 46),
-        ((0, 0, 255), 21),
-        ((95, 135, 175), 67),
-        ((128, 128, 128), 244),
-        ((8, 8, 8), 232),
-        ((238, 238, 238), 255),
-        ((250, 250, 250), 231),
-        ((4, 4, 4), 16),
-    ];
-    for ((red, green, blue), expected) in cases {
-        let nearest = rgb_to_ansi256(RgbColor(red, green, blue));
-        assert_eq!(nearest, Ansi256Color(expected), "({red}, {green}, {blue})");
-    }
+#[rstest]
+#[case::black((0, 0, 0), 16)]
+#[case::white((255, 255, 255), 231)]
+#[case::red((255, 0, 0), 196)]
+#[case::green((0, 255, 0), 46)]
+#[case::blue((0, 0, 255), 21)]
+#[case::steel((95, 135, 175), 67)]
+#[case::mid_gray((128, 128, 128), 244)]
+#[case::near_black((8, 8, 8), 232)]
+#[case::near_white((238, 238, 238), 255)]
+#[case::bright_gray((250, 250, 250), 231)]
+#[case::dark_gray((4, 4, 4), 16)]
+fn rgb_maps_to_the_nearest_palette_colour(
+    #[case] (red, green, blue): (u8, u8, u8),
+    #[case] expected: u8,
+) {
+    let nearest = rgb_to_ansi256(RgbColor(red, green, blue));
+    assert_eq!(nearest, Ansi256Color(expected), "({red}, {green}, {blue})");
 }
 
 #[test]
@@ -36,41 +36,39 @@ fn rgb_never_maps_to_the_redefinable_colours() {
     }
 }
 
-#[test]
-fn rgb_maps_to_the_nearest_named_colour() {
-    let cases = [
-        ((0, 0, 0), AnsiColor::Black),
-        ((255, 0, 0), AnsiColor::BrightRed),
-        ((205, 0, 0), AnsiColor::Red),
-        ((0, 255, 0), AnsiColor::BrightGreen),
-        ((0, 0, 238), AnsiColor::Blue),
-        ((255, 255, 0), AnsiColor::BrightYellow),
-        ((255, 255, 255), AnsiColor::BrightWhite),
-        ((127, 127, 127), AnsiColor::BrightBlack),
-        ((220, 220, 220), AnsiColor::White),
-    ];
-    for ((red, green, blue), expected) in cases {
-        assert_eq!(
-            rgb_to_ansi16(RgbColor(red, green, blue)),
-            expected,
-            "({red}, {green}, {blue})"
-        );
-    }
+#[rstest]
+#[case::black((0, 0, 0), AnsiColor::Black)]
+#[case::bright_red((255, 0, 0), AnsiColor::BrightRed)]
+#[case::red((205, 0, 0), AnsiColor::Red)]
+#[case::bright_green((0, 255, 0), AnsiColor::BrightGreen)]
+#[case::blue((0, 0, 238), AnsiColor::Blue)]
+#[case::bright_yellow((255, 255, 0), AnsiColor::BrightYellow)]
+#[case::bright_white((255, 255, 255), AnsiColor::BrightWhite)]
+#[case::bright_black((127, 127, 127), AnsiColor::BrightBlack)]
+#[case::white((220, 220, 220), AnsiColor::White)]
+fn rgb_maps_to_the_nearest_named_colour(
+    #[case] (red, green, blue): (u8, u8, u8),
+    #[case] expected: AnsiColor,
+) {
+    assert_eq!(
+        rgb_to_ansi16(RgbColor(red, green, blue)),
+        expected,
+        "({red}, {green}, {blue})"
+    );
 }
 
-#[test]
-fn a_palette_colour_maps_to_the_nearest_named_colour() {
-    let cases = [
-        (16, AnsiColor::Black),
-        (196, AnsiColor::BrightRed),
-        (21, AnsiColor::Blue),
-        (231, AnsiColor::BrightWhite),
-        (244, AnsiColor::BrightBlack),
-        (255, AnsiColor::White),
-    ];
-    for (index, expected) in cases {
-        assert_eq!(ansi256_to_ansi16(Ansi256Color(index)), expected, "{index}");
-    }
+#[rstest]
+#[case::black(16, AnsiColor::Black)]
+#[case::bright_red(196, AnsiColor::BrightRed)]
+#[case::blue(21, AnsiColor::Blue)]
+#[case::bright_white(231, AnsiColor::BrightWhite)]
+#[case::bright_black(244, AnsiColor::BrightBlack)]
+#[case::white(255, AnsiColor::White)]
+fn a_palette_colour_maps_to_the_nearest_named_colour(
+    #[case] index: u8,
+    #[case] expected: AnsiColor,
+) {
+    assert_eq!(ansi256_to_ansi16(Ansi256Color(index)), expected, "{index}");
 }
 
 #[test]
@@ -82,22 +80,15 @@ fn the_first_sixteen_palette_colours_are_the_named_colours() {
     }
 }
 
-#[test]
-fn a_colour_that_fits_the_depth_is_unchanged() {
-    let named = Color::Ansi(AnsiColor::Cyan);
-    let palette = Color::Ansi256(Ansi256Color(100));
-    let rgb = Color::Rgb(RgbColor(1, 2, 3));
-    for depth in [
-        ColorDepth::Ansi16,
-        ColorDepth::Ansi256,
-        ColorDepth::TrueColor,
-    ] {
-        assert_eq!(depth.downgrade(named), named);
-    }
-    for depth in [ColorDepth::Ansi256, ColorDepth::TrueColor] {
-        assert_eq!(depth.downgrade(palette), palette);
-    }
-    assert_eq!(ColorDepth::TrueColor.downgrade(rgb), rgb);
+#[rstest]
+#[case::named_at_ansi16(ColorDepth::Ansi16, Color::Ansi(AnsiColor::Cyan))]
+#[case::named_at_ansi256(ColorDepth::Ansi256, Color::Ansi(AnsiColor::Cyan))]
+#[case::named_at_truecolor(ColorDepth::TrueColor, Color::Ansi(AnsiColor::Cyan))]
+#[case::palette_at_ansi256(ColorDepth::Ansi256, Color::Ansi256(Ansi256Color(100)))]
+#[case::palette_at_truecolor(ColorDepth::TrueColor, Color::Ansi256(Ansi256Color(100)))]
+#[case::rgb_at_truecolor(ColorDepth::TrueColor, Color::Rgb(RgbColor(1, 2, 3)))]
+fn a_colour_that_fits_the_depth_is_unchanged(#[case] depth: ColorDepth, #[case] color: Color) {
+    assert_eq!(depth.downgrade(color), color);
 }
 
 #[test]

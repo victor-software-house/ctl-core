@@ -77,8 +77,11 @@ fn every_engine_file_has_a_baseline() {
 /// default theme uses only the 16 named colours, so no colour depth changes
 /// them.
 #[cfg(feature = "view")]
-#[test]
-fn a_view_writes_what_render_writes() {
+#[rstest::rstest]
+fn a_view_writes_what_render_writes(
+    #[values(20, 40, 80, 120)] width: u16,
+    #[values((ColorMode::Never, "plain"), (ColorMode::Always, "color"))] mode: (ColorMode, &str),
+) {
     use ctl_core::format::PRETTY;
     use ctl_core::prelude::{Document, Present, View};
     use serde::Serialize;
@@ -95,25 +98,20 @@ fn a_view_writes_what_render_writes() {
         }
     }
 
+    let (color, label) = mode;
     for (case, build) in corpus::CASES {
         let document = build();
-        for width in WIDTHS {
-            for (color, label, _) in MODES {
-                let rendered = document.render(options(color, width));
-                let view = View::new(&PRETTY, color)
-                    .width(width)
-                    .styles(options(color, width));
-                let captured = view
-                    .capture(&Case {
-                        document: document.clone(),
-                    })
-                    .unwrap_or_else(|error| panic!("{case}: {error}"));
-                assert_eq!(
-                    captured.text(),
-                    rendered,
-                    "{case} at width {width}, {label}"
-                );
-            }
-        }
+        let rendered = document.render(options(color, width));
+        let view = View::new(&PRETTY, color)
+            .width(width)
+            .styles(options(color, width));
+        let captured = view
+            .capture(&Case { document })
+            .unwrap_or_else(|error| panic!("{case}: {error}"));
+        assert_eq!(
+            captured.text(),
+            rendered,
+            "{case} at width {width}, {label}"
+        );
     }
 }

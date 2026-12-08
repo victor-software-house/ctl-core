@@ -4,8 +4,9 @@
 use ctl_input::format::{Format, Mismatch, Resolved, TOML, Wanted};
 use ctl_input::tree::{NodeKind, Scalar, Tag};
 use indoc::indoc;
+use rstest::rstest;
 
-use crate::common::{borrowed, entries, get, read};
+use crate::common::{borrowed, entries, get, read, value};
 
 /// The scalar the TOML text `line` writes as `value`.
 fn scalar(line: &str) -> Scalar {
@@ -20,25 +21,23 @@ fn resolve(scalar: &Scalar, wanted: Wanted) -> Result<Resolved<'_>, Mismatch> {
     TOML.resolve(scalar, None, wanted)
 }
 
-#[test]
-fn a_quoted_string_fills_only_a_string_field() {
-    for line in [
-        "value = \"8080\"",
-        "value = '8080'",
-        "value = \"\"\"8080\"\"\"",
-        "value = '''8080'''",
-    ] {
-        let found = scalar(line);
-        assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed("8080")), "{line}");
-        assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed("8080")), "{line}");
-        for wanted in [Wanted::Int, Wanted::Float, Wanted::Bool, Wanted::Null] {
-            assert_eq!(
-                resolve(&found, wanted),
-                Err(Mismatch::new(wanted)),
-                "{line}"
-            );
-        }
-    }
+#[rstest]
+#[case::basic("value = \"8080\"")]
+#[case::literal("value = '8080'")]
+#[case::multiline_basic("value = \"\"\"8080\"\"\"")]
+#[case::multiline_literal("value = '''8080'''")]
+fn a_quoted_string_fills_only_a_string_field(
+    #[case] line: &str,
+    #[values(Wanted::Int, Wanted::Float, Wanted::Bool, Wanted::Null)] refused: Wanted,
+) {
+    let found = scalar(line);
+    assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed("8080")), "{line}");
+    assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed("8080")), "{line}");
+    assert_eq!(
+        resolve(&found, refused),
+        Err(Mismatch::new(refused)),
+        "{line}"
+    );
 }
 
 #[test]
@@ -50,76 +49,76 @@ fn a_quoted_boolean_is_a_string() {
     );
 }
 
-#[test]
-fn a_boolean_fills_a_bool_field_only() {
+#[rstest]
+fn a_boolean_fills_a_bool_field_only(
+    #[values(Wanted::Int, Wanted::Float, Wanted::Str, Wanted::Null)] refused: Wanted,
+) {
     let found = scalar("value = false");
     assert_eq!(resolve(&found, Wanted::Bool), Ok(Resolved::Bool(false)));
     assert_eq!(resolve(&found, Wanted::Any), Ok(Resolved::Bool(false)));
-    for wanted in [Wanted::Int, Wanted::Float, Wanted::Str, Wanted::Null] {
-        assert_eq!(resolve(&found, wanted), Err(Mismatch::new(wanted)));
-    }
+    assert_eq!(resolve(&found, refused), Err(Mismatch::new(refused)));
+}
+
+#[rstest]
+#[case::decimal("value = 8080", 8080)]
+#[case::hex("value = 0xFF", 255)]
+#[case::octal("value = 0o17", 15)]
+#[case::binary("value = 0b101", 5)]
+#[case::underscored("value = 1_000", 1000)]
+#[case::negative("value = -5", -5)]
+fn an_integer_fills_an_integer_or_a_float_field(
+    #[case] line: &str,
+    #[case] number: i128,
+    #[values(Wanted::Bool, Wanted::Str, Wanted::Null)] refused: Wanted,
+) {
+    let found = scalar(line);
+    assert_eq!(
+        resolve(&found, Wanted::Int),
+        Ok(Resolved::Int(number)),
+        "{line}"
+    );
+    assert_eq!(
+        resolve(&found, Wanted::Any),
+        Ok(Resolved::Int(number)),
+        "{line}"
+    );
+    assert!(
+        matches!(resolve(&found, Wanted::Float), Ok(Resolved::Float(_))),
+        "{line}"
+    );
+    assert_eq!(
+        resolve(&found, refused),
+        Err(Mismatch::new(refused)),
+        "{line}"
+    );
+}
+
+#[rstest]
+#[case::decimal("value = 2.5", 2.5)]
+#[case::exponent("value = 1e3", 1000.0)]
+#[case::positive_inf("value = inf", f64::INFINITY)]
+#[case::negative_inf("value = -inf", f64::NEG_INFINITY)]
+fn a_float_fills_a_float_field_and_not_an_integer_field(#[case] line: &str, #[case] number: f64) {
+    let found = scalar(line);
+    assert_eq!(
+        resolve(&found, Wanted::Float),
+        Ok(Resolved::Float(number)),
+        "{line}"
+    );
+    assert_eq!(
+        resolve(&found, Wanted::Any),
+        Ok(Resolved::Float(number)),
+        "{line}"
+    );
+    assert_eq!(
+        resolve(&found, Wanted::Int),
+        Err(Mismatch::new(Wanted::Int)),
+        "{line}"
+    );
 }
 
 #[test]
-fn an_integer_fills_an_integer_or_a_float_field() {
-    for (line, number) in [
-        ("value = 8080", 8080),
-        ("value = 0xFF", 255),
-        ("value = 0o17", 15),
-        ("value = 0b101", 5),
-        ("value = 1_000", 1000),
-        ("value = -5", -5),
-    ] {
-        let found = scalar(line);
-        assert_eq!(
-            resolve(&found, Wanted::Int),
-            Ok(Resolved::Int(number)),
-            "{line}"
-        );
-        assert_eq!(
-            resolve(&found, Wanted::Any),
-            Ok(Resolved::Int(number)),
-            "{line}"
-        );
-        assert!(
-            matches!(resolve(&found, Wanted::Float), Ok(Resolved::Float(_))),
-            "{line}"
-        );
-        for wanted in [Wanted::Bool, Wanted::Str, Wanted::Null] {
-            assert_eq!(
-                resolve(&found, wanted),
-                Err(Mismatch::new(wanted)),
-                "{line}"
-            );
-        }
-    }
-}
-
-#[test]
-fn a_float_fills_a_float_field_and_not_an_integer_field() {
-    for (line, number) in [
-        ("value = 2.5", 2.5),
-        ("value = 1e3", 1000.0),
-        ("value = inf", f64::INFINITY),
-        ("value = -inf", f64::NEG_INFINITY),
-    ] {
-        let found = scalar(line);
-        assert_eq!(
-            resolve(&found, Wanted::Float),
-            Ok(Resolved::Float(number)),
-            "{line}"
-        );
-        assert_eq!(
-            resolve(&found, Wanted::Any),
-            Ok(Resolved::Float(number)),
-            "{line}"
-        );
-        assert_eq!(
-            resolve(&found, Wanted::Int),
-            Err(Mismatch::new(Wanted::Int)),
-            "{line}"
-        );
-    }
+fn nan_fills_a_float_field() {
     let not_a_number = scalar("value = nan");
     assert!(matches!(
         resolve(&not_a_number, Wanted::Float),
@@ -127,38 +126,41 @@ fn a_float_fills_a_float_field_and_not_an_integer_field() {
     ));
 }
 
-#[test]
-fn a_datetime_fills_a_string_field_as_its_text() {
-    for text in ["1979-05-27T07:32:00Z", "1979-05-27", "07:32:00"] {
-        let found = scalar(&format!("value = {text}"));
-        assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed(text)), "{text}");
-        assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed(text)), "{text}");
-        assert_eq!(
-            resolve(&found, Wanted::Int),
-            Err(Mismatch::new(Wanted::Int)),
-            "{text}"
-        );
-    }
+#[rstest]
+#[case::offset_datetime("1979-05-27T07:32:00Z")]
+#[case::local_date("1979-05-27")]
+#[case::local_time("07:32:00")]
+fn a_datetime_fills_a_string_field_as_its_text(#[case] text: &str) {
+    let found = scalar(&format!("value = {text}"));
+    assert_eq!(resolve(&found, Wanted::Str), Ok(borrowed(text)), "{text}");
+    assert_eq!(resolve(&found, Wanted::Any), Ok(borrowed(text)), "{text}");
+    assert_eq!(
+        resolve(&found, Wanted::Int),
+        Err(Mismatch::new(Wanted::Int)),
+        "{text}"
+    );
 }
 
-#[test]
-fn no_scalar_fills_a_null_field() {
-    let text = indoc! {r#"
-        a = "null"
-        b = 0
-        c = false
-    "#};
-    let root = read(&TOML, text);
-    for key in ["a", "b", "c"] {
-        let NodeKind::Scalar(found) = get(&root, key).kind() else {
-            panic!("not a scalar");
-        };
-        assert_eq!(
-            resolve(found, Wanted::Null),
-            Err(Mismatch::new(Wanted::Null)),
-            "{key}"
-        );
-    }
+const NON_NULL_SCALARS: &str = indoc! {r#"
+    a = "null"
+    b = 0
+    c = false
+"#};
+
+#[rstest]
+#[case::string("a")]
+#[case::integer("b")]
+#[case::boolean("c")]
+fn no_scalar_fills_a_null_field(#[case] key: &str) {
+    let root = read(&TOML, NON_NULL_SCALARS);
+    let NodeKind::Scalar(found) = get(&root, key).kind() else {
+        panic!("not a scalar");
+    };
+    assert_eq!(
+        resolve(found, Wanted::Null),
+        Err(Mismatch::new(Wanted::Null)),
+        "{key}"
+    );
 }
 
 #[test]
@@ -171,73 +173,92 @@ fn the_tag_is_ignored() {
     );
 }
 
-#[test]
-fn an_integer_past_the_signed_range_is_unsigned() {
-    let two_e38 = format!("value = 2{}", "0".repeat(38));
-    let found = scalar(&two_e38);
-    let number = 2 * 10_u128.pow(38);
-    for wanted in [Wanted::Any, Wanted::Int] {
-        assert_eq!(resolve(&found, wanted), Ok(Resolved::Uint(number)));
-    }
-    let hex = scalar(&format!("value = 0x{}", "F".repeat(32)));
-    assert_eq!(resolve(&hex, Wanted::Int), Ok(Resolved::Uint(u128::MAX)));
-    assert_eq!(resolve(&hex, Wanted::Any), Ok(Resolved::Uint(u128::MAX)));
+#[rstest]
+#[case::decimal(format!("value = 2{}", "0".repeat(38)), 2 * 10_u128.pow(38))]
+#[case::hex(format!("value = 0x{}", "F".repeat(32)), u128::MAX)]
+fn an_integer_past_the_signed_range_is_unsigned(
+    #[case]
+    #[by_ref]
+    line: &str,
+    #[case] number: u128,
+    #[values(Wanted::Any, Wanted::Int)] wanted: Wanted,
+) {
+    let found = scalar(line);
+    assert_eq!(resolve(&found, wanted), Ok(Resolved::Uint(number)));
 }
 
-#[test]
-fn an_integer_no_unsigned_integer_holds_is_a_mismatch_for_every_type() {
-    let decimal = scalar(&format!("value = 1{}", "0".repeat(40)));
-    let hex = scalar(&format!("value = 0x1{}", "0".repeat(32)));
-    for found in [&decimal, &hex] {
-        for wanted in [Wanted::Any, Wanted::Int, Wanted::Float] {
-            assert_eq!(
-                resolve(found, wanted),
-                Err(Mismatch::new(wanted)),
-                "{found:?}"
-            );
-        }
-    }
+#[rstest]
+#[case::decimal(format!("value = 1{}", "0".repeat(40)))]
+#[case::hex(format!("value = 0x1{}", "0".repeat(32)))]
+fn an_integer_no_unsigned_integer_holds_is_a_mismatch_for_every_type(
+    #[case]
+    #[by_ref]
+    line: &str,
+    #[values(Wanted::Any, Wanted::Int, Wanted::Float)] wanted: Wanted,
+) {
+    let found = scalar(line);
+    assert_eq!(
+        resolve(&found, wanted),
+        Err(Mismatch::new(wanted)),
+        "{found:?}"
+    );
 }
 
-#[test]
-fn a_float_that_overflows_to_infinity_without_spelling_it_is_a_mismatch() {
-    let found = scalar("value = 1e400");
-    for wanted in [
+#[rstest]
+fn a_float_that_overflows_to_infinity_without_spelling_it_is_a_mismatch(
+    #[values(
         Wanted::Any,
         Wanted::Bool,
         Wanted::Int,
         Wanted::Float,
         Wanted::Str,
-        Wanted::Null,
-    ] {
-        assert_eq!(resolve(&found, wanted), Err(Mismatch::new(wanted)));
-    }
+        Wanted::Null
+    )]
+    wanted: Wanted,
+) {
+    let found = scalar("value = 1e400");
+    assert_eq!(resolve(&found, wanted), Err(Mismatch::new(wanted)));
 }
 
-#[test]
-fn a_bare_key_is_text_whatever_it_spells() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "80 = 1\ntrue = 2\ninf = 3\nnan = 4\n";
-    let root = read(&TOML, text);
+const BARE_KEYS: &str = indoc! {"
+    80 = 1
+    true = 2
+    inf = 3
+    nan = 4
+"};
+
+#[rstest]
+#[case::digits("80")]
+#[case::boolean("true")]
+#[case::infinity("inf")]
+#[case::nan("nan")]
+fn a_bare_key_is_text_whatever_it_spells(
+    #[case] expected_key: &str,
+    #[values(Wanted::Int, Wanted::Float, Wanted::Bool)] refused: Wanted,
+) {
+    let root = read(&TOML, BARE_KEYS);
     let keys = entries(&root);
     assert_eq!(keys.len(), 4);
-    for (key, _) in keys {
-        let NodeKind::Scalar(found) = key.kind() else {
-            panic!("not a scalar");
-        };
-        for wanted in [Wanted::Str, Wanted::Any] {
-            assert_eq!(
-                resolve(found, wanted),
-                Ok(borrowed(found.value())),
-                "{found:?}"
-            );
-        }
-        for wanted in [Wanted::Int, Wanted::Float, Wanted::Bool] {
-            assert_eq!(
-                resolve(found, wanted),
-                Err(Mismatch::new(wanted)),
-                "{found:?}"
-            );
-        }
-    }
+    let (key, _) = keys
+        .iter()
+        .find(|(name, _)| value(name) == expected_key)
+        .unwrap_or_else(|| panic!("no key {expected_key}"));
+    let NodeKind::Scalar(found) = key.kind() else {
+        panic!("not a scalar");
+    };
+    assert_eq!(
+        resolve(found, Wanted::Str),
+        Ok(borrowed(found.value())),
+        "{found:?}"
+    );
+    assert_eq!(
+        resolve(found, Wanted::Any),
+        Ok(borrowed(found.value())),
+        "{found:?}"
+    );
+    assert_eq!(
+        resolve(found, refused),
+        Err(Mismatch::new(refused)),
+        "{found:?}"
+    );
 }

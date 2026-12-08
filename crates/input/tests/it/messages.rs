@@ -2,77 +2,76 @@
 
 use ctl_input::format::{Fault, Raise};
 use ctl_input::{EnglishMessages, Messages};
+use rstest::rstest;
 
 fn say(fault: &Fault) -> String {
     EnglishMessages.message(fault)
 }
 
-#[test]
-fn english_words_each_problem_type_without_a_parser_option() {
-    let faults = [
-        (
-            Fault::Syntax {
-                detail: "unclosed bracket".to_owned(),
-            },
-            "unclosed bracket",
-        ),
-        (
-            Fault::DuplicateKey {
-                key: "prefix".to_owned(),
-            },
-            "duplicate key `prefix`",
-        ),
-        (Fault::MergeKey, "merge key `<<` is not allowed"),
-        (
-            Fault::ExpectedKind {
-                expected: "a mapping".to_owned(),
-                found: "a sequence".to_owned(),
-            },
-            "expected a mapping, found a sequence",
-        ),
-        (
-            Fault::InvalidValue {
-                detail: "port must not be 0".to_owned(),
-            },
-            "port must not be 0",
-        ),
-        (
-            Fault::UnknownField {
-                field: "extra".to_owned(),
-                expected: vec!["a", "b"],
-            },
-            "unknown field `extra`, expected one of `a`, `b`",
-        ),
-        (
-            Fault::UnknownField {
-                field: "extra".to_owned(),
-                expected: Vec::new(),
-            },
-            "unknown field `extra`, there are no fields",
-        ),
-        (
-            Fault::UnknownVariant {
-                variant: "Round".to_owned(),
-                expected: vec!["Empty"],
-            },
-            "unknown variant `Round`, expected one of `Empty`",
-        ),
-        (
-            Fault::UnknownVariant {
-                variant: "Round".to_owned(),
-                expected: Vec::new(),
-            },
-            "unknown variant `Round`, there are no variants",
-        ),
-        (
-            Fault::MissingField { field: "port" },
-            "missing field `port`",
-        ),
-    ];
-    for (fault, words) in faults {
-        assert_eq!(say(&fault), words);
-        assert_eq!(fault.to_string(), words);
-    }
+#[rstest]
+#[case::syntax(
+    Fault::Syntax {
+        detail: "unclosed bracket".to_owned(),
+    },
+    "unclosed bracket"
+)]
+#[case::duplicate_key(
+    Fault::DuplicateKey {
+        key: "prefix".to_owned(),
+    },
+    "duplicate key `prefix`"
+)]
+#[case::merge_key(Fault::MergeKey, "merge key `<<` is not allowed")]
+#[case::expected_kind(
+    Fault::ExpectedKind {
+        expected: "a mapping".to_owned(),
+        found: "a sequence".to_owned(),
+    },
+    "expected a mapping, found a sequence"
+)]
+#[case::invalid_value(
+    Fault::InvalidValue {
+        detail: "port must not be 0".to_owned(),
+    },
+    "port must not be 0"
+)]
+#[case::unknown_field(
+    Fault::UnknownField {
+        field: "extra".to_owned(),
+        expected: vec!["a", "b"],
+    },
+    "unknown field `extra`, expected one of `a`, `b`"
+)]
+#[case::unknown_field_none_expected(
+    Fault::UnknownField {
+        field: "extra".to_owned(),
+        expected: Vec::new(),
+    },
+    "unknown field `extra`, there are no fields"
+)]
+#[case::unknown_variant(
+    Fault::UnknownVariant {
+        variant: "Round".to_owned(),
+        expected: vec!["Empty"],
+    },
+    "unknown variant `Round`, expected one of `Empty`"
+)]
+#[case::unknown_variant_none_expected(
+    Fault::UnknownVariant {
+        variant: "Round".to_owned(),
+        expected: Vec::new(),
+    },
+    "unknown variant `Round`, there are no variants"
+)]
+#[case::missing_field(Fault::MissingField { field: "port" }, "missing field `port`")]
+fn english_words_each_problem_type_without_a_parser_option(
+    #[case]
+    #[by_ref]
+    fault: &Fault,
+    #[case] words: &str,
+) {
+    assert_eq!(say(fault), words);
+    assert_eq!(fault.to_string(), words);
 }
 
 #[test]

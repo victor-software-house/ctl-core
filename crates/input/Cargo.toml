@@ -56,6 +56,7 @@ toml = { workspace = true, optional = true }
 garde = { workspace = true, features = ["derive"] }
 indoc.workspace = true
 insta.workspace = true
+rstest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

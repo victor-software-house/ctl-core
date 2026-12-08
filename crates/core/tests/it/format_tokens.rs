@@ -2,19 +2,16 @@
 //! not.
 use ctl_core::format::FormatName;
 
-#[test]
-fn the_built_in_names_read_as_their_text() {
-    for (name, text) in [
-        (FormatName::PRETTY, "pretty"),
-        (FormatName::JSON, "json"),
-        (FormatName::TSV, "tsv"),
-        (FormatName::CSV, "csv"),
-        (FormatName::MARKDOWN, "markdown"),
-    ] {
-        assert_eq!(name.as_str(), text);
-        assert_eq!(name.to_string(), text);
-        assert_eq!(FormatName::new(text), name);
-    }
+#[rstest::rstest]
+#[case::pretty(FormatName::PRETTY, "pretty")]
+#[case::json(FormatName::JSON, "json")]
+#[case::tsv(FormatName::TSV, "tsv")]
+#[case::csv(FormatName::CSV, "csv")]
+#[case::markdown(FormatName::MARKDOWN, "markdown")]
+fn the_built_in_names_read_as_their_text(#[case] name: FormatName, #[case] text: &'static str) {
+    assert_eq!(name.as_str(), text);
+    assert_eq!(name.to_string(), text);
+    assert_eq!(FormatName::new(text), name);
 }
 
 #[test]
@@ -44,33 +41,33 @@ mod parser {
         output: OutputArgs,
     }
 
-    #[test]
-    fn the_built_in_names_parse() {
-        for (text, name) in [
-            ("pretty", FormatName::PRETTY),
-            ("json", FormatName::JSON),
-            ("tsv", FormatName::TSV),
-            ("csv", FormatName::CSV),
-            ("markdown", FormatName::MARKDOWN),
-        ] {
-            let toy = Toy::try_parse_from(["toy", "--format", text]).unwrap();
-            assert_eq!(toy.output.format, Some(name), "{text}");
-        }
+    #[rstest::rstest]
+    #[case::pretty("pretty", FormatName::PRETTY)]
+    #[case::json("json", FormatName::JSON)]
+    #[case::tsv("tsv", FormatName::TSV)]
+    #[case::csv("csv", FormatName::CSV)]
+    #[case::markdown("markdown", FormatName::MARKDOWN)]
+    fn the_built_in_names_parse(#[case] text: &str, #[case] name: FormatName) {
+        let toy = Toy::try_parse_from(["toy", "--format", text]).unwrap();
+        assert_eq!(toy.output.format, Some(name), "{text}");
     }
 
-    #[test]
-    fn a_name_the_list_lacks_is_refused_with_the_names_it_has() {
-        for text in ["", "JSON", "yaml", "xml", "human"] {
-            let error = Toy::try_parse_from(["toy", "--format", text]).unwrap_err();
-            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}");
-            let message = error.to_string();
-            assert!(
-                message.contains(&format!(
-                    "unknown format `{text}`; use one of pretty, json, tsv, csv, markdown"
-                )),
-                "{message}"
-            );
-        }
+    #[rstest::rstest]
+    #[case::empty("")]
+    #[case::uppercase_json("JSON")]
+    #[case::yaml("yaml")]
+    #[case::xml("xml")]
+    #[case::human("human")]
+    fn a_name_the_list_lacks_is_refused_with_the_names_it_has(#[case] text: &str) {
+        let error = Toy::try_parse_from(["toy", "--format", text]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains(&format!(
+                "unknown format `{text}`; use one of pretty, json, tsv, csv, markdown"
+            )),
+            "{message}"
+        );
     }
 
     #[test]

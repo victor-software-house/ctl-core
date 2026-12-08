@@ -50,5 +50,5 @@ A unit variant writes a map with `KEY` alone.
 2. A newtype variant reads its fields from the same node, so it must wrap a struct.
    A newtype over a scalar is refused with a fault on the mapping.
 
-[tagged]: ../../../crates/input/src/de/tagged.rs
-[ledger]: ../../../tasks.yaml
+[tagged]: ../../../../crates/input/src/de/tagged.rs
+[ledger]: ../../../../tasks.yaml

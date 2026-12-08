@@ -6,6 +6,7 @@ use std::fmt;
 
 use ctl_input::format::{Fault, JSON, TOML, YAML};
 use indoc::indoc;
+use rstest::rstest;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, Visitor};
 use serde_json::{Value, json};
@@ -46,15 +47,20 @@ fn a_quoted_number_fills_a_number_field_in_yaml_and_not_in_toml() {
     assert_eq!(refusal.span().map(|span| span.start), Some(7));
 }
 
+#[rstest]
+#[case::lowercase("enabled: true\n")]
+#[case::titlecase("enabled: True\n")]
+#[case::quoted_uppercase("enabled: 'TRUE'\n")]
+fn yaml_1_2_spellings_fill_a_bool(#[case] text: &str) {
+    assert_eq!(
+        typed::<Flag>(&YAML, text).unwrap(),
+        Flag { enabled: true },
+        "{text}"
+    );
+}
+
 #[test]
-fn only_the_yaml_1_2_spellings_fill_a_bool() {
-    for text in ["enabled: true\n", "enabled: True\n", "enabled: 'TRUE'\n"] {
-        assert_eq!(
-            typed::<Flag>(&YAML, text).unwrap(),
-            Flag { enabled: true },
-            "{text}"
-        );
-    }
+fn yaml_1_1_yes_is_not_a_bool() {
     let text = "enabled: yes\n";
     let refusal = refused::<Flag>(&YAML, text);
     assert_eq!(refusal.fault(), &invalid("expected true or false"));
@@ -207,24 +213,32 @@ fn a_json_number_out_of_range_is_refused_on_the_number_in_a_typeless_read() {
 }
 
 #[test]
-fn a_string_field_refuses_a_null_and_a_tagged_non_string_and_keeps_a_quoted_null() {
+fn a_string_field_refuses_a_plain_null() {
     let text = "a: ~\n";
     let refusal = refused::<Text>(&YAML, text);
     assert_eq!(refusal.fault(), &invalid("expected text"));
     assert_eq!(at(text, &refusal), "~");
-    for (text, expected) in [
-        ("a: '~'\n", "~"),
-        ("a: !!str ~\n", "~"),
-        ("a: 8080\n", "8080"),
-        ("a: !!binary aGk=\n", "hi"),
-        ("a: true\n", "true"),
-    ] {
-        assert_eq!(typed::<Text>(&YAML, text).unwrap().a, expected, "{text}");
-    }
-    for text in ["a: !!int 8080\n", "a: !!int ~\n"] {
-        let refusal = refused::<Text>(&YAML, text);
-        assert_eq!(refusal.fault(), &invalid("expected text"), "{text}");
-    }
+}
+
+#[rstest]
+#[case::quoted_null("a: '~'\n", "~")]
+#[case::string_tagged_null("a: !!str ~\n", "~")]
+#[case::plain_number("a: 8080\n", "8080")]
+#[case::binary_tag("a: !!binary aGk=\n", "hi")]
+#[case::plain_bool("a: true\n", "true")]
+fn a_string_field_keeps_quoted_null_and_convertible_scalars(
+    #[case] text: &str,
+    #[case] expected: &str,
+) {
+    assert_eq!(typed::<Text>(&YAML, text).unwrap().a, expected, "{text}");
+}
+
+#[rstest]
+#[case::int_tagged_number("a: !!int 8080\n")]
+#[case::int_tagged_null("a: !!int ~\n")]
+fn a_string_field_refuses_a_tagged_non_string(#[case] text: &str) {
+    let refusal = refused::<Text>(&YAML, text);
+    assert_eq!(refusal.fault(), &invalid("expected text"), "{text}");
 }
 
 #[test]

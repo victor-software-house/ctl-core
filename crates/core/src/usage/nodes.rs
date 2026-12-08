@@ -1112,26 +1112,31 @@ fn hint_type(hint: ValueHint) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::splits_into_placeholders;
 
-    #[test]
-    fn only_a_label_of_enclosed_words_splits() {
-        for split in ["<<A> <B>>", "[[A] [B]]", "<A> <B>", "<A> [B]"] {
-            assert!(splits_into_placeholders(split), "{split:?} should split");
-        }
-        for whole in [
-            "<X>",
-            "[<A> <B>]",
-            "<[A] [B]>",
-            "<A B>",
-            "<-- X>",
-            "<x...>",
-            "<A>\u{a0}<B>",
-        ] {
-            assert!(
-                !splits_into_placeholders(whole),
-                "{whole:?} should not split"
-            );
-        }
+    #[rstest]
+    #[case::nested_angles("<<A> <B>>")]
+    #[case::nested_brackets("[[A] [B]]")]
+    #[case::two_angles("<A> <B>")]
+    #[case::angle_and_bracket("<A> [B]")]
+    fn enclosed_word_label_splits(#[case] split: &str) {
+        assert!(splits_into_placeholders(split), "{split:?} should split");
+    }
+
+    #[rstest]
+    #[case::single_angle("<X>")]
+    #[case::bracket_wrapping_angles("[<A> <B>]")]
+    #[case::angle_wrapping_brackets("<[A] [B]>")]
+    #[case::spaced_words("<A B>")]
+    #[case::dashed_words("<-- X>")]
+    #[case::ellipsis("<x...>")]
+    #[case::nbsp_separated("<A>\u{a0}<B>")]
+    fn non_split_label_stays_whole(#[case] whole: &str) {
+        assert!(
+            !splits_into_placeholders(whole),
+            "{whole:?} should not split"
+        );
     }
 }

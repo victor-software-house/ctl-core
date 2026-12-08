@@ -6,6 +6,7 @@ use std::iter;
 use ctl_input::Limits;
 use ctl_input::format::{Fault, Format, Raise, Reading, Refusal, TOML, YAML};
 use ctl_input::tree::Node;
+use rstest::rstest;
 use serde::de::IgnoredAny;
 
 use crate::common::{entries, source};
@@ -74,35 +75,35 @@ fn a_listing_keeps_a_merge_key_as_an_ordinary_entry() {
     assert_eq!(keys, ["base", "<<"]);
 }
 
+#[rstest]
+#[case::unclosed_flow_seq("a: [\n")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::tab_indent("a:\n\t- b\n")]
+#[case::unknown_alias("a: *x\n")]
+#[case::multibyte_unclosed("🔑: [é, *x\n")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::second_document("a: 1\n---\nb: 2\n")]
+fn a_syntax_error_is_a_syntax_fault_with_a_span(#[case] text: &str) {
+    let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
+    assert!(
+        matches!(refusal.fault(), Fault::Syntax { detail: _ }),
+        "{text:?}"
+    );
+    let span = refusal
+        .span()
+        .unwrap_or_else(|| panic!("no span for {text:?}"));
+    assert_eq!(span.start, span.end, "{text:?}");
+    let before = &text[..span.start];
+    let line = u64::try_from(before.matches('\n').count() + 1).unwrap();
+    let last = before.rsplit('\n').next().unwrap_or_default();
+    let column = u64::try_from(last.chars().count() + 1).unwrap();
+    let error = serde_saphyr::from_str::<IgnoredAny>(text).unwrap_err();
+    let at = error.without_snippet().location().unwrap();
+    assert_eq!((line, column), (at.line(), at.column()), "{text:?}");
+}
+
 #[test]
-fn a_syntax_error_is_a_syntax_fault_with_a_span() {
-    let texts = [
-        "a: [\n",
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "a:\n\t- b\n",
-        "a: *x\n",
-        "🔑: [é, *x\n",
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "a: 1\n---\nb: 2\n",
-    ];
-    for text in texts {
-        let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
-        assert!(
-            matches!(refusal.fault(), Fault::Syntax { detail: _ }),
-            "{text:?}"
-        );
-        let span = refusal
-            .span()
-            .unwrap_or_else(|| panic!("no span for {text:?}"));
-        assert_eq!(span.start, span.end, "{text:?}");
-        let before = &text[..span.start];
-        let line = u64::try_from(before.matches('\n').count() + 1).unwrap();
-        let last = before.rsplit('\n').next().unwrap_or_default();
-        let column = u64::try_from(last.chars().count() + 1).unwrap();
-        let error = serde_saphyr::from_str::<IgnoredAny>(text).unwrap_err();
-        let at = error.without_snippet().location().unwrap();
-        assert_eq!((line, column), (at.line(), at.column()), "{text:?}");
-    }
+fn a_second_yaml_document_and_toml_syntax_error_carry_a_span() {
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let second = "a: 1\n---\nb: 2\n";
     let refusal = strict(&YAML, second, &Limits::NONE).unwrap_err();
@@ -133,34 +134,34 @@ fn toml_has_no_duplicate_or_merge_keys_so_both_readings_agree() {
     assert_eq!(refusal.span().map(|span| &text[span]), Some("a"));
 }
 
-#[test]
-fn toml_names_a_duplicate_key_as_it_reads_and_spans_the_key_as_written() {
-    let cases = [
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("\"prefix\" = 1\n\"prefix\" = 2\n", "prefix", "\"prefix\""),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("'lit' = 1\n'lit' = 2\n", "lit", "'lit'"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("\"a\\u0062\" = 1\nab = 2\n", "ab", "ab"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("a.b = 1\na.b = 2\n", "b", "b"),
-        ("t = { x = 1, x = 2 }\n", "x", "x"),
-    ];
-    for (text, key, written) in cases {
-        let refusal = strict(&TOML, text, &Limits::NONE).unwrap_err();
-        assert_eq!(
-            refusal.fault(),
-            &Fault::DuplicateKey {
-                key: key.to_owned()
-            },
-            "{text:?}"
-        );
-        assert_eq!(
-            refusal.span().map(|span| &text[span]),
-            Some(written),
-            "{text:?}"
-        );
-    }
+#[rstest]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::double_quoted("\"prefix\" = 1\n\"prefix\" = 2\n", "prefix", "\"prefix\"")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::single_quoted("'lit' = 1\n'lit' = 2\n", "lit", "'lit'")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::unicode_escape("\"a\\u0062\" = 1\nab = 2\n", "ab", "ab")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::dotted("a.b = 1\na.b = 2\n", "b", "b")]
+#[case::inline_table("t = { x = 1, x = 2 }\n", "x", "x")]
+fn toml_names_a_duplicate_key_as_it_reads_and_spans_the_key_as_written(
+    #[case] text: &str,
+    #[case] key: &str,
+    #[case] written: &str,
+) {
+    let refusal = strict(&TOML, text, &Limits::NONE).unwrap_err();
+    assert_eq!(
+        refusal.fault(),
+        &Fault::DuplicateKey {
+            key: key.to_owned()
+        },
+        "{text:?}"
+    );
+    assert_eq!(
+        refusal.span().map(|span| &text[span]),
+        Some(written),
+        "{text:?}"
+    );
 }
 
 fn limit(name: &'static str, value: &str) -> Fault {
@@ -171,8 +172,14 @@ fn limit(name: &'static str, value: &str) -> Fault {
     }
 }
 
-#[test]
-fn each_builtin_reports_a_limit_breach_naming_the_field() {
+#[rstest]
+#[case::yaml(&YAML, "a: {b: {c: {d: 1}}}\n")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::toml(&TOML, "[a.b.c]\nd = 1\n")]
+fn each_builtin_reports_a_limit_breach_naming_the_field(
+    #[case] format: &dyn Format,
+    #[case] text: &str,
+) {
     let depth = Limits {
         max_depth: Some(2),
         ..Limits::NONE
@@ -185,23 +192,17 @@ fn each_builtin_reports_a_limit_breach_naming_the_field() {
         max_reader_input_bytes: Some(8),
         ..Limits::NONE
     };
-    let yaml = "a: {b: {c: {d: 1}}}\n";
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let toml = "[a.b.c]\nd = 1\n";
-    let texts: [(&dyn Format, &str); 2] = [(&YAML, yaml), (&TOML, toml)];
-    for (format, text) in texts {
-        let refusal = strict(format, text, &depth).unwrap_err();
-        assert_eq!(refusal.fault(), &limit("max_depth", "2"), "{text}");
-        assert!(refusal.span().is_some(), "{text}");
-        let refusal = strict(format, text, &nodes).unwrap_err();
-        assert_eq!(refusal.fault(), &limit("max_nodes", "3"), "{text}");
-        let refusal = strict(format, text, &bytes).unwrap_err();
-        assert_eq!(
-            refusal.fault(),
-            &limit("max_reader_input_bytes", "8"),
-            "{text}"
-        );
-    }
+    let refusal = strict(format, text, &depth).unwrap_err();
+    assert_eq!(refusal.fault(), &limit("max_depth", "2"), "{text}");
+    assert!(refusal.span().is_some(), "{text}");
+    let refusal = strict(format, text, &nodes).unwrap_err();
+    assert_eq!(refusal.fault(), &limit("max_nodes", "3"), "{text}");
+    let refusal = strict(format, text, &bytes).unwrap_err();
+    assert_eq!(
+        refusal.fault(),
+        &limit("max_reader_input_bytes", "8"),
+        "{text}"
+    );
 }
 
 #[test]

@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use ctl_input::format::{Format, Mismatch, Resolved, Wanted, YAML};
 use ctl_input::tree::{NodeKind, Scalar, ScalarStyle, Tag};
+use rstest::rstest;
 
 use crate::common::{borrowed, get, read};
 
@@ -68,23 +69,20 @@ fn a_leading_zero_is_a_float_and_never_an_integer() {
     );
 }
 
-#[test]
-fn the_three_radixes_are_integers() {
-    for (text, number) in [
-        ("0x10", 16),
-        ("0o17", 15),
-        ("0b101", 5),
-        ("-7", -7),
-        ("42", 42),
-    ] {
-        let scalar = plain(text);
-        let found = row(&scalar, None);
-        assert_eq!(found[0], Some(Resolved::Int(number)), "{text}");
-        assert_eq!(found[2], Some(Resolved::Int(number)), "{text}");
-        assert_eq!(found[4], Some(borrowed(text)), "{text}");
-        assert_eq!(found[1], None, "{text}");
-        assert_eq!(found[5], None, "{text}");
-    }
+#[rstest]
+#[case::hex("0x10", 16)]
+#[case::octal("0o17", 15)]
+#[case::binary("0b101", 5)]
+#[case::negative("-7", -7)]
+#[case::decimal("42", 42)]
+fn the_three_radixes_are_integers(#[case] text: &str, #[case] number: i128) {
+    let scalar = plain(text);
+    let found = row(&scalar, None);
+    assert_eq!(found[0], Some(Resolved::Int(number)), "{text}");
+    assert_eq!(found[2], Some(Resolved::Int(number)), "{text}");
+    assert_eq!(found[4], Some(borrowed(text)), "{text}");
+    assert_eq!(found[1], None, "{text}");
+    assert_eq!(found[5], None, "{text}");
 }
 
 #[test]
@@ -97,26 +95,31 @@ fn an_integer_above_the_signed_range_is_unsigned() {
     );
 }
 
+#[rstest]
+#[case::pos_inf(".inf")]
+#[case::neg_inf("-.inf")]
+#[case::nan(".nan")]
+fn infinity_and_not_a_number_are_refused_as_any_or_int_and_kept_as_str(#[case] text: &str) {
+    let scalar = plain(text);
+    assert_eq!(
+        resolve(&scalar, None, Wanted::Any).map_err(|mismatch| mismatch.wanted()),
+        Err(Wanted::Any),
+        "{text}"
+    );
+    assert_eq!(
+        resolve(&scalar, None, Wanted::Str),
+        Ok(borrowed(text)),
+        "{text}"
+    );
+    assert_eq!(
+        resolve(&scalar, None, Wanted::Int).map_err(|mismatch| mismatch.wanted()),
+        Err(Wanted::Int),
+        "{text}"
+    );
+}
+
 #[test]
-fn infinity_and_not_a_number_fill_a_float_but_not_a_typeless_read() {
-    for text in [".inf", "-.inf", ".nan"] {
-        let scalar = plain(text);
-        assert_eq!(
-            resolve(&scalar, None, Wanted::Any).map_err(|mismatch| mismatch.wanted()),
-            Err(Wanted::Any),
-            "{text}"
-        );
-        assert_eq!(
-            resolve(&scalar, None, Wanted::Str),
-            Ok(borrowed(text)),
-            "{text}"
-        );
-        assert_eq!(
-            resolve(&scalar, None, Wanted::Int).map_err(|mismatch| mismatch.wanted()),
-            Err(Wanted::Int),
-            "{text}"
-        );
-    }
+fn infinity_and_not_a_number_fill_a_float() {
     let infinite = plain(".inf");
     assert_eq!(
         resolve(&infinite, None, Wanted::Float),
@@ -141,48 +144,71 @@ fn a_mismatch_carries_the_rules_own_words_for_the_scalar() {
     );
 }
 
-#[test]
-fn only_the_six_yaml_1_2_spellings_fill_a_bool() {
-    for (text, truth) in [
-        ("true", true),
-        ("True", true),
-        ("TRUE", true),
-        ("false", false),
-        ("False", false),
-        ("FALSE", false),
-    ] {
-        let scalar = plain(text);
-        let found = row(&scalar, None);
-        assert_eq!(found[0], Some(Resolved::Bool(truth)), "{text}");
-        assert_eq!(found[1], Some(Resolved::Bool(truth)), "{text}");
-        assert_eq!(found[4], Some(borrowed(text)), "{text}");
-    }
-    for text in ["no", "yes", "on", "off", "y", "n"] {
-        let scalar = plain(text);
-        let found = row(&scalar, None);
-        assert_eq!(found[0], Some(borrowed(text)), "{text}");
-        assert_eq!(found[1], None, "{text}");
-        assert_eq!(found[4], Some(borrowed(text)), "{text}");
+#[derive(Clone, Copy)]
+enum BoolSpelling {
+    True,
+    False,
+}
+
+impl BoolSpelling {
+    const fn resolved(self) -> Resolved<'static> {
+        match self {
+            Self::True => Resolved::Bool(true),
+            Self::False => Resolved::Bool(false),
+        }
     }
 }
 
-#[test]
-fn a_plain_null_fills_only_a_null() {
-    for text in ["~", "null", "Null", "NULL", ""] {
-        let scalar = plain(text);
-        assert_eq!(
-            row(&scalar, None),
-            [
-                Some(Resolved::Null),
-                None,
-                None,
-                None,
-                None,
-                Some(Resolved::Null)
-            ],
-            "{text:?}"
-        );
-    }
+#[rstest]
+#[case::lower_true("true", BoolSpelling::True)]
+#[case::title_true("True", BoolSpelling::True)]
+#[case::upper_true("TRUE", BoolSpelling::True)]
+#[case::lower_false("false", BoolSpelling::False)]
+#[case::title_false("False", BoolSpelling::False)]
+#[case::upper_false("FALSE", BoolSpelling::False)]
+fn yaml_1_2_spellings_fill_a_bool(#[case] text: &str, #[case] expected: BoolSpelling) {
+    let scalar = plain(text);
+    let found = row(&scalar, None);
+    assert_eq!(found[0], Some(expected.resolved()), "{text}");
+    assert_eq!(found[1], Some(expected.resolved()), "{text}");
+    assert_eq!(found[4], Some(borrowed(text)), "{text}");
+}
+
+#[rstest]
+#[case::no("no")]
+#[case::yes("yes")]
+#[case::on("on")]
+#[case::off("off")]
+#[case::y("y")]
+#[case::n("n")]
+fn yaml_1_1_bool_spellings_stay_strings(#[case] text: &str) {
+    let scalar = plain(text);
+    let found = row(&scalar, None);
+    assert_eq!(found[0], Some(borrowed(text)), "{text}");
+    assert_eq!(found[1], None, "{text}");
+    assert_eq!(found[4], Some(borrowed(text)), "{text}");
+}
+
+#[rstest]
+#[case::tilde("~")]
+#[case::lower_null("null")]
+#[case::title_null("Null")]
+#[case::upper_null("NULL")]
+#[case::empty("")]
+fn a_plain_null_fills_only_a_null(#[case] text: &str) {
+    let scalar = plain(text);
+    assert_eq!(
+        row(&scalar, None),
+        [
+            Some(Resolved::Null),
+            None,
+            None,
+            None,
+            None,
+            Some(Resolved::Null)
+        ],
+        "{text:?}"
+    );
 }
 
 #[test]
@@ -249,20 +275,17 @@ fn a_binary_scalar_resolves_to_its_decoded_text_as_owned() {
     );
 }
 
-#[test]
-fn a_tagged_non_string_is_refused_for_a_string_field() {
-    for (text, tag) in [
-        ("8080", "tag:yaml.org,2002:int"),
-        ("~", "tag:yaml.org,2002:int"),
-        ("1.5", "tag:yaml.org,2002:float"),
-    ] {
-        let scalar = plain(text);
-        assert_eq!(
-            resolve(&scalar, Some(tag), Wanted::Str).map_err(|mismatch| mismatch.wanted()),
-            Err(Wanted::Str),
-            "{tag} {text}"
-        );
-    }
+#[rstest]
+#[case::int_number("8080", "tag:yaml.org,2002:int")]
+#[case::int_null("~", "tag:yaml.org,2002:int")]
+#[case::float_number("1.5", "tag:yaml.org,2002:float")]
+fn a_tagged_non_string_is_refused_for_a_string_field(#[case] text: &str, #[case] tag: &str) {
+    let scalar = plain(text);
+    assert_eq!(
+        resolve(&scalar, Some(tag), Wanted::Str).map_err(|mismatch| mismatch.wanted()),
+        Err(Wanted::Str),
+        "{tag} {text}"
+    );
 }
 
 #[test]

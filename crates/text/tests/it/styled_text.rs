@@ -7,6 +7,7 @@ use ctl_text::{
     Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text, cluster_width,
     prefix_len, text_width,
 };
+use rstest::rstest;
 
 const FAMILY: &str = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}";
 const LAM_ALEF: &str = "\u{644}\u{627}";
@@ -343,23 +344,22 @@ fn styles_survive_a_wrap() {
     assert_eq!(lines[1].spans()[0].style(), red);
 }
 
-#[test]
-fn render_as_matches_a_clone_with_that_overflow() {
+#[rstest]
+fn render_as_matches_a_clone_with_that_overflow(
+    #[values(Overflow::KeepWords, Overflow::Fold, Overflow::Ellipsis)] overflow: Overflow,
+    #[values(1, 5, 9, 80)] width: u16,
+) {
     let red = Style::new().fg_color(Some(AnsiColor::Red.into()));
     let mut text = Text::new();
     text.push("plain words ", Style::new());
     text.push("redwordsthatrunlong and more", red);
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     text.push(" tail\nsecond line wide enough", Style::new());
-    for overflow in [Overflow::KeepWords, Overflow::Fold, Overflow::Ellipsis] {
-        for width in [1, 5, 9, 80] {
-            let context = Context::new(width);
-            let cloned = text.clone().overflow(overflow);
-            assert_eq!(text.render_as(&context, overflow), cloned.render(&context));
-            assert_eq!(
-                text.measure_as(&context, overflow),
-                cloned.measure(&context)
-            );
-        }
-    }
+    let context = Context::new(width);
+    let cloned = text.clone().overflow(overflow);
+    assert_eq!(text.render_as(&context, overflow), cloned.render(&context));
+    assert_eq!(
+        text.measure_as(&context, overflow),
+        cloned.measure(&context)
+    );
 }

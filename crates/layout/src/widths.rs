@@ -222,15 +222,28 @@ fn shrink_unweighted(widths: &mut [u16], limits: &[u16], available: u16) {
     }
 }
 
-/// Sets every column to its limit when limits already exceed `available`,
-/// returning `true` when done.
-fn clamp_to_limits(widths: &mut [u16], limits: &[u16], available: u16) -> bool {
-    let min_sum: u64 = limits
+/// Total width required if every column is clamped to `min(width, limit)`.
+fn min_width_sum(widths: &[u16], limits: &[u16]) -> u64 {
+    limits
         .iter()
         .zip(widths.iter())
         .map(|(limit, width)| u64::from((*limit).min(*width)))
-        .sum();
-    if min_sum < u64::from(available) {
+        .sum()
+}
+
+/// Pre-fixes every column already at or below its limit.
+fn init_fixed(widths: &[u16], limits: &[u16]) -> Vec<Option<u16>> {
+    widths
+        .iter()
+        .zip(limits.iter())
+        .map(|(&width, &limit)| (width <= limit).then_some(width))
+        .collect()
+}
+
+/// Sets every column to its limit when limits already exceed `available`,
+/// returning `true` when done.
+fn clamp_to_limits(widths: &mut [u16], limits: &[u16], available: u16) -> bool {
+    if min_width_sum(widths, limits) < u64::from(available) {
         return false;
     }
     for (width, limit) in widths.iter_mut().zip(limits) {
@@ -320,9 +333,7 @@ fn shrink_weighted_water_fill(
     }
 
     let len = widths.len();
-    let mut fixed: Vec<Option<u16>> = (0..len)
-        .map(|index| (widths[index] <= limits[index]).then_some(widths[index]))
-        .collect();
+    let mut fixed = init_fixed(widths, limits);
     let target = u64::from(available);
 
     loop {
@@ -372,15 +383,9 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
         return;
     }
 
-    let min_sum: u64 = limits
-        .iter()
-        .zip(widths.iter())
-        .map(|(limit, width)| u64::from((*limit).min(*width)))
-        .sum();
+    let min_sum = min_width_sum(widths, limits);
     let len = widths.len();
-    let mut fixed: Vec<Option<u16>> = (0..len)
-        .map(|index| (widths[index] <= limits[index]).then_some(widths[index]))
-        .collect();
+    let mut fixed = init_fixed(widths, limits);
     let mut remaining_slack = u64::from(available).saturating_sub(min_sum);
 
     loop {

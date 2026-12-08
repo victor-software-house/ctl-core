@@ -16,72 +16,72 @@ struct Settings {
     name: String,
 }
 
-#[test]
-fn open_config_discovers_every_supported_format() {
-    let suite = Suite::new("input-config");
-    let cases = [
-        (
-            "toml",
-            ".config/ver.toml",
-            indoc! {"
-                name = 'toml-config'
-            "},
-            "toml-config",
-        ),
-        (
-            "yaml",
-            ".config/ver.yaml",
-            indoc! {"
-                name: yaml-config
-            "},
-            "yaml-config",
-        ),
-        (
-            "yml",
-            ".config/ver.yml",
-            indoc! {"
-                name: yml-config
-            "},
-            "yml-config",
-        ),
-        (
-            "json",
-            ".config/ver.json",
-            indoc! {r#"
-                {"name": "json-config"}
-            "#},
-            "json-config",
-        ),
-        (
-            "jsonc",
-            ".config/ver.jsonc",
-            indoc! {r#"
-                {
-                  // comment
-                  "name": "jsonc-config",
-                }
-            "#},
-            "jsonc-config",
-        ),
-    ];
-
+#[rstest::rstest]
+#[case::toml(
+    "toml",
+    ".config/ver.toml",
+    indoc! {"
+        name = 'toml-config'
+    "},
+    "toml-config",
+)]
+#[case::yaml(
+    "yaml",
+    ".config/ver.yaml",
+    indoc! {"
+        name: yaml-config
+    "},
+    "yaml-config",
+)]
+#[case::yml(
+    "yml",
+    ".config/ver.yml",
+    indoc! {"
+        name: yml-config
+    "},
+    "yml-config",
+)]
+#[case::json(
+    "json",
+    ".config/ver.json",
+    indoc! {r#"
+        {"name": "json-config"}
+    "#},
+    "json-config",
+)]
+#[case::jsonc(
+    "jsonc",
+    ".config/ver.jsonc",
+    indoc! {r#"
+        {
+          // comment
+          "name": "jsonc-config",
+        }
+    "#},
+    "jsonc-config",
+)]
+fn open_config_discovers_every_supported_format(
+    #[case] label: &str,
+    #[case] relative: &str,
+    #[case] body: &str,
+    #[case] expected: &str,
+) {
     assert_eq!(CONFIG_DIR, ".config");
-    for (label, relative, body, expected) in cases {
-        let root = suite.scenario(label);
-        let written = root.file(relative, body);
-        let discovered = Input::discover_config(root.path(), "ver").unwrap();
-        assert_eq!(discovered.as_deref(), Some(written.as_path()));
-        let loaded: Settings = Input::open_config(root.path(), "ver")
-            .unwrap()
-            .parse()
-            .unwrap();
-        assert_eq!(
-            loaded,
-            Settings {
-                name: expected.to_owned()
-            }
-        );
-    }
+    let suite = Suite::new("input-config");
+    let root = suite.scenario(label);
+    let written = root.file(relative, body);
+    let discovered = Input::discover_config(root.path(), "ver").unwrap();
+    assert_eq!(discovered.as_deref(), Some(written.as_path()));
+    let loaded: Settings = Input::open_config(root.path(), "ver")
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(
+        loaded,
+        Settings {
+            name: expected.to_owned()
+        }
+    );
 }
 
 #[test]

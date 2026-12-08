@@ -596,31 +596,34 @@ fn app_run_mcp_from_serves_idle_exit_and_reports_errors() {
     );
 }
 
+#[rstest::rstest]
+#[case::serve_help("serve")]
+#[case::install_help("install")]
+#[case::uninstall_help("uninstall")]
+fn app_run_mcp_from_renders_subcommand_help(#[case] sub: &str) {
+    let hits = Arc::new(AtomicUsize::new(0));
+    assert_eq!(
+        make_app().run_mcp_from(["toy", "mcp", sub, "--help"], make_handler(hits)),
+        ExitCode::SUCCESS
+    );
+}
+
+#[rstest::rstest]
+#[case::install_bad_format("install")]
+#[case::uninstall_bad_format("uninstall")]
+fn app_run_mcp_from_rejects_bogus_format_on_service_subcommands(#[case] sub: &str) {
+    let hits = Arc::new(AtomicUsize::new(0));
+    assert_eq!(
+        make_app().run_mcp_from(["toy", "mcp", sub, "--format", "bogus"], make_handler(hits)),
+        ExitCode::from(2)
+    );
+}
+
 #[test]
 fn app_run_mcp_from_dispatches_install_uninstall_and_shadowing() {
     let dir = short_temp_dir().expect("tempdir");
     let hits = Arc::new(AtomicUsize::new(0));
     let rt = dir.path().to_str().expect("utf8 tempdir");
-
-    for argv in [
-        vec!["toy", "mcp", "serve", "--help"],
-        vec!["toy", "mcp", "install", "--help"],
-        vec!["toy", "mcp", "uninstall", "--help"],
-    ] {
-        assert_eq!(
-            make_app().run_mcp_from(argv, make_handler(Arc::clone(&hits))),
-            ExitCode::SUCCESS
-        );
-    }
-    for sub in ["install", "uninstall"] {
-        assert_eq!(
-            make_app().run_mcp_from(
-                ["toy", "mcp", sub, "--format", "bogus"],
-                make_handler(Arc::clone(&hits)),
-            ),
-            ExitCode::from(2)
-        );
-    }
 
     let bad_label_cfg = McpDaemonConfig::builder()
         .service_name("invalid label")

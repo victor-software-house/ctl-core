@@ -13,12 +13,13 @@ use ctl_fixture::Suite;
 use schemars::schema_for;
 use serde_json::{Value, json};
 
-#[test]
-fn color_schema_lists_modes() {
+#[rstest::rstest]
+#[case::auto("auto")]
+#[case::always("always")]
+#[case::never("never")]
+fn color_schema_lists_modes(#[case] token: &str) {
     let text = serde_json::to_string(&schema_for!(ColorMode)).unwrap();
-    for token in ["auto", "always", "never"] {
-        assert!(text.contains(token), "{text}");
-    }
+    assert!(text.contains(token), "{text}");
 }
 
 #[test]
@@ -28,44 +29,54 @@ fn error_body_schema_leaves_the_kind_optional() {
     assert_eq!(schema["required"], json!(["bin", "message"]));
 }
 
-#[test]
-fn error_body_schema_lists_each_part_and_requires_none_of_them() {
+#[rstest::rstest]
+#[case::causes("causes")]
+#[case::problems("problems")]
+#[case::usage("usage")]
+#[case::parse("parse")]
+fn error_body_schema_lists_optional_parts(#[case] part: &str) {
     let schema = serde_json::to_value(schema_for!(ErrorBody)).unwrap();
-    for part in ["causes", "problems", "usage", "parse"] {
-        assert!(schema["properties"][part].is_object(), "{part}: {schema}");
-    }
+    assert!(schema["properties"][part].is_object(), "{part}: {schema}");
+}
+
+#[test]
+fn error_body_schema_defs_require_minimum_fields() {
+    let schema = serde_json::to_value(schema_for!(ErrorBody)).unwrap();
     let defs = &schema["$defs"];
     assert_eq!(
         defs["InputProblem"]["required"],
         json!(["input", "message"])
     );
     assert_eq!(defs["ParseFailure"]["required"], json!(["reason"]));
-    for part in [
-        "argument",
-        "missing",
-        "value",
-        "valid_values",
-        "subcommand",
-        "valid_subcommands",
-        "suggested_arguments",
-        "suggested_values",
-        "suggested_subcommands",
-        "suggested_commands",
-        "conflicts_with",
-        "actual_values",
-        "expected_values",
-        "min_values",
-        "trailing_argument",
-        "tips",
-        "notes",
-        "suggestions",
-    ] {
-        assert!(
-            defs["ParseFailure"]["properties"][part].is_object(),
-            "{part}: {schema}"
-        );
-    }
     assert_eq!(defs["Suggestion"]["required"], json!(["value", "command"]));
+}
+
+#[rstest::rstest]
+#[case::argument("argument")]
+#[case::missing("missing")]
+#[case::value("value")]
+#[case::valid_values("valid_values")]
+#[case::subcommand("subcommand")]
+#[case::valid_subcommands("valid_subcommands")]
+#[case::suggested_arguments("suggested_arguments")]
+#[case::suggested_values("suggested_values")]
+#[case::suggested_subcommands("suggested_subcommands")]
+#[case::suggested_commands("suggested_commands")]
+#[case::conflicts_with("conflicts_with")]
+#[case::actual_values("actual_values")]
+#[case::expected_values("expected_values")]
+#[case::min_values("min_values")]
+#[case::trailing_argument("trailing_argument")]
+#[case::tips("tips")]
+#[case::notes("notes")]
+#[case::suggestions("suggestions")]
+fn parse_failure_schema_lists_optional_part(#[case] part: &str) {
+    let schema = serde_json::to_value(schema_for!(ErrorBody)).unwrap();
+    let defs = &schema["$defs"];
+    assert!(
+        defs["ParseFailure"]["properties"][part].is_object(),
+        "{part}: {schema}"
+    );
 }
 
 #[test]

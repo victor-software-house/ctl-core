@@ -9,6 +9,7 @@ use ctl_input::format::{
 };
 use ctl_input::tree::{Node, NodeKind, Scalar, ScalarStyle, Tag};
 use ctl_input::{Formats, Limits};
+use rstest::rstest;
 
 use crate::common::{entries, get, read, source, value};
 
@@ -223,28 +224,18 @@ fn a_refusal_lists_every_registered_extension_sorted() {
     );
 }
 
-#[test]
-fn an_empty_registry_refuses_every_extension() {
+#[rstest]
+#[case::yaml("app.yaml", "unsupported extension .yaml; no format is registered")]
+#[case::yml("app.yml", "unsupported extension .yml; no format is registered")]
+#[case::json("app.json", "unsupported extension .json; no format is registered")]
+#[case::jsonc("app.jsonc", "unsupported extension .jsonc; no format is registered")]
+#[case::toml("app.toml", "unsupported extension .toml; no format is registered")]
+#[case::kv("app.kv", "unsupported extension .kv; no format is registered")]
+#[case::no_extension("app", "no file extension; no format is registered")]
+fn an_empty_registry_refuses_every_extension(#[case] path: &str, #[case] expected: &str) {
     let empty = Formats::empty();
     assert_eq!(names(&empty), Vec::<&str>::new());
-    for path in [
-        "app.yaml",
-        "app.yml",
-        "app.json",
-        "app.jsonc",
-        "app.toml",
-        "app.kv",
-    ] {
-        let extension = path.rsplit('.').next().unwrap_or_default();
-        assert_eq!(
-            refusal(&empty, path),
-            format!("unsupported extension .{extension}; no format is registered")
-        );
-    }
-    assert_eq!(
-        refusal(&empty, "app"),
-        "no file extension; no format is registered"
-    );
+    assert_eq!(refusal(&empty, path), expected);
 }
 
 #[test]

@@ -388,20 +388,18 @@ impl fmt::Display for Fault {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::{Mismatch, Wanted};
 
-    #[test]
-    fn a_mismatch_says_what_was_expected() {
-        let expected = [
-            (Wanted::Any, "expected a value"),
-            (Wanted::Bool, "expected true or false"),
-            (Wanted::Int, "expected an integer"),
-            (Wanted::Float, "expected a float"),
-            (Wanted::Str, "expected text"),
-            (Wanted::Null, "expected null"),
-        ];
-        for (wanted, message) in expected {
-            assert_eq!(Mismatch::new(wanted).to_string(), message);
-        }
+    #[rstest]
+    #[case::any(Wanted::Any, "expected a value")]
+    #[case::bool(Wanted::Bool, "expected true or false")]
+    #[case::int(Wanted::Int, "expected an integer")]
+    #[case::float(Wanted::Float, "expected a float")]
+    #[case::str(Wanted::Str, "expected text")]
+    #[case::null(Wanted::Null, "expected null")]
+    fn a_mismatch_says_what_was_expected(#[case] wanted: Wanted, #[case] message: &str) {
+        assert_eq!(Mismatch::new(wanted).to_string(), message);
     }
 }

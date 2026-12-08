@@ -70,15 +70,14 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         let _ = done_tx.send(seen);
     });
 
-    for (expected, input) in [
-        (1u8, b"\x1b[B\r".as_slice()),
-        (2u8, b"verx\x7f\r".as_slice()),
-        (3u8, b"\r".as_slice()),
-    ] {
+    let send_step = |expected: u8, input: &[u8]| {
         assert_eq!(ready_rx.recv_timeout(Duration::from_secs(10)), Ok(expected));
         (&*controller).write_all(input).expect("send keys to pty");
         (&*controller).flush().expect("flush pty");
-    }
+    };
+    send_step(1, b"\x1b[B\r");
+    send_step(2, b"verx\x7f\r");
+    send_step(3, b"\r");
 
     let status = child.wait().expect("wait child");
     assert!(status.success(), "child exited cleanly: {status}");
