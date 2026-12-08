@@ -685,7 +685,10 @@ fn theme_glyph_presets_error_variants_and_cursor_recovery() {
         PromptError::Io(ErrorKind::BrokenPipe)
     );
     let recovered = String::from_utf8(commit_fail.into_writer().captured).expect("utf-8");
-    assert!(recovered.starts_with("\u{1b}[?2026h\u{1b}[?25l"));
+    assert!(
+        recovered.starts_with("\u{1b}[?2026h\u{1b}[?25l"),
+        "expected synchronised frame start: {recovered:?}"
+    );
     assert!(recovered.ends_with("\u{1b}[?25h"));
 }
 

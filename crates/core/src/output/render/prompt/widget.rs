@@ -1,6 +1,8 @@
 //! Open [`Widget`] trait and rail-line helpers shared by built-in and custom
 //! interactive prompts.
 
+use std::mem;
+
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Overflow, Span, Style, text_width};
 
@@ -383,10 +385,10 @@ impl<'a> FrameContext<'a> {
         let prefix_width = cont_prefix.width().max(end_prefix.width());
         let avail = self.width.saturating_sub(prefix_width).max(8);
 
-        let sep = format!(" {} ", self.glyphs.separator_glyph());
-        let sep_width = text_width(&sep);
+        let separator = format!(" {} ", self.glyphs.separator_glyph());
+        let separator_width = text_width(&separator);
         let full = if self.allow_back() {
-            format!("{text}{sep}shift+tab back")
+            format!("{text}{separator}shift+tab back")
         } else {
             text.to_owned()
         };
@@ -394,25 +396,25 @@ impl<'a> FrameContext<'a> {
         let mut packed: Vec<String> = Vec::new();
         let mut current = String::new();
         let mut current_width = 0u16;
-        for segment in full.split(&sep) {
-            let seg_width = text_width(segment);
+        for segment in full.split(&separator) {
+            let item_width = text_width(segment);
             if current.is_empty() {
                 current.push_str(segment);
-                current_width = seg_width;
+                current_width = item_width;
             } else if current_width
-                .saturating_add(sep_width)
-                .saturating_add(seg_width)
+                .saturating_add(separator_width)
+                .saturating_add(item_width)
                 <= avail
             {
-                current.push_str(&sep);
+                current.push_str(&separator);
                 current.push_str(segment);
                 current_width = current_width
-                    .saturating_add(sep_width)
-                    .saturating_add(seg_width);
+                    .saturating_add(separator_width)
+                    .saturating_add(item_width);
             } else {
-                packed.push(current);
-                current = segment.to_owned();
-                current_width = seg_width;
+                packed.push(mem::take(&mut current));
+                current.push_str(segment);
+                current_width = item_width;
             }
         }
         if !current.is_empty() {

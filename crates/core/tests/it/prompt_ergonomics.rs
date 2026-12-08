@@ -86,8 +86,7 @@ fn narrow_terminal_preserves_rail_across_headers_warnings_hints_labels_and_summa
                 .labels("Publish to public registry", "Keep draft unpublished"),
         )
         .expect("narrow confirm");
-    assert!(confirmed);
-
+    assert!(confirmed, "narrow confirm must submit default choice");
     let typed = session
         .ask(
             Input::new("Choose the target release branch name")
@@ -99,7 +98,6 @@ fn narrow_terminal_preserves_rail_across_headers_warnings_hints_labels_and_summa
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
     let plain = strip_ansi(&output);
     let lines: Vec<&str> = plain.lines().collect();
-
     assert_eq!(
         &lines[..4],
         [
@@ -109,14 +107,12 @@ fn narrow_terminal_preserves_rail_across_headers_warnings_hints_labels_and_summa
             "└  ↑↓ move · ⏎ select",
         ]
     );
-
     let warnings: Vec<&str> = lines
         .iter()
         .copied()
         .filter(|line| line.starts_with("│  !  "))
         .collect();
     assert_eq!(warnings, ["│  !  select at least 1 item"]);
-
     let stacked_confirm: Vec<&str> = lines
         .iter()
         .copied()
@@ -129,7 +125,6 @@ fn narrow_terminal_preserves_rail_across_headers_warnings_hints_labels_and_summa
             "│  ○ Keep draft unpublished",
         ]
     );
-
     let tail_start = lines.len().saturating_sub(5);
     assert_eq!(
         &lines[tail_start..],
@@ -141,7 +136,6 @@ fn narrow_terminal_preserves_rail_across_headers_warnings_hints_labels_and_summa
             "│",
         ]
     );
-
     assert_eq!(
         output
             .matches("\u{1b}[?2026h\u{1b}[?25l\r\u{1b}[J│  ‹nch-name-for-wrapping-a\n")
@@ -277,7 +271,7 @@ fn bracketed_paste_redraws_input_once_and_is_ignored_by_confirm() {
     let confirmed = session
         .ask(Confirm::new("Continue").default_yes())
         .expect("confirm ignores pasted text");
-    assert!(confirmed);
+    assert!(confirmed, "confirm must ignore pasted text");
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
     assert_eq!(output.matches("\u{1b}[?2026h").count(), 5);

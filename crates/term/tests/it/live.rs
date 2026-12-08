@@ -69,7 +69,10 @@ fn wrapped_lines_and_wide_edge_glyphs_rewind_by_physical_row_count() {
     assert_eq!(region.drawn_lines(), 0);
 
     let text = String::from_utf8(out).expect("valid utf-8");
-    assert!(text.contains("\r\u{1b}[8A\u{1b}[Jok\n"));
+    assert!(
+        text.contains("\r\u{1b}[8A\u{1b}[Jok\n"),
+        "expected wide edge wrap rewind of 8 physical rows: {text:?}"
+    );
 }
 
 #[test]
