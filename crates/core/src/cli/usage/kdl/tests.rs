@@ -86,16 +86,16 @@ fn every_listed_code_point_and_its_neighbours_read_back() {
             .unwrap_or_else(|error| panic!("U+{code:04X}: {error:?} in {spec:?}"));
         let node = document.get("n").expect("the node reads back");
         assert_eq!(
-            node.get("word").and_then(KdlAtom::as_string),
+            node.get("word").and_then(KdlValue::as_string),
             Some(text.as_str()),
             "U+{code:04X} word: {spec:?}"
         );
         assert_eq!(
-            node.get("text").and_then(KdlAtom::as_string),
+            node.get("text").and_then(KdlValue::as_string),
             Some(text.as_str()),
             "U+{code:04X} text: {spec:?}"
         );
-        let read = node.get(0).and_then(KdlAtom::as_string);
+        let read = node.get(0).and_then(KdlValue::as_string);
         assert_eq!(read, Some(text.as_str()), "U+{code:04X} argument: {spec:?}");
     }
 }
