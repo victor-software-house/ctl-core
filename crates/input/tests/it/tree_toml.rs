@@ -3,6 +3,7 @@
 use ctl_input::format::TOML;
 use ctl_input::tree::{Node, NodeKind, ScalarStyle, ScalarSyntax};
 use indoc::indoc;
+use rstest::rstest;
 
 use crate::common::{entries, get, items, read, source, value};
 
@@ -13,78 +14,81 @@ fn style(node: &Node) -> ScalarStyle {
     scalar.style()
 }
 
-#[test]
-fn the_four_kinds_of_string_keep_their_source_and_style() {
-    let text = indoc! {r#"
-        basic = "a\tb"
-        literal = 'c:\d'
-        multi = """
-        two
-        lines"""
-        raw = '''
-        raw lines'''
-    "#};
-    let root = read(&TOML, text);
-    let expected = [
-        ("basic", "a\tb", ScalarStyle::DoubleQuoted, r#""a\tb""#),
-        ("literal", "c:\\d", ScalarStyle::SingleQuoted, r"'c:\d'"),
-        (
-            "multi",
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "two\nlines",
-            ScalarStyle::MultilineBasic,
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "\"\"\"\ntwo\nlines\"\"\"",
-        ),
-        (
-            "raw",
-            "raw lines",
-            ScalarStyle::MultilineLiteral,
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "'''\nraw lines'''",
-        ),
-    ];
-    for (key, processed, written, spelled) in expected {
-        let node = get(&root, key);
-        assert_eq!(value(node), processed, "{key}");
-        assert_eq!(style(node), written, "{key}");
-        assert_eq!(source(text, node), spelled, "{key}");
-    }
+const STRING_KINDS: &str = indoc! {r#"
+    basic = "a\tb"
+    literal = 'c:\d'
+    multi = """
+    two
+    lines"""
+    raw = '''
+    raw lines'''
+"#};
+
+#[rstest]
+#[case::basic("basic", "a\tb", ScalarStyle::DoubleQuoted, r#""a\tb""#)]
+#[case::literal("literal", "c:\\d", ScalarStyle::SingleQuoted, r"'c:\d'")]
+#[case::multi(
+    "multi",
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    "two\nlines",
+    ScalarStyle::MultilineBasic,
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    "\"\"\"\ntwo\nlines\"\"\""
+)]
+#[case::raw(
+    "raw",
+    "raw lines",
+    ScalarStyle::MultilineLiteral,
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    "'''\nraw lines'''"
+)]
+fn the_four_kinds_of_string_keep_their_source_and_style(
+    #[case] key: &str,
+    #[case] processed: &str,
+    #[case] written: ScalarStyle,
+    #[case] spelled: &str,
+) {
+    let root = read(&TOML, STRING_KINDS);
+    let node = get(&root, key);
+    assert_eq!(value(node), processed, "{key}");
+    assert_eq!(style(node), written, "{key}");
+    assert_eq!(source(STRING_KINDS, node), spelled, "{key}");
 }
 
-#[test]
-fn numbers_are_canonical_decimal_text_and_plain() {
-    let text = indoc! {"
-        hex = 0xFF
-        octal = 0o17
-        binary = 0b101
-        decimal = 1_000
-        negative = -5
-        float = 3.14
-        exponent = 1e3
-        infinite = inf
-        yes = true
-        when = 1979-05-27T07:32:00Z
-    "};
-    let root = read(&TOML, text);
-    let expected = [
-        ("hex", "255", "0xFF"),
-        ("octal", "15", "0o17"),
-        ("binary", "5", "0b101"),
-        ("decimal", "1000", "1_000"),
-        ("negative", "-5", "-5"),
-        ("float", "3.14", "3.14"),
-        ("exponent", "1e3", "1e3"),
-        ("infinite", "inf", "inf"),
-        ("yes", "true", "true"),
-        ("when", "1979-05-27T07:32:00Z", "1979-05-27T07:32:00Z"),
-    ];
-    for (key, processed, spelled) in expected {
-        let node = get(&root, key);
-        assert_eq!(value(node), processed, "{key}");
-        assert_eq!(style(node), ScalarStyle::Plain, "{key}");
-        assert_eq!(source(text, node), spelled, "{key}");
-    }
+const PLAIN_SCALARS: &str = indoc! {"
+    hex = 0xFF
+    octal = 0o17
+    binary = 0b101
+    decimal = 1_000
+    negative = -5
+    float = 3.14
+    exponent = 1e3
+    infinite = inf
+    yes = true
+    when = 1979-05-27T07:32:00Z
+"};
+
+#[rstest]
+#[case::hex("hex", "255", "0xFF")]
+#[case::octal("octal", "15", "0o17")]
+#[case::binary("binary", "5", "0b101")]
+#[case::decimal("decimal", "1000", "1_000")]
+#[case::negative("negative", "-5", "-5")]
+#[case::float("float", "3.14", "3.14")]
+#[case::exponent("exponent", "1e3", "1e3")]
+#[case::infinite("infinite", "inf", "inf")]
+#[case::yes("yes", "true", "true")]
+#[case::when("when", "1979-05-27T07:32:00Z", "1979-05-27T07:32:00Z")]
+fn numbers_are_canonical_decimal_text_and_plain(
+    #[case] key: &str,
+    #[case] processed: &str,
+    #[case] spelled: &str,
+) {
+    let root = read(&TOML, PLAIN_SCALARS);
+    let node = get(&root, key);
+    assert_eq!(value(node), processed, "{key}");
+    assert_eq!(style(node), ScalarStyle::Plain, "{key}");
+    assert_eq!(source(PLAIN_SCALARS, node), spelled, "{key}");
 }
 
 #[test]
@@ -163,29 +167,31 @@ fn spans_are_bytes_so_multi_byte_text_is_sliced_whole() {
     );
 }
 
-#[test]
-fn every_scalar_and_key_carries_the_type_its_syntax_gave_it() {
-    let text = indoc! {r#"
-        text = "8"
-        integer = 8
-        float = 8.5
-        boolean = true
-        when = 1979-05-27
-    "#};
-    let root = read(&TOML, text);
-    let expected = [
-        ("text", ScalarSyntax::Text),
-        ("integer", ScalarSyntax::Integer),
-        ("float", ScalarSyntax::Float),
-        ("boolean", ScalarSyntax::Boolean),
-        ("when", ScalarSyntax::Datetime),
-    ];
-    for (key, syntax) in expected {
-        assert_eq!(syntax_of(get(&root, key)), Some(syntax), "{key}");
-    }
-    for (key, _) in entries(&root) {
-        assert_eq!(syntax_of(key), Some(ScalarSyntax::Text), "{}", value(key));
-    }
+const TYPED_SCALARS: &str = indoc! {r#"
+    text = "8"
+    integer = 8
+    float = 8.5
+    boolean = true
+    when = 1979-05-27
+"#};
+
+#[rstest]
+#[case::text("text", ScalarSyntax::Text)]
+#[case::integer("integer", ScalarSyntax::Integer)]
+#[case::float("float", ScalarSyntax::Float)]
+#[case::boolean("boolean", ScalarSyntax::Boolean)]
+#[case::when("when", ScalarSyntax::Datetime)]
+fn every_scalar_and_key_carries_the_type_its_syntax_gave_it(
+    #[case] key: &str,
+    #[case] syntax: ScalarSyntax,
+) {
+    let root = read(&TOML, TYPED_SCALARS);
+    let (key_node, value_node) = entries(&root)
+        .iter()
+        .find(|(name, _)| value(name) == key)
+        .unwrap_or_else(|| panic!("no key {key}"));
+    assert_eq!(syntax_of(value_node), Some(syntax), "{key}");
+    assert_eq!(syntax_of(key_node), Some(ScalarSyntax::Text), "{key}");
 }
 
 #[test]

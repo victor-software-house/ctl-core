@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use ctl_input::format::{Fault, JSON, Reading};
 use ctl_input::{Format, Input, Limits};
+use rstest::rstest;
 use serde::de::IgnoredAny;
 
 use crate::common;
@@ -176,34 +177,34 @@ fn every_file_of_the_suite_has_the_verdict_the_reader_gives() {
     );
 }
 
-#[test]
-fn a_strict_reading_refuses_each_duplicate_key_file_as_a_duplicate_key() {
-    for name in DUPLICATE_KEYS {
-        let path = suite().join(format!("{name}.json"));
-        let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{error}"));
-        let refusal = JSON
-            .read(&text, &Limits::NONE, Reading::Strict)
-            .unwrap_err();
-        assert_eq!(
-            refusal.fault(),
-            &Fault::DuplicateKey {
-                key: "a".to_owned()
-            },
-            "{name}"
-        );
-        let span = refusal.span().unwrap_or_else(|| panic!("{name}: no span"));
-        assert_eq!(&text[span.clone()], "\"a\"", "{name}");
-        assert_eq!(span.start, 9, "{name}");
-    }
+#[rstest]
+#[case::duplicated_key("y_object_duplicated_key")]
+#[case::duplicated_key_and_value("y_object_duplicated_key_and_value")]
+fn a_strict_reading_refuses_each_duplicate_key_file_as_a_duplicate_key(#[case] name: &str) {
+    let path = suite().join(format!("{name}.json"));
+    let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{error}"));
+    let refusal = JSON
+        .read(&text, &Limits::NONE, Reading::Strict)
+        .unwrap_err();
+    assert_eq!(
+        refusal.fault(),
+        &Fault::DuplicateKey {
+            key: "a".to_owned()
+        },
+        "{name}"
+    );
+    let span = refusal.span().unwrap_or_else(|| panic!("{name}: no span"));
+    assert_eq!(&text[span.clone()], "\"a\"", "{name}");
+    assert_eq!(span.start, 9, "{name}");
 }
 
-#[test]
-fn a_listing_keeps_the_keys_a_strict_reading_refuses() {
-    for name in DUPLICATE_KEYS {
-        let input = Input::open(&suite().join(format!("{name}.json")))
-            .unwrap_or_else(|error| panic!("{error}"));
-        let entries = input.top_level().unwrap_or_else(|error| panic!("{error}"));
-        assert_eq!(entries.len(), 2, "{name}");
-        assert_eq!(entries[0].key, entries[1].key, "{name}");
-    }
+#[rstest]
+#[case::duplicated_key("y_object_duplicated_key")]
+#[case::duplicated_key_and_value("y_object_duplicated_key_and_value")]
+fn a_listing_keeps_the_keys_a_strict_reading_refuses(#[case] name: &str) {
+    let input = Input::open(&suite().join(format!("{name}.json")))
+        .unwrap_or_else(|error| panic!("{error}"));
+    let entries = input.top_level().unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(entries.len(), 2, "{name}");
+    assert_eq!(entries[0].key, entries[1].key, "{name}");
 }

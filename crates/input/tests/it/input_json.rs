@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use ctl_input::format::JSON;
 use ctl_input::{FieldPath, Format, Input, InputError, Limits, Problem, TOML, Written, YAML};
 use indoc::indoc;
+use rstest::rstest;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -230,26 +231,22 @@ fn a_wide_text_reads_under_a_raised_limit() {
     json(&nine).limits(limits).parse::<IgnoredAny>().unwrap();
 }
 
-#[test]
-fn the_same_field_reads_the_same_through_yaml_toml_and_json() {
-    let formats: [(&'static dyn Format, &str, &str, &str); 3] = [
-        (&YAML, "app.yaml", "port: 8080\n", "port: abc\n"),
-        (&TOML, "app.toml", "port = 8080\n", "port = \"abc\"\n"),
-        (
-            &JSON,
-            "app.json",
-            "{\"port\": 8080}\n",
-            "{\"port\": \"abc\"}\n",
-        ),
-    ];
-    for (format, name, good, bad) in formats {
-        let read = Input::new_with_format(name, good, format).parse::<Server>();
-        assert_eq!(read.unwrap(), Server { port: 8080 }, "{name}");
-        let error = Input::new_with_format(name, bad, format)
-            .parse::<Server>()
-            .unwrap_err();
-        assert_eq!(one(&error).2, "expected an integer", "{name}");
-    }
+#[rstest]
+#[case::yaml(&YAML, "app.yaml", "port: 8080\n", "port: abc\n")]
+#[case::toml(&TOML, "app.toml", "port = 8080\n", "port = \"abc\"\n")]
+#[case::json(&JSON, "app.json", "{\"port\": 8080}\n", "{\"port\": \"abc\"}\n")]
+fn the_same_field_reads_the_same_through_yaml_toml_and_json(
+    #[case] format: &'static dyn Format,
+    #[case] name: &str,
+    #[case] good: &str,
+    #[case] bad: &str,
+) {
+    let read = Input::new_with_format(name, good, format).parse::<Server>();
+    assert_eq!(read.unwrap(), Server { port: 8080 }, "{name}");
+    let error = Input::new_with_format(name, bad, format)
+        .parse::<Server>()
+        .unwrap_err();
+    assert_eq!(one(&error).2, "expected an integer", "{name}");
 }
 
 #[test]

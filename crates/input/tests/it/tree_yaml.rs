@@ -4,6 +4,7 @@ use ctl_input::Limits;
 use ctl_input::format::{Format, Reading, YAML};
 use ctl_input::tree::{Node, NodeKind, ScalarStyle, Tag};
 use indoc::indoc;
+use rstest::rstest;
 
 use crate::common::{entries, get, items, read, source, value};
 
@@ -14,41 +15,43 @@ fn style(node: &Node) -> ScalarStyle {
     scalar.style()
 }
 
-#[test]
-fn scalars_keep_the_bytes_and_the_style_they_were_written_in() {
-    let text = indoc! {"
-        plain: demo
-        double: \"a\\tb\"
-        single: 'it''s'
-        literal: |
-          one
-          two
-        folded: >-
-          fold
-          ed
-    "};
-    let root = read(&YAML, text);
-    let expected = [
-        ("plain", "demo", ScalarStyle::Plain, "demo"),
-        ("double", "a\tb", ScalarStyle::DoubleQuoted, "\"a\\tb\""),
-        ("single", "it's", ScalarStyle::SingleQuoted, "'it''s'"),
-        (
-            "literal",
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "one\ntwo\n",
-            ScalarStyle::Literal,
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "|\n  one\n  two",
-        ),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("folded", "fold ed", ScalarStyle::Folded, ">-\n  fold\n  ed"),
-    ];
-    for (key, processed, written, spelled) in expected {
-        let node = get(&root, key);
-        assert_eq!(value(node), processed, "{key}");
-        assert_eq!(style(node), written, "{key}");
-        assert_eq!(source(text, node), spelled, "{key}");
-    }
+const SCALAR_STYLES: &str = indoc! {"
+    plain: demo
+    double: \"a\\tb\"
+    single: 'it''s'
+    literal: |
+      one
+      two
+    folded: >-
+      fold
+      ed
+"};
+
+#[rstest]
+#[case::plain("plain", "demo", ScalarStyle::Plain, "demo")]
+#[case::double("double", "a\tb", ScalarStyle::DoubleQuoted, "\"a\\tb\"")]
+#[case::single("single", "it's", ScalarStyle::SingleQuoted, "'it''s'")]
+#[case::literal(
+    "literal",
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    "one\ntwo\n",
+    ScalarStyle::Literal,
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    "|\n  one\n  two"
+)]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::folded("folded", "fold ed", ScalarStyle::Folded, ">-\n  fold\n  ed")]
+fn scalars_keep_the_bytes_and_the_style_they_were_written_in(
+    #[case] key: &str,
+    #[case] processed: &str,
+    #[case] written: ScalarStyle,
+    #[case] spelled: &str,
+) {
+    let root = read(&YAML, SCALAR_STYLES);
+    let node = get(&root, key);
+    assert_eq!(value(node), processed, "{key}");
+    assert_eq!(style(node), written, "{key}");
+    assert_eq!(source(SCALAR_STYLES, node), spelled, "{key}");
 }
 
 #[test]
@@ -183,12 +186,14 @@ fn a_yaml_scalar_has_no_syntax_type() {
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
     let root = read(&YAML, "a: 1\nb: '1'\n");
     for (key, node) in entries(&root) {
-        for scalar in [key, node] {
-            let NodeKind::Scalar(scalar) = scalar.kind() else {
-                panic!("not a scalar");
-            };
-            assert_eq!(scalar.syntax(), None);
-        }
+        let NodeKind::Scalar(key_scalar) = key.kind() else {
+            panic!("not a scalar");
+        };
+        let NodeKind::Scalar(value_scalar) = node.kind() else {
+            panic!("not a scalar");
+        };
+        assert_eq!(key_scalar.syntax(), None);
+        assert_eq!(value_scalar.syntax(), None);
     }
 }
 
