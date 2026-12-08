@@ -290,7 +290,7 @@ fn plain_ascii_mode_emits_zero_escape_bytes() {
             vec![Choice::new(1, "one").preselected()],
         ))
         .expect("multiselect");
-    assert!(multi.is_empty());
+    assert_eq!(multi, [0i32; 0]);
 
     let ok = session
         .ask(

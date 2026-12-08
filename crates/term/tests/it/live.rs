@@ -105,7 +105,7 @@ fn clear_and_cursor_controls_are_idempotent() {
     let mut out = Vec::new();
 
     region.clear(&mut out).expect("clear on empty frame");
-    assert!(out.is_empty());
+    assert_eq!(out, b"");
 
     region.hide_cursor(&mut out).expect("hide cursor");
     region.hide_cursor(&mut out).expect("hide cursor twice");
