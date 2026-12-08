@@ -63,7 +63,7 @@ const STRICT_LINE_COMMENT: &str = indoc! {"
 #[rstest]
 #[case::line_comment(STRICT_LINE_COMMENT)]
 #[case::block_comment("/* comment */ {}")]
-#[case::object_trailing_comma("{\"a\": 1,}")]
+#[case::object_trailing_comma(r#"{"a": 1,}"#)]
 #[case::array_trailing_comma("[1,]")]
 fn strict_json_still_refuses_comments_and_trailing_commas(#[case] text: &str) {
     let result = Input::new_with_format("strict.json", text, &JSON).parse::<IgnoredAny>();
@@ -101,9 +101,9 @@ fn unclosed_block_comment_reports_opening_position() {
 #[case::leading_array_comma("[,]")]
 #[case::leading_object_comma("{,}")]
 #[case::double_array_comma("[1,,]")]
-#[case::double_object_comma("{\"a\": 1,,}")]
-#[case::missing_object_value("{\"a\":}")]
-#[case::trailing_slash("{\"a\": 1} /")]
+#[case::double_object_comma(r#"{"a": 1,,}"#)]
+#[case::missing_object_value(r#"{"a":}"#)]
+#[case::trailing_slash(r#"{"a": 1} /"#)]
 #[case::only_block_comment("/* only a comment */")]
 #[case::only_line_comment("// only a comment")]
 fn invalid_commas_and_stray_slashes_are_refused(#[case] text: &str) {

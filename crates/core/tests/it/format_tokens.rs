@@ -25,7 +25,7 @@ fn a_name_is_equal_to_the_name_of_the_same_text_only() {
 #[test]
 fn a_name_serializes_as_its_text() {
     let text = serde_json::to_string(&FormatName::CSV).unwrap();
-    assert_eq!(text, "\"csv\"");
+    assert_eq!(text, r#""csv""#);
 }
 
 #[cfg(feature = "cli")]

@@ -430,7 +430,7 @@ fn failed_stderr(stderr: &str) {
         serde_json::from_str(stderr).unwrap_or_else(|error| panic!("{stderr}: {error}"));
     let text = envelope.to_string();
     assert!(text.contains("the third record failed"), "{text}");
-    assert!(text.contains("\"third\""), "{text}");
+    assert!(text.contains(r#""third""#), "{text}");
 }
 
 #[test]
@@ -476,7 +476,7 @@ fn a_parse_error_under_bare_stream_is_a_json_error() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let envelope: Value =
         serde_json::from_str(&stderr).unwrap_or_else(|error| panic!("{stderr}: {error}"));
-    assert!(envelope.to_string().contains("\"usage\""), "{stderr}");
+    assert!(envelope.to_string().contains(r#""usage""#), "{stderr}");
 }
 
 #[test]
@@ -575,7 +575,7 @@ fn a_parse_error_after_the_bad_argument_still_sees_stream() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let envelope: Value =
         serde_json::from_str(&stderr).unwrap_or_else(|error| panic!("{stderr}: {error}"));
-    assert!(envelope.to_string().contains("\"usage\""), "{stderr}");
+    assert!(envelope.to_string().contains(r#""usage""#), "{stderr}");
 }
 
 #[test]

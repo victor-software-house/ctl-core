@@ -479,7 +479,7 @@ fn the_usage_spec_and_the_catalog_list_the_registered_names() {
     let command = formats().augment(Toy::command());
     let spec = spec(command.clone(), "toy");
     let missing: Vec<_> = [
-        "choice yaml help=\"Indented key-value text\"",
+        r#"choice yaml help="Indented key-value text""#,
         "flag --yaml",
     ]
     .into_iter()
@@ -639,8 +639,14 @@ fn a_view_that_requested_a_format_keeps_it_when_no_flag_names_one() {
         assert_eq!(code, ExitCode::SUCCESS);
         return;
     };
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(child::case_stdout(&output), "{\n  \"pending\": 2\n}\n");
+    assert_eq!(
+        child::case_stdout(&output),
+        indoc! {r#"
+            {
+              "pending": 2
+            }
+        "#}
+    );
 }
 
 #[test]

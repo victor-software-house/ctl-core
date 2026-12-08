@@ -3,6 +3,7 @@
 
 use ctl_term::{ColorDepth, Encoder, RESET};
 use ctl_text::anstyle::{Ansi256Color, AnsiColor, Effects, Reset, RgbColor, Style};
+use indoc::indoc;
 use rstest::rstest;
 
 use crate::common::{fg, line, red};
@@ -26,8 +27,14 @@ fn colour_off_writes_the_plain_text_of_each_line() {
         line(&[("plain", Style::new())]),
         line(&[]),
     ];
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(encode(None, &lines), "id title\nplain\n\n");
+    assert_eq!(
+        encode(None, &lines),
+        indoc! {"
+            id title
+            plain
+
+        "}
+    );
 }
 
 #[test]
@@ -89,8 +96,10 @@ fn a_span_with_no_text_writes_nothing() {
     ];
     assert_eq!(
         encode(Some(ColorDepth::Ansi16), &lines),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "\u{1b}[31mab\u{1b}[0m\n\n"
+        indoc! {"
+            \u{1b}[31mab\u{1b}[0m
+
+        "}
     );
 }
 
@@ -112,8 +121,11 @@ fn each_line_stands_alone() {
     ];
     assert_eq!(
         encode(Some(ColorDepth::Ansi16), &lines),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        "\u{1b}[31mfirst\u{1b}[0m\n\u{1b}[31msecond\u{1b}[0m\nthird\n"
+        indoc! {"
+            \u{1b}[31mfirst\u{1b}[0m
+            \u{1b}[31msecond\u{1b}[0m
+            third
+        "}
     );
 }
 

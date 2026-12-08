@@ -188,9 +188,6 @@ pub use terminal::{
 };
 
 /// The README's examples, compiled and run as doctests.
-#[doc =
-    // ast-grep-ignore: include-parent-path -- TODO(CTC-075)
-    include_str!("../README.md")
-]
+#[doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))]
 #[cfg(doctest)]
 pub struct ReadmeDoctests;

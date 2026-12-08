@@ -136,7 +136,7 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
     let lines: Vec<&str> = page.content.lines().collect();
     assert_eq!(
         lines.first().copied(),
-        Some(".TH \"WIDGET\" 1 \"\" \"widget 2.4.0\" \"User Commands\"")
+        Some(r#".TH "WIDGET" 1 "" "widget 2.4.0" "User Commands""#)
     );
     assert!(!lines.contains(&"\\fBsecret\\fR"));
 }

@@ -7,6 +7,7 @@ use ctl_text::{
     Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text, cluster_width,
     prefix_len, text_width,
 };
+use indoc::indoc;
 use rstest::rstest;
 
 const FAMILY: &str = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}";
@@ -49,22 +50,38 @@ fn a_right_to_left_override_is_removed() {
 #[test]
 fn a_newline_starts_a_new_line() {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        render(&Text::plain("first\nsecond"), 80),
+        render(
+            &Text::plain(indoc! {"
+                first
+                second"}),
+            80
+        ),
         ["first", "second"]
     );
 }
 
 #[test]
 fn a_blank_line_between_two_newlines_is_kept() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    assert_eq!(render(&Text::plain("a\n\nb"), 80), ["a", "", "b"]);
+    assert_eq!(
+        render(
+            &Text::plain(indoc! {"
+                a
+
+                b"}),
+            80
+        ),
+        ["a", "", "b"]
+    );
 }
 
 #[test]
 fn a_span_holds_one_line() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let span = Span::new("first\nsecond", Style::new());
+    let span = Span::new(
+        indoc! {"
+            first
+            second"},
+        Style::new(),
+    );
     assert_eq!(span.text(), "first second");
 }
 
@@ -353,8 +370,12 @@ fn render_as_matches_a_clone_with_that_overflow(
     let mut text = Text::new();
     text.push("plain words ", Style::new());
     text.push("redwordsthatrunlong and more", red);
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    text.push(" tail\nsecond line wide enough", Style::new());
+    text.push(
+        indoc! {"
+             tail
+            second line wide enough"},
+        Style::new(),
+    );
     let context = Context::new(width);
     let cloned = text.clone().overflow(overflow);
     assert_eq!(text.render_as(&context, overflow), cloned.render(&context));

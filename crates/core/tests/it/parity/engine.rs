@@ -11,6 +11,8 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::{env, fs};
 
+use ctl_core::formatdoc;
+
 use crate::common;
 
 /// The variable that makes [`check`] write a missing or changed engine file
@@ -64,11 +66,11 @@ pub(crate) fn check(name: &str, actual: &str) -> Option<String> {
     Some(stored.map_or_else(
         || format!("{name}: no engine file; write it with {UPDATE}=1"),
         |stored| {
-            format!(
-                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-                "{name}: differs from its engine file\n{}",
+            formatdoc! {"
+                {name}: differs from its engine file
+                {}",
                 diff(&stored, actual)
-            )
+            }
         },
     ))
 }

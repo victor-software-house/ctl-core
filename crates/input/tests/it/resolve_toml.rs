@@ -22,9 +22,9 @@ fn resolve(scalar: &Scalar, wanted: Wanted) -> Result<Resolved<'_>, Mismatch> {
 }
 
 #[rstest]
-#[case::basic("value = \"8080\"")]
+#[case::basic(r#"value = "8080""#)]
 #[case::literal("value = '8080'")]
-#[case::multiline_basic("value = \"\"\"8080\"\"\"")]
+#[case::multiline_basic(r#"value = """8080""""#)]
 #[case::multiline_literal("value = '''8080'''")]
 fn a_quoted_string_fills_only_a_string_field(
     #[case] line: &str,
@@ -42,7 +42,7 @@ fn a_quoted_string_fills_only_a_string_field(
 
 #[test]
 fn a_quoted_boolean_is_a_string() {
-    let found = scalar("value = \"true\"");
+    let found = scalar(r#"value = "true""#);
     assert_eq!(
         resolve(&found, Wanted::Bool),
         Err(Mismatch::new(Wanted::Bool))

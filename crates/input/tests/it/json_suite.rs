@@ -194,7 +194,7 @@ fn a_strict_reading_refuses_each_duplicate_key_file_as_a_duplicate_key(#[case] n
         "{name}"
     );
     let span = refusal.span().unwrap_or_else(|| panic!("{name}: no span"));
-    assert_eq!(&text[span.clone()], "\"a\"", "{name}");
+    assert_eq!(&text[span.clone()], r#""a""#, "{name}");
     assert_eq!(span.start, 9, "{name}");
 }
 

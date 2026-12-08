@@ -6,6 +6,7 @@ use std::iter;
 use ctl_input::Limits;
 use ctl_input::format::{Fault, Format, Raise, Reading, Refusal, TOML, YAML};
 use ctl_input::tree::Node;
+use indoc::indoc;
 use rstest::rstest;
 use serde::de::IgnoredAny;
 
@@ -27,8 +28,11 @@ fn alias_bomb() -> String {
 
 #[test]
 fn a_strict_reading_refuses_a_duplicate_key_at_the_second_one() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a: 1\nb: 2\na: 3\n";
+    let text = indoc! {"
+        a: 1
+        b: 2
+        a: 3
+    "};
     let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
     assert_eq!(
         refusal.fault(),
@@ -43,8 +47,11 @@ fn a_strict_reading_refuses_a_duplicate_key_at_the_second_one() {
 
 #[test]
 fn a_listing_keeps_a_duplicate_key_as_an_entry() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a: 1\nb: 2\na: 3\n";
+    let text = indoc! {"
+        a: 1
+        b: 2
+        a: 3
+    "};
     let root = YAML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     let keys: Vec<_> = entries(&root)
         .iter()
@@ -55,8 +62,10 @@ fn a_listing_keeps_a_duplicate_key_as_an_entry() {
 
 #[test]
 fn a_strict_reading_refuses_a_merge_key() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "base: &b {x: 1}\n<<: *b\n";
+    let text = indoc! {"
+        base: &b {x: 1}
+        <<: *b
+    "};
     let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
     assert_eq!(refusal.fault(), &Fault::MergeKey);
     let span = refusal.span().unwrap();
@@ -65,8 +74,10 @@ fn a_strict_reading_refuses_a_merge_key() {
 
 #[test]
 fn a_listing_keeps_a_merge_key_as_an_ordinary_entry() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "base: &b {x: 1}\n<<: *b\n";
+    let text = indoc! {"
+        base: &b {x: 1}
+        <<: *b
+    "};
     let root = YAML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     let keys: Vec<_> = entries(&root)
         .iter()
@@ -75,14 +86,23 @@ fn a_listing_keeps_a_merge_key_as_an_ordinary_entry() {
     assert_eq!(keys, ["base", "<<"]);
 }
 
+const TAB_INDENT: &str = indoc! {"
+    a:
+    \t- b
+"};
+
+const SECOND_YAML_DOCUMENT: &str = indoc! {"
+    a: 1
+    ---
+    b: 2
+"};
+
 #[rstest]
 #[case::unclosed_flow_seq("a: [\n")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::tab_indent("a:\n\t- b\n")]
+#[case::tab_indent(TAB_INDENT)]
 #[case::unknown_alias("a: *x\n")]
 #[case::multibyte_unclosed("🔑: [é, *x\n")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::second_document("a: 1\n---\nb: 2\n")]
+#[case::second_document(SECOND_YAML_DOCUMENT)]
 fn a_syntax_error_is_a_syntax_fault_with_a_span(#[case] text: &str) {
     let refusal = strict(&YAML, text, &Limits::NONE).unwrap_err();
     assert!(
@@ -104,9 +124,7 @@ fn a_syntax_error_is_a_syntax_fault_with_a_span(#[case] text: &str) {
 
 #[test]
 fn a_second_yaml_document_and_toml_syntax_error_carry_a_span() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let second = "a: 1\n---\nb: 2\n";
-    let refusal = strict(&YAML, second, &Limits::NONE).unwrap_err();
+    let refusal = strict(&YAML, SECOND_YAML_DOCUMENT, &Limits::NONE).unwrap_err();
     assert_eq!(refusal.span(), Some(9..9));
     let refusal = strict(&TOML, "a = \n", &Limits::NONE).unwrap_err();
     assert!(matches!(refusal.fault(), Fault::Syntax { detail: _ }));
@@ -115,13 +133,18 @@ fn a_second_yaml_document_and_toml_syntax_error_carry_a_span() {
 
 #[test]
 fn toml_has_no_duplicate_or_merge_keys_so_both_readings_agree() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a = 1\n[b]\nc = 2\n";
+    let text = indoc! {"
+        a = 1
+        [b]
+        c = 2
+    "};
     let strict = strict(&TOML, text, &Limits::NONE).unwrap();
     let listing = TOML.read(text, &Limits::NONE, Reading::Listing).unwrap();
     assert_eq!(strict, listing);
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a = 1\na = 2\n";
+    let text = indoc! {"
+        a = 1
+        a = 2
+    "};
     let refusal = TOML
         .read(text, &Limits::NONE, Reading::Listing)
         .unwrap_err();
@@ -134,15 +157,31 @@ fn toml_has_no_duplicate_or_merge_keys_so_both_readings_agree() {
     assert_eq!(refusal.span().map(|span| &text[span]), Some("a"));
 }
 
+const DUPLICATE_DOUBLE_QUOTED_KEY: &str = indoc! {r#"
+    "prefix" = 1
+    "prefix" = 2
+"#};
+
+const DUPLICATE_SINGLE_QUOTED_KEY: &str = indoc! {"
+    'lit' = 1
+    'lit' = 2
+"};
+
+const DUPLICATE_UNICODE_ESCAPE_KEY: &str = indoc! {r#"
+    "a\u0062" = 1
+    ab = 2
+"#};
+
+const DUPLICATE_DOTTED_KEY: &str = indoc! {"
+    a.b = 1
+    a.b = 2
+"};
+
 #[rstest]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::double_quoted("\"prefix\" = 1\n\"prefix\" = 2\n", "prefix", "\"prefix\"")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::single_quoted("'lit' = 1\n'lit' = 2\n", "lit", "'lit'")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::unicode_escape("\"a\\u0062\" = 1\nab = 2\n", "ab", "ab")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::dotted("a.b = 1\na.b = 2\n", "b", "b")]
+#[case::double_quoted(DUPLICATE_DOUBLE_QUOTED_KEY, "prefix", r#""prefix""#)]
+#[case::single_quoted(DUPLICATE_SINGLE_QUOTED_KEY, "lit", "'lit'")]
+#[case::unicode_escape(DUPLICATE_UNICODE_ESCAPE_KEY, "ab", "ab")]
+#[case::dotted(DUPLICATE_DOTTED_KEY, "b", "b")]
 #[case::inline_table("t = { x = 1, x = 2 }\n", "x", "x")]
 fn toml_names_a_duplicate_key_as_it_reads_and_spans_the_key_as_written(
     #[case] text: &str,
@@ -172,10 +211,14 @@ fn limit(name: &'static str, value: &str) -> Fault {
     }
 }
 
+const TOML_NESTED_LIMIT: &str = indoc! {"
+    [a.b.c]
+    d = 1
+"};
+
 #[rstest]
 #[case::yaml(&YAML, "a: {b: {c: {d: 1}}}\n")]
-// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-#[case::toml(&TOML, "[a.b.c]\nd = 1\n")]
+#[case::toml(&TOML, TOML_NESTED_LIMIT)]
 fn each_builtin_reports_a_limit_breach_naming_the_field(
     #[case] format: &dyn Format,
     #[case] text: &str,
@@ -211,8 +254,11 @@ fn a_yaml_only_limit_is_a_fault_naming_the_budget_field() {
         max_aliases: Some(2),
         ..Limits::NONE
     };
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let refusal = strict(&YAML, "a: &x 1\nb: [*x, *x, *x]\n", &limits).unwrap_err();
+    let text = indoc! {"
+        a: &x 1
+        b: [*x, *x, *x]
+    "};
+    let refusal = strict(&YAML, text, &limits).unwrap_err();
     assert_eq!(refusal.fault(), &limit("max_aliases", "2"));
 }
 
@@ -239,8 +285,10 @@ fn nested_aliases_past_the_replay_limit_refuse_before_the_tree_is_built() {
 
 #[test]
 fn the_per_anchor_replay_limit_names_its_own_field() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "a: &a [x]\nb: [*a, *a]\n";
+    let text = indoc! {"
+        a: &a [x]
+        b: [*a, *a]
+    "};
     let limits = Limits {
         max_alias_expansions_per_anchor: Some(1),
         ..Limits::NONE

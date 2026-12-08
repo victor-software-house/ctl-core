@@ -8,6 +8,7 @@ use ctl_text::{
     BoxChars, Context, Line, Measurement, Overflow, Renderable, Span, Style, TAB_WIDTH, Text,
     overlay,
 };
+use indoc::indoc;
 
 fn lines(widget: &dyn Renderable, width: u16) -> Vec<String> {
     widget
@@ -36,8 +37,9 @@ fn a_maximum_below_the_minimum_is_raised() {
 
 #[test]
 fn keep_words_measures_the_widest_word_and_the_widest_line() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = Text::plain("see https://example.test/releases/tag/pkg@1.2.3\nshort");
+    let text = Text::plain(indoc! {"
+        see https://example.test/releases/tag/pkg@1.2.3
+        short"});
     let measurement = text.measure(&Context::new(30));
     assert_eq!(measurement.minimum(), 43);
     assert_eq!(measurement.maximum(), 47);

@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn parses_quoted_pager_arguments() {
         assert_eq!(
-            parse_pager_command(Some("\"/usr/local/bin/my pager\" --flag 'arg one'")),
+            parse_pager_command(Some(r#""/usr/local/bin/my pager" --flag 'arg one'"#)),
             Some(vec![
                 "/usr/local/bin/my pager".to_owned(),
                 "--flag".to_owned(),

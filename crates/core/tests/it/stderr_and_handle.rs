@@ -180,7 +180,7 @@ fn terminal_default_and_explicit_pretty_preserve_decorated_output() {
     assert_ne!(requested, unset);
     let choice_kind = |view: &View| {
         let debug = format!("{view:?}");
-        let (_, after) = debug.split_once("choice: \"").expect("choice field");
+        let (_, after) = debug.split_once(r#"choice: ""#).expect("choice field");
         let (kind, _) = after.split_once('"').expect("closing quote");
         kind.to_owned()
     };

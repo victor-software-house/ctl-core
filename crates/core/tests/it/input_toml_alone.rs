@@ -214,8 +214,13 @@ fn the_default_then_the_process_then_the_call_decide_each_limit() {
 
 #[test]
 fn a_path_is_placed_without_yaml_and_without_garde() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let input = toml("a.toml", "[files.\"docs/**/*.md\"]\nlabel = ''\n");
+    let input = toml(
+        "a.toml",
+        indoc! {r#"
+            [files."docs/**/*.md"]
+            label = ''
+        "#},
+    );
     let path = FieldPath::root()
         .key("files")
         .key("docs/**/*.md")
@@ -231,11 +236,16 @@ fn a_path_is_placed_without_yaml_and_without_garde() {
 
 #[test]
 fn the_top_level_of_a_toml_text_lists_its_entries_without_yaml() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let input = toml("page.toml", "title = \"A page\"\nyear = 2026\n");
+    let input = toml(
+        "page.toml",
+        indoc! {r#"
+            title = "A page"
+            year = 2026
+        "#},
+    );
     let entries = input.top_level().unwrap();
     assert_eq!(entries.len(), 2);
-    assert_eq!(&input.text()[entries[0].value.clone()], "\"A page\"");
+    assert_eq!(&input.text()[entries[0].value.clone()], r#""A page""#);
     assert_eq!(entries[0].string.as_deref(), Some("A page"));
     assert_eq!(entries[1].string, None);
 }

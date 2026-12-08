@@ -78,13 +78,21 @@ fn the_top_level_lists_each_entry_with_its_span_style_and_string() {
             ),
             row(
                 "folded",
-                // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-                ">\n  one\n  two",
+                indoc! {"
+                    >
+                      one
+                      two"},
                 Written::Folded,
-                Some("one two\n")
+                Some("one two\n"),
             ),
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            row("literal", "|\n  line", Written::Literal, Some("line\n")),
+            row(
+                "literal",
+                indoc! {"
+                    |
+                      line"},
+                Written::Literal,
+                Some("line\n"),
+            ),
             row("number", "12", Written::Plain, None),
             row("flag", "true", Written::Plain, None),
             row("nothing", "null", Written::Plain, None),
@@ -183,7 +191,7 @@ fn parse_still_refuses_a_non_finite_float_it_cannot_type() {
         dead_code,
         reason = "The test reads the refusal, and no variant is read."
     )]
-    // ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+    // ast-grep-ignore: serde-buffered-input -- tests untagged float refusal
     enum Anything {
         Text(String),
         Number(f64),
@@ -283,10 +291,26 @@ fn an_alias_as_a_key_is_left_out_and_drops_nothing_after_it() {
     );
 }
 
+const SEQUENCE_ROOT: &str = indoc! {"
+    - a
+    - b
+"};
+
+const DUPLICATE_KEYS: &str = indoc! {"
+    a: one
+    a: two
+    b: three
+"};
+
+const MERGE_KEY: &str = indoc! {"
+    base: &b {x: 1}
+    <<: *b
+    t: text
+"};
+
 #[rstest::rstest]
 fn a_root_that_is_no_mapping_has_no_entries(
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    #[values("- a\n- b\n", "just text\n", "", "12\n")] text: &str,
+    #[values(SEQUENCE_ROOT, "just text\n", "", "12\n")] text: &str,
 ) {
     let input = Input::new("page.yaml", text);
     assert_eq!(input.top_level().unwrap(), []);
@@ -294,13 +318,11 @@ fn a_root_that_is_no_mapping_has_no_entries(
 
 #[rstest::rstest]
 #[case::duplicate(
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "a: one\na: two\nb: three\n",
+    DUPLICATE_KEYS,
     [row("a", "one", Written::Plain, Some("one")), row("a", "two", Written::Plain, Some("two")), row("b", "three", Written::Plain, Some("three"))]
 )]
 #[case::merge(
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    "base: &b {x: 1}\n<<: *b\nt: text\n",
+    MERGE_KEY,
     [row("base", "{x: 1}", Written::Collection, None), row("<<", "*b", Written::Alias, None), row("t", "text", Written::Plain, Some("text"))]
 )]
 fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses(
@@ -328,8 +350,15 @@ fn a_text_past_a_limit_is_refused_with_the_limit_named() {
 
 #[test]
 fn a_frontmatter_entry_is_placed_in_the_whole_file() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let file = Input::new("note.md", "---\ntitle: A page\n---\nbody\n");
+    let file = Input::new(
+        "note.md",
+        indoc! {"
+            ---
+            title: A page
+            ---
+            body
+        "},
+    );
     let (matter, _) = file.frontmatter().unwrap();
     let entries = matter.top_level().unwrap();
     assert_eq!(&matter.text()[entries[0].value.clone()], "A page");
@@ -338,7 +367,7 @@ fn a_frontmatter_entry_is_placed_in_the_whole_file() {
 /// A setting that is a list or a word, read as serde reads an untagged enum.
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input -- TODO(CTC-075)
+// ast-grep-ignore: serde-buffered-input -- tests Tagged<T> with untagged enum
 enum Setting {
     List(Vec<String>),
     Word(String),

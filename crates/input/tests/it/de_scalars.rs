@@ -43,7 +43,7 @@ fn a_quoted_number_fills_a_number_field_in_yaml_and_not_in_toml() {
     let text = "port = \"8080\"\n";
     let refusal = refused::<Server>(&TOML, text);
     assert_eq!(refusal.fault(), &invalid("expected an integer"));
-    assert_eq!(at(text, &refusal), "\"8080\"");
+    assert_eq!(at(text, &refusal), r#""8080""#);
     assert_eq!(refusal.span().map(|span| span.start), Some(7));
 }
 
@@ -76,7 +76,7 @@ fn a_toml_string_never_fills_a_bool_and_a_toml_bool_does() {
     let text = "enabled = \"true\"\n";
     let refusal = refused::<Flag>(&TOML, text);
     assert_eq!(refusal.fault(), &invalid("expected true or false"));
-    assert_eq!(at(text, &refusal), "\"true\"");
+    assert_eq!(at(text, &refusal), r#""true""#);
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -161,8 +161,12 @@ fn toml_integers_read_in_every_radix_and_a_float_field_takes_an_integer() {
         wide: f64,
         narrow: f32,
     }
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let text = "hex = 0xff\noctal = 0o17\nwide = 3\nnarrow = 1.5\n";
+    let text = indoc! {"
+        hex = 0xff
+        octal = 0o17
+        wide = 3
+        narrow = 1.5
+    "};
     assert_eq!(
         typed::<Numbers>(&TOML, text).unwrap(),
         Numbers {
@@ -172,8 +176,13 @@ fn toml_integers_read_in_every_radix_and_a_float_field_takes_an_integer() {
             narrow: 1.5,
         }
     );
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let refusal = refused::<Numbers>(&TOML, "hex = 1\noctal = 1\nwide = \"3\"\nnarrow = 1\n");
+    let bad = indoc! {r#"
+        hex = 1
+        octal = 1
+        wide = "3"
+        narrow = 1
+    "#};
+    let refusal = refused::<Numbers>(&TOML, bad);
     assert_eq!(refusal.fault(), &invalid("expected a float"));
 }
 
@@ -185,8 +194,12 @@ fn floats_read_as_f32_and_f64_and_infinity_is_a_float_but_not_a_typeless_value()
         b: f32,
         c: f64,
     }
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let floats = typed::<Floats>(&YAML, "a: 2\nb: 1.5\nc: .inf\n").unwrap();
+    let text = indoc! {"
+        a: 2
+        b: 1.5
+        c: .inf
+    "};
+    let floats = typed::<Floats>(&YAML, text).unwrap();
     assert_eq!(
         floats,
         Floats {
@@ -206,7 +219,7 @@ fn floats_read_as_f32_and_f64_and_infinity_is_a_float_but_not_a_typeless_value()
 
 #[test]
 fn a_json_number_out_of_range_is_refused_on_the_number_in_a_typeless_read() {
-    let text = "{\"a\": 1e400}";
+    let text = r#"{"a": 1e400}"#;
     let refusal = refused::<Value>(&JSON, text);
     assert_eq!(refusal.fault(), &invalid("number `1e400` is out of range"));
     assert_eq!(at(text, &refusal), "1e400");
@@ -335,14 +348,21 @@ fn an_option_is_none_for_a_null_and_some_for_any_other_node() {
         typed::<Maybe>(&YAML, "a:\n").unwrap(),
         all(None, None, None)
     );
+    let yaml = indoc! {"
+        a: 1
+        b: [2]
+        c: '~'
+    "};
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        typed::<Maybe>(&YAML, "a: 1\nb: [2]\nc: '~'\n").unwrap(),
+        typed::<Maybe>(&YAML, yaml).unwrap(),
         all(Some(1), Some(vec![2]), Some("~".to_owned()))
     );
+    let toml = indoc! {"
+        a = 1
+        b = [2]
+    "};
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        typed::<Maybe>(&TOML, "a = 1\nb = [2]\n").unwrap(),
+        typed::<Maybe>(&TOML, toml).unwrap(),
         all(Some(1), Some(vec![2]), None)
     );
 }
@@ -385,10 +405,16 @@ fn a_typeless_read_gives_each_scalar_the_type_its_format_resolves() {
 
 #[test]
 fn a_map_key_is_read_by_the_same_rules_as_a_value() {
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let ports = typed::<BTreeMap<u16, String>>(&YAML, "80: http\n443: https\n").unwrap();
+    let ports_yaml = indoc! {"
+        80: http
+        443: https
+    "};
+    let ports = typed::<BTreeMap<u16, String>>(&YAML, ports_yaml).unwrap();
     assert_eq!(ports.get(&443).map(String::as_str), Some("https"));
-    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let names = typed::<BTreeMap<String, u8>>(&YAML, "1: 2\n'x y': 3\n").unwrap();
+    let names_yaml = indoc! {"
+        1: 2
+        'x y': 3
+    "};
+    let names = typed::<BTreeMap<String, u8>>(&YAML, names_yaml).unwrap();
     assert_eq!(names.keys().collect::<Vec<_>>(), ["1", "x y"]);
 }
