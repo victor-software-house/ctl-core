@@ -25,6 +25,7 @@ unicode-width.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+rstest.workspace = true
 
 [[test]]
 name = "it"

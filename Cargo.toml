@@ -99,6 +99,9 @@ rustix = { version = "1.1.6", default-features = false, features = [
 # defaults: the tests need neither spans nor serde. Pinned exactly like insta;
 # deny.toml lets only ctl-core depend on it.
 kdl = { version = "=6.7.1", default-features = false }
+# Parameterized test cases (`#[rstest]`, `#[case]`, `#[values]`). Test-only;
+# default features off to avoid pulling async timeout crates.
+rstest = { version = "0.29.1", default-features = false }
 
 [workspace.lints.rust]
 # deny instead of forbid, because forbid refuses the item-level
