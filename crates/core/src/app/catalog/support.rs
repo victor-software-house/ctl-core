@@ -58,6 +58,8 @@ impl BuiltinVerb {
 #[cfg(any(feature = "describe", feature = "man"))]
 use crate::app::CommandError;
 #[cfg(feature = "describe")]
+use crate::app::requested_format;
+#[cfg(feature = "describe")]
 use crate::catalog::CatalogReport;
 #[cfg(feature = "skill")]
 use crate::catalog::skill::{SkillProse, render_skill};
@@ -365,8 +367,7 @@ where
 
     let parsed = parser::parsed_output(describe_cmd.clone(), &sub_raw);
     let named = parsed.matches.as_ref().and_then(|matches| {
-        crate::app::requested_format(&describe_cmd, matches, &app.formats)
-            .unwrap_or(Some(FormatName::JSON))
+        requested_format(&describe_cmd, matches, &app.formats).unwrap_or(Some(FormatName::JSON))
     });
     let raw_request = View::requested(named, parsed.color);
     let raw_view = app.configured_view(
@@ -386,7 +387,7 @@ where
             return Some(app.clap_error(&error, &error_view, &sub_words, &describe_cmd, selected));
         }
     };
-    let requested = match crate::app::requested_format(&describe_cmd, &matches, &app.formats) {
+    let requested = match requested_format(&describe_cmd, &matches, &app.formats) {
         Ok(requested) => requested,
         Err(error) => {
             return Some(app.clap_error(&error, &error_view, &sub_words, &describe_cmd, selected));
