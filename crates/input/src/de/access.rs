@@ -55,15 +55,25 @@ impl<'de> MapAccess<'de> for Entries<'de> {
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
-        let (Some(key), Some(value)) = (self.key, self.value.take()) else {
-            return Err(de::Error::custom("a value was read before its key"));
-        };
-        NodeDe::new(value, self.format, Parent::Key(key)).seeded(seed)
+        next_map_value_seed(self.key, self.value.take(), self.format, seed)
     }
 
     fn size_hint(&self) -> Option<usize> {
         Some(self.rest.len())
     }
+}
+
+/// Deserialize the pending value of a mapping entry once its key has been read.
+pub(super) fn next_map_value_seed<'de, V: DeserializeSeed<'de>>(
+    key: Option<&'de Node>,
+    value: Option<&'de Node>,
+    format: &'static dyn Format,
+    seed: V,
+) -> Result<V::Value, Error> {
+    let (Some(key), Some(value)) = (key, value) else {
+        return Err(de::Error::custom("a value was read before its key"));
+    };
+    NodeDe::new(value, format, Parent::Key(key)).seeded(seed)
 }
 
 /// The items of a sequence, in the order written.

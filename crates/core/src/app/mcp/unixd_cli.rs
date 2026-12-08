@@ -1,11 +1,11 @@
 //! Built-in `<cli> mcp` command parser and dispatcher for `feature =
 //! "mcp-unixd"`.
 
-use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
+use std::{env, result};
 
 use anyhow::Result;
 use clap::{
@@ -18,7 +18,7 @@ use super::unixd::{
 use crate::app::{App, CommandError, error_body, requested_format};
 use crate::flags::OutputArgs;
 use crate::format::{FormatName, PRETTY};
-use crate::view::{Respond, View};
+use crate::view::{Present, Respond, View};
 use crate::{help, parser};
 
 pub(crate) fn run_mcp_dispatch<C, F, T>(app: App<C>, raw: Vec<OsString>, execute: F) -> ExitCode
@@ -194,13 +194,8 @@ where
             }
         },
     };
-    match install_service(&app.bin, &program, &config) {
-        Ok(report) => match view.show_paged(&report) {
-            Ok(code) => code,
-            Err(error) => app.written(Err(error), ExitCode::FAILURE),
-        },
-        Err(error) => app.failed(&view, &transport_anyhow(&error)),
-    }
+    let result = install_service(&app.bin, &program, &config);
+    render_service_result(app, &view, result)
 }
 
 fn run_uninstall<C>(
@@ -221,12 +216,24 @@ where
         Err(code) => return code,
     };
     let config = apply_install_overrides(&app.mcp.daemon, sub);
-    match uninstall_service(&app.bin, &config) {
+    let result = uninstall_service(&app.bin, &config);
+    render_service_result(app, &view, result)
+}
+
+fn render_service_result<C, R>(
+    app: &App<C>,
+    view: &View,
+    result: result::Result<R, McpTransportError>,
+) -> ExitCode
+where
+    R: Present,
+{
+    match result {
         Ok(report) => match view.show_paged(&report) {
             Ok(code) => code,
             Err(error) => app.written(Err(error), ExitCode::FAILURE),
         },
-        Err(error) => app.failed(&view, &transport_anyhow(&error)),
+        Err(error) => app.failed(view, &transport_anyhow(&error)),
     }
 }
 

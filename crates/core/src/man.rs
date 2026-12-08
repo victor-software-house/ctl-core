@@ -273,24 +273,22 @@ struct ChildSummary<'a> {
 
 fn direct_children<'a>(catalog: &'a CommandCatalog, prefix: &[String]) -> Vec<ChildSummary<'a>> {
     let depth = prefix.len() + 1;
-    let mut out = Vec::new();
-    for group in &catalog.groups {
-        if !group.hidden && group.path.len() == depth && group.path.starts_with(prefix) {
-            out.push(ChildSummary {
-                name: group.path[prefix.len()].as_str(),
-                about: group.about.as_deref(),
-            });
-        }
-    }
-    for entry in &catalog.commands {
-        if !entry.hidden && entry.path.len() == depth && entry.path.starts_with(prefix) {
-            out.push(ChildSummary {
-                name: entry.path[prefix.len()].as_str(),
-                about: entry.about.as_deref(),
-            });
-        }
-    }
-    out
+    let group_entries = catalog
+        .groups
+        .iter()
+        .map(|group| (group.hidden, group.path.as_slice(), group.about.as_deref()));
+    let command_entries = catalog
+        .commands
+        .iter()
+        .map(|entry| (entry.hidden, entry.path.as_slice(), entry.about.as_deref()));
+    group_entries
+        .chain(command_entries)
+        .filter(|(hidden, path, _)| !hidden && path.len() == depth && path.starts_with(prefix))
+        .map(|(_, path, about)| ChildSummary {
+            name: path[prefix.len()].as_str(),
+            about,
+        })
+        .collect()
 }
 
 fn page_stem(bin: &str, path: &[String]) -> String {

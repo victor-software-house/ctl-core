@@ -236,27 +236,37 @@ impl CommandCatalog {
             if !seen.insert(first.as_str()) {
                 continue;
             }
-            if entry.path.len() == 1 {
-                result.push(TopLevelCommand {
-                    name: first.as_str(),
-                    about: entry.about.as_deref(),
-                    long_about: entry.long_about.as_deref(),
-                    hidden: entry.hidden,
-                    aliases: &entry.aliases,
-                    visible_aliases: &entry.visible_aliases,
-                    arguments: &entry.arguments,
-                });
-            } else if let Some(group) = self.group(&[first.as_str()]) {
-                result.push(TopLevelCommand {
-                    name: first.as_str(),
-                    about: group.about.as_deref(),
-                    long_about: group.long_about.as_deref(),
-                    hidden: group.hidden,
-                    aliases: &group.aliases,
-                    visible_aliases: &group.visible_aliases,
-                    arguments: &group.arguments,
-                });
-            }
+            let (about, long_about, hidden, aliases, visible_aliases, arguments) =
+                if entry.path.len() == 1 {
+                    (
+                        entry.about.as_deref(),
+                        entry.long_about.as_deref(),
+                        entry.hidden,
+                        entry.aliases.as_slice(),
+                        entry.visible_aliases.as_slice(),
+                        entry.arguments.as_slice(),
+                    )
+                } else if let Some(group) = self.group(&[first.as_str()]) {
+                    (
+                        group.about.as_deref(),
+                        group.long_about.as_deref(),
+                        group.hidden,
+                        group.aliases.as_slice(),
+                        group.visible_aliases.as_slice(),
+                        group.arguments.as_slice(),
+                    )
+                } else {
+                    continue;
+                };
+            result.push(TopLevelCommand {
+                name: first.as_str(),
+                about,
+                long_about,
+                hidden,
+                aliases,
+                visible_aliases,
+                arguments,
+            });
         }
         result
     }

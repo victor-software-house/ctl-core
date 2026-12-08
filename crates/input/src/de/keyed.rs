@@ -12,6 +12,7 @@ use serde::ser::{
 };
 use serde::{Deserialize, Serialize, forward_to_deserialize_any};
 
+use super::access::next_map_value_seed;
 use super::error::{Error, Place};
 use super::node::{NodeDe, Parent};
 use crate::format::{Format, Resolved, Wanted};
@@ -276,10 +277,7 @@ impl<'de> MapAccess<'de> for RestEntries<'de> {
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
-        let (Some(key), Some(value)) = (self.key, self.value.take()) else {
-            return Err(de::Error::custom("a value was read before its key"));
-        };
-        NodeDe::new(value, self.format, Parent::Key(key)).seeded(seed)
+        next_map_value_seed(self.key, self.value.take(), self.format, seed)
     }
 
     fn size_hint(&self) -> Option<usize> {
