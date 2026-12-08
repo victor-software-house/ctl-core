@@ -137,10 +137,10 @@ impl LineBuffer {
         }
 
         let display = |slice: &[char]| -> String {
-            match mask {
-                Some(ch) => iter::repeat_n(ch, slice.len()).collect(),
-                None => slice.iter().collect(),
-            }
+            mask.map_or_else(
+                || slice.iter().collect(),
+                |ch| iter::repeat_n(ch, slice.len()).collect(),
+            )
         };
 
         let before = display(&self.chars[..self.cursor]);

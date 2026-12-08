@@ -137,6 +137,8 @@ pub struct Terminal {
     pub(crate) color: Option<ColorDepth>,
     pub(crate) hyperlinks: bool,
     pub(crate) width: Option<u16>,
+    #[cfg(feature = "live")]
+    pub(crate) physical_width: Option<u16>,
 }
 
 impl Terminal {
@@ -180,11 +182,18 @@ impl Terminal {
     ) -> Self {
         let lookup = Lookup(env);
         let color = color_is_on(probe, mode, &lookup).then(|| detect_depth(&lookup));
+        #[cfg(feature = "live")]
+        let physical_width = probe
+            .is_terminal()
+            .then(|| detect_physical_columns(probe, &lookup))
+            .flatten();
         Self {
             attached: probe.is_terminal(),
             color,
             hyperlinks: color.is_some() && hyperlink::shown(&lookup),
             width: detect_width(probe, options, &lookup),
+            #[cfg(feature = "live")]
+            physical_width,
         }
     }
 
@@ -297,14 +306,18 @@ fn detect_depth(env: &Lookup<'_>) -> ColorDepth {
     }
 }
 
+fn detect_physical_columns(probe: Probe, env: &Lookup<'_>) -> Option<u16> {
+    probe.columns().or_else(|| {
+        env.get("COLUMNS")?
+            .parse::<u16>()
+            .ok()
+            .filter(|columns| *columns >= 1)
+    })
+}
+
 fn detect_width(probe: Probe, options: DetectOptions, env: &Lookup<'_>) -> Option<u16> {
     let columns = options.width.or_else(|| {
-        let detected = probe.columns().or_else(|| {
-            env.get("COLUMNS")?
-                .parse::<u16>()
-                .ok()
-                .filter(|columns| *columns >= 1)
-        });
+        let detected = detect_physical_columns(probe, env);
         detected.map_or(options.fallback_width, |columns| {
             Some(effective_width(
                 columns,

@@ -77,7 +77,9 @@ pub enum EscapeProbe {
     /// Poll standard input for up to the given duration after `ESC`.
     ///
     /// If no byte arrives before the timeout expires, [`Key::Escape`] is
-    /// returned immediately without blocking.
+    /// returned immediately without blocking. If a non-sequence byte (neither
+    /// `[` nor `O`) arrives, [`Key::Escape`] is returned and that byte stays
+    /// buffered for the next key read.
     StdinTimeout(Duration),
 }
 

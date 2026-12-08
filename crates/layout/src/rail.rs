@@ -221,16 +221,17 @@ impl<'a> NoteBox<'a> {
                 .find(|entry| !entry.is_empty())
         };
 
-        let fill = if let Some(title_line) = rendered_title {
-            line.push(spaces(2));
-            line.extend(title_line.spans().iter().cloned());
-            let used = marker_width
-                .saturating_add(2)
-                .saturating_add(title_line.width());
-            box_width.saturating_sub(used.saturating_add(2))
-        } else {
-            box_width.saturating_sub(marker_width.saturating_add(2))
-        };
+        let fill = rendered_title.map_or_else(
+            || box_width.saturating_sub(marker_width.saturating_add(2)),
+            |title_line| {
+                line.push(spaces(2));
+                line.extend(title_line.spans().iter().cloned());
+                let used = marker_width
+                    .saturating_add(2)
+                    .saturating_add(title_line.width());
+                box_width.saturating_sub(used.saturating_add(2))
+            },
+        );
         let mut tail = String::with_capacity(usize::from(fill) + 2);
         tail.push(' ');
         tail.extend(iter::repeat_n(chars.fill, usize::from(fill)));

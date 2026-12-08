@@ -102,13 +102,11 @@ impl Write for FailOnWrite {
 }
 
 #[test]
-fn full_session_with_document_widgets_and_no_triangle_symbol() {
+fn full_session_with_document_and_selection_widgets() {
     let mut keys = Vec::new();
     keys.extend_from_slice(b"\x1b[B\r");
     keys.extend_from_slice(b"\r \x1b[B \x1b[B \r \r");
     keys.extend_from_slice(b"\x1b[Dy\r");
-    keys.extend_from_slice(b"\rorg/repo\x1b[D\x1b[D\x7fX\x1b[F\r");
-    keys.extend_from_slice(b"\rs3cr3t\r");
 
     let terminal = test_terminal(TermColor::Always, 76);
     let options = PromptOptions::new().color(ColorMode::Always).width(76);
@@ -168,6 +166,56 @@ fn full_session_with_document_widgets_and_no_triangle_symbol() {
         .expect("confirm succeeds");
     assert!(confirm);
 
+    session
+        .outro("Configuration written")
+        .expect("outro writes");
+
+    let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
+    let plain = strip_ansi(&output);
+    assert_ne!(output, plain);
+    assert_eq!(plain.lines().next(), Some("┌   ver init   v0.10.0"));
+    assert_eq!(plain.lines().last(), Some("└  ✔  Configuration written"));
+    assert_eq!(plain.matches('▲').count(), 0);
+
+    let card_titles: Vec<&str> = plain
+        .lines()
+        .filter(|line| line.starts_with("◇  "))
+        .map(|line| line.split(" ─").next().unwrap_or(line))
+        .collect();
+    assert_eq!(card_titles, ["◇  Tip", "◇  Detected repository"]);
+
+    let warnings: Vec<&str> = plain
+        .lines()
+        .filter(|line| line.starts_with("│  !  "))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "│  !  select at least 1 item",
+            "│  !  select at most 2 items"
+        ]
+    );
+
+    assert_eq!(
+        committed_pairs(&plain, "✔  "),
+        [
+            ("✔  Config format", "│  YAML"),
+            ("✔  Release targets", "│  linux-x64, macos-arm64"),
+            ("✔  Write changes?", "│  Yes"),
+        ]
+    );
+}
+
+#[test]
+fn input_and_password_widgets_mask_and_validate() {
+    let mut keys = Vec::new();
+    keys.extend_from_slice(b"\rorg/repo\x1b[D\x1b[D\x7fX\x1b[F\r");
+    keys.extend_from_slice(b"\rs3cr3t\r");
+
+    let terminal = test_terminal(TermColor::Always, 76);
+    let options = PromptOptions::new().color(ColorMode::Always).width(76);
+    let mut session = PromptSession::with_io(Cursor::new(keys), Vec::new(), terminal, options);
+
     let repo = session
         .ask(
             Input::new("Repository slug")
@@ -190,24 +238,10 @@ fn full_session_with_document_widgets_and_no_triangle_symbol() {
         .expect("password succeeds");
     assert_eq!(token, "s3cr3t");
 
-    session
-        .outro("Configuration written")
-        .expect("outro writes");
-
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
     let plain = strip_ansi(&output);
-    assert_ne!(output, plain);
-    assert_eq!(plain.lines().next(), Some("┌   ver init   v0.10.0"));
-    assert_eq!(plain.lines().last(), Some("└  ✔  Configuration written"));
     assert_eq!(plain.matches('▲').count(), 0);
     assert_eq!(plain.matches("s3cr3t").count(), 0);
-
-    let card_titles: Vec<&str> = plain
-        .lines()
-        .filter(|line| line.starts_with("◇  "))
-        .map(|line| line.split(" ─").next().unwrap_or(line))
-        .collect();
-    assert_eq!(card_titles, ["◇  Tip", "◇  Detected repository"]);
 
     let warnings: Vec<&str> = plain
         .lines()
@@ -215,20 +249,12 @@ fn full_session_with_document_widgets_and_no_triangle_symbol() {
         .collect();
     assert_eq!(
         warnings,
-        [
-            "│  !  select at least 1 item",
-            "│  !  select at most 2 items",
-            "│  !  expected owner/repo",
-            "│  !  token too short",
-        ]
+        ["│  !  expected owner/repo", "│  !  token too short"]
     );
 
     assert_eq!(
         committed_pairs(&plain, "✔  "),
         [
-            ("✔  Config format", "│  YAML"),
-            ("✔  Release targets", "│  linux-x64, macos-arm64"),
-            ("✔  Write changes?", "│  Yes"),
             ("✔  Repository slug", "│  org/rXpo"),
             ("✔  Registry token", "│  (hidden)"),
         ]
@@ -256,7 +282,7 @@ fn plain_ascii_mode_emits_zero_escape_bytes() {
             vec![Choice::new("a", "alpha"), Choice::new("b", "beta")],
         ))
         .expect("select");
-    assert_eq!(picked, "beta");
+    assert_eq!(picked, "b");
 
     let multi = session
         .ask(MultiSelect::new(

@@ -132,5 +132,6 @@ fn run_child_prompt() {
         .ask(Confirm::new("Apply?").default_yes())
         .expect("confirm apply");
     session.outro("Done").expect("outro");
+    println!();
     println!("RESULT:{fmt}:{apply}");
 }

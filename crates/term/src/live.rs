@@ -40,7 +40,7 @@ pub enum RedrawMode {
 /// cells, and writes the new frame. [`LiveRegion::commit`] replaces the active
 /// frame with permanent lines and restores the cursor. In
 /// [`RedrawMode::Append`], no cursor-control escape sequences are written.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LiveRegion {
     encoder: Encoder,
     mode: RedrawMode,
@@ -84,15 +84,15 @@ impl LiveRegion {
             Encoder::new(terminal.color()).hyperlinks(Hyperlinks::from(terminal.hyperlinks()));
         let mut region =
             if terminal.is_attached() { Self::new(encoder) } else { Self::append(encoder) };
-        region.columns = terminal.width().filter(|&width| width > 0);
+        region.columns = terminal.physical_width;
         region
     }
 
     /// Set the physical terminal column width used to count wrapped rows when
     /// rewinding an in-place frame. Passing `0` clears the width bound.
     #[must_use]
-    pub const fn with_columns(mut self, columns: u16) -> Self {
-        self.columns = if columns > 0 { Some(columns) } else { None };
+    pub fn with_columns(mut self, columns: u16) -> Self {
+        self.columns = (columns > 0).then_some(columns);
         self
     }
 
