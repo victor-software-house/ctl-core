@@ -267,7 +267,7 @@ fn input_and_password_widgets_mask_and_validate() {
 fn narrow_input_scrolls_horizontally_and_select_aligns_hints() {
     let mut keys = Vec::new();
     keys.extend_from_slice(b"abcdefghijklmnopqrstuvwxyz0123456789");
-    for _ in 0..8 {
+    for _ in 0..10 {
         keys.extend_from_slice(b"\x1b[D");
     }
     keys.extend_from_slice(b"\r\r");
@@ -294,12 +294,13 @@ fn narrow_input_scrolls_horizontally_and_select_aligns_hints() {
     assert_eq!(picked, "a");
 
     let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
-    let scrolled_mid = output
+    let plain = strip_ansi(&output);
+    let scrolled_mid = plain
         .lines()
         .find(|line| line.starts_with("│  ‹") && line.ends_with('›'));
-    assert_eq!(scrolled_mid, Some("│  ‹qrstuvwxyz012345678›"));
+    assert_eq!(scrolled_mid, Some("│  ‹opqrstuvwxyz0123456›"));
 
-    let choice_rows: Vec<&str> = output
+    let choice_rows: Vec<&str> = plain
         .lines()
         .filter(|line| line.starts_with("│  ● ") || line.starts_with("│  ○ "))
         .collect();

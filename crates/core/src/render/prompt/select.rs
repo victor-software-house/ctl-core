@@ -278,7 +278,6 @@ pub(super) fn hint_column_width<T>(choices: &[Choice<T>]) -> u16 {
 /// on narrow terminals so choice rows stay on a single railed line.
 pub(super) fn push_aligned_hint(row: &mut Line, pad: usize, hint: &str, ctx: &FrameContext<'_>) {
     const MIN_HINT_CELLS: u16 = 6;
-    let is_ascii = ctx.box_chars() == ctl_text::BoxChars::Ascii;
     let sep = format!("  {} ", ctx.glyphs().separator_glyph());
     let sep_width = Span::new(&sep, Style::new()).width();
     let pad_width = u16::try_from(pad).unwrap_or(u16::MAX);
@@ -300,18 +299,18 @@ pub(super) fn push_aligned_hint(row: &mut Line, pad: usize, hint: &str, ctx: &Fr
     if use_pad > 0 {
         row.push(Span::new(" ".repeat(use_pad), Style::new()));
     }
-    let clipped = clip_with_ellipsis(hint, remaining, is_ascii);
+    let clipped = clip_with_ellipsis(hint, remaining, ctx.box_chars());
     row.push(Span::new(
         format!("{sep}{clipped}"),
         ctx.theme().muted_style(),
     ));
 }
 
-fn clip_with_ellipsis(text: &str, max_width: u16, is_ascii: bool) -> String {
+fn clip_with_ellipsis(text: &str, max_width: u16, box_chars: ctl_text::BoxChars) -> String {
     if Span::new(text, Style::new()).width() <= max_width {
         return text.to_owned();
     }
-    let ellipsis = if is_ascii { "..." } else { "…" };
+    let ellipsis = if box_chars == ctl_text::BoxChars::Ascii { "..." } else { "…" };
     let ellipsis_width = Span::new(ellipsis, Style::new()).width();
     let budget = max_width.saturating_sub(ellipsis_width);
     let mut out = String::new();
