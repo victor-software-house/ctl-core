@@ -28,6 +28,10 @@ const HOSTILE_TRIPLE_HASH: &str = indoc! {r##"
     x
     """#
     y"##};
+#[expect(
+    clippy::needless_raw_string_hashes,
+    reason = "raw string holds four quotes before a hash; clippy miscounts even quote runs inside indoc!"
+)]
 const HOSTILE_QUAD_HASH: &str = indoc! {r##"
     x
     """"#

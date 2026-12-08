@@ -137,6 +137,10 @@ fn non_identifier_requires_quoting(#[case] quoted: &str) {
 }
 
 #[test]
+#[expect(
+    clippy::needless_raw_string_hashes,
+    reason = "raw string holds four quotes before a hash; clippy miscounts even quote runs inside indoc!"
+)]
 fn raw_hashes_count_overlapping_quotes() {
     assert_eq!(raw_hashes("plain"), 1);
     assert_eq!(
