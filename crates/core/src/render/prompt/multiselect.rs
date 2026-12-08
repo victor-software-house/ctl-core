@@ -211,9 +211,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
             }
             Key::Char('a') => {
                 let all_checked = self.selected.iter().all(|&checked| checked);
-                for checked in &mut self.selected {
-                    *checked = !all_checked;
-                }
+                self.selected.fill(!all_checked);
                 self.warning = None;
                 WidgetStep::Continue
             }
@@ -235,7 +233,8 @@ impl<T: Clone> Widget for MultiSelect<T> {
                     .choices
                     .iter()
                     .zip(&self.selected)
-                    .filter_map(|(choice, &checked)| checked.then(|| choice.value().clone()))
+                    .filter(|&(_, &checked)| checked)
+                    .map(|(choice, _)| choice.value().clone())
                     .collect();
                 WidgetStep::Submit(picked)
             }

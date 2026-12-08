@@ -65,34 +65,42 @@ impl Widget for Confirm {
         let mut lines = Vec::new();
         lines.push(ctx.header_active(&self.prompt, None, RailTone::Active));
 
-        let (yes_glyph, yes_g_style, yes_l_style, no_glyph, no_g_style, no_l_style) = if self.value
-        {
-            (
-                ctx.glyphs().radio_on_glyph(),
-                ctx.theme().done_style(),
-                ctx.theme().focused_style(),
-                ctx.glyphs().radio_off_glyph(),
-                ctx.theme().rail_style(),
-                ctx.theme().muted_style(),
-            )
-        } else {
-            (
-                ctx.glyphs().radio_off_glyph(),
-                ctx.theme().rail_style(),
-                ctx.theme().muted_style(),
-                ctx.glyphs().radio_on_glyph(),
-                ctx.theme().done_style(),
-                ctx.theme().focused_style(),
-            )
-        };
+        let ((yes_glyph, yes_icon_style, yes_text_style), (no_glyph, no_icon_style, no_text_style)) =
+            if self.value {
+                (
+                    (
+                        ctx.glyphs().radio_on_glyph(),
+                        ctx.theme().done_style(),
+                        ctx.theme().focused_style(),
+                    ),
+                    (
+                        ctx.glyphs().radio_off_glyph(),
+                        ctx.theme().rail_style(),
+                        ctx.theme().muted_style(),
+                    ),
+                )
+            } else {
+                (
+                    (
+                        ctx.glyphs().radio_off_glyph(),
+                        ctx.theme().rail_style(),
+                        ctx.theme().muted_style(),
+                    ),
+                    (
+                        ctx.glyphs().radio_on_glyph(),
+                        ctx.theme().done_style(),
+                        ctx.theme().focused_style(),
+                    ),
+                )
+            };
         let mut choice = ctx.active_rail_prefix(RailTone::Active);
-        choice.push(Span::new(yes_glyph, yes_g_style));
+        choice.push(Span::new(yes_glyph, yes_icon_style));
         choice.push(Span::new(" ", Style::new()));
-        choice.push(Span::new(&self.yes_label, yes_l_style));
+        choice.push(Span::new(&self.yes_label, yes_text_style));
         choice.push(Span::new("  /  ", ctx.theme().muted_style()));
-        choice.push(Span::new(no_glyph, no_g_style));
+        choice.push(Span::new(no_glyph, no_icon_style));
         choice.push(Span::new(" ", Style::new()));
-        choice.push(Span::new(&self.no_label, no_l_style));
+        choice.push(Span::new(&self.no_label, no_text_style));
         lines.push(choice);
 
         if ctx.show_hints() {

@@ -281,6 +281,10 @@ impl Widget for Input {
     }
 
     fn handle_key(&mut self, key: Key, navigation: NavigationMode) -> WidgetStep<Self::Output> {
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "editing keys are delegated to LineBuffer::apply_edit_key"
+        )]
         match key {
             Key::Enter => {
                 let candidate = if self.buffer.is_empty() {

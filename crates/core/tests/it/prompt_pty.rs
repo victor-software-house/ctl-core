@@ -21,8 +21,8 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         return;
     }
 
-    let (pty, pts) = blocking::open().expect("open pty");
-    pty.resize(Size::new(24, 72)).expect("resize pty");
+    let (controller, replica) = blocking::open().expect("open pty");
+    controller.resize(Size::new(24, 72)).expect("resize pty");
 
     let exact = format!("prompt_pty::{CASE}");
     let mut command = blocking::Command::new(env::current_exe().expect("test binary"))
@@ -40,13 +40,13 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         command = command.env_remove(name);
     }
 
-    let mut child = command.spawn(pts).expect("spawn child on pty");
+    let mut child = command.spawn(replica).expect("spawn child on pty");
     let mut stdout_pipe = child.stdout.take().expect("piped stdout");
 
-    let pty = Arc::new(pty);
+    let controller = Arc::new(controller);
     let (ready_tx, ready_rx) = mpsc::channel();
     let (done_tx, done_rx) = mpsc::channel();
-    let reader = Arc::clone(&pty);
+    let reader = Arc::clone(&controller);
     thread::spawn(move || {
         let mut seen = Vec::new();
         let mut buf = [0u8; 1024];
@@ -72,16 +72,20 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         Ok(1),
         "select prompt appeared on PTY stderr"
     );
-    (&*pty).write_all(b"\x1b[B\r").expect("send down + enter");
-    (&*pty).flush().expect("flush pty");
+    (&*controller)
+        .write_all(b"\x1b[B\r")
+        .expect("send down + enter");
+    (&*controller).flush().expect("flush pty");
 
     assert_eq!(
         ready_rx.recv_timeout(Duration::from_secs(10)),
         Ok(2),
         "confirm prompt appeared on PTY stderr"
     );
-    (&*pty).write_all(b"\r").expect("send enter on confirm");
-    (&*pty).flush().expect("flush pty");
+    (&*controller)
+        .write_all(b"\r")
+        .expect("send enter on confirm");
+    (&*controller).flush().expect("flush pty");
 
     let status = child.wait().expect("wait child");
     assert!(status.success(), "child exited cleanly: {status}");
