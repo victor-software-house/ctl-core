@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.6](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.5...v0.9.0-rc.6) - 2026-12-08
+
+- Harden interactive prompts and live terminal regions across real terminal environments: add DEC 2026 synchronised redraws, identical-frame and leading-line diffing, cursor-only movement fast paths, `TerminalGuard` bracketed paste and panic cursor recovery, `ctl_term::window_size` live resize reflow and short-viewport height clamping, exact wide-glyph wrap accounting, macOS `Option`/readline word-editing and bracketed paste decoding, rail-preserving narrow-width wrapping for headers/warnings/hints/summaries/labels, colour-independent `MultiSelect` focus pointers, and distinct default vs placeholder hints on `Input` ([#439](https://github.com/victor-software-house/ctl-core/pull/439)).
+
 ## ctl-core [0.9.0-rc.5](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.4...v0.9.0-rc.5) - 2026-12-08
 
 - Rename generic placeholder identifiers across `ctl-input` and `ctl-core` public APIs to domain-specific names while preserving serialized wire JSON keys through `#[serde(rename = "...")]` ([#437](https://github.com/victor-software-house/ctl-core/pull/437)).
