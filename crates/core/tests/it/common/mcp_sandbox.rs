@@ -30,12 +30,16 @@ impl ServiceSandbox {
     )]
     pub(crate) fn new() -> Self {
         let root = short_temp_dir();
+        fs::set_permissions(root.path(), Permissions::from_mode(0o700))
+            .expect("chmod sandbox root");
         let home = root.path().join("home");
         let xdg_config = root.path().join("xdg-config");
         let runtime_dir = root.path().join("rt");
         let bin_dir = root.path().join("bin");
         for dir in [&home, &xdg_config, &runtime_dir, &bin_dir] {
             fs::create_dir_all(dir).expect("create sandbox subdirectory");
+            fs::set_permissions(dir, Permissions::from_mode(0o700))
+                .expect("chmod sandbox subdirectory");
         }
         write_stub(&bin_dir, "systemctl");
         write_stub(&bin_dir, "launchctl");

@@ -156,9 +156,8 @@ fn root_man_page_renders_standard_sections_and_escapes_roff() {
 fn root_man_page_includes_expected_line(#[case] expected: &str) {
     let catalog = man_app().catalog();
     let page = render_root(&catalog);
-    let lines: Vec<&str> = page.content.lines().collect();
     assert!(
-        lines.contains(&expected),
+        page.content.lines().any(|line| line == expected),
         "missing line {expected:?} in: {}",
         page.content
     );
@@ -175,9 +174,8 @@ fn group_man_page_includes_expected_line(#[case] expected: &str) {
     };
     let group_page = render_group(&catalog, group);
     assert_eq!(group_page.file_name, "widget-item.1");
-    let group_lines: Vec<&str> = group_page.content.lines().collect();
     assert!(
-        group_lines.contains(&expected),
+        group_page.content.lines().any(|line| line == expected),
         "missing group line {expected:?} in: {}",
         group_page.content
     );
@@ -197,9 +195,8 @@ fn command_man_page_includes_expected_line(#[case] expected: &str) {
     };
     let cmd_page = render_command(&catalog, entry);
     assert_eq!(cmd_page.file_name, "widget-item-create.1");
-    let cmd_lines: Vec<&str> = cmd_page.content.lines().collect();
     assert!(
-        cmd_lines.contains(&expected),
+        cmd_page.content.lines().any(|line| line == expected),
         "missing command line {expected:?} in: {}",
         cmd_page.content
     );

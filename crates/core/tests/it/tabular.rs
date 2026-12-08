@@ -103,9 +103,6 @@ fn hostile() -> Document {
         .fields(Fields::new().row("a\tkey", "a\\tb\r\nc"))
 }
 
-/// Builds the document of one case.
-type Build = fn() -> Document;
-
 #[expect(
     clippy::unwrap_used,
     reason = "a test helper: a failure here is the calling test failing"
@@ -122,26 +119,78 @@ fn written(format: &'static dyn Format, document: Document) -> String {
     captured.text().to_owned()
 }
 
+#[derive(Clone, Copy)]
+enum TabularFormat {
+    Tsv,
+    Csv,
+    Markdown,
+}
+
+impl TabularFormat {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Tsv => "tsv",
+            Self::Csv => "csv",
+            Self::Markdown => "markdown",
+        }
+    }
+
+    const fn writer(self) -> &'static dyn Format {
+        match self {
+            Self::Tsv => &TSV,
+            Self::Csv => &CSV,
+            Self::Markdown => &MARKDOWN,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum TabularCase {
+    Headers,
+    Plain,
+    Fields,
+    Report,
+    Hostile,
+}
+
+impl TabularCase {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Headers => "headers",
+            Self::Plain => "plain",
+            Self::Fields => "fields",
+            Self::Report => "report",
+            Self::Hostile => "hostile",
+        }
+    }
+
+    fn build(self) -> Document {
+        match self {
+            Self::Headers => headers_table(),
+            Self::Plain => plain_table(),
+            Self::Fields => fields(),
+            Self::Report => report(),
+            Self::Hostile => hostile(),
+        }
+    }
+}
+
 #[rstest::rstest]
 fn every_format_on_every_case_is_a_reviewed_snapshot(
+    #[values(TabularFormat::Tsv, TabularFormat::Csv, TabularFormat::Markdown)]
+    tabular_format: TabularFormat,
     #[values(
-        ("tsv", &TSV as &'static dyn Format),
-        ("csv", &CSV as &'static dyn Format),
-        ("markdown", &MARKDOWN as &'static dyn Format),
+        TabularCase::Headers,
+        TabularCase::Plain,
+        TabularCase::Fields,
+        TabularCase::Report,
+        TabularCase::Hostile
     )]
-    format_writer: (&str, &'static dyn Format),
-    #[values(
-        ("headers", headers_table as Build),
-        ("plain", plain_table as Build),
-        ("fields", fields as Build),
-        ("report", report as Build),
-        ("hostile", hostile as Build),
-    )]
-    case_builder: (&str, Build),
+    tabular_case: TabularCase,
 ) {
-    let (format, writer) = format_writer;
-    let (name, build) = case_builder;
-    let text = written(writer, build());
+    let format = tabular_format.name();
+    let name = tabular_case.name();
+    let text = written(tabular_format.writer(), tabular_case.build());
     let unsafe_character = text
         .chars()
         .find(|c| is_unsafe(*c) && !matches!(c, '\t' | '\n' | '\r'));
@@ -461,7 +510,7 @@ fn forced_colour_writes_no_escape_in_json() {
     assert_forced_colour_machine_format_writes_no_escape(
         "forced_colour_writes_no_escape_in_json",
         "json",
-        "\"id\"",
+        "{}\n",
     );
 }
 

@@ -106,9 +106,7 @@ fn a_view_writes_what_render_writes(
             .width(width)
             .styles(options(color, width));
         let captured = view
-            .capture(&Case {
-                document: document.clone(),
-            })
+            .capture(&Case { document })
             .unwrap_or_else(|error| panic!("{case}: {error}"));
         assert_eq!(
             captured.text(),

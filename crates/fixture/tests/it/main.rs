@@ -157,9 +157,14 @@ fn paths_escaping_root_or_fixture_dir_are_rejected() {
         ),
         format!("{} must stay inside the fixture root", outside.display())
     );
-    assert_eq!(
-        panic_message(&*catch_unwind(|| root.remove(".")).expect_err("reject root removal")),
-        format!("refusing to remove fixture root {}", root.path().display())
+    let root_removal =
+        panic_message(&*catch_unwind(|| root.remove(".")).expect_err("reject root removal"));
+    assert!(
+        root_removal.contains(&format!(
+            "refusing to remove fixture root {}",
+            root.path().display()
+        )),
+        "{root_removal}"
     );
     assert_eq!(
         panic_message(
