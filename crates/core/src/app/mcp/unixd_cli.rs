@@ -439,63 +439,61 @@ mod tests {
     use crate::color::ColorMode;
     use crate::format::JSON;
 
-    #[test]
-    fn transport_anyhow_assigns_structured_error_kinds_for_every_variant() {
-        let cases = [
-            (
-                McpTransportError::ApprovalRequired {
-                    label: "com.example.mcp".to_owned(),
-                },
-                "approval_required",
-            ),
-            (
-                McpTransportError::DaemonAlreadyRunning {
-                    path: PathBuf::from("/tmp/a.sock"),
-                },
-                "daemon_running",
-            ),
-            (
-                McpTransportError::SocketPathTooLong {
-                    path: PathBuf::from("/tmp/long.sock"),
-                    limit: 100,
-                },
-                "transport",
-            ),
-            (
-                McpTransportError::UnsafePath {
-                    path: PathBuf::from("/tmp/bad"),
-                    source: PathError::UnsafePath,
-                },
-                "transport",
-            ),
-            (
-                McpTransportError::Activation(ActivationError::NotActivated),
-                "transport",
-            ),
-            (
-                McpTransportError::Bridge(BridgeError::Io(io::Error::from(
-                    io::ErrorKind::NotFound,
-                ))),
-                "transport",
-            ),
-            (
-                McpTransportError::Service(InstallError::InvalidUnitValue("Label".to_owned())),
-                "transport",
-            ),
-            (
-                McpTransportError::Io {
-                    context: "testing",
-                    source: io::Error::other("boom"),
-                },
-                "transport",
-            ),
-        ];
-
-        for (error, expected_kind) in cases {
-            let wrapped = transport_anyhow(&error);
-            let found = CommandError::find(&wrapped).expect("wrapped error carries CommandError");
-            assert_eq!(found.kind_name(), Some(expected_kind));
-        }
+    #[rstest::rstest]
+    #[case::approval_required(
+        McpTransportError::ApprovalRequired {
+            label: "com.example.mcp".to_owned(),
+        },
+        "approval_required",
+    )]
+    #[case::daemon_running(
+        McpTransportError::DaemonAlreadyRunning {
+            path: PathBuf::from("/tmp/a.sock"),
+        },
+        "daemon_running",
+    )]
+    #[case::socket_path_too_long(
+        McpTransportError::SocketPathTooLong {
+            path: PathBuf::from("/tmp/long.sock"),
+            limit: 100,
+        },
+        "transport",
+    )]
+    #[case::unsafe_path(
+        McpTransportError::UnsafePath {
+            path: PathBuf::from("/tmp/bad"),
+            source: PathError::UnsafePath,
+        },
+        "transport",
+    )]
+    #[case::activation(
+        McpTransportError::Activation(ActivationError::NotActivated),
+        "transport"
+    )]
+    #[case::bridge(
+        McpTransportError::Bridge(BridgeError::Io(io::Error::from(io::ErrorKind::NotFound,))),
+        "transport"
+    )]
+    #[case::service(
+        McpTransportError::Service(InstallError::InvalidUnitValue("Label".to_owned())),
+        "transport",
+    )]
+    #[case::io(
+        McpTransportError::Io {
+            context: "testing",
+            source: io::Error::other("boom"),
+        },
+        "transport",
+    )]
+    fn transport_anyhow_assigns_structured_error_kinds_for_every_variant(
+        #[case]
+        #[by_ref]
+        error: &McpTransportError,
+        #[case] expected_kind: &str,
+    ) {
+        let wrapped = transport_anyhow(error);
+        let found = CommandError::find(&wrapped).expect("wrapped error carries CommandError");
+        assert_eq!(found.kind_name(), Some(expected_kind));
     }
 
     #[test]

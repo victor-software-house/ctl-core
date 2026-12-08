@@ -418,40 +418,55 @@ mod tests {
             let document = KdlDocument::parse_v2(&spec)
                 .unwrap_or_else(|error| panic!("U+{code:04X}: {error:?} in {spec:?}"));
             let node = document.get("n").expect("the node reads back");
-            for key in ["word", "text"] {
-                let read = node.get(key).and_then(KdlValue::as_string);
-                assert_eq!(read, Some(text.as_str()), "U+{code:04X} {key}: {spec:?}");
-            }
+            assert_eq!(
+                node.get("word").and_then(KdlValue::as_string),
+                Some(text.as_str()),
+                "U+{code:04X} word: {spec:?}"
+            );
+            assert_eq!(
+                node.get("text").and_then(KdlValue::as_string),
+                Some(text.as_str()),
+                "U+{code:04X} text: {spec:?}"
+            );
             let read = node.get(0).and_then(KdlValue::as_string);
             assert_eq!(read, Some(text.as_str()), "U+{code:04X} argument: {spec:?}");
         }
     }
 
-    #[test]
-    fn an_identifier_is_not_a_number_or_keyword() {
-        for bare in ["a", "-x", "--x", "-", ".", "-.", "-.x", "'", "<x>…", "a,b"] {
-            assert!(is_identifier(bare), "{bare:?} should be bare");
-        }
-        for quoted in [
-            "",
-            "1",
-            "-1",
-            "+1",
-            ".5",
-            "-.5",
-            "+.5",
-            "true",
-            "-inf",
-            "nan",
-            "#true",
-            "a b",
-            "a=b",
-            "a\u{7f}b",
-            "a\u{2028}b",
-            "{",
-        ] {
-            assert!(!is_identifier(quoted), "{quoted:?} should be quoted");
-        }
+    #[rstest::rstest]
+    #[case::single_letter("a")]
+    #[case::short_flag("-x")]
+    #[case::long_flag("--x")]
+    #[case::dash("-")]
+    #[case::dot(".")]
+    #[case::dash_dot("-.")]
+    #[case::dash_dot_letter("-.x")]
+    #[case::apostrophe("'")]
+    #[case::placeholder_ellipsis("<x>…")]
+    #[case::comma_pair("a,b")]
+    fn bare_identifier_stays_unquoted(#[case] bare: &str) {
+        assert!(is_identifier(bare), "{bare:?} should be bare");
+    }
+
+    #[rstest::rstest]
+    #[case::empty("")]
+    #[case::integer("1")]
+    #[case::negative_int("-1")]
+    #[case::positive_int("+1")]
+    #[case::leading_dot_float(".5")]
+    #[case::negative_dot_float("-.5")]
+    #[case::positive_dot_float("+.5")]
+    #[case::keyword_true("true")]
+    #[case::keyword_neg_inf("-inf")]
+    #[case::keyword_nan("nan")]
+    #[case::hash_keyword("#true")]
+    #[case::contains_space("a b")]
+    #[case::contains_equals("a=b")]
+    #[case::contains_del("a\u{7f}b")]
+    #[case::contains_line_sep("a\u{2028}b")]
+    #[case::open_brace("{")]
+    fn non_identifier_requires_quoting(#[case] quoted: &str) {
+        assert!(!is_identifier(quoted), "{quoted:?} should be quoted");
     }
 
     #[test]

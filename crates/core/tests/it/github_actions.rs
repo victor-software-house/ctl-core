@@ -112,25 +112,20 @@ fn output_writer_uses_collision_free_delimiter_for_multiline_values() {
     assert_eq!(writer.render(), expected);
 }
 
-#[test]
-fn output_writer_rejects_invalid_names() {
+#[rstest::rstest]
+#[case::empty("")]
+#[case::leading_space(" leading")]
+#[case::trailing_space("trailing ")]
+#[case::equals("a=b")]
+#[case::heredoc("foo<<EOF")]
+#[case::newline(&format!("a{}b", '\n'))]
+#[case::carriage_return("a\rb")]
+#[case::nul("a\0b")]
+fn output_writer_rejects_invalid_names(#[case] bad: &str) {
     let mut writer = OutputWriter::new();
-    let newline_name = format!("a{}b", '\n');
-    let invalid = [
-        "",
-        " leading",
-        "trailing ",
-        "a=b",
-        "foo<<EOF",
-        newline_name.as_str(),
-        "a\rb",
-        "a\0b",
-    ];
-    for bad in invalid {
-        let err = writer.set(bad, "ok").expect_err("invalid output name");
-        assert_eq!(err.name(), bad);
-        assert_ne!(err.reason(), "");
-    }
+    let err = writer.set(bad, "ok").expect_err("invalid output name");
+    assert_eq!(err.name(), bad);
+    assert_ne!(err.reason(), "");
     assert!(writer.is_empty());
 }
 

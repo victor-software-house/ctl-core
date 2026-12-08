@@ -206,24 +206,24 @@ fn a_duplicate_key_is_one_problem_on_line_2_even_after_a_listing() {
     );
 }
 
-#[test]
-fn a_duplicate_key_reads_the_same_in_yaml_and_toml() {
-    let texts: [(&str, &'static dyn Format, &str); 2] = [
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("ledger.yaml", &YAML, "prefix: a\nprefix: b\n"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("ledger.toml", &TOML, "prefix = 'a'\nprefix = 'b'\n"),
-    ];
-    for (name, format, text) in texts {
-        let error = Input::new_with_format(name, text, format)
-            .parse::<IgnoredAny>()
-            .unwrap_err();
-        assert_eq!(
-            one(&error),
-            (Some(2), Some(1), "", "duplicate key `prefix`"),
-            "{error}"
-        );
-    }
+#[rstest::rstest]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::yaml("ledger.yaml", &YAML, "prefix: a\nprefix: b\n")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::toml("ledger.toml", &TOML, "prefix = 'a'\nprefix = 'b'\n")]
+fn a_duplicate_key_reads_the_same_in_yaml_and_toml(
+    #[case] name: &str,
+    #[case] format: &'static dyn Format,
+    #[case] text: &str,
+) {
+    let error = Input::new_with_format(name, text, format)
+        .parse::<IgnoredAny>()
+        .unwrap_err();
+    assert_eq!(
+        one(&error),
+        (Some(2), Some(1), "", "duplicate key `prefix`"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -255,14 +255,19 @@ fn a_load_reads_the_text_once() {
     assert_eq!(COUNTING.0.load(Ordering::Relaxed), 1);
 }
 
-#[test]
-fn an_empty_registry_refuses_every_extension_and_new_with_format_still_reads() {
+#[rstest::rstest]
+#[case::yaml("app.yaml")]
+#[case::toml("app.toml")]
+#[case::custom("app.kv")]
+fn an_empty_registry_refuses_every_extension(#[case] name: &str) {
     let empty = Formats::empty();
-    for name in ["app.yaml", "app.toml", "app.kv"] {
-        let error = empty.open(Path::new(name)).unwrap_err();
-        assert_eq!(error.problems.len(), 1, "{error}");
-        assert_eq!(error.problems[0].line, None);
-    }
+    let error = empty.open(Path::new(name)).unwrap_err();
+    assert_eq!(error.problems.len(), 1, "{error}");
+    assert_eq!(error.problems[0].line, None);
+}
+
+#[test]
+fn new_with_format_reads_without_a_registry() {
     let input = Input::new_with_format("app.toml", "name = 'a'\n", &TOML);
     input.parse::<IgnoredAny>().unwrap();
 }

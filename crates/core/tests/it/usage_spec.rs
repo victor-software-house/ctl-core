@@ -564,194 +564,101 @@ fn stripped_help(id: &str, text: &'static str) -> &'static str {
         .map_or(text, |&(_, help)| help)
 }
 
-#[test]
-fn help_reads_back_as_clap_renders_it() {
-    for (id, text) in HOSTILE {
-        let spec = usage::spec(help_command(id, text), "h");
-        let document = KdlDocument::parse_v2(&spec).expect("the spec parses");
-        let help = flag(&document)
-            .and_then(|node| node.get("help"))
-            .and_then(KdlValue::as_string);
-        let expected = stripped_help(id, text);
-        assert_eq!(help, Some(expected), "help {id}: {}", visible(&spec));
-    }
-}
+#[rstest::rstest]
+#[case::quote("quote", "say \"hi\"")]
+#[case::backslash("backslash", "a\\b\\\\c")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::newline("newline", "one\ntwo")]
+#[case::tab("tab", "a\tb")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::tab_multi("tab-multi", "a\tb\nc")]
+#[case::unicode("unicode", "café \u{65e5}\u{672c} e\u{301}")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::triple_hash("triple-hash", "x\n\"\"\"#\ny")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::quad_hash("quad-hash", "x\n\"\"\"\"#\ny")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::triple_two_hash("triple-two-hash", "x\n\"\"\"##\ny")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::ws_only_line("ws-only-line", "a\n   \nb")]
+#[case::trailing_nl("trailing-nl", "a\n")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::leading_nl("leading-nl", "\na")]
+#[case::line_sep("line-sep", "a\u{2028}b")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::line_sep_multi("line-sep-multi", "a\u{2028}b\nc")]
+#[case::para_sep("para-sep", "a\u{2029}b")]
+#[case::bidi("bidi", "a\u{200e}b\u{202e}c\u{2066}d")]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::bidi_multi("bidi-multi", "a\u{202e}b\nc")]
+#[case::bom("bom", "a\u{feff}b")]
+#[case::esc("esc", "a\u{1b}[1mb")]
+#[case::osc_link(
+    "osc-link",
+    "\u{1b}]8;;https://example.com\u{1b}\\link\u{1b}]8;;\u{1b}\\"
+)]
+// ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+#[case::csi_newline("csi-newline", "a\u{1b}[1\nb")]
+#[case::cr("cr", "a\rb")]
+#[case::del("del", "a\u{7f}b")]
+#[case::nel("nel", "a\u{85}b")]
+#[case::dash("dash", "-x")]
+#[case::dashdash("dashdash", "--x")]
+#[case::kw_true("true", "true")]
+#[case::kw_null("null", "null")]
+#[case::kw_inf("inf", "inf")]
+#[case::digit("digit", "1abc")]
+#[case::negnum("negnum", "-1")]
+#[case::empty("empty", "")]
+#[case::space("space", "a b")]
+#[case::equals("equals", "a=b")]
+#[case::braces("braces", "{a}")]
+#[case::hash("hash", "#a")]
+#[case::slash("slash", "a//b")]
+fn hostile_help_and_default_read_back(#[case] id: &'static str, #[case] text: &'static str) {
+    let help_spec = usage::spec(help_command(id, text), "h");
+    let help_doc = KdlDocument::parse_v2(&help_spec).expect("the spec parses");
+    let help = flag(&help_doc)
+        .and_then(|node| node.get("help"))
+        .and_then(KdlValue::as_string);
+    let expected = stripped_help(id, text);
+    assert_eq!(help, Some(expected), "help {id}: {}", visible(&help_spec));
 
-#[test]
-fn defaults_read_back_unchanged() {
-    for (id, text) in HOSTILE {
-        let spec = usage::spec(default_command(id, text), "h");
-        let document = KdlDocument::parse_v2(&spec).expect("the spec parses");
-        let default = flag(&document)
-            .and_then(|node| node.get("default"))
-            .and_then(KdlValue::as_string);
-        assert_eq!(default, Some(*text), "default {id}: {}", visible(&spec));
-    }
-}
-
-#[test]
-fn identifier_words_read_back_as_strings() {
-    for word in IDENTIFIER {
-        let spec = identifier_spec(word);
-        let document = KdlDocument::parse_v2(&spec).expect("the spec parses");
-        let node = flag(&document).expect("the spec has a flag");
-        let default = node.get("default").and_then(KdlValue::as_string);
-        assert_eq!(default, Some(*word), "default {word:?}: {spec}");
-        let choice = node
-            .children()
-            .and_then(|children| children.get("arg"))
-            .and_then(KdlNode::children)
-            .and_then(|children| children.get("choices"))
-            .and_then(|choices| choices.entries().first())
-            .and_then(|entry| entry.value().as_string());
-        assert_eq!(choice, Some(*word), "choice {word:?}: {spec}");
-    }
-}
-
-fn hidden_command_tree() -> Command {
-    Command::new("toy")
-        .subcommand_required(true)
-        .subcommand(Command::new("status").about("Show status"))
-        .subcommand(
-            Command::new("secret")
-                .hide(true)
-                .about("Hidden top-level command")
-                .subcommand(Command::new("deep").about("Nested under hidden")),
-        )
-        .subcommand(
-            Command::new("group")
-                .about("Visible group")
-                .subcommand(Command::new("show").about("Visible child"))
-                .subcommand(Command::new("internal").hide(true).about("Hidden child")),
-        )
-}
-
-fn cmd_names(document: &KdlDocument) -> Vec<String> {
-    document
-        .nodes()
-        .iter()
-        .filter(|node| node.name().value() == "cmd")
-        .filter_map(|node| {
-            node.entries()
-                .first()?
-                .value()
-                .as_string()
-                .map(str::to_owned)
-        })
-        .collect()
-}
-
-#[test]
-fn hidden_commands_include_by_default_matches_spec() {
-    let default_spec = usage::spec(hidden_command_tree(), "toy");
-    let explicit_spec = usage::spec_with(
-        hidden_command_tree(),
-        "toy",
-        usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Include),
-    );
-    assert_eq!(explicit_spec, default_spec);
+    let default_spec = usage::spec(default_command(id, text), "h");
+    let default_doc = KdlDocument::parse_v2(&default_spec).expect("the spec parses");
+    let default = flag(&default_doc)
+        .and_then(|node| node.get("default"))
+        .and_then(KdlValue::as_string);
     assert_eq!(
-        usage::SpecOptions::new().hidden_commands_policy(),
-        usage::HiddenCommands::Include
+        default,
+        Some(text),
+        "default {id}: {}",
+        visible(&default_spec)
     );
-
-    let document = KdlDocument::parse_v2(&explicit_spec).expect("include spec parses as KDL v2");
-    assert_eq!(cmd_names(&document), vec!["status", "secret", "group"]);
-
-    let secret = document
-        .nodes()
-        .iter()
-        .find(|node| {
-            node.name().value() == "cmd"
-                && node
-                    .entries()
-                    .first()
-                    .and_then(|entry| entry.value().as_string())
-                    == Some("secret")
-        })
-        .expect("secret cmd exists");
-    assert_eq!(secret.get("hide").and_then(KdlValue::as_bool), Some(true));
 }
 
-#[test]
-fn hidden_commands_omit_drops_top_level_and_nested_hidden_subcommands() {
-    let options = usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit);
-    assert_eq!(
-        options.hidden_commands_policy(),
-        usage::HiddenCommands::Omit
-    );
-
-    let spec = usage::spec_with(hidden_command_tree(), "toy", options);
-    let document = KdlDocument::parse_v2(&spec).expect("omit spec parses as KDL v2");
-    assert_eq!(cmd_names(&document), vec!["status", "group"]);
-
-    let group = document
-        .nodes()
-        .iter()
-        .find(|node| {
-            node.name().value() == "cmd"
-                && node
-                    .entries()
-                    .first()
-                    .and_then(|entry| entry.value().as_string())
-                    == Some("group")
-        })
-        .expect("group cmd exists");
-    let children = group.children().expect("group has children");
-    assert_eq!(cmd_names(children), vec!["show"]);
+#[rstest::rstest]
+fn identifier_words_read_back_as_strings(
+    #[values(
+        "1", "-1", "+1", ".5", "-.5", "+.5", "1e3", "0x1F", "1_000", "true", "false", "null",
+        "inf", "-inf", "nan", "#true", "#false", "#null", "#inf", "#-inf", "#nan", "", " ", "a b",
+        "=", "a=b", "(", ")", "{", "}", "[", "]", "/", "\\", ";", "\"", "'"
+    )]
+    word: &'static str,
+) {
+    let spec = identifier_spec(word);
+    let document = KdlDocument::parse_v2(&spec).expect("the spec parses");
+    let node = flag(&document).expect("the spec has a flag");
+    let default = node.get("default").and_then(KdlValue::as_string);
+    assert_eq!(default, Some(word), "default {word:?}: {spec}");
+    let choice = node
+        .children()
+        .and_then(|children| children.get("arg"))
+        .and_then(KdlNode::children)
+        .and_then(|children| children.get("choices"))
+        .and_then(|choices| choices.entries().first())
+        .and_then(|entry| entry.value().as_string());
+    assert_eq!(choice, Some(word), "choice {word:?}: {spec}");
 }
 
-#[test]
-fn hidden_commands_omit_when_all_subcommands_hidden_drops_subcommand_settings() {
-    let command = Command::new("toy")
-        .subcommand_required(true)
-        .disable_help_subcommand(true)
-        .subcommand_help_heading("Actions")
-        .subcommand_value_name("ACTION")
-        .subcommand_negates_reqs(true)
-        .args_conflicts_with_subcommands(true)
-        .subcommand_precedence_over_arg(true)
-        .subcommand(Command::new("secret").hide(true));
-    let spec = usage::spec_with(
-        command,
-        "toy",
-        usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit),
-    );
-    let document = KdlDocument::parse_v2(&spec).expect("all-hidden omit spec parses as KDL v2");
-    assert!(cmd_names(&document).is_empty(), "all hidden cmds omitted");
-    assert!(document.get("subcommand_required").is_none());
-    assert!(document.get("disable_help_subcommand").is_none());
-    assert!(document.get("subcommand_help_heading").is_none());
-    assert!(document.get("subcommand_value_name").is_none());
-    assert!(document.get("subcommand_negates_reqs").is_none());
-    assert!(document.get("args_conflicts_with_subcommands").is_none());
-    assert!(document.get("subcommand_precedence_over_arg").is_none());
-}
-
-#[test]
-fn take_with_returns_none_without_flag_and_omits_hidden_when_requested() {
-    use clap::{Parser, Subcommand};
-
-    #[derive(Parser)]
-    #[command(name = "toy")]
-    struct ToyCli {
-        #[command(subcommand)]
-        command: ToyCmd,
-    }
-
-    #[derive(Subcommand)]
-    enum ToyCmd {
-        Visible,
-        #[command(hide = true)]
-        Hidden,
-    }
-
-    assert!(
-        usage::take_with::<ToyCli>(
-            "toy",
-            usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit),
-        )
-        .is_none()
-    );
-    assert!(usage::take::<ToyCli>("toy").is_none());
-}
+mod hidden;

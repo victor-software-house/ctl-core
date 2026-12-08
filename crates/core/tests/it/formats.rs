@@ -234,20 +234,21 @@ fn a_custom_machine_format_never_writes_an_escape() {
     assert!(text(&human).contains('\u{1b}'), "{:?}", text(&human));
 }
 
-#[test]
-fn built_in_machine_formats_never_write_an_escape() {
-    let machine: [&'static dyn Format; 4] = [&JSON, &TSV, &CSV, &MARKDOWN];
-    for built_in in machine {
-        let captured = View::new(built_in, ColorMode::Always)
-            .capture(&status())
-            .unwrap();
-        assert!(
-            !text(&captured).contains('\u{1b}'),
-            "{}: {:?}",
-            built_in.name(),
-            text(&captured)
-        );
-    }
+#[rstest::rstest]
+#[case::json(&JSON)]
+#[case::tsv(&TSV)]
+#[case::csv(&CSV)]
+#[case::markdown(&MARKDOWN)]
+fn built_in_machine_formats_never_write_an_escape(#[case] built_in: &'static dyn Format) {
+    let captured = View::new(built_in, ColorMode::Always)
+        .capture(&status())
+        .unwrap();
+    assert!(
+        !text(&captured).contains('\u{1b}'),
+        "{}: {:?}",
+        built_in.name(),
+        text(&captured)
+    );
 }
 
 #[derive(Parser)]

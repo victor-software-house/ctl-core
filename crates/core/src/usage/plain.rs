@@ -168,43 +168,34 @@ fn execute(byte: u8) -> Next {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::strip;
 
     /// Each input with what anstream 1.0.0 leaves of it, worked out from the
     /// anstyle-parse 1.0.0 state table.
-    const CASES: &[(&str, &str)] = &[
-        ("a\u{1b}[1mb", "ab"),
-        ("a\u{7f}b", "ab"),
-        ("a\u{7}\u{b}\tb\r\n\u{c}", "a\tb\r\n\u{c}"),
-        ("café \u{85}\u{2028}", "café \u{85}\u{2028}"),
-        ("\u{1b}]8;;id\u{7}link\u{1b}]8;;\u{1b}\\", "link"),
-        ("\u{1b}]é\u{7}x", "x"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("\u{1b}[1\nm", "\nm"),
-        ("\u{1b}[1\u{18}m", "m"),
-        ("\u{1b}(Bx", "x"),
-        ("\u{1b}Pq#0\u{1b}\\x", "x"),
-        ("\u{1b}P\u{9c}x", ""),
-        ("\u{1b}P1;2|\u{201c}x", "x"),
-        ("\u{1b}_a\u{201c}b", "b"),
-        ("\u{1b}_\u{2713}b", "b"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("\u{1b}^\nb\u{1b}\\c", "c"),
-        ("a\u{1b}", "a"),
-    ];
-
-    #[test]
-    fn strips_what_anstream_strips() {
-        for (input, expected) in CASES {
-            assert_eq!(strip(input), *expected, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn stripped_text_strips_to_itself() {
-        for (input, _) in CASES {
-            let once = strip(input);
-            assert_eq!(strip(&once), once, "{input:?}");
-        }
+    #[rstest]
+    #[case::sgr_bold("a\u{1b}[1mb", "ab")]
+    #[case::del_char("a\u{7f}b", "ab")]
+    #[case::c0_controls_keep_whitespace("a\u{7}\u{b}\tb\r\n\u{c}", "a\tb\r\n\u{c}")]
+    #[case::unicode_preserved("café \u{85}\u{2028}", "café \u{85}\u{2028}")]
+    #[case::osc8_hyperlink("\u{1b}]8;;id\u{7}link\u{1b}]8;;\u{1b}\\", "link")]
+    #[case::osc_utf8_payload("\u{1b}]é\u{7}x", "x")]
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    #[case::csi_embedded_newline("\u{1b}[1\nm", "\nm")]
+    #[case::csi_cancelled_by_can("\u{1b}[1\u{18}m", "m")]
+    #[case::escape_intermediate("\u{1b}(Bx", "x")]
+    #[case::dcs_st_terminated("\u{1b}Pq#0\u{1b}\\x", "x")]
+    #[case::dcs_c1_st_terminated("\u{1b}P\u{9c}x", "")]
+    #[case::dcs_utf8_payload("\u{1b}P1;2|\u{201c}x", "x")]
+    #[case::apc_utf8_payload("\u{1b}_a\u{201c}b", "b")]
+    #[case::apc_check_payload("\u{1b}_\u{2713}b", "b")]
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    #[case::pm_multiline("\u{1b}^\nb\u{1b}\\c", "c")]
+    #[case::trailing_escape("a\u{1b}", "a")]
+    fn strips_what_anstream_strips_idempotently(#[case] input: &str, #[case] expected: &str) {
+        let once = strip(input);
+        assert_eq!(once, expected, "{input:?}");
+        assert_eq!(strip(&once), once, "{input:?}");
     }
 }

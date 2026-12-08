@@ -120,17 +120,19 @@ fn all_long_and_all_short() {
     );
 }
 
-#[test]
-fn help_and_version_are_clap_display() {
-    for args in [["-h"], ["--help"], ["-V"], ["--version"]] {
-        let err = parser::apply_defaults(Toy::command())
-            .try_get_matches_from(["toy"].into_iter().chain(args))
-            .unwrap_err();
-        assert!(matches!(
-            err.kind(),
-            ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
-        ));
-    }
+#[rstest::rstest]
+#[case::short_help("-h")]
+#[case::long_help("--help")]
+#[case::short_version("-V")]
+#[case::long_version("--version")]
+fn help_and_version_are_clap_display(#[case] flag: &str) {
+    let err = parser::apply_defaults(Toy::command())
+        .try_get_matches_from(["toy", flag])
+        .unwrap_err();
+    assert!(matches!(
+        err.kind(),
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+    ));
 }
 
 #[test]
@@ -187,15 +189,16 @@ fn json_is_format_json_in_every_format_struct() {
     );
 }
 
+#[rstest::rstest]
+#[case::json_before_format(&["--json", "--format", "pretty", "status"])]
+#[case::json_after_format(&["--format", "pretty", "status", "--json"])]
+fn json_beside_another_format_is_a_usage_error(#[case] args: &[&str]) {
+    let error = Toy::try_parse_from(["toy"].into_iter().chain(args.iter().copied())).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{args:?}");
+}
+
 #[test]
-fn json_beside_another_format_is_a_usage_error() {
-    for args in [
-        ["--json", "--format", "pretty", "status"],
-        ["--format", "pretty", "status", "--json"],
-    ] {
-        let error = Toy::try_parse_from(["toy"].into_iter().chain(args)).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{args:?}");
-    }
+fn json_beside_format_json_succeeds() {
     assert_eq!(
         parse(&["--format", "json", "status", "--json"])
             .output

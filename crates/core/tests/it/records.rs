@@ -971,40 +971,55 @@ stream_snapshots! {
     stream_of_a_plain_table: "plain";
 }
 
-#[test]
-fn a_streamed_table_is_the_collected_table_in_tsv_csv_and_markdown() {
-    let test = "a_streamed_table_is_the_collected_table_in_tsv_csv_and_markdown";
-    for format in ["tsv", "csv", "markdown"] {
-        let Some(streamed) = written(
-            test,
-            &["events"],
-            &[("TOY_STREAM", "true"), ("TOY_FORMAT", format)],
-        ) else {
-            return;
-        };
-        let Some(collected) = written(test, &["events"], &[("TOY_FORMAT", format)]) else {
-            return;
-        };
-        assert_eq!(streamed, collected, "{format}");
-    }
+macro_rules! tabular_child_tests {
+    ($helper:ident; $($name:ident => ($($arg:expr),* $(,)?);)*) => {$(
+        #[test]
+        fn $name() {
+            $helper(stringify!($name), $($arg),*);
+        }
+    )*};
 }
 
-#[test]
-fn forced_colour_never_reaches_a_tabular_stream() {
-    let test = "forced_colour_never_reaches_a_tabular_stream";
-    for format in ["tsv", "csv", "markdown"] {
-        let vars = [
-            ("CLICOLOR_FORCE", "1"),
-            ("FORCE_COLOR", "3"),
-            ("COLORTERM", "truecolor"),
-            ("TOY_FORMAT", format),
-        ];
-        let Some(stdout) = written(test, &["events", "--stream"], &vars) else {
-            return;
-        };
-        assert!(!stdout.contains('\u{1b}'), "{format}: {stdout:?}");
-        assert!(stdout.contains("tick"), "{format}: {stdout:?}");
-    }
+fn assert_streamed_table_matches_collected(test: &str, format: &str) {
+    let Some(streamed) = written(
+        test,
+        &["events"],
+        &[("TOY_STREAM", "true"), ("TOY_FORMAT", format)],
+    ) else {
+        return;
+    };
+    let Some(collected) = written(test, &["events"], &[("TOY_FORMAT", format)]) else {
+        return;
+    };
+    assert_eq!(streamed, collected, "{format}");
+}
+
+tabular_child_tests! {
+    assert_streamed_table_matches_collected;
+    a_streamed_table_is_the_collected_table_in_tsv => ("tsv");
+    a_streamed_table_is_the_collected_table_in_csv => ("csv");
+    a_streamed_table_is_the_collected_table_in_markdown => ("markdown");
+}
+
+fn assert_forced_colour_never_reaches_tabular_stream(test: &str, format: &str) {
+    let vars = [
+        ("CLICOLOR_FORCE", "1"),
+        ("FORCE_COLOR", "3"),
+        ("COLORTERM", "truecolor"),
+        ("TOY_FORMAT", format),
+    ];
+    let Some(stdout) = written(test, &["events", "--stream"], &vars) else {
+        return;
+    };
+    assert!(!stdout.contains('\u{1b}'), "{format}: {stdout:?}");
+    assert!(stdout.contains("tick"), "{format}: {stdout:?}");
+}
+
+tabular_child_tests! {
+    assert_forced_colour_never_reaches_tabular_stream;
+    forced_colour_never_reaches_a_tsv_stream => ("tsv");
+    forced_colour_never_reaches_a_csv_stream => ("csv");
+    forced_colour_never_reaches_a_markdown_stream => ("markdown");
 }
 
 #[test]
@@ -1065,76 +1080,62 @@ fn status(test: &str, format: &str, mode: StreamMode) -> Option<String> {
     )
 }
 
-#[test]
-fn a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed() {
-    let test = "a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed";
-    let expected = [
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("tsv", "k\tv\na\t1\n\nk\tv\nb\t2\n"),
-        ("csv", "k,v\r\na,1\r\n\r\nk,v\r\nb,2\r\n"),
-        (
-            "markdown",
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "# one\n\n| k | v |\n| --- | --- |\n| a | 1 |\n\n# two\n\n| k | v |\n| --- | --- |\n| b | 2 |\n",
-        ),
-    ];
-    for (format, text) in expected {
-        let Some(streamed) = status(test, format, StreamMode::Streamed) else {
-            return;
-        };
-        let Some(collected) = status(test, format, StreamMode::Collected) else {
-            return;
-        };
-        assert_eq!(collected, text, "{format}");
-        assert_eq!(streamed, text, "{format}");
-    }
+fn assert_two_tables_same_bytes_streamed(test: &str, format: &str, text: &str) {
+    let Some(streamed) = status(test, format, StreamMode::Streamed) else {
+        return;
+    };
+    let Some(collected) = status(test, format, StreamMode::Collected) else {
+        return;
+    };
+    assert_eq!(collected, text, "{format}");
+    assert_eq!(streamed, text, "{format}");
 }
 
-#[test]
-fn two_adjacent_tables_of_one_header_in_a_record_are_not_merged() {
-    let test = "two_adjacent_tables_of_one_header_in_a_record_are_not_merged";
-    let expected = [
-        (
-            "tsv",
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "type\tn\nheader\t3\nfirst\t1\n\ntype\tn\nsecond\t1\n",
-        ),
-        (
-            "csv",
-            "type,n\r\nheader,3\r\nfirst,1\r\n\r\ntype,n\r\nsecond,1\r\n",
-        ),
-        (
-            "markdown",
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "| type | n |\n| --- | --- |\n| header | 3 |\n| first | 1 |\n\n| type | n |\n| --- | --- |\n| second | 1 |\n",
-        ),
-    ];
-    for (format, text) in expected {
-        let Some(stdout) = streamed(test, "pair", format) else {
-            return;
-        };
-        assert_eq!(stdout, text, "{format}");
-    }
-}
-
-#[test]
-fn a_row_wider_than_the_header_starts_a_new_table_streamed_and_collected() {
-    let test = "a_row_wider_than_the_header_starts_a_new_table_streamed_and_collected";
+tabular_child_tests! {
+    assert_two_tables_same_bytes_streamed;
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let tsv = "type\tn\nheader\t3\n\ntype\tn\t\nwide\t1\textra\n";
-    for format in ["tsv", "csv", "markdown"] {
-        let vars = |stream: &'static str| [("TOY_FORMAT", format), ("TOY_STREAM", stream)];
-        let Some(streamed) = written(test, &["events", "--mode", "wide"], &vars("true")) else {
-            return;
-        };
-        let Some(collected) = written(test, &["events", "--mode", "wide"], &vars("false")) else {
-            return;
-        };
-        assert_eq!(streamed, collected, "{format}");
-        if format == "tsv" {
-            assert_eq!(streamed, tsv);
-        }
+    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_tsv => ("tsv", "k\tv\na\t1\n\nk\tv\nb\t2\n");
+    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_csv => ("csv", "k,v\r\na,1\r\n\r\nk,v\r\nb,2\r\n");
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_markdown => ("markdown", "# one\n\n| k | v |\n| --- | --- |\n| a | 1 |\n\n# two\n\n| k | v |\n| --- | --- |\n| b | 2 |\n");
+}
+
+fn assert_adjacent_tables_not_merged(test: &str, format: &str, text: &str) {
+    let Some(stdout) = streamed(test, "pair", format) else {
+        return;
+    };
+    assert_eq!(stdout, text, "{format}");
+}
+
+tabular_child_tests! {
+    assert_adjacent_tables_not_merged;
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_tsv => ("tsv", "type\tn\nheader\t3\nfirst\t1\n\ntype\tn\nsecond\t1\n");
+    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_csv => ("csv", "type,n\r\nheader,3\r\nfirst,1\r\n\r\ntype,n\r\nsecond,1\r\n");
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    two_adjacent_tables_of_one_header_in_a_record_are_not_merged_in_markdown => ("markdown", "| type | n |\n| --- | --- |\n| header | 3 |\n| first | 1 |\n\n| type | n |\n| --- | --- |\n| second | 1 |\n");
+}
+
+fn assert_wider_row_starts_new_table(test: &str, format: &str, exact: Option<&str>) {
+    let vars = |stream: &'static str| [("TOY_FORMAT", format), ("TOY_STREAM", stream)];
+    let Some(streamed) = written(test, &["events", "--mode", "wide"], &vars("true")) else {
+        return;
+    };
+    let Some(collected) = written(test, &["events", "--mode", "wide"], &vars("false")) else {
+        return;
+    };
+    assert_eq!(streamed, collected, "{format}");
+    if let Some(expected) = exact {
+        assert_eq!(streamed, expected, "{format}");
     }
+}
+
+tabular_child_tests! {
+    assert_wider_row_starts_new_table;
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    a_row_wider_than_the_header_starts_a_new_table_in_tsv => ("tsv", Some("type\tn\nheader\t3\n\ntype\tn\t\nwide\t1\textra\n"));
+    a_row_wider_than_the_header_starts_a_new_table_in_csv => ("csv", None);
+    a_row_wider_than_the_header_starts_a_new_table_in_markdown => ("markdown", None);
 }
 
 #[test]
@@ -1190,25 +1191,20 @@ fn a_markdown_section_title_ends_the_table() {
     assert_eq!(stdout, MARKDOWN_AFTER_HEADING);
 }
 
-#[test]
-fn an_empty_record_changes_nothing_in_a_tabular_stream() {
-    let test = "an_empty_record_changes_nothing_in_a_tabular_stream";
-    let expected = [
-        // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-        ("tsv", "type\tn\nheader\t3\ntick\t1\ntick\t2\n"),
-        ("csv", "type,n\r\nheader,3\r\ntick,1\r\ntick,2\r\n"),
-        (
-            "markdown",
-            // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-            "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n| tick | 2 |\n",
-        ),
-    ];
-    for (format, text) in expected {
-        let Some(stdout) = streamed(test, "empty", format) else {
-            return;
-        };
-        assert_eq!(stdout, text, "{format}");
-    }
+fn assert_empty_record_changes_nothing(test: &str, format: &str, text: &str) {
+    let Some(stdout) = streamed(test, "empty", format) else {
+        return;
+    };
+    assert_eq!(stdout, text, "{format}");
+}
+
+tabular_child_tests! {
+    assert_empty_record_changes_nothing;
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    an_empty_record_changes_nothing_in_a_tsv_stream => ("tsv", "type\tn\nheader\t3\ntick\t1\ntick\t2\n");
+    an_empty_record_changes_nothing_in_a_csv_stream => ("csv", "type,n\r\nheader,3\r\ntick,1\r\ntick,2\r\n");
+    // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
+    an_empty_record_changes_nothing_in_a_markdown_stream => ("markdown", "| type | n |\n| --- | --- |\n| header | 3 |\n| tick | 1 |\n| tick | 2 |\n");
 }
 
 /// What `pretty` writes for each record of the toy's table.

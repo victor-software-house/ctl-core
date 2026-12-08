@@ -1031,54 +1031,55 @@ mod tests {
         assert!(ran.get());
     }
 
+    #[derive(Clone, Copy)]
+    enum ParseErrorFormat {
+        Json,
+        Pretty,
+    }
+
     /// A bad argument before `--format json` still gets a JSON error, so
     /// machine output stays plain whatever the colour environment says.
-    #[test]
-    fn a_parse_error_honours_a_later_json_format() {
+    #[rstest::rstest]
+    #[case::format_json_after_bogus(&["toy", "status", "--bogus", "--format", "json"], ParseErrorFormat::Json)]
+    #[case::format_eq_json_after_bogus(&["toy", "status", "--bogus", "--format=json"], ParseErrorFormat::Json)]
+    #[case::no_format_flag(&["toy", "status", "--bogus"], ParseErrorFormat::Pretty)]
+    #[case::format_json_after_double_dash(&["toy", "status", "--bogus", "--", "--format", "json"], ParseErrorFormat::Pretty)]
+    #[case::format_pretty_after_bogus(&["toy", "status", "--bogus", "--format", "pretty"], ParseErrorFormat::Pretty)]
+    #[case::format_json_then_pretty(&["toy", "--bogus", "--format", "json", "--format", "pretty"], ParseErrorFormat::Pretty)]
+    #[case::format_pretty_then_json(&["toy", "--bogus", "--format=pretty", "--format", "json"], ParseErrorFormat::Json)]
+    #[case::json_shorthand_before_subcommand(&["toy", "--json", "status", "--bogus"], ParseErrorFormat::Json)]
+    #[case::json_shorthand_after_bogus(&["toy", "status", "--bogus", "--json"], ParseErrorFormat::Json)]
+    #[case::json_shorthand_with_format_pretty(&["toy", "--json", "--bogus", "--format", "pretty"], ParseErrorFormat::Json)]
+    #[case::json_shorthand_after_double_dash(&["toy", "status", "--bogus", "--", "--json"], ParseErrorFormat::Pretty)]
+    #[case::unknown_format_yaml(&["toy", "status", "--bogus", "--format", "yaml"], ParseErrorFormat::Pretty)]
+    fn a_parse_error_honours_a_later_json_format(
+        #[case] argv: &[&str],
+        #[case] expected: ParseErrorFormat,
+    ) {
         let app = App::<Cli>::new("toy");
         let pretty = View::new(&PRETTY, ColorMode::Always);
-        let cases = [
-            (&["toy", "status", "--bogus", "--format", "json"][..], true),
-            (&["toy", "status", "--bogus", "--format=json"][..], true),
-            (&["toy", "status", "--bogus"][..], false),
-            (
-                &["toy", "status", "--bogus", "--", "--format", "json"][..],
-                false,
-            ),
-            (
-                &["toy", "status", "--bogus", "--format", "pretty"][..],
-                false,
-            ),
-            (
-                &["toy", "--bogus", "--format", "json", "--format", "pretty"][..],
-                false,
-            ),
-            (
-                &["toy", "--bogus", "--format=pretty", "--format", "json"][..],
-                true,
-            ),
-            (&["toy", "--json", "status", "--bogus"][..], true),
-            (&["toy", "status", "--bogus", "--json"][..], true),
-            (
-                &["toy", "--json", "--bogus", "--format", "pretty"][..],
-                true,
-            ),
-            (&["toy", "status", "--bogus", "--", "--json"][..], false),
-            (&["toy", "status", "--bogus", "--format", "yaml"][..], false),
-        ];
-        for (argv, json) in cases {
-            let raw: Vec<OsString> = argv.iter().map(OsString::from).collect();
-            let view = app.parse_error_view(&raw, &pretty, ColorMode::Always);
-            assert_eq!(view.format() == FormatName::JSON, json, "{argv:?}");
-            assert_eq!(view.is_machine(), json, "{argv:?}");
-            if json {
+        let raw: Vec<OsString> = argv.iter().map(OsString::from).collect();
+        let view = app.parse_error_view(&raw, &pretty, ColorMode::Always);
+        match expected {
+            ParseErrorFormat::Json => {
+                assert_eq!(view.format(), FormatName::JSON, "{argv:?}");
+                assert!(view.is_machine(), "{argv:?}");
                 assert_eq!(
                     view.render_options(),
                     RenderOptions::new(ColorMode::Never),
                     "{argv:?}"
                 );
             }
+            ParseErrorFormat::Pretty => {
+                assert_ne!(view.format(), FormatName::JSON, "{argv:?}");
+                assert!(!view.is_machine(), "{argv:?}");
+            }
         }
+    }
+
+    #[test]
+    fn a_later_pretty_flag_overrides_pre_parse_json() {
+        let app = App::<Cli>::new("toy");
         let json_first = View::new(&JSON, ColorMode::Never);
         let raw: Vec<OsString> = ["toy", "--format", "json", "--bogus", "--format", "pretty"]
             .iter()

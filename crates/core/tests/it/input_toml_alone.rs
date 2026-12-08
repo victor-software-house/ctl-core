@@ -143,43 +143,38 @@ fn the_node_limit_names_the_repository_file() {
     assert!(wide.limits(roomy).parse::<IgnoredAny>().is_ok());
 }
 
-#[test]
-fn disabled_format_files_name_the_feature_they_need() {
-    for name in ["app.yaml", "app.yml"] {
-        let error = Input::open(Path::new(name)).unwrap_err();
-        let extension = name.trim_start_matches("app");
-        assert_eq!(
-            error.problems[0].message,
-            format!("`{extension}` needs ctl-core's input-yaml feature; name the file *.toml"),
-        );
-        assert_eq!(error.problems[0].line, None);
-    }
-    let error = Input::open(Path::new("app.json")).unwrap_err();
+#[rstest::rstest]
+#[case::yaml("app.yaml", ".yaml", "input-yaml")]
+#[case::yml("app.yml", ".yml", "input-yaml")]
+#[case::json("app.json", ".json", "input-json")]
+#[case::jsonc("app.jsonc", ".jsonc", "input-jsonc")]
+fn disabled_format_files_name_the_feature_they_need(
+    #[case] name: &str,
+    #[case] extension: &str,
+    #[case] feature: &str,
+) {
+    let error = Input::open(Path::new(name)).unwrap_err();
     assert_eq!(
         error.problems[0].message,
-        "`.json` needs ctl-core's input-json feature; name the file *.toml"
+        format!("`{extension}` needs ctl-core's {feature} feature; name the file *.toml"),
     );
-    let error = Input::open(Path::new("app.jsonc")).unwrap_err();
-    assert_eq!(
-        error.problems[0].message,
-        "`.jsonc` needs ctl-core's input-jsonc feature; name the file *.toml"
-    );
+    assert_eq!(error.problems[0].line, None);
 }
 
-#[test]
-fn a_registry_refuses_a_yaml_extension_naming_the_feature_it_needs() {
-    for extension in ["yaml", "yml"] {
-        let name = format!("app.{extension}");
-        let Err(error) = Formats::builtin().of(Path::new(&name)) else {
-            panic!("{name} was accepted");
-        };
-        assert_eq!(error.name, name);
-        assert_eq!(
-            error.problems[0].message,
-            format!("`.{extension}` needs ctl-core's input-yaml feature; name the file *.toml"),
-        );
-        assert_eq!(error.problems[0].line, None);
-    }
+#[rstest::rstest]
+#[case::yaml("yaml")]
+#[case::yml("yml")]
+fn a_registry_refuses_a_yaml_extension_naming_the_feature_it_needs(#[case] extension: &str) {
+    let name = format!("app.{extension}");
+    let Err(error) = Formats::builtin().of(Path::new(&name)) else {
+        panic!("{name} was accepted");
+    };
+    assert_eq!(error.name, name);
+    assert_eq!(
+        error.problems[0].message,
+        format!("`.{extension}` needs ctl-core's input-yaml feature; name the file *.toml"),
+    );
+    assert_eq!(error.problems[0].line, None);
 }
 
 /// The default, then the process, then the call. Every test that reads the

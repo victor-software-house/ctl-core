@@ -69,10 +69,15 @@ fn a_shell_parses_from_its_name() {
     assert_eq!(args.shell, InitShell::Fish);
     assert_eq!(command.script(&hook()), hook().script(InitShell::Fish));
     assert_eq!(command.script(&hook()).shell, Shell::Fish);
-    for value in ["powershell", "pwsh", "elvish"] {
-        let error = Toy::try_parse_from([BIN, "init", value]).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{value}");
-    }
+}
+
+#[rstest::rstest]
+#[case::powershell("powershell")]
+#[case::pwsh("pwsh")]
+#[case::elvish("elvish")]
+fn unsupported_init_shells_are_rejected(#[case] value: &str) {
+    let error = Toy::try_parse_from([BIN, "init", value]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue, "{value}");
 }
 
 #[test]
@@ -430,12 +435,6 @@ fn command_and_guard_builders_validate_plain_words() {
             .require_unset("BAD-VAR"),
         Err(HookError::Variable("BAD-VAR".to_owned()))
     );
-    let plain = Hook::command(BIN, Vec::<&str>::new()).unwrap();
-    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
-        let script = plain.script(shell).text;
-        assert!(script.contains(&format!("command {BIN}\n")), "{script}");
-        shells::check(shell.into(), &script, &[]);
-    }
     let multi = Hook::command(BIN, ["resume"])
         .unwrap()
         .arg("--startup")
@@ -446,6 +445,16 @@ fn command_and_guard_builders_validate_plain_words() {
             .text
             .contains(&format!("command {BIN} resume --startup\n"))
     );
+}
+
+#[rstest::rstest]
+fn plain_command_hook_renders_valid_script(
+    #[values(InitShell::Bash, InitShell::Zsh, InitShell::Fish)] shell: InitShell,
+) {
+    let plain = Hook::command(BIN, Vec::<&str>::new()).unwrap();
+    let script = plain.script(shell).text;
+    assert!(script.contains(&format!("command {BIN}\n")), "{script}");
+    shells::check(shell.into(), &script, &[]);
 }
 
 #[test]
@@ -532,36 +541,37 @@ fn run_guarded(shell: InitShell, envs: &[(&str, &str)]) -> (String, String) {
     (fs::read_to_string(log).unwrap_or_default(), output)
 }
 
-#[test]
-fn guarded_hook_runs_only_when_every_env_guard_passes() {
-    for shell in [InitShell::Bash, InitShell::Zsh, InitShell::Fish] {
-        let (log, output) = run_guarded(shell, &[("TOY_TERM", "rex"), (VARIABLE, "block-1")]);
-        assert_eq!(log, "--startup\n", "{shell:?}: {output}");
-        assert!(
-            output.contains(&format!("[0] {PROMPT}")),
-            "{shell:?}: {output}"
-        );
+#[rstest::rstest]
+fn guarded_hook_runs_when_every_env_guard_passes(
+    #[values(InitShell::Bash, InitShell::Zsh, InitShell::Fish)] shell: InitShell,
+) {
+    let (log, output) = run_guarded(shell, &[("TOY_TERM", "rex"), (VARIABLE, "block-1")]);
+    assert_eq!(log, "--startup\n", "{shell:?}: {output}");
+    assert!(
+        output.contains(&format!("[0] {PROMPT}")),
+        "{shell:?}: {output}"
+    );
+}
 
-        for rejected in [
-            &[("TOY_TERM", "vscode"), (VARIABLE, "block-1")][..],
-            &[(VARIABLE, "block-1")][..],
-            &[
-                ("TOY_TERM", "rex"),
-                (VARIABLE, "block-1"),
-                ("TOY_IDE", "ide"),
-            ][..],
-            &[("TOY_TERM", "rex")][..],
-        ] {
-            let (log, output) = run_guarded(shell, rejected);
-            assert_eq!(log, "", "{shell:?} {rejected:?}: {output}");
-            assert_eq!(
-                (
-                    output.contains("not found"),
-                    output.contains("Unknown command"),
-                ),
-                (false, false),
-                "{shell:?}: {output}"
-            );
-        }
-    }
+#[rstest::rstest]
+fn guarded_hook_skips_when_an_env_guard_fails(
+    #[values(InitShell::Bash, InitShell::Zsh, InitShell::Fish)] shell: InitShell,
+    #[values(
+        &[("TOY_TERM", "vscode"), (VARIABLE, "block-1")][..],
+        &[(VARIABLE, "block-1")][..],
+        &[("TOY_TERM", "rex"), (VARIABLE, "block-1"), ("TOY_IDE", "ide")][..],
+        &[("TOY_TERM", "rex")][..],
+    )]
+    rejected: &[(&str, &str)],
+) {
+    let (log, output) = run_guarded(shell, rejected);
+    assert_eq!(log, "", "{shell:?} {rejected:?}: {output}");
+    assert_eq!(
+        (
+            output.contains("not found"),
+            output.contains("Unknown command"),
+        ),
+        (false, false),
+        "{shell:?}: {output}"
+    );
 }

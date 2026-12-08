@@ -629,21 +629,20 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_detail_follows_the_help_flag_clap_reads() {
-        let cases = [
-            (&["toy", "-h"][..], Detail::Short),
-            (&["toy", "--help"][..], Detail::Long),
-            (&["toy", "-h", "--help"][..], Detail::Short),
-            (&["toy", "--help", "-h"][..], Detail::Long),
-            (&["toy", "status", "-qh"][..], Detail::Short),
-            (&["toy", "status", "-m", "--help", "-h"][..], Detail::Short),
-            (&["toy", "help", "status"][..], Detail::Long),
-        ];
-        for (args, expected) in cases {
-            let args = args.iter().copied().map(String::from).collect::<Vec<_>>();
-            assert_eq!(detail(&Toy::command(), &args), expected, "{args:?}");
-        }
+    #[rstest::rstest]
+    #[case::short_flag(&["toy", "-h"], Detail::Short)]
+    #[case::long_flag(&["toy", "--help"], Detail::Long)]
+    #[case::short_before_long(&["toy", "-h", "--help"], Detail::Short)]
+    #[case::long_before_short(&["toy", "--help", "-h"], Detail::Long)]
+    #[case::clustered_short_flag(&["toy", "status", "-qh"], Detail::Short)]
+    #[case::help_as_value_then_short(&["toy", "status", "-m", "--help", "-h"], Detail::Short)]
+    #[case::help_subcommand(&["toy", "help", "status"], Detail::Long)]
+    fn the_detail_follows_the_help_flag_clap_reads(
+        #[case] args: &[&str],
+        #[case] expected: Detail,
+    ) {
+        let args = args.iter().copied().map(String::from).collect::<Vec<_>>();
+        assert_eq!(detail(&Toy::command(), &args), expected, "{args:?}");
     }
 
     #[test]

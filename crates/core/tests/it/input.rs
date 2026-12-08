@@ -288,17 +288,19 @@ fn an_alias_reached_through_another_alias_names_the_failing_value() {
     );
 }
 
-#[test]
-fn a_path_that_leaves_the_repository_is_refused() {
-    for outside in ["/etc/passwd", "../up", "docs/../../up"] {
-        assert!(
-            inside_the_repo(Path::new(outside), &()).is_err(),
-            "{outside}"
-        );
-    }
-    for inside in ["docs", "docs/a.md", "./docs"] {
-        assert!(inside_the_repo(Path::new(inside), &()).is_ok(), "{inside}");
-    }
+#[rstest::rstest]
+fn a_path_that_leaves_the_repository_is_refused(
+    #[values("/etc/passwd", "../up", "docs/../../up")] outside: &str,
+) {
+    assert!(
+        inside_the_repo(Path::new(outside), &()).is_err(),
+        "{outside}"
+    );
+}
+
+#[rstest::rstest]
+fn a_path_inside_the_repository_is_accepted(#[values("docs", "docs/a.md", "./docs")] inside: &str) {
+    assert!(inside_the_repo(Path::new(inside), &()).is_ok(), "{inside}");
 }
 
 /// What a user reads for one malformed file.
@@ -925,41 +927,36 @@ fn an_alias_as_a_key_is_left_out_and_drops_nothing_after_it() {
     );
 }
 
-#[test]
-fn a_root_that_is_no_mapping_has_no_entries() {
+#[rstest::rstest]
+fn a_root_that_is_no_mapping_has_no_entries(
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    for text in ["- a\n- b\n", "just text\n", "", "12\n"] {
-        let input = Input::new("page.yaml", text);
-        assert_eq!(input.top_level().unwrap(), []);
-    }
+    #[values("- a\n- b\n", "just text\n", "", "12\n")] text: &str,
+) {
+    let input = Input::new("page.yaml", text);
+    assert_eq!(input.top_level().unwrap(), []);
 }
 
-#[test]
-fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses() {
+#[rstest::rstest]
+#[case::duplicate(
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let duplicate = Input::new("page.yaml", "a: one\na: two\nb: three\n");
-    assert_eq!(
-        listing(&duplicate),
-        [
-            row("a", "one", Written::Plain, Some("one")),
-            row("a", "two", Written::Plain, Some("two")),
-            row("b", "three", Written::Plain, Some("three")),
-        ]
-    );
+    "a: one\na: two\nb: three\n",
+    [row("a", "one", Written::Plain, Some("one")), row("a", "two", Written::Plain, Some("two")), row("b", "three", Written::Plain, Some("three"))]
+)]
+#[case::merge(
     // ast-grep-ignore: no-escaped-newline -- TODO(CTC-075)
-    let merge = Input::new("page.yaml", "base: &b {x: 1}\n<<: *b\nt: text\n");
-    assert_eq!(
-        listing(&merge),
-        [
-            row("base", "{x: 1}", Written::Collection, None),
-            row("<<", "*b", Written::Alias, None),
-            row("t", "text", Written::Plain, Some("text")),
-        ]
-    );
-    for input in [&duplicate, &merge] {
-        let error = input.parse::<IgnoredAny>().unwrap_err();
-        assert!(error.to_string().contains("page.yaml:"), "{error}");
-    }
+    "base: &b {x: 1}\n<<: *b\nt: text\n",
+    [row("base", "{x: 1}", Written::Collection, None), row("<<", "*b", Written::Alias, None), row("t", "text", Written::Plain, Some("text"))]
+)]
+fn a_duplicate_key_and_a_merge_key_are_entries_that_parse_refuses(
+    #[case] text: &str,
+    #[case]
+    #[by_ref]
+    expected: &[(String, String, Written, Option<String>); 3],
+) {
+    let input = Input::new("page.yaml", text);
+    assert_eq!(listing(&input), expected.as_slice());
+    let error = input.parse::<IgnoredAny>().unwrap_err();
+    assert!(error.to_string().contains("page.yaml:"), "{error}");
 }
 
 #[test]

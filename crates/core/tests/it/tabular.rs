@@ -106,16 +106,6 @@ fn hostile() -> Document {
 /// Builds the document of one case.
 type Build = fn() -> Document;
 
-const CASES: [(&str, Build); 5] = [
-    ("headers", headers_table),
-    ("plain", plain_table),
-    ("fields", fields),
-    ("report", report),
-    ("hostile", hostile),
-];
-
-const FORMATS: [(&str, &dyn Format); 3] = [("tsv", &TSV), ("csv", &CSV), ("markdown", &MARKDOWN)];
-
 #[expect(
     clippy::unwrap_used,
     reason = "a test helper: a failure here is the calling test failing"
@@ -132,18 +122,27 @@ fn written(format: &'static dyn Format, document: Document) -> String {
     captured.text().to_owned()
 }
 
-#[test]
-fn every_format_on_every_case_is_a_reviewed_snapshot() {
-    for (format, writer) in FORMATS {
-        for (name, build) in CASES {
-            let text = written(writer, build());
-            let unsafe_character = text
-                .chars()
-                .find(|c| is_unsafe(*c) && !matches!(c, '\t' | '\n' | '\r'));
-            assert_eq!(unsafe_character, None, "{format} {name}: {text:?}");
-            insta::assert_snapshot!(format!("{format}_{name}"), text.replace('\r', "<CR>"));
-        }
-    }
+#[rstest::rstest]
+fn every_format_on_every_case_is_a_reviewed_snapshot(
+    #[values(("tsv", &TSV as &'static dyn Format), ("csv", &CSV), ("markdown", &MARKDOWN))]
+    format_writer: (&str, &'static dyn Format),
+    #[values(
+        ("headers", headers_table as Build),
+        ("plain", plain_table),
+        ("fields", fields),
+        ("report", report),
+        ("hostile", hostile),
+    )]
+    case_builder: (&str, Build),
+) {
+    let (format, writer) = format_writer;
+    let (name, build) = case_builder;
+    let text = written(writer, build());
+    let unsafe_character = text
+        .chars()
+        .find(|c| is_unsafe(*c) && !matches!(c, '\t' | '\n' | '\r'));
+    assert_eq!(unsafe_character, None, "{format} {name}: {text:?}");
+    insta::assert_snapshot!(format!("{format}_{name}"), text.replace('\r', "<CR>"));
 }
 
 #[test]
@@ -246,25 +245,30 @@ fn a_block_that_writes_nothing_adds_no_blank_line() {
     );
 }
 
-#[test]
-fn an_empty_document_writes_nothing() {
-    for (name, format) in FORMATS {
-        assert_eq!(written(format, Document::new()), "", "{name}");
-        assert_eq!(
-            written(format, Document::new().table(Table::plain())),
-            "",
-            "{name}"
-        );
-    }
+#[rstest::rstest]
+#[case::tsv("tsv", &TSV)]
+#[case::csv("csv", &CSV)]
+#[case::markdown("markdown", &MARKDOWN)]
+fn an_empty_document_writes_nothing(#[case] name: &str, #[case] format: &'static dyn Format) {
+    assert_eq!(written(format, Document::new()), "", "{name}");
+    assert_eq!(
+        written(format, Document::new().table(Table::plain())),
+        "",
+        "{name}"
+    );
 }
 
-#[test]
-fn the_tabular_formats_are_machine_formats_with_no_shorthand() {
-    for (name, format) in FORMATS {
-        assert!(format.machine(), "{name}");
-        assert_eq!(format.shorthand(), None, "{name}");
-        assert_eq!(format.name().as_str(), name);
-    }
+#[rstest::rstest]
+#[case::tsv("tsv", &TSV)]
+#[case::csv("csv", &CSV)]
+#[case::markdown("markdown", &MARKDOWN)]
+fn the_tabular_formats_are_machine_formats_with_no_shorthand(
+    #[case] name: &str,
+    #[case] format: &'static dyn Format,
+) {
+    assert!(format.machine(), "{name}");
+    assert_eq!(format.shorthand(), None, "{name}");
+    assert_eq!(format.name().as_str(), name);
 }
 
 #[test]
@@ -420,28 +424,66 @@ fn a_cli_that_keeps_pretty_when_piped_prints_the_colourless_table() {
     insta::assert_snapshot!("pretty_when_piped", stdout);
 }
 
-#[test]
-fn a_machine_format_named_with_forced_colour_writes_no_escape() {
+fn assert_forced_colour_machine_format_writes_no_escape(
+    test: &str,
+    format: &str,
+    expected_marker: &str,
+) {
     let Some(output) = child::in_child(
         CHILD,
-        "a_machine_format_named_with_forced_colour_writes_no_escape",
+        test,
         &[("CLICOLOR_FORCE", "1"), ("FORCE_COLOR", "3")],
     ) else {
         child::case(|| {
-            for format in ["json", "tsv", "csv", "markdown"] {
-                let args = ["list", "--format", format, "--color", "always"];
-                assert_eq!(
-                    run(Formats::builtin(), &args),
-                    ExitCode::SUCCESS,
-                    "{format}"
-                );
-            }
+            let args = ["list", "--format", format, "--color", "always"];
+            assert_eq!(
+                run(Formats::builtin(), &args),
+                ExitCode::SUCCESS,
+                "{format}"
+            );
         });
         return;
     };
     let stdout = child::case_stdout(&output);
-    assert!(!stdout.contains('\u{1b}'), "{stdout:?}");
-    for written in ["id\ttitle", "id,title", "| id | title |"] {
-        assert!(stdout.contains(written), "{written}: {stdout:?}");
-    }
+    assert!(!stdout.contains('\u{1b}'), "{format}: {stdout:?}");
+    assert!(
+        stdout.contains(expected_marker),
+        "{expected_marker}: {stdout:?}"
+    );
+}
+
+#[test]
+fn forced_colour_writes_no_escape_in_json() {
+    assert_forced_colour_machine_format_writes_no_escape(
+        "forced_colour_writes_no_escape_in_json",
+        "json",
+        "\"id\"",
+    );
+}
+
+#[test]
+fn forced_colour_writes_no_escape_in_tsv() {
+    assert_forced_colour_machine_format_writes_no_escape(
+        "forced_colour_writes_no_escape_in_tsv",
+        "tsv",
+        "id\ttitle",
+    );
+}
+
+#[test]
+fn forced_colour_writes_no_escape_in_csv() {
+    assert_forced_colour_machine_format_writes_no_escape(
+        "forced_colour_writes_no_escape_in_csv",
+        "csv",
+        "id,title",
+    );
+}
+
+#[test]
+fn forced_colour_writes_no_escape_in_markdown() {
+    assert_forced_colour_machine_format_writes_no_escape(
+        "forced_colour_writes_no_escape_in_markdown",
+        "markdown",
+        "| id | title |",
+    );
 }

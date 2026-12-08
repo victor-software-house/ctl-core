@@ -216,29 +216,28 @@ fn add_schema_describes_scalars_arrays_enums_defaults_and_positionals() {
     );
 }
 
-#[test]
-fn schema_excludes_output_input_help_version_hidden_short_only_and_set_false() {
+#[rstest::rstest]
+#[case::format("format")]
+#[case::json("json")]
+#[case::color("color")]
+#[case::no_color("no-color")]
+#[case::input("input")]
+#[case::input_format("input-format")]
+#[case::help("help")]
+#[case::version("version")]
+#[case::internal("internal")]
+#[case::short_x("x")]
+#[case::short_only("short-only")]
+#[case::no_cache("no-cache")]
+fn schema_excludes_output_input_help_version_hidden_short_only_and_set_false(
+    #[case] excluded: &str,
+) {
     let schema = app().input_schema(&["add"]).expect("add schema");
     let props = schema["properties"].as_object().expect("properties object");
-    for excluded in [
-        "format",
-        "json",
-        "color",
-        "no-color",
-        "input",
-        "input-format",
-        "help",
-        "version",
-        "internal",
-        "x",
-        "short-only",
-        "no-cache",
-    ] {
-        assert!(
-            !props.contains_key(excluded),
-            "unexpected property {excluded} in {props:?}"
-        );
-    }
+    assert!(
+        !props.contains_key(excluded),
+        "unexpected property {excluded} in {props:?}"
+    );
 }
 
 #[test]

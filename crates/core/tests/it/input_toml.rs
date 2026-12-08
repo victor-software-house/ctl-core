@@ -246,23 +246,28 @@ fn a_duplicate_key_is_refused_on_its_line() {
     assert_eq!(error.problems[0].column, Some(1), "{error}");
 }
 
-#[test]
-fn the_format_is_chosen_never_guessed() {
+#[rstest::rstest]
+#[case::toml("toml", "a.toml", &TOML)]
+#[case::toml_upper("toml-upper", "b.TOML", &TOML)]
+#[case::yaml("yaml", "c.yaml", &YAML)]
+#[case::yml("yml", "d.yml", &YAML)]
+fn the_format_is_chosen_by_extension(
+    #[case] label: &str,
+    #[case] name: &str,
+    #[case] format: &'static dyn Format,
+) {
     let suite = Suite::new("input-toml");
-    let root = suite.scenario("formats");
-    let toml = "name = 'release'\n";
-    let formats: [(&str, &'static dyn Format); 4] = [
-        ("a.toml", &TOML),
-        ("b.TOML", &TOML),
-        ("c.yaml", &YAML),
-        ("d.yml", &YAML),
-    ];
-    for (name, format) in formats {
-        let path = root.file(name, toml);
-        let found = Formats::builtin().of(&path).unwrap();
-        assert_eq!(found.name(), format.name(), "{name}");
-        assert!(Input::open(&path).is_ok(), "{name}");
-    }
+    let root = suite.scenario(label);
+    let path = root.file(name, "name = 'release'\n");
+    let found = Formats::builtin().of(&path).unwrap();
+    assert_eq!(found.name(), format.name(), "{name}");
+    assert!(Input::open(&path).is_ok(), "{name}");
+}
+
+#[test]
+fn unsupported_or_missing_extensions_are_refused() {
+    let suite = Suite::new("input-toml");
+    let root = suite.scenario("formats-refused");
 
     let ini = root.file("app.ini", "{}");
     let error = Input::open(&ini).unwrap_err();
