@@ -64,6 +64,7 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
   - ctl-core writes all shell syntax.
     `Hook::new`, `Hook::command`, and the guard builders refuse any part that is not a plain word, and the script calls the binary by name, never by path ([research](../../docs/research/shell-init.md)).
 - Fixture trees (`fixture` feature): a temporary directory per test suite and per scenario, and one call per fixture file, for consumers' integration tests.
+- Interactive prompts (`live`, `prompt-core`, `prompt-select`, `prompt-input`, `prompt-form`, `prompt` features): cursor-managed `LiveRegion` redraws, rounded `NoteBox` rail cards embedding semantic `Document` blocks, customizable `PromptTheme` and `PromptGlyphs`, open `Widget` trait, built-in `Select`, `MultiSelect`, `Confirm`, `Input`, and `Password` widgets, and declarative multi-step `Form` workflows with conditional steps and `Shift+Tab` back navigation.
 
 Domain verbs and result types stay in each CLI.
 Domain handlers return data and never print, inspect the terminal, choose a view, or construct engine tables.

@@ -1,6 +1,6 @@
 # ctl-layout
 
-Terminal widgets built on `ctl-text`: `Table`, `Record`, `Definitions`, `Breakpoint`, `Rule`, `Stack`, and `Indent`.
+Terminal widgets built on `ctl-text`: `Table`, `Record`, `Definitions`, `Breakpoint`, `Rule`, `Stack`, `Indent`, and `NoteBox`.
 This guide covers this crate only.
 The repository's [`AGENTS.md`](../../AGENTS.md) holds the workspace-wide rules.
 

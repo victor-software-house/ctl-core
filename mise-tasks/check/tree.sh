@@ -34,6 +34,20 @@ for crate in usage-lib kdl annotate-snippets encoding_rs encoding_rs_io num-trai
     status=1
   fi
 done
+live_tree="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features live --target all --prefix none --format '{p}')"
+for crate in rustix terminal_size crossterm console; do
+  if grep -q "^${crate} v" <<<"${live_tree}"; then
+    echo "ctl-core with live alone depends on ${crate}" >&2
+    status=1
+  fi
+done
+prompt_tree="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features prompt --target all --prefix none --format '{p}')"
+for crate in comfy-table crossterm anstream anstyle-parse console cliclack; do
+  if grep -q "^${crate} v" <<<"${prompt_tree}"; then
+    echo "ctl-core with prompt depends on ${crate}" >&2
+    status=1
+  fi
+done
 unicode_width="$(cargo tree --locked --package ctl-core --edges features,no-dev --all-features --target all --prefix none)"
 if grep -q 'unicode-width feature "cjk"' <<<"${unicode_width}"; then
   echo "ctl-core with every feature turns on unicode-width cjk" >&2

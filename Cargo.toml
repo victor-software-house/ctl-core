@@ -88,6 +88,12 @@ insta = { version = "=1.49.0", default-features = false }
 # (crates/core/tests/support/terminal.rs): an interactive shell draws no prompt,
 # and fish runs no typed line, when it reads a pipe. Pinned exactly like insta.
 pty-process = "=0.5.4"
+rustix = { version = "1.1.6", default-features = false, features = [
+  "std",
+  "termios",
+  "event",
+  "stdio",
+] }
 # A KDL v2 parser for the Usage spec tests (crates/core/tests/usage_spec.rs),
 # which read every spec back. Test-only, so it never reaches a build. Without
 # defaults: the tests need neither spans nor serde. Pinned exactly like insta;

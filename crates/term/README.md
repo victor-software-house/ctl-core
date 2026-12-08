@@ -46,6 +46,8 @@ assert_eq!(console.render(&text), "\x1b[31mfailed\x1b[0m\n");
 - `detect`, on by default, asks the operating system about a stream.
   It adds `Probe::of`, `Terminal::detect`, the `from_process` constructors, and `Console::print`, and brings in `terminal_size`.
   Without it the crate holds the `Encoder`, the colour conversion, and `Terminal::from_probe`, which need no terminal.
+- `live`, off by default, adds `LiveRegion` and `RedrawMode` for cursor-managed live redraws over `Encoder` with no extra dependencies.
+- `raw-input`, off by default, adds `RawGuard`, `RawStdin`, `Key`, `KeyReader`, and `EscapeProbe` for safe Unix raw terminal input via `rustix`.
 
 `ctl-term` supports and tests Unix only.
 It has no Windows path: it does not turn on virtual-terminal mode, and it reports no window width on another target.

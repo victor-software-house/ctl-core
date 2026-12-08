@@ -22,6 +22,8 @@ use ctl_term::{Encoder, Hyperlinks};
 #[cfg(feature = "view")]
 use ctl_text::{Context, Renderable};
 
+#[cfg(feature = "prompt-core")]
+pub mod prompt;
 mod table_options;
 mod widgets;
 #[cfg(feature = "view")]
@@ -625,6 +627,12 @@ impl RenderOptions {
         self.console(stream)
             .print(&Renderer::new(&self).widget(document))
             .map_err(io::Error::from)
+    }
+
+    /// Build the `ctl-layout` widget tree for `document` under these options.
+    #[cfg(feature = "prompt-core")]
+    pub(crate) fn document_widget(self, document: &Document) -> ctl_layout::Stack<'static> {
+        Renderer::new(&self).widget(document)
     }
 }
 

@@ -95,6 +95,10 @@ mod mount_raw;
 mod parity;
 #[cfg(feature = "cli")]
 mod parse;
+#[cfg(feature = "prompt")]
+mod prompt;
+#[cfg(all(unix, feature = "prompt"))]
+mod prompt_pty;
 #[cfg(feature = "app")]
 mod records;
 #[cfg(feature = "schema")]

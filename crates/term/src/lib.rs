@@ -149,17 +149,26 @@
 //!
 //! ## Cargo features
 //!
-//! `detect`, on by default, asks the operating system about a stream. It adds
-//! `Probe::of`, `Terminal::detect`, the `from_process` constructors, and
-//! `Console::print`, and brings in `terminal_size`. Without it the crate holds
-//! the [`Encoder`], the colour conversion, and [`Terminal::from_probe`], which
-//! need no terminal.
+//! - `detect`, on by default, asks the operating system about a stream. It adds
+//!   `Probe::of`, `Terminal::detect`, the `from_process` constructors, and
+//!   `Console::print`, and brings in `terminal_size`. Without it the crate
+//!   holds the [`Encoder`], the colour conversion, and
+//!   [`Terminal::from_probe`], which need no terminal.
+//! - `live`, off by default, adds `LiveRegion` and `RedrawMode` for
+//!   cursor-managed redraws built on [`Encoder`] with no extra dependencies.
+//! - `raw-input`, off by default, adds `RawGuard`, `RawStdin`, `Key`,
+//!   `KeyReader`, and `EscapeProbe` for safe Unix raw terminal input via
+//!   `rustix`.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod color;
 mod console;
 mod encode;
 mod hyperlink;
+#[cfg(feature = "raw-input")]
+mod input;
+#[cfg(feature = "live")]
+mod live;
 mod palette;
 mod stream;
 mod terminal;
@@ -170,6 +179,10 @@ pub use console::{Console, Error};
 pub use ctl_text;
 pub use encode::{Encoder, RESET};
 pub use hyperlink::Hyperlinks;
+#[cfg(feature = "raw-input")]
+pub use input::{DEFAULT_ESCAPE_TIMEOUT, EscapeProbe, Key, KeyReader, RawGuard, RawStdin};
+#[cfg(feature = "live")]
+pub use live::{CursorPosition, LiveRegion, RedrawMode};
 pub use palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 pub use stream::{Probe, Stream};
 pub use terminal::{

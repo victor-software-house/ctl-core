@@ -6,6 +6,10 @@ mod common;
 mod detection;
 mod encoding;
 mod hyperlinks;
+#[cfg(feature = "raw-input")]
+mod input;
+#[cfg(feature = "live")]
+mod live;
 mod palette;
 mod properties;
 mod scenarios;
