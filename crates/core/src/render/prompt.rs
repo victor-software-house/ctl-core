@@ -38,6 +38,7 @@ mod widget;
 
 #[cfg(feature = "prompt-input")]
 pub use confirm::Confirm;
+pub use ctl_term::CursorPosition;
 pub use error::PromptError;
 #[cfg(feature = "prompt-form")]
 pub use form::{Form, StepMeta, StepNav};

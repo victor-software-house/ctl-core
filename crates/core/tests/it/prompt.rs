@@ -242,6 +242,8 @@ fn input_and_password_widgets_mask_and_validate() {
     let plain = strip_ansi(&output);
     assert_eq!(plain.matches('▲').count(), 0);
     assert_eq!(plain.matches("s3cr3t").count(), 0);
+    assert_eq!(output.matches("\u{1b}[7m").count(), 0);
+    assert!(output.contains("\u{1b}[2A\r\u{1b}[3C\u{1b}[?25h"));
 
     let warnings: Vec<&str> = plain
         .lines()
@@ -259,6 +261,48 @@ fn input_and_password_widgets_mask_and_validate() {
             ("✔  Registry token", "│  (hidden)"),
         ]
     );
+}
+
+#[test]
+fn narrow_input_scrolls_horizontally_and_select_aligns_hints() {
+    let mut keys = Vec::new();
+    keys.extend_from_slice(b"abcdefghijklmnopqrstuvwxyz0123456789\r");
+    keys.extend_from_slice(b"\r");
+
+    let terminal = test_terminal(TermColor::Never, 24);
+    let options = PromptOptions::new().color(ColorMode::Never).width(24);
+    let mut session = PromptSession::with_io(Cursor::new(keys), Vec::new(), terminal, options);
+
+    let long = session
+        .ask(Input::new("Token"))
+        .expect("narrow input succeeds");
+    assert_eq!(long, "abcdefghijklmnopqrstuvwxyz0123456789");
+
+    let picked = session
+        .ask(Select::new(
+            "Publisher",
+            vec![
+                Choice::new("a", "a").hint("short"),
+                Choice::new("long", "longer").hint("aligned"),
+            ],
+        ))
+        .expect("aligned select succeeds");
+    assert_eq!(picked, "a");
+
+    let output = String::from_utf8(session.into_writer()).expect("valid utf-8");
+    assert!(output.contains("│  ‹"));
+    let short_col = output
+        .lines()
+        .find(|line| line.contains("short"))
+        .and_then(|line| line.split('·').next())
+        .map(|prefix| prefix.chars().count());
+    let aligned_col = output
+        .lines()
+        .find(|line| line.contains("aligned"))
+        .and_then(|line| line.split('·').next())
+        .map(|prefix| prefix.chars().count());
+    assert!(short_col.is_some());
+    assert_eq!(short_col, aligned_col);
 }
 
 #[test]
@@ -469,7 +513,7 @@ fn scrolling_viewport_toggle_all_and_input_line_editing() {
         .filter(|line| line.ends_with(" hint"))
         .collect();
     hints.dedup();
-    assert_eq!(hints, ["│  custom hint", "│  multi hint", "│  edit hint"]);
+    assert_eq!(hints, ["└  custom hint", "└  multi hint", "└  edit hint"]);
     let first_overflow = output.lines().find(|line| line.ends_with(" more"));
     assert_eq!(first_overflow, Some("│  ↓ 7 more"));
 }
@@ -505,8 +549,7 @@ fn theme_glyph_presets_error_variants_and_cursor_recovery() {
         .muted(magenta)
         .title(magenta)
         .value(magenta)
-        .focused(magenta)
-        .cursor(magenta);
+        .focused(magenta);
     let options = PromptOptions::new()
         .theme(Theme::new())
         .prompt_theme(custom_theme)

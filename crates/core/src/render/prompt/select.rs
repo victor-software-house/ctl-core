@@ -141,6 +141,7 @@ impl<T: Clone> Widget for Select<T> {
             lines.push(up);
         }
 
+        let label_column = hint_column_width(&self.choices);
         for (index, choice) in self.choices.iter().enumerate().take(end).skip(start) {
             let focused = index == self.cursor;
             let (glyph, glyph_style, label_style) = if focused {
@@ -159,8 +160,13 @@ impl<T: Clone> Widget for Select<T> {
             let mut row = ctx.active_rail_prefix(RailTone::Active);
             row.push(Span::new(glyph, glyph_style));
             row.push(Span::new(" ", Style::new()));
-            row.push(Span::new(choice.label(), label_style));
+            let label_span = Span::new(choice.label(), label_style);
+            let pad = usize::from(label_column.saturating_sub(label_span.width()));
+            row.push(label_span);
             if let Some(hint) = choice.hint_text() {
+                if pad > 0 {
+                    row.push(Span::new(" ".repeat(pad), Style::new()));
+                }
                 row.push(Span::new(
                     format!("  {} {hint}", ctx.glyphs().separator_glyph()),
                     ctx.theme().muted_style(),
@@ -182,9 +188,10 @@ impl<T: Clone> Widget for Select<T> {
         if ctx.show_hints() {
             let default_hint = format!("↑↓ move {} ⏎ select", ctx.glyphs().separator_glyph());
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
-            lines.push(ctx.hint_line(hint_text, RailTone::Active));
+            lines.push(ctx.footer_hint_line(hint_text, RailTone::Active));
+        } else {
+            lines.push(ctx.active_rail_end(RailTone::Active));
         }
-        lines.push(ctx.active_blank_rail(RailTone::Active));
         lines
     }
 
@@ -248,4 +255,19 @@ pub(super) fn viewport_range(total: usize, cursor: usize, max_visible: usize) ->
     let half = window / 2;
     let start = cursor.saturating_sub(half).min(total - window);
     (start, start + window)
+}
+
+/// Target label column width used to align choice hints across rows without
+/// shifting as the viewport scrolls.
+pub(super) fn hint_column_width<T>(choices: &[Choice<T>]) -> u16 {
+    const MAX_ALIGNED_LABEL: u16 = 28;
+    if !choices.iter().any(|choice| choice.hint_text().is_some()) {
+        return 0;
+    }
+    choices
+        .iter()
+        .map(|choice| Span::new(choice.label(), Style::new()).width())
+        .max()
+        .unwrap_or(0)
+        .min(MAX_ALIGNED_LABEL)
 }

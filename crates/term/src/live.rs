@@ -32,12 +32,34 @@ pub enum RedrawMode {
     Append,
 }
 
+/// Zero-based `(line, column)` target inside a live frame where the native
+/// terminal cursor should be parked after redrawing.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct CursorPosition {
+    /// Zero-based index into the `lines` slice passed to
+    /// [`LiveRegion::redraw_with_cursor`].
+    pub line: usize,
+    /// Zero-based display-column offset within that logical line.
+    pub column: u16,
+}
+
+impl CursorPosition {
+    /// Create a cursor position at logical `line` and display `column`.
+    #[must_use]
+    pub const fn new(line: usize, column: u16) -> Self {
+        Self { line, column }
+    }
+}
+
 /// Manages an active terminal region that redraws [`Line`] frames through
 /// [`Encoder`].
 ///
 /// In [`RedrawMode::InPlace`], [`LiveRegion::redraw`] hides the cursor on the
 /// first frame, rewinds over previously drawn physical rows, clears trailing
-/// cells, and writes the new frame. [`LiveRegion::commit`] replaces the active
+/// cells, and writes the new frame. [`LiveRegion::redraw_with_cursor`] also
+/// supports parking the terminal's native cursor at a [`CursorPosition`] inside
+/// the active frame (for example on a text input row) while keeping it hidden
+/// during redraws to avoid flicker. [`LiveRegion::commit`] replaces the active
 /// frame with permanent lines and restores the cursor. In
 /// [`RedrawMode::Append`], no cursor-control escape sequences are written.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -46,6 +68,7 @@ pub struct LiveRegion {
     mode: RedrawMode,
     columns: Option<u16>,
     drawn_lines: usize,
+    cursor_row: usize,
     cursor_hidden: bool,
 }
 
@@ -58,6 +81,7 @@ impl LiveRegion {
             mode: RedrawMode::InPlace,
             columns: None,
             drawn_lines: 0,
+            cursor_row: 0,
             cursor_hidden: false,
         }
     }
@@ -71,6 +95,7 @@ impl LiveRegion {
             mode: RedrawMode::Append,
             columns: None,
             drawn_lines: 0,
+            cursor_row: 0,
             cursor_hidden: false,
         }
     }
@@ -164,31 +189,81 @@ impl LiveRegion {
         writer.flush()
     }
 
-    /// Replace the active frame with `lines`.
+    /// Replace the active frame with `lines`, hiding the terminal cursor while
+    /// the frame stays active in [`RedrawMode::InPlace`].
     ///
     /// # Errors
     ///
     /// Returns any I/O error raised while writing or flushing `writer`.
     pub fn redraw<W: Write>(&mut self, writer: &mut W, lines: &[Line]) -> io::Result<()> {
-        let mut out = String::new();
-        if self.mode == RedrawMode::InPlace {
-            if !self.cursor_hidden {
-                out.push_str(HIDE_CURSOR);
-                self.cursor_hidden = true;
-            }
-            self.push_rewind(&mut out);
+        self.redraw_with_cursor(writer, lines, None)
+    }
+
+    /// Replace the active frame with `lines` and optionally park the terminal's
+    /// native cursor at `cursor` in [`RedrawMode::InPlace`].
+    ///
+    /// When `cursor` is `Some(pos)` and `pos.line < lines.len()`, the cursor is
+    /// kept hidden while rewinding and painting the frame to avoid flicker,
+    /// then moved to `(pos.line, pos.column)` (accounting for wrapped rows) and
+    /// made visible. In [`RedrawMode::Append`], `cursor` is ignored and no
+    /// escape sequences are emitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns any I/O error raised while writing or flushing `writer`.
+    pub fn redraw_with_cursor<W: Write>(
+        &mut self,
+        writer: &mut W,
+        lines: &[Line],
+        cursor: Option<CursorPosition>,
+    ) -> io::Result<()> {
+        if self.mode == RedrawMode::Append {
+            let encoded = self.encoder.encode(lines);
+            writer.write_all(encoded.as_bytes())?;
+            writer.flush()?;
+            self.drawn_lines = 0;
+            self.cursor_row = 0;
+            return Ok(());
         }
+
+        let mut out = String::new();
+        if !self.cursor_hidden {
+            out.push_str(HIDE_CURSOR);
+            self.cursor_hidden = true;
+        }
+        self.push_rewind(&mut out);
         out.push_str(&self.encoder.encode(lines));
+
+        let total_rows: usize = lines
+            .iter()
+            .map(|line| physical_rows(line.width(), self.columns))
+            .sum();
+
+        let (next_cursor_row, next_cursor_hidden) = cursor
+            .filter(|pos| pos.line < lines.len())
+            .map_or((total_rows, true), |pos| {
+                let (target_row, target_col) = physical_cursor(lines, pos, self.columns);
+                let up = total_rows.saturating_sub(target_row);
+                if up > 0 {
+                    out.push_str("\u{1b}[");
+                    out.push_str(&up.to_string());
+                    out.push('A');
+                }
+                out.push('\r');
+                if target_col > 0 {
+                    out.push_str("\u{1b}[");
+                    out.push_str(&target_col.to_string());
+                    out.push('C');
+                }
+                out.push_str(SHOW_CURSOR);
+                (target_row, false)
+            });
+
         writer.write_all(out.as_bytes())?;
         writer.flush()?;
-        self.drawn_lines = if self.mode == RedrawMode::InPlace {
-            lines
-                .iter()
-                .map(|line| physical_rows(line.width(), self.columns))
-                .sum()
-        } else {
-            0
-        };
+        self.drawn_lines = total_rows;
+        self.cursor_row = next_cursor_row;
+        self.cursor_hidden = next_cursor_hidden;
         Ok(())
     }
 
@@ -206,6 +281,7 @@ impl LiveRegion {
         writer.write_all(out.as_bytes())?;
         writer.flush()?;
         self.drawn_lines = 0;
+        self.cursor_row = 0;
         Ok(())
     }
 
@@ -228,28 +304,66 @@ impl LiveRegion {
         writer.flush()?;
         self.cursor_hidden = false;
         self.drawn_lines = 0;
+        self.cursor_row = 0;
         Ok(())
     }
 
-    /// Finish the live region by restoring the cursor if hidden and resetting
-    /// the active frame line count.
+    /// Finish the live region by advancing past any active frame, restoring the
+    /// cursor if hidden, and resetting the active frame line count.
     ///
     /// # Errors
     ///
     /// Returns any I/O error raised while writing or flushing `writer`.
     pub fn finish<W: Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        if self.mode == RedrawMode::InPlace && self.drawn_lines > self.cursor_row {
+            let down = self.drawn_lines - self.cursor_row;
+            let mut out = String::new();
+            out.push_str("\u{1b}[");
+            out.push_str(&down.to_string());
+            out.push_str("B\r");
+            if self.cursor_hidden {
+                out.push_str(SHOW_CURSOR);
+                self.cursor_hidden = false;
+            }
+            writer.write_all(out.as_bytes())?;
+            writer.flush()?;
+        }
         self.drawn_lines = 0;
+        self.cursor_row = 0;
         self.show_cursor(writer)
     }
 
     fn push_rewind(&self, out: &mut String) {
         if self.drawn_lines > 0 {
             out.push('\r');
-            out.push_str("\u{1b}[");
-            out.push_str(&self.drawn_lines.to_string());
-            out.push('A');
+            if self.cursor_row > 0 {
+                out.push_str("\u{1b}[");
+                out.push_str(&self.cursor_row.to_string());
+                out.push('A');
+            }
             out.push_str(CLEAR_TO_END);
         }
+    }
+}
+
+/// Physical `(row, column)` coordinates within `lines` for a logical cursor
+/// position, accounting for soft wrapping at `columns`.
+fn physical_cursor(lines: &[Line], pos: CursorPosition, columns: Option<u16>) -> (usize, u16) {
+    let base_row: usize = lines
+        .iter()
+        .take(pos.line)
+        .map(|line| physical_rows(line.width(), columns))
+        .sum();
+    let Some(cols) = columns.filter(|&width| width > 0) else {
+        return (base_row, pos.column);
+    };
+    let line_width = lines.get(pos.line).map_or(0, Line::width);
+    let max_offset = physical_rows(line_width, Some(cols)).saturating_sub(1);
+    let raw_offset = usize::from(pos.column / cols);
+    if raw_offset > max_offset {
+        (base_row.saturating_add(max_offset), cols.saturating_sub(1))
+    } else {
+        (base_row.saturating_add(raw_offset), pos.column % cols)
     }
 }
 

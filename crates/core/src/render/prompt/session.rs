@@ -240,7 +240,11 @@ impl<R: Read, W: Write> PromptSession<R, W> {
 
         let result = loop {
             let active = widget.render_active(&ctx);
-            if let Err(err) = self.region.redraw(&mut self.writer, &active) {
+            let cursor = widget.cursor_position(&ctx);
+            if let Err(err) = self
+                .region
+                .redraw_with_cursor(&mut self.writer, &active, cursor)
+            {
                 let _ = self.region.finish(&mut self.writer);
                 return Err(PromptError::from(err));
             }

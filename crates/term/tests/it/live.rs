@@ -3,7 +3,8 @@
 use ctl_term::ctl_text::anstyle::AnsiColor;
 use ctl_term::ctl_text::{Line, Span, Style};
 use ctl_term::{
-    ColorDepth, ColorMode, DetectOptions, Encoder, LiveRegion, Probe, RedrawMode, Terminal,
+    ColorDepth, ColorMode, CursorPosition, DetectOptions, Encoder, LiveRegion, Probe, RedrawMode,
+    Terminal,
 };
 
 fn line(text: &str) -> Line {
@@ -142,4 +143,75 @@ fn for_terminal_selects_mode_and_columns_from_probe() {
     assert_eq!(tty_region.columns(), Some(80));
     assert_eq!(pipe_region.mode(), RedrawMode::Append);
     assert_eq!(pipe_region.columns(), None);
+}
+
+#[test]
+fn redraw_with_cursor_parks_native_cursor_rewinds_from_cursor_row_and_commits() {
+    let mut region = LiveRegion::new(Encoder::new(None));
+    let mut out = Vec::new();
+
+    region
+        .redraw_with_cursor(
+            &mut out,
+            &[line("head"), line("ab"), line("hint")],
+            Some(CursorPosition::new(1, 2)),
+        )
+        .expect("first cursor frame");
+    assert!(!region.is_cursor_hidden());
+    assert_eq!(region.drawn_lines(), 3);
+
+    region
+        .redraw_with_cursor(
+            &mut out,
+            &[line("head"), line("abc"), line("warn"), line("hint")],
+            Some(CursorPosition::new(1, 3)),
+        )
+        .expect("second frame with warning row");
+    assert!(!region.is_cursor_hidden());
+    assert_eq!(region.drawn_lines(), 4);
+
+    region
+        .commit(&mut out, &[line("done")])
+        .expect("commit rewinds from cursor row");
+    assert_eq!(region.drawn_lines(), 0);
+    assert!(!region.is_cursor_hidden());
+
+    let text = String::from_utf8(out).expect("valid utf-8");
+    let expected = "\u{1b}[?25lhead\nab\nhint\n\u{1b}[2A\r\u{1b}[2C\u{1b}[?25h\u{1b}[?25l\r\u{1b}[1A\u{1b}[Jhead\nabc\nwarn\nhint\n\u{1b}[3A\r\u{1b}[3C\u{1b}[?25h\r\u{1b}[1A\u{1b}[Jdone\n";
+    assert_eq!(text, expected);
+}
+
+#[test]
+fn redraw_with_cursor_wraps_and_finish_advances_past_lower_rows() {
+    let mut region = LiveRegion::new(Encoder::new(None)).with_columns(10);
+    let mut out = Vec::new();
+
+    region
+        .redraw_with_cursor(
+            &mut out,
+            &[line("head"), line("1234567890123"), line("hint")],
+            Some(CursorPosition::new(1, 13)),
+        )
+        .expect("wrapped cursor frame");
+    assert_eq!(region.drawn_lines(), 4);
+
+    region.finish(&mut out).expect("finish advances below hint");
+    assert_eq!(region.drawn_lines(), 0);
+    assert!(!region.is_cursor_hidden());
+
+    let text = String::from_utf8(out).expect("valid utf-8");
+    let expected =
+        "\u{1b}[?25lhead\n1234567890123\nhint\n\u{1b}[2A\r\u{1b}[3C\u{1b}[?25h\u{1b}[2B\r";
+    assert_eq!(text, expected);
+
+    let mut append = LiveRegion::append(Encoder::new(None));
+    let mut plain = Vec::new();
+    append
+        .redraw_with_cursor(
+            &mut plain,
+            &[line("a"), line("b")],
+            Some(CursorPosition::new(1, 1)),
+        )
+        .expect("append ignores cursor");
+    assert_eq!(plain.iter().filter(|&&b| b == 0x1b).count(), 0);
 }

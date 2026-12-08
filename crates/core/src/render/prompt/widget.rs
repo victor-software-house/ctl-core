@@ -1,7 +1,7 @@
 //! Open [`Widget`] trait and rail-line helpers shared by built-in and custom
 //! interactive prompts.
 
-use ctl_term::Key;
+use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Span, Style};
 
 use super::error::PromptError;
@@ -243,6 +243,16 @@ impl<'a> FrameContext<'a> {
         Line::from(Span::new(self.glyphs.rail_glyph(), self.tone_style(tone)))
     }
 
+    /// Closing bottom corner (`└`) of an active prompt frame coloured in accent
+    /// or warning style.
+    #[must_use]
+    pub fn active_rail_end(&self, tone: RailTone) -> Line {
+        Line::from(Span::new(
+            self.glyphs.rail_end_glyph(),
+            self.tone_style(tone),
+        ))
+    }
+
     /// Build an inline validation warning row on the warning rail:
     /// `│  !  {message}`.
     #[must_use]
@@ -262,6 +272,27 @@ impl<'a> FrameContext<'a> {
     #[must_use]
     pub fn hint_line(&self, text: &str, tone: RailTone) -> Line {
         let mut line = self.active_rail_prefix(tone);
+        line.push(Span::new(text, self.theme.muted_style()));
+        if self.allow_back() {
+            line.push(Span::new(
+                format!(" {} shift+tab back", self.glyphs.separator_glyph()),
+                self.theme.muted_style(),
+            ));
+        }
+        line
+    }
+
+    /// Build a closing footer row (`└  {text}`) carrying muted key hints on the
+    /// active rail end cap, appending `shift+tab back` when
+    /// [`Self::allow_back`] is true.
+    #[must_use]
+    pub fn footer_hint_line(&self, text: &str, tone: RailTone) -> Line {
+        let mut line = Line::new();
+        line.push(Span::new(
+            self.glyphs.rail_end_glyph(),
+            self.tone_style(tone),
+        ));
+        line.push(Span::new("  ", Style::new()));
         line.push(Span::new(text, self.theme.muted_style()));
         if self.allow_back() {
             line.push(Span::new(
@@ -323,6 +354,17 @@ pub trait Widget {
 
     /// Render the active interactive frame.
     fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line>;
+
+    /// Optional native terminal cursor position inside the lines returned by
+    /// [`Self::render_active`].
+    ///
+    /// Text-entry widgets return `Some(CursorPosition::new(line, column))` so
+    /// [`LiveRegion`](ctl_term::LiveRegion) parks the terminal's own cursor at
+    /// the insertion point; selection and confirmation widgets return `None` to
+    /// keep the cursor hidden while active.
+    fn cursor_position(&self, _ctx: &FrameContext<'_>) -> Option<CursorPosition> {
+        None
+    }
 
     /// Render the permanent committed summary after submission.
     fn render_submitted(&self, ctx: &FrameContext<'_>, value: &Self::Output) -> Vec<Line>;

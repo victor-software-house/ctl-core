@@ -182,7 +182,7 @@ pub use hyperlink::Hyperlinks;
 #[cfg(feature = "raw-input")]
 pub use input::{DEFAULT_ESCAPE_TIMEOUT, EscapeProbe, Key, KeyReader, RawGuard, RawStdin};
 #[cfg(feature = "live")]
-pub use live::{LiveRegion, RedrawMode};
+pub use live::{CursorPosition, LiveRegion, RedrawMode};
 pub use palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 pub use stream::{Probe, Stream};
 pub use terminal::{

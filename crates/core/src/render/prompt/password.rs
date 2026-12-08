@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use ctl_term::Key;
+use ctl_term::{CursorPosition, Key};
 use ctl_text::Line;
 
 use super::input::{LineBuffer, Validator};
@@ -92,15 +92,8 @@ impl Widget for Password {
             .mask_override
             .unwrap_or_else(|| ctx.glyphs().mask_char());
         let mut field = ctx.active_rail_prefix(tone);
-        self.buffer.push_rendered(
-            &mut field,
-            ctx.theme().value_style(),
-            ctx.theme().cursor_style(),
-            self.placeholder
-                .as_deref()
-                .map(|text| (text, ctx.theme().muted_style())),
-            Some(mask),
-        );
+        self.buffer
+            .push_rendered(&mut field, ctx, self.placeholder.as_deref(), Some(mask));
         lines.push(field);
 
         if let Some(warning) = &self.warning {
@@ -109,10 +102,18 @@ impl Widget for Password {
 
         if ctx.show_hints() {
             let hint_text = self.hint_override.as_deref().unwrap_or("⏎ confirm");
-            lines.push(ctx.hint_line(hint_text, tone));
+            lines.push(ctx.footer_hint_line(hint_text, tone));
+        } else {
+            lines.push(ctx.active_rail_end(tone));
         }
-        lines.push(ctx.active_blank_rail(tone));
         lines
+    }
+
+    fn cursor_position(&self, ctx: &FrameContext<'_>) -> Option<CursorPosition> {
+        let mask = self
+            .mask_override
+            .unwrap_or_else(|| ctx.glyphs().mask_char());
+        Some(self.buffer.cursor_position(ctx, Some(mask)))
     }
 
     fn render_submitted(&self, ctx: &FrameContext<'_>, _value: &Self::Output) -> Vec<Line> {

@@ -8,7 +8,7 @@ use std::time::Duration;
 use std::{env, thread};
 
 use ctl_core::color::ColorMode;
-use ctl_core::prompt::{Choice, Confirm, PromptOptions, PromptSession, Select};
+use ctl_core::prompt::{Choice, Confirm, Input, PromptOptions, PromptSession, Select};
 use pty_process::{Size, blocking};
 
 const CHILD_ENV: &str = "CTL_CORE_PROMPT_PTY_CHILD";
@@ -50,42 +50,35 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
     thread::spawn(move || {
         let mut seen = Vec::new();
         let mut buf = [0u8; 1024];
-        let mut signalled_select = false;
-        let mut signalled_confirm = false;
+        let mut step = 0u8;
         while let Ok(read @ 1..) = (&*reader).read(&mut buf) {
             seen.extend_from_slice(&buf[..read]);
             let text = String::from_utf8_lossy(&seen);
-            if !signalled_select && text.contains("Choose format") {
-                signalled_select = true;
+            if step == 0 && text.contains("Choose format") {
+                step = 1;
                 let _ = ready_tx.send(1u8);
             }
-            if !signalled_confirm && text.contains("Apply?") {
-                signalled_confirm = true;
+            if step == 1 && text.contains("Package name") {
+                step = 2;
                 let _ = ready_tx.send(2u8);
+            }
+            if step == 2 && text.contains("Apply?") {
+                step = 3;
+                let _ = ready_tx.send(3u8);
             }
         }
         let _ = done_tx.send(seen);
     });
 
-    assert_eq!(
-        ready_rx.recv_timeout(Duration::from_secs(10)),
-        Ok(1),
-        "select prompt appeared on PTY stderr"
-    );
-    (&*controller)
-        .write_all(b"\x1b[B\r")
-        .expect("send down + enter");
-    (&*controller).flush().expect("flush pty");
-
-    assert_eq!(
-        ready_rx.recv_timeout(Duration::from_secs(10)),
-        Ok(2),
-        "confirm prompt appeared on PTY stderr"
-    );
-    (&*controller)
-        .write_all(b"\r")
-        .expect("send enter on confirm");
-    (&*controller).flush().expect("flush pty");
+    for (expected, input) in [
+        (1u8, b"\x1b[B\r".as_slice()),
+        (2u8, b"verx\x7f\r".as_slice()),
+        (3u8, b"\r".as_slice()),
+    ] {
+        assert_eq!(ready_rx.recv_timeout(Duration::from_secs(10)), Ok(expected));
+        (&*controller).write_all(input).expect("send keys to pty");
+        (&*controller).flush().expect("flush pty");
+    }
 
     let status = child.wait().expect("wait child");
     assert!(status.success(), "child exited cleanly: {status}");
@@ -99,19 +92,22 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
         .lines()
         .filter(|line| line.starts_with("RESULT:"))
         .collect();
-    assert_eq!(result_lines, ["RESULT:yaml:true"]);
+    assert_eq!(result_lines, ["RESULT:yaml:ver:true"]);
     assert_eq!(stdout_text.matches('\x1b').count(), 0);
 
     let stderr_bytes = done_rx
         .recv_timeout(Duration::from_secs(10))
         .expect("collect PTY stderr");
     let stderr_text = String::from_utf8_lossy(&stderr_bytes);
-    let counts = (
-        stderr_text.matches("\u{1b}[?25l").count(),
-        stderr_text.matches("\u{1b}[?25h").count(),
+    let summary = (
+        stderr_text.matches("\u{1b}[?25l").count() >= 3,
+        stderr_text
+            .matches("\u{1b}[2A\r\u{1b}[3C\u{1b}[?25h")
+            .count(),
+        stderr_text.matches("\u{1b}[7m").count(),
         stderr_text.matches('✔').count(),
     );
-    assert_eq!(counts, (2, 2, 3));
+    assert_eq!(summary, (true, 1, 0, 4));
 }
 
 #[expect(
@@ -132,10 +128,13 @@ fn run_child_prompt() {
             vec![Choice::new("toml", "TOML"), Choice::new("yaml", "YAML")],
         ))
         .expect("select format");
+    let name = session
+        .ask(Input::new("Package name").placeholder("demo"))
+        .expect("input name");
     let apply = session
         .ask(Confirm::new("Apply?").default_yes())
         .expect("confirm apply");
     session.outro("Done").expect("outro");
     println!();
-    println!("RESULT:{fmt}:{apply}");
+    println!("RESULT:{fmt}:{name}:{apply}");
 }

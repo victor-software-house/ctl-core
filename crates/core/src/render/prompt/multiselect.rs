@@ -5,7 +5,7 @@ use ctl_term::Key;
 use ctl_text::{Line, Span, Style};
 
 use super::error::PromptError;
-use super::select::{Choice, viewport_range};
+use super::select::{Choice, hint_column_width, viewport_range};
 use super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 
 /// Interactive checkbox prompt returning zero or more selected choice values.
@@ -105,6 +105,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
             lines.push(up);
         }
 
+        let label_column = hint_column_width(&self.choices);
         for (index, choice) in self.choices.iter().enumerate().take(end).skip(start) {
             let focused = index == self.cursor;
             let checked = self.selected[index];
@@ -123,8 +124,13 @@ impl<T: Clone> Widget for MultiSelect<T> {
             } else {
                 ctx.theme().muted_style()
             };
-            row.push(Span::new(choice.label(), label_style));
+            let label_span = Span::new(choice.label(), label_style);
+            let pad = usize::from(label_column.saturating_sub(label_span.width()));
+            row.push(label_span);
             if let Some(hint) = choice.hint_text() {
+                if pad > 0 {
+                    row.push(Span::new(" ".repeat(pad), Style::new()));
+                }
                 row.push(Span::new(
                     format!("  {} {hint}", ctx.glyphs().separator_glyph()),
                     ctx.theme().muted_style(),
@@ -151,9 +157,10 @@ impl<T: Clone> Widget for MultiSelect<T> {
             let sep = ctx.glyphs().separator_glyph();
             let default_hint = format!("↑↓ move {sep} space toggle {sep} a all {sep} ⏎ confirm");
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
-            lines.push(ctx.hint_line(hint_text, tone));
+            lines.push(ctx.footer_hint_line(hint_text, tone));
+        } else {
+            lines.push(ctx.active_rail_end(tone));
         }
-        lines.push(ctx.active_blank_rail(tone));
         lines
     }
 

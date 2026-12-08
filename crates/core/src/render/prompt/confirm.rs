@@ -107,9 +107,10 @@ impl Widget for Confirm {
             let sep = ctx.glyphs().separator_glyph();
             let default_hint = format!("←→ toggle {sep} y/n {sep} ⏎ confirm");
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
-            lines.push(ctx.hint_line(hint_text, RailTone::Active));
+            lines.push(ctx.footer_hint_line(hint_text, RailTone::Active));
+        } else {
+            lines.push(ctx.active_rail_end(RailTone::Active));
         }
-        lines.push(ctx.active_blank_rail(RailTone::Active));
         lines
     }
 

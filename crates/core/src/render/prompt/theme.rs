@@ -22,7 +22,6 @@ pub struct PromptTheme {
     title: Style,
     value: Style,
     focused: Style,
-    cursor: Style,
 }
 
 impl PromptTheme {
@@ -50,8 +49,7 @@ impl PromptTheme {
             muted: theme.role_style(Role::Muted),
             title: theme.role_style(Role::Id),
             value: theme.role_style(Role::Plain),
-            focused: theme.role_style(Role::Id),
-            cursor: Style::new().effects(Effects::INVERT),
+            focused: accent,
         }
     }
 
@@ -125,13 +123,6 @@ impl PromptTheme {
         self
     }
 
-    /// Replace the text cursor highlight style.
-    #[must_use]
-    pub const fn cursor(mut self, style: Style) -> Self {
-        self.cursor = style;
-        self
-    }
-
     /// Intro badge style.
     #[must_use]
     pub const fn pill_style(self) -> Style {
@@ -190,12 +181,6 @@ impl PromptTheme {
     #[must_use]
     pub const fn focused_style(self) -> Style {
         self.focused
-    }
-
-    /// Text input cursor highlight style.
-    #[must_use]
-    pub const fn cursor_style(self) -> Style {
-        self.cursor
     }
 }
 

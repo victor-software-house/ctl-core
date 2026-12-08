@@ -1,10 +1,10 @@
 //! Single-line [`Input`] text prompt with UTF-8 cursor editing and live inline
 //! validation.
 
-use std::{fmt, iter};
+use std::fmt;
 
-use ctl_term::Key;
-use ctl_text::{Line, Span, Style};
+use ctl_term::{CursorPosition, Key};
+use ctl_text::{BoxChars, Line, Span, Style};
 
 use super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 
@@ -115,49 +115,148 @@ impl LineBuffer {
     pub(super) fn push_rendered(
         &self,
         line: &mut Line,
-        value_style: Style,
-        cursor_style: Style,
-        placeholder: Option<(&str, Style)>,
+        ctx: &FrameContext<'_>,
+        placeholder: Option<&str>,
         mask: Option<char>,
     ) {
+        let prefix_width = line.width();
+        let avail = ctx.width().saturating_sub(prefix_width).max(4);
         if self.chars.is_empty() {
-            if let Some((text, placeholder_style)) = placeholder {
-                let mut iter = text.chars();
-                if let Some(first) = iter.next() {
-                    line.push(Span::new(first.to_string(), cursor_style));
-                    let rest: String = iter.collect();
-                    if !rest.is_empty() {
-                        line.push(Span::new(rest, placeholder_style));
-                    }
-                    return;
+            if let Some(text) = placeholder {
+                let clipped = clip_to_width(text, avail);
+                if !clipped.is_empty() {
+                    line.push(Span::new(clipped, ctx.theme().muted_style()));
                 }
             }
-            line.push(Span::new(" ", cursor_style));
             return;
         }
 
-        let display = |slice: &[char]| -> String {
-            mask.map_or_else(
-                || slice.iter().collect(),
-                |ch| iter::repeat_n(ch, slice.len()).collect(),
-            )
-        };
-
-        let before = display(&self.chars[..self.cursor]);
-        if !before.is_empty() {
-            line.push(Span::new(before, value_style));
+        let window = self.visible_window(prefix_width, ctx.width(), mask);
+        let (left_mark, right_mark) =
+            if ctx.box_chars() == BoxChars::Ascii { ("<", ">") } else { ("‹", "›") };
+        if window.start > 0 {
+            line.push(Span::new(left_mark, ctx.theme().muted_style()));
         }
-        if self.cursor < self.chars.len() {
-            let at = display(&self.chars[self.cursor..=self.cursor]);
-            line.push(Span::new(at, cursor_style));
-            let after = display(&self.chars[self.cursor + 1..]);
-            if !after.is_empty() {
-                line.push(Span::new(after, value_style));
-            }
-        } else {
-            line.push(Span::new(" ", cursor_style));
+        let visible: String = self.chars[window.start..window.end]
+            .iter()
+            .map(|&ch| mask.unwrap_or(ch))
+            .collect();
+        if !visible.is_empty() {
+            line.push(Span::new(visible, ctx.theme().value_style()));
+        }
+        if window.end < self.chars.len() {
+            line.push(Span::new(right_mark, ctx.theme().muted_style()));
         }
     }
+
+    pub(super) fn cursor_position(
+        &self,
+        ctx: &FrameContext<'_>,
+        mask: Option<char>,
+    ) -> CursorPosition {
+        let prefix_width = ctx.active_rail_prefix(RailTone::Active).width();
+        let column = self
+            .visible_window(prefix_width, ctx.width(), mask)
+            .cursor_column;
+        CursorPosition::new(1, column)
+    }
+
+    fn visible_window(
+        &self,
+        prefix_width: u16,
+        frame_width: u16,
+        mask: Option<char>,
+    ) -> FieldWindow {
+        if self.chars.is_empty() {
+            return FieldWindow {
+                start: 0,
+                end: 0,
+                cursor_column: prefix_width,
+            };
+        }
+
+        let widths: Vec<u16> = self
+            .chars
+            .iter()
+            .map(|&ch| char_display_width(mask.unwrap_or(ch)))
+            .collect();
+        let total: u16 = widths.iter().copied().fold(0u16, u16::saturating_add);
+        let avail = frame_width.saturating_sub(prefix_width).max(4);
+
+        if total < avail {
+            let before = widths[..self.cursor]
+                .iter()
+                .copied()
+                .fold(0u16, u16::saturating_add);
+            return FieldWindow {
+                start: 0,
+                end: self.chars.len(),
+                cursor_column: prefix_width.saturating_add(before),
+            };
+        }
+
+        let left_budget = avail.saturating_sub(2);
+        let mut start = self.cursor;
+        let mut left_width = 0u16;
+        while start > 0 {
+            let next_width = widths[start - 1];
+            if left_width.saturating_add(next_width) > left_budget {
+                break;
+            }
+            start -= 1;
+            left_width = left_width.saturating_add(next_width);
+        }
+
+        let left_indicator = u16::from(start > 0);
+        let mut used = left_indicator.saturating_add(left_width);
+        let mut end = self.cursor;
+        while end < widths.len() {
+            let next_width = widths[end];
+            let right_indicator = u16::from(end + 1 < widths.len());
+            if used
+                .saturating_add(next_width)
+                .saturating_add(right_indicator)
+                >= avail
+            {
+                break;
+            }
+            used = used.saturating_add(next_width);
+            end += 1;
+        }
+
+        FieldWindow {
+            start,
+            end,
+            cursor_column: prefix_width
+                .saturating_add(left_indicator)
+                .saturating_add(left_width),
+        }
+    }
+}
+
+struct FieldWindow {
+    start: usize,
+    end: usize,
+    cursor_column: u16,
+}
+
+fn char_display_width(ch: char) -> u16 {
+    let mut buf = [0u8; 4];
+    Span::new(ch.encode_utf8(&mut buf), Style::new()).width()
+}
+
+fn clip_to_width(text: &str, max_width: u16) -> String {
+    let mut out = String::new();
+    let mut used = 0u16;
+    for ch in text.chars() {
+        let width = char_display_width(ch);
+        if used.saturating_add(width) > max_width {
+            break;
+        }
+        out.push(ch);
+        used = used.saturating_add(width);
+    }
+    out
 }
 
 /// Interactive single-line text input prompt with optional default,
@@ -247,13 +346,8 @@ impl Widget for Input {
 
         let mut field = ctx.active_rail_prefix(tone);
         let placeholder_text = self.placeholder.as_deref().or(self.default_text.as_deref());
-        self.buffer.push_rendered(
-            &mut field,
-            ctx.theme().value_style(),
-            ctx.theme().cursor_style(),
-            placeholder_text.map(|text| (text, ctx.theme().muted_style())),
-            None,
-        );
+        self.buffer
+            .push_rendered(&mut field, ctx, placeholder_text, None);
         lines.push(field);
 
         if let Some(warning) = &self.warning {
@@ -262,10 +356,15 @@ impl Widget for Input {
 
         if ctx.show_hints() {
             let hint_text = self.hint_override.as_deref().unwrap_or("⏎ confirm");
-            lines.push(ctx.hint_line(hint_text, tone));
+            lines.push(ctx.footer_hint_line(hint_text, tone));
+        } else {
+            lines.push(ctx.active_rail_end(tone));
         }
-        lines.push(ctx.active_blank_rail(tone));
         lines
+    }
+
+    fn cursor_position(&self, ctx: &FrameContext<'_>) -> Option<CursorPosition> {
+        Some(self.buffer.cursor_position(ctx, None))
     }
 
     fn render_submitted(&self, ctx: &FrameContext<'_>, value: &Self::Output) -> Vec<Line> {
