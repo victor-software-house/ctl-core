@@ -424,11 +424,15 @@ fn ascii_mode_renders_ascii_hints_and_scroll_markers() {
         ascii_footers,
         [
             "+  up/down move - enter select",
-            "+  up/down move - space toggle - a all - enter confirm",
             "+  enter confirm",
             "+  left/right toggle - y/n - enter confirm",
         ]
     );
+    let wrapped_hints: Vec<&str> = ascii_output
+        .lines()
+        .filter(|line| line.starts_with("|  up/down move"))
+        .collect();
+    assert_eq!(wrapped_hints, ["|  up/down move - space toggle - a all"]);
 }
 
 #[test]
@@ -602,9 +606,11 @@ fn theme_glyph_presets_error_variants_and_cursor_recovery() {
         .radio_off("○")
         .check_on("■")
         .check_off("□")
+        .pointer("›")
         .separator("·")
         .mask('*');
     assert_eq!(cliclack.mask_char(), '*');
+    assert_eq!(cliclack.pointer_glyph(), "›");
 
     let magenta = Style::new().fg_color(Some(AnsiColor::Magenta.into()));
     let custom_theme = PromptTheme::from_theme(Theme::new())
@@ -679,7 +685,10 @@ fn theme_glyph_presets_error_variants_and_cursor_recovery() {
         PromptError::Io(ErrorKind::BrokenPipe)
     );
     let recovered = String::from_utf8(commit_fail.into_writer().captured).expect("utf-8");
-    assert!(recovered.starts_with("\u{1b}[?25l"));
+    assert!(
+        recovered.starts_with("\u{1b}[?2026h\u{1b}[?25l"),
+        "expected synchronised frame start: {recovered:?}"
+    );
     assert!(recovered.ends_with("\u{1b}[?25h"));
 }
 

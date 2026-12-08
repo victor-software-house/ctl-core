@@ -40,12 +40,12 @@ fn in_place_redraw_hides_cursor_rewinds_and_commits() {
     assert!(!region.is_cursor_hidden());
 
     let text = String::from_utf8(out).expect("valid utf-8 output");
-    let expected = "\u{1b}[?25lline 1\nline 2\n\r\u{1b}[2A\u{1b}[Jupdated\n\r\u{1b}[1A\u{1b}[J\u{1b}[32mdone\u{1b}[0m\n\u{1b}[?25h";
+    let expected = "\u{1b}[?2026h\u{1b}[?25lline 1\nline 2\n\u{1b}[?2026l\u{1b}[?2026h\r\u{1b}[2A\u{1b}[Jupdated\n\u{1b}[?2026l\u{1b}[?2026h\r\u{1b}[1A\u{1b}[J\u{1b}[32mdone\u{1b}[0m\n\u{1b}[?25h\u{1b}[?2026l";
     assert_eq!(text, expected);
 }
 
 #[test]
-fn wrapped_lines_rewind_by_physical_row_count() {
+fn wrapped_lines_and_wide_edge_glyphs_rewind_by_physical_row_count() {
     let mut region = LiveRegion::new(Encoder::new(None)).with_columns(10);
     let mut out = Vec::new();
 
@@ -57,10 +57,11 @@ fn wrapped_lines_rewind_by_physical_row_count() {
                 line("1234567890123456789012345"),
                 line("1234567890"),
                 line(""),
+                line("123456789日123456789"),
             ],
         )
         .expect("wrapped redraw succeeds");
-    assert_eq!(region.drawn_lines(), 5);
+    assert_eq!(region.drawn_lines(), 8);
 
     region
         .commit(&mut out, &[line("ok")])
@@ -68,9 +69,65 @@ fn wrapped_lines_rewind_by_physical_row_count() {
     assert_eq!(region.drawn_lines(), 0);
 
     let text = String::from_utf8(out).expect("valid utf-8");
-    let expected =
-        "\u{1b}[?25l1234567890123456789012345\n1234567890\n\n\r\u{1b}[5A\u{1b}[Jok\n\u{1b}[?25h";
-    assert_eq!(text, expected);
+    assert!(
+        text.contains("\r\u{1b}[8A\u{1b}[Jok\n"),
+        "expected wide edge wrap rewind of 8 physical rows: {text:?}"
+    );
+}
+
+#[test]
+fn identical_frames_write_nothing_and_cursor_only_moves_skip_repaint() {
+    let mut region = LiveRegion::new(Encoder::new(None));
+    let mut out = Vec::new();
+    let frame = [line("head"), line("abcd"), line("hint")];
+
+    region
+        .redraw_with_cursor(&mut out, &frame, Some(CursorPosition::new(1, 4)))
+        .expect("first frame");
+    let after_first = out.len();
+
+    region
+        .redraw_with_cursor(&mut out, &frame, Some(CursorPosition::new(1, 4)))
+        .expect("identical frame");
+    assert_eq!(out.len(), after_first);
+
+    region
+        .redraw_with_cursor(&mut out, &frame, Some(CursorPosition::new(1, 2)))
+        .expect("cursor-only move");
+    let move_delta = String::from_utf8(out[after_first..].to_vec()).expect("utf-8");
+    assert_eq!(move_delta, "\u{1b}[?2026h\r\u{1b}[2C\u{1b}[?2026l");
+}
+
+#[test]
+fn partial_diff_keeps_unchanged_top_lines_and_resize_reflows_full_frame() {
+    let mut region = LiveRegion::new(Encoder::new(None)).with_columns(20);
+    let mut out = Vec::new();
+
+    region
+        .redraw(&mut out, &[line("header"), line("item A"), line("footer")])
+        .expect("first frame");
+    let after_first = out.len();
+
+    region
+        .redraw(&mut out, &[line("header"), line("item B"), line("footer")])
+        .expect("diff redraw");
+    let diff_bytes = String::from_utf8(out[after_first..].to_vec()).expect("utf-8");
+    assert_eq!(
+        diff_bytes,
+        "\u{1b}[?2026h\r\u{1b}[2A\u{1b}[Jitem B\nfooter\n\u{1b}[?2026l"
+    );
+
+    let before_resize = out.len();
+    region.set_columns(Some(5));
+    assert_eq!(region.drawn_lines(), 6);
+    region
+        .redraw(&mut out, &[line("header"), line("item B"), line("footer")])
+        .expect("reflowed full redraw");
+    let resize_bytes = String::from_utf8(out[before_resize..].to_vec()).expect("utf-8");
+    assert_eq!(
+        resize_bytes,
+        "\u{1b}[?2026h\r\u{1b}[6A\u{1b}[Jheader\nitem B\nfooter\n\u{1b}[?2026l"
+    );
 }
 
 #[test]
@@ -119,7 +176,10 @@ fn clear_and_cursor_controls_are_idempotent() {
     assert!(!region.is_cursor_hidden());
 
     let text = String::from_utf8(out).expect("valid utf-8");
-    assert_eq!(text, "\u{1b}[?25la\nb\nc\n\r\u{1b}[3A\u{1b}[J\u{1b}[?25h");
+    assert_eq!(
+        text,
+        "\u{1b}[?25l\u{1b}[?2026ha\nb\nc\n\u{1b}[?2026l\u{1b}[?2026h\r\u{1b}[3A\u{1b}[J\u{1b}[?2026l\u{1b}[?25h"
+    );
 }
 
 #[test]
@@ -146,7 +206,7 @@ fn for_terminal_selects_mode_and_columns_from_probe() {
 }
 
 #[test]
-fn redraw_with_cursor_parks_native_cursor_rewinds_from_cursor_row_and_commits() {
+fn redraw_with_cursor_parks_native_cursor_diffs_from_cursor_row_and_commits() {
     let mut region = LiveRegion::new(Encoder::new(None));
     let mut out = Vec::new();
 
@@ -177,22 +237,22 @@ fn redraw_with_cursor_parks_native_cursor_rewinds_from_cursor_row_and_commits() 
     assert!(!region.is_cursor_hidden());
 
     let text = String::from_utf8(out).expect("valid utf-8");
-    let expected = "\u{1b}[?25lhead\nab\nhint\n\u{1b}[2A\r\u{1b}[2C\u{1b}[?25h\u{1b}[?25l\r\u{1b}[1A\u{1b}[Jhead\nabc\nwarn\nhint\n\u{1b}[3A\r\u{1b}[3C\u{1b}[?25h\r\u{1b}[1A\u{1b}[Jdone\n";
+    let expected = "\u{1b}[?2026h\u{1b}[?25lhead\nab\nhint\n\u{1b}[2A\r\u{1b}[2C\u{1b}[?25h\u{1b}[?2026l\u{1b}[?2026h\u{1b}[?25l\r\u{1b}[Jabc\nwarn\nhint\n\u{1b}[3A\r\u{1b}[3C\u{1b}[?25h\u{1b}[?2026l\u{1b}[?2026h\r\u{1b}[1A\u{1b}[Jdone\n\u{1b}[?2026l";
     assert_eq!(text, expected);
 }
 
 #[test]
-fn redraw_with_cursor_wraps_and_finish_advances_past_lower_rows() {
+fn redraw_with_cursor_handles_wide_edge_wrap_and_finish_advances_past_lower_rows() {
     let mut region = LiveRegion::new(Encoder::new(None)).with_columns(10);
     let mut out = Vec::new();
 
     region
         .redraw_with_cursor(
             &mut out,
-            &[line("head"), line("1234567890123"), line("hint")],
-            Some(CursorPosition::new(1, 13)),
+            &[line("head"), line("123456789日a"), line("hint")],
+            Some(CursorPosition::new(1, 11)),
         )
-        .expect("wrapped cursor frame");
+        .expect("wrapped wide cursor frame");
     assert_eq!(region.drawn_lines(), 4);
 
     region.finish(&mut out).expect("finish advances below hint");
@@ -200,8 +260,7 @@ fn redraw_with_cursor_wraps_and_finish_advances_past_lower_rows() {
     assert!(!region.is_cursor_hidden());
 
     let text = String::from_utf8(out).expect("valid utf-8");
-    let expected =
-        "\u{1b}[?25lhead\n1234567890123\nhint\n\u{1b}[2A\r\u{1b}[3C\u{1b}[?25h\u{1b}[2B\r";
+    let expected = "\u{1b}[?2026h\u{1b}[?25lhead\n123456789日a\nhint\n\u{1b}[2A\r\u{1b}[2C\u{1b}[?25h\u{1b}[?2026l\u{1b}[2B\r";
     assert_eq!(text, expected);
 
     let mut append = LiveRegion::append(Encoder::new(None));

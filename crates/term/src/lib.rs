@@ -181,7 +181,9 @@ pub use encode::{Encoder, RESET};
 #[cfg(feature = "raw-input")]
 pub use input::{DEFAULT_ESCAPE_TIMEOUT, EscapeProbe, Key, KeyReader, RawGuard, RawStdin};
 #[cfg(feature = "live")]
-pub use live::{CursorPosition, LiveRegion, RedrawMode};
+pub use live::{CursorPosition, LiveRegion, RedrawMode, TerminalGuard};
+#[cfg(all(feature = "detect", feature = "live"))]
+pub use stream::window_size;
 pub use stream::{Probe, Stream};
 pub use terminal::{
     DEFAULT_COLUMN_BUFFER, DEFAULT_FALLBACK_WIDTH, DEFAULT_MINIMUM_WIDTH, DetectOptions, Terminal,

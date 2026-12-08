@@ -3,7 +3,7 @@
 use std::fmt;
 
 use ctl_term::{CursorPosition, Key};
-use ctl_text::Line;
+use ctl_text::{BoxChars, Line};
 
 use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 use super::input::{LineBuffer, Validator};
@@ -85,8 +85,7 @@ impl Widget for Password {
 
     fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
         let tone = if self.warning.is_some() { RailTone::Warning } else { RailTone::Active };
-        let mut lines = Vec::new();
-        lines.push(ctx.header_active(&self.prompt, None, tone));
+        let mut lines = ctx.header_active_lines(&self.prompt, None, tone);
 
         let mask = self
             .mask_override
@@ -97,17 +96,14 @@ impl Widget for Password {
         lines.push(field);
 
         if let Some(warning) = &self.warning {
-            lines.push(ctx.warning_line(warning));
+            lines.extend(ctx.warning_lines(warning));
         }
 
         if ctx.show_hints() {
-            let default_hint = if ctx.box_chars() == ctl_text::BoxChars::Ascii {
-                "enter confirm"
-            } else {
-                "⏎ confirm"
-            };
+            let default_hint =
+                if ctx.box_chars() == BoxChars::Ascii { "enter confirm" } else { "⏎ confirm" };
             let hint_text = self.hint_override.as_deref().unwrap_or(default_hint);
-            lines.push(ctx.footer_hint_line(hint_text, tone));
+            lines.extend(ctx.footer_hint_lines(hint_text, tone));
         } else {
             lines.push(ctx.active_rail_end(tone));
         }
@@ -115,10 +111,12 @@ impl Widget for Password {
     }
 
     fn cursor_position(&self, ctx: &FrameContext<'_>) -> Option<CursorPosition> {
+        let tone = if self.warning.is_some() { RailTone::Warning } else { RailTone::Active };
+        let field_line = ctx.header_active_lines(&self.prompt, None, tone).len();
         let mask = self
             .mask_override
             .unwrap_or_else(|| ctx.glyphs().mask_char());
-        Some(self.buffer.cursor_position(ctx, Some(mask)))
+        Some(self.buffer.cursor_position(ctx, field_line, Some(mask)))
     }
 
     fn render_submitted(&self, ctx: &FrameContext<'_>, _value: &Self::Output) -> Vec<Line> {

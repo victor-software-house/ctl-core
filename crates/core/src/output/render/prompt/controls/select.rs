@@ -1,7 +1,7 @@
 //! Single-choice [`Select`] prompt and shared [`Choice`] item model.
 
 use ctl_term::Key;
-use ctl_text::{Line, Span, Style};
+use ctl_text::{BoxChars, Line, Span, Style};
 
 use super::super::error::PromptError;
 use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
@@ -128,11 +128,10 @@ impl<T: Clone> Widget for Select<T> {
     }
 
     fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
-        let mut lines = Vec::new();
-        lines.push(ctx.header_active(&self.prompt, None, RailTone::Active));
+        let mut lines = ctx.header_active_lines(&self.prompt, None, RailTone::Active);
 
         let (start, end) = viewport_range(self.choices.len(), self.cursor, ctx.max_visible());
-        let is_ascii = ctx.box_chars() == ctl_text::BoxChars::Ascii;
+        let is_ascii = ctx.box_chars() == BoxChars::Ascii;
         if start > 0 {
             let arrow = if is_ascii { "^" } else { "↑" };
             let mut up = ctx.active_rail_prefix(RailTone::Active);
@@ -162,7 +161,9 @@ impl<T: Clone> Widget for Select<T> {
             let mut row = ctx.active_rail_prefix(RailTone::Active);
             row.push(Span::new(glyph, glyph_style));
             row.push(Span::new(" ", Style::new()));
-            let label_span = Span::new(choice.label(), label_style);
+            let avail_label = ctx.width().saturating_sub(row.width()).max(4);
+            let label_text = clip_with_ellipsis(choice.label(), avail_label, ctx.box_chars());
+            let label_span = Span::new(label_text, label_style);
             let pad = usize::from(label_column.saturating_sub(label_span.width()));
             row.push(label_span);
             if let Some(hint) = choice.hint_text() {
@@ -190,7 +191,7 @@ impl<T: Clone> Widget for Select<T> {
                 format!("↑↓ move {sep} ⏎ select")
             };
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
-            lines.push(ctx.footer_hint_line(hint_text, RailTone::Active));
+            lines.extend(ctx.footer_hint_lines(hint_text, RailTone::Active));
         } else {
             lines.push(ctx.active_rail_end(RailTone::Active));
         }
@@ -216,11 +217,11 @@ impl<T: Clone> Widget for Select<T> {
             reason = "ctl_term::Key is non-exhaustive"
         )]
         match key {
-            Key::Up | Key::Char('k') => {
+            Key::Up | Key::Char('k') | Key::Ctrl('p') => {
                 self.cursor = if self.cursor == 0 { len - 1 } else { self.cursor - 1 };
                 WidgetStep::Continue
             }
-            Key::Down | Key::Char('j') => {
+            Key::Down | Key::Char('j') | Key::Ctrl('n') => {
                 self.cursor = (self.cursor + 1) % len;
                 WidgetStep::Continue
             }
@@ -306,11 +307,11 @@ pub(super) fn push_aligned_hint(row: &mut Line, pad: usize, hint: &str, ctx: &Fr
     ));
 }
 
-fn clip_with_ellipsis(text: &str, max_width: u16, box_chars: ctl_text::BoxChars) -> String {
+pub(super) fn clip_with_ellipsis(text: &str, max_width: u16, box_chars: BoxChars) -> String {
     if Span::new(text, Style::new()).width() <= max_width {
         return text.to_owned();
     }
-    let ellipsis = if box_chars == ctl_text::BoxChars::Ascii { "..." } else { "…" };
+    let ellipsis = if box_chars == BoxChars::Ascii { "..." } else { "…" };
     let ellipsis_width = Span::new(ellipsis, Style::new()).width();
     let budget = max_width.saturating_sub(ellipsis_width);
     let mut out = String::new();

@@ -31,6 +31,7 @@ pub struct PromptOptions {
     glyphs: Option<PromptGlyphs>,
     box_chars: BoxChars,
     width: Option<u16>,
+    height: Option<u16>,
     max_visible: usize,
     hints: HintVisibility,
     render_options: Option<RenderOptions>,
@@ -48,6 +49,7 @@ impl PromptOptions {
             glyphs: None,
             box_chars: BoxChars::Unicode,
             width: None,
+            height: None,
             max_visible: DEFAULT_MAX_VISIBLE,
             hints: HintVisibility::Shown,
             render_options: None,
@@ -99,6 +101,14 @@ impl PromptOptions {
         self
     }
 
+    /// Fix an explicit viewport height in terminal rows, bypassing terminal
+    /// height detection when clamping scrollable choice viewports.
+    #[must_use]
+    pub const fn height(mut self, height: u16) -> Self {
+        self.height = Some(height);
+        self
+    }
+
     /// Set the maximum number of visible rows in scrollable selection lists.
     /// Values below 1 are clamped to 1.
     #[must_use]
@@ -136,6 +146,12 @@ impl PromptOptions {
     #[must_use]
     pub const fn explicit_width(&self) -> Option<u16> {
         self.width
+    }
+
+    /// Configured explicit viewport height in rows, if any.
+    #[must_use]
+    pub const fn explicit_height(&self) -> Option<u16> {
+        self.height
     }
 
     /// Configured box-drawing character set.

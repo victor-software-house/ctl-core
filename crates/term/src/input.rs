@@ -19,8 +19,12 @@ use rustix::termios::{OptionalActions, OutputModes, Termios, tcgetattr, tcsetatt
 /// a standalone Escape keypress from an ANSI escape sequence.
 pub const DEFAULT_ESCAPE_TIMEOUT: Duration = Duration::from_millis(25);
 
+/// Maximum UTF-8 bytes accumulated from one bracketed paste block before the
+/// reader drains the remaining payload up to `ESC [ 201 ~`.
+const MAX_PASTE_BYTES: usize = 64 * 1024;
+
 /// A decoded terminal key event.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Key {
     /// Up arrow.
@@ -31,6 +35,10 @@ pub enum Key {
     Left,
     /// Right arrow.
     Right,
+    /// Word-backward navigation (`Option+Left` / `Ctrl+Left`).
+    WordLeft,
+    /// Word-forward navigation (`Option+Right` / `Ctrl+Right`).
+    WordRight,
     /// Home key.
     Home,
     /// End key.
@@ -49,14 +57,23 @@ pub enum Key {
     BackTab,
     /// Backspace key (`0x08` or `0x7f`).
     Backspace,
+    /// Alt/Option-modified backspace (`ESC 0x7f` or `ESC 0x08`).
+    AltBackspace,
     /// Forward delete key (`ESC [ 3 ~`).
     Delete,
     /// Standalone Escape key (`0x1b`).
     Escape,
     /// Control modified ASCII letter, stored lowercase (`Ctrl('c')`, etc.).
     Ctrl(char),
+    /// Alt/Option modified ASCII letter, stored lowercase (`ESC b`, `ESC f`,
+    /// `ESC d`, etc.).
+    Alt(char),
     /// Printable character (ASCII or UTF-8 scalar value).
     Char(char),
+    /// Sanitized single-line payload from a bracketed paste block
+    /// (`ESC [ 200 ~` ... `ESC [ 201 ~`), with CR/LF and control bytes
+    /// stripped and tabs expanded to spaces.
+    Paste(String),
     /// An unrecognised or malformed escape sequence whose bytes were drained.
     Unknown,
     /// End of input stream.
@@ -70,16 +87,16 @@ pub enum Key {
 pub enum EscapeProbe {
     /// Read from a buffered or scripted byte stream without OS polling.
     ///
-    /// A lone `ESC` at EOF or an `ESC` not followed by `[` or `O` yields
-    /// [`Key::Escape`], keeping any non-sequence byte buffered for the next
-    /// key read.
+    /// A lone `ESC` at EOF or an `ESC` not followed by a recognised sequence
+    /// prefix yields [`Key::Escape`], keeping any non-sequence byte buffered
+    /// for the next key read.
     Direct,
     /// Poll standard input for up to the given duration after `ESC`.
     ///
     /// If no byte arrives before the timeout expires, [`Key::Escape`] is
-    /// returned immediately without blocking. If a non-sequence byte (neither
-    /// `[` nor `O`) arrives, [`Key::Escape`] is returned and that byte stays
-    /// buffered for the next key read.
+    /// returned immediately without blocking. If a non-sequence byte arrives,
+    /// [`Key::Escape`] is returned and that byte stays buffered for the next
+    /// key read.
     StdinTimeout(Duration),
 }
 
@@ -177,6 +194,11 @@ impl Read for RawStdin {
 }
 
 /// Decodes raw terminal bytes from `R` into structured [`Key`] events.
+///
+/// Bracketed paste blocks (`ESC [ 200 ~` ... `ESC [ 201 ~`) are accumulated
+/// into a single [`Key::Paste`] event while stripping embedded newlines and
+/// control bytes so pasting into a single-line prompt redraws once and never
+/// submits accidentally.
 #[derive(Debug)]
 pub struct KeyReader<R> {
     reader: R,
@@ -207,19 +229,27 @@ impl<R: Read> KeyReader<R> {
     ///
     /// Returns any I/O error raised while reading from the underlying stream.
     pub fn read_key(&mut self) -> io::Result<Key> {
-        let Some(first) = self.read_byte()? else {
-            return Ok(Key::Eof);
-        };
-        match first {
-            b'\r' | b'\n' => Ok(Key::Enter),
-            b'\t' => Ok(Key::Tab),
-            b' ' => Ok(Key::Space),
-            0x08 | 0x7f => Ok(Key::Backspace),
-            0x1b => self.read_escape(),
-            byte @ 0x01..=0x1a => Ok(Key::Ctrl(char::from(b'a' + (byte - 1)))),
-            byte @ 0x21..=0x7e => Ok(Key::Char(char::from(byte))),
-            byte if byte >= 0x80 => self.read_utf8(byte),
-            _ => Ok(Key::Unknown),
+        loop {
+            let Some(first) = self.read_byte()? else {
+                return Ok(Key::Eof);
+            };
+            let key = match first {
+                b'\r' | b'\n' => Key::Enter,
+                b'\t' => Key::Tab,
+                b' ' => Key::Space,
+                0x08 | 0x7f => Key::Backspace,
+                0x1b => {
+                    let Some(key) = self.read_escape()? else {
+                        continue;
+                    };
+                    key
+                }
+                byte @ 0x01..=0x1a => Key::Ctrl(char::from(b'a' + (byte - 1))),
+                byte @ 0x21..=0x7e => Key::Char(char::from(byte)),
+                byte if byte >= 0x80 => self.read_utf8(byte)?.map_or(Key::Unknown, Key::Char),
+                _ => Key::Unknown,
+            };
+            return Ok(key);
         }
     }
 
@@ -238,47 +268,113 @@ impl<R: Read> KeyReader<R> {
         }
     }
 
-    fn read_escape(&mut self) -> io::Result<Key> {
+    fn read_bracketed_paste(&mut self) -> io::Result<Option<Key>> {
+        let mut text = String::new();
+        let mut hit_eof = false;
+        loop {
+            let Some(first) = self.read_byte()? else {
+                hit_eof = true;
+                break;
+            };
+            match first {
+                b'\t' | b' ' => {
+                    if text.len() < MAX_PASTE_BYTES {
+                        text.push(' ');
+                    }
+                }
+                0x1b => {
+                    let Some(second) = self.read_byte()? else {
+                        hit_eof = true;
+                        break;
+                    };
+                    if second == b'[' {
+                        if let Some((params, b'~')) = self.read_csi_raw()?
+                            && params == b"201"
+                        {
+                            break;
+                        }
+                    } else {
+                        self.pending = Some(second);
+                    }
+                }
+                byte @ 0x21..=0x7e => {
+                    if text.len() < MAX_PASTE_BYTES {
+                        text.push(char::from(byte));
+                    }
+                }
+                byte if byte >= 0x80 => {
+                    if let Some(ch) = self.read_utf8(byte)?
+                        && text.len() + ch.len_utf8() <= MAX_PASTE_BYTES
+                    {
+                        text.push(ch);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if text.is_empty() {
+            Ok(hit_eof.then_some(Key::Eof))
+        } else {
+            Ok(Some(Key::Paste(text)))
+        }
+    }
+
+    fn read_escape(&mut self) -> io::Result<Option<Key>> {
         if let EscapeProbe::StdinTimeout(timeout) = self.probe
             && self.pending.is_none()
             && !poll_stdin_ready(timeout)
         {
-            return Ok(Key::Escape);
+            return Ok(Some(Key::Escape));
         }
 
         let Some(second) = self.read_byte()? else {
-            return Ok(Key::Escape);
+            return Ok(Some(Key::Escape));
         };
 
         match second {
             b'[' => self.read_csi(),
-            b'O' => self.read_ss3(),
+            b'O' => self.read_ss3().map(Some),
+            0x08 | 0x7f => Ok(Some(Key::AltBackspace)),
+            byte @ (b'a'..=b'z' | b'A'..=b'Z') => {
+                Ok(Some(Key::Alt(char::from(byte.to_ascii_lowercase()))))
+            }
             other => {
                 self.pending = Some(other);
-                Ok(Key::Escape)
+                Ok(Some(Key::Escape))
             }
         }
     }
 
-    fn read_csi(&mut self) -> io::Result<Key> {
+    fn read_csi(&mut self) -> io::Result<Option<Key>> {
+        let Some((params, final_byte)) = self.read_csi_raw()? else {
+            return Ok(Some(Key::Unknown));
+        };
+        if final_byte == b'~' && params == b"200" {
+            return self.read_bracketed_paste();
+        }
+        Ok(Some(decode_csi(&params, final_byte)))
+    }
+
+    /// Read CSI parameter bytes (`0x30..=0x3f`), drain intermediate ECMA-48
+    /// bytes (`0x20..=0x2f`), and return the parameter buffer with the final
+    /// byte.
+    fn read_csi_raw(&mut self) -> io::Result<Option<(Vec<u8>, u8)>> {
         let mut params = Vec::new();
         let final_byte = loop {
             let Some(byte) = self.read_byte()? else {
-                return Ok(Key::Unknown);
+                return Ok(None);
             };
-            if (0x30..=0x3f).contains(&byte) {
-                if params.len() < 16 {
-                    params.push(byte);
+            match byte {
+                0x30..=0x3f => {
+                    if params.len() < 16 {
+                        params.push(byte);
+                    }
                 }
-            } else if (0x20..=0x2f).contains(&byte) {
-                // Intermediate ECMA-48 bytes are drained without affecting key
-                // lookup.
-            } else {
-                break byte;
+                0x20..=0x2f => {}
+                _ => break byte,
             }
         };
-
-        Ok(decode_csi(&params, final_byte))
+        Ok(Some((params, final_byte)))
     }
 
     fn read_ss3(&mut self) -> io::Result<Key> {
@@ -296,7 +392,7 @@ impl<R: Read> KeyReader<R> {
         })
     }
 
-    fn read_utf8(&mut self, first: u8) -> io::Result<Key> {
+    fn read_utf8(&mut self, first: u8) -> io::Result<Option<char>> {
         let expected_len = if first & 0b1110_0000 == 0b1100_0000 {
             2
         } else if first & 0b1111_0000 == 0b1110_0000 {
@@ -304,21 +400,29 @@ impl<R: Read> KeyReader<R> {
         } else if first & 0b1111_1000 == 0b1111_0000 {
             4
         } else {
-            return Ok(Key::Unknown);
+            return Ok(None);
         };
 
         let mut bytes = [first, 0, 0, 0];
         for slot in bytes.iter_mut().take(expected_len).skip(1) {
             let Some(next) = self.read_byte()? else {
-                return Ok(Key::Unknown);
+                return Ok(None);
             };
             *slot = next;
         }
-        let decoded = str::from_utf8(&bytes[..expected_len])
+        Ok(str::from_utf8(&bytes[..expected_len])
             .ok()
-            .and_then(|text| text.chars().next());
-        Ok(decoded.map_or(Key::Unknown, Key::Char))
+            .and_then(|text| text.chars().next()))
     }
+}
+
+/// Whether a CSI parameter list carries an Alt/Option (`3`), Ctrl (`5`), or
+/// Meta (`9`) modifier on its second field (for example `1;3D` or `1;5C`).
+fn has_word_modifier(params: &[u8]) -> bool {
+    matches!(
+        params.split(|&byte| byte == b';').nth(1),
+        Some(b"3" | b"5" | b"9")
+    )
 }
 
 /// Map an ECMA-48 CSI parameter buffer and final byte to a [`Key`].
@@ -326,7 +430,9 @@ fn decode_csi(params: &[u8], final_byte: u8) -> Key {
     match final_byte {
         b'A' => Key::Up,
         b'B' => Key::Down,
+        b'C' if has_word_modifier(params) => Key::WordRight,
         b'C' => Key::Right,
+        b'D' if has_word_modifier(params) => Key::WordLeft,
         b'D' => Key::Left,
         b'H' => Key::Home,
         b'F' => Key::End,

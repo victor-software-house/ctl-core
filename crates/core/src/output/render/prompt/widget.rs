@@ -1,8 +1,10 @@
 //! Open [`Widget`] trait and rail-line helpers shared by built-in and custom
 //! interactive prompts.
 
+use std::mem;
+
 use ctl_term::{CursorPosition, Key};
-use ctl_text::{BoxChars, Line, Span, Style};
+use ctl_text::{BoxChars, Line, Overflow, Span, Style, text_width};
 
 use super::error::PromptError;
 use super::glyphs::PromptGlyphs;
@@ -187,6 +189,43 @@ impl<'a> FrameContext<'a> {
         line
     }
 
+    /// Build an active step header wrapped to fit within [`Self::width`] while
+    /// keeping every continuation line on the active rail (`│  `).
+    #[must_use]
+    pub fn header_active_lines(
+        &self,
+        prompt: &str,
+        badge: Option<&str>,
+        tone: RailTone,
+    ) -> Vec<Line> {
+        let single = self.header_active(prompt, badge, tone);
+        if single.width() <= self.width {
+            return vec![single];
+        }
+        let (marker, marker_style) = match tone {
+            RailTone::Active => (self.glyphs.active_glyph(), self.theme.accent_style()),
+            RailTone::Warning => (self.glyphs.warning_glyph(), self.theme.warning_style()),
+        };
+        let mut first_prefix = Line::new();
+        first_prefix.push(Span::new(marker, marker_style));
+        first_prefix.push(Span::new("  ", Style::new()));
+        let cont_prefix = self.active_rail_prefix(tone);
+
+        let mut content = Line::from(Span::new(prompt, self.theme.title_style()));
+        if let Some(extra) = badge {
+            content.push(Span::new("  ", Style::new()));
+            content.push(Span::new(extra, self.theme.muted_style()));
+        }
+        if let Some((step, total)) = self.progress {
+            content.push(Span::new("  ", Style::new()));
+            content.push(Span::new(
+                format!("({step}/{total})"),
+                self.theme.muted_style(),
+            ));
+        }
+        wrap_with_rail(&content, &first_prefix, &cont_prefix, self.width)
+    }
+
     /// Build a completed step header line: `✔  {prompt}`.
     #[must_use]
     pub fn header_done(&self, prompt: &str) -> Line {
@@ -267,6 +306,29 @@ impl<'a> FrameContext<'a> {
         line
     }
 
+    /// Build inline validation warning rows wrapped to [`Self::width`] with
+    /// hanging indentation on the warning rail.
+    #[must_use]
+    pub fn warning_lines(&self, message: &str) -> Vec<Line> {
+        let single = self.warning_line(message);
+        if single.width() <= self.width {
+            return vec![single];
+        }
+        let mut first_prefix = self.active_rail_prefix(RailTone::Warning);
+        first_prefix.push(Span::new(
+            self.glyphs.warning_glyph(),
+            self.theme.warning_style(),
+        ));
+        first_prefix.push(Span::new("  ", Style::new()));
+        let mut cont_prefix = self.active_rail_prefix(RailTone::Warning);
+        let indent = usize::from(first_prefix.width().saturating_sub(cont_prefix.width()));
+        if indent > 0 {
+            cont_prefix.push(Span::new(" ".repeat(indent), Style::new()));
+        }
+        let content = Line::from(Span::new(message, self.theme.warning_style()));
+        wrap_with_rail(&content, &first_prefix, &cont_prefix, self.width)
+    }
+
     /// Build a muted key-hint row on the active rail, appending the back-step
     /// hint automatically when [`Self::allow_back`] is true.
     #[must_use]
@@ -303,25 +365,143 @@ impl<'a> FrameContext<'a> {
         line
     }
 
-    /// Build a compact two-line submitted block (`✔  {prompt}`, `│  {value}`,
-    /// `│`).
+    /// Build closing footer hint rows wrapped cleanly within [`Self::width`],
+    /// packing logical separator-delimited hints onto `│  ` rail rows and
+    /// ending with the `└  ` cap on the final row.
+    #[must_use]
+    pub fn footer_hint_lines(&self, text: &str, tone: RailTone) -> Vec<Line> {
+        let single = self.footer_hint_line(text, tone);
+        if single.width() <= self.width {
+            return vec![single];
+        }
+
+        let cont_prefix = self.active_rail_prefix(tone);
+        let mut end_prefix = Line::new();
+        end_prefix.push(Span::new(
+            self.glyphs.rail_end_glyph(),
+            self.tone_style(tone),
+        ));
+        end_prefix.push(Span::new("  ", Style::new()));
+        let prefix_width = cont_prefix.width().max(end_prefix.width());
+        let avail = self.width.saturating_sub(prefix_width).max(8);
+
+        let separator = format!(" {} ", self.glyphs.separator_glyph());
+        let separator_width = text_width(&separator);
+        let full = if self.allow_back() {
+            format!("{text}{separator}shift+tab back")
+        } else {
+            text.to_owned()
+        };
+
+        let mut packed: Vec<String> = Vec::new();
+        let mut current = String::new();
+        let mut current_width = 0u16;
+        for segment in full.split(&separator) {
+            let item_width = text_width(segment);
+            if current.is_empty() {
+                current.push_str(segment);
+                current_width = item_width;
+            } else if current_width
+                .saturating_add(separator_width)
+                .saturating_add(item_width)
+                <= avail
+            {
+                current.push_str(&separator);
+                current.push_str(segment);
+                current_width = current_width
+                    .saturating_add(separator_width)
+                    .saturating_add(item_width);
+            } else {
+                packed.push(mem::take(&mut current));
+                current.push_str(segment);
+                current_width = item_width;
+            }
+        }
+        if !current.is_empty() {
+            packed.push(current);
+        }
+
+        let mut body_lines = Vec::new();
+        for row in packed {
+            let styled = Line::from(Span::new(row, self.theme.muted_style()));
+            if styled.width() <= avail {
+                body_lines.push(styled);
+            } else {
+                body_lines.extend(styled.fit(avail, Overflow::Fold));
+            }
+        }
+
+        let last_index = body_lines.len().saturating_sub(1);
+        body_lines
+            .iter()
+            .enumerate()
+            .map(|(index, body)| {
+                let prefix =
+                    if index == last_index { end_prefix.clone() } else { cont_prefix.clone() };
+                prepend_prefix(prefix, body)
+            })
+            .collect()
+    }
+
+    /// Build a compact submitted block (`✔  {prompt}`, `│  {value}`, `│`),
+    /// wrapping overly long prompts or values onto rail continuation lines.
     #[must_use]
     pub fn committed_summary(&self, prompt: &str, value: &str, tone: ValueTone) -> Vec<Line> {
         let style = match tone {
             ValueTone::Normal => self.theme.value_style(),
             ValueTone::Muted => self.theme.muted_style(),
         };
-        let mut value_line = self.rail_prefix();
-        value_line.push(Span::new(value, style));
-        vec![self.header_done(prompt), value_line, self.blank_rail()]
+        let mut lines = self.wrapped_header_done(prompt);
+        let rail = self.rail_prefix();
+        let content = Line::from(Span::new(value, style));
+        if rail.width().saturating_add(content.width()) <= self.width {
+            lines.push(prepend_prefix(rail, &content));
+        } else {
+            lines.extend(wrap_with_rail(&content, &rail, &rail, self.width));
+        }
+        lines.push(self.blank_rail());
+        lines
     }
 
-    /// Build a compact cancelled block (`✘  {prompt}`, `│  cancelled`, `│`).
+    /// Build a compact cancelled block (`✘  {prompt}`, `│  cancelled`, `│`),
+    /// wrapping overly long prompts onto rail continuation lines.
     #[must_use]
     pub fn cancelled_summary(&self, prompt: &str) -> Vec<Line> {
+        let mut lines = self.wrapped_header_cancelled(prompt);
         let mut note = self.rail_prefix();
         note.push(Span::new("cancelled", self.theme.muted_style()));
-        vec![self.header_cancelled(prompt), note, self.blank_rail()]
+        lines.push(note);
+        lines.push(self.blank_rail());
+        lines
+    }
+
+    fn wrapped_header_done(&self, prompt: &str) -> Vec<Line> {
+        let single = self.header_done(prompt);
+        if single.width() <= self.width {
+            return vec![single];
+        }
+        let mut first_prefix = Line::new();
+        first_prefix.push(Span::new(self.glyphs.done_glyph(), self.theme.done_style()));
+        first_prefix.push(Span::new("  ", Style::new()));
+        let cont_prefix = self.rail_prefix();
+        let content = Line::from(Span::new(prompt, self.theme.title_style()));
+        wrap_with_rail(&content, &first_prefix, &cont_prefix, self.width)
+    }
+
+    fn wrapped_header_cancelled(&self, prompt: &str) -> Vec<Line> {
+        let single = self.header_cancelled(prompt);
+        if single.width() <= self.width {
+            return vec![single];
+        }
+        let mut first_prefix = Line::new();
+        first_prefix.push(Span::new(
+            self.glyphs.error_glyph(),
+            self.theme.error_style(),
+        ));
+        first_prefix.push(Span::new("  ", Style::new()));
+        let cont_prefix = self.rail_prefix();
+        let content = Line::from(Span::new(prompt, self.theme.muted_style()));
+        wrap_with_rail(&content, &first_prefix, &cont_prefix, self.width)
     }
 
     const fn tone_style(&self, tone: RailTone) -> Style {
@@ -330,6 +510,30 @@ impl<'a> FrameContext<'a> {
             RailTone::Warning => self.theme.warning_style(),
         }
     }
+}
+
+fn prepend_prefix(mut prefix: Line, body: &Line) -> Line {
+    prefix.extend(body.spans().iter().cloned());
+    prefix
+}
+
+fn wrap_with_rail(
+    content: &Line,
+    first_prefix: &Line,
+    cont_prefix: &Line,
+    max_width: u16,
+) -> Vec<Line> {
+    let prefix_width = first_prefix.width().max(cont_prefix.width());
+    let avail = max_width.saturating_sub(prefix_width).max(8);
+    let wrapped = content.fit(avail, Overflow::Fold);
+    wrapped
+        .iter()
+        .enumerate()
+        .map(|(index, body)| {
+            let prefix = if index == 0 { first_prefix.clone() } else { cont_prefix.clone() };
+            prepend_prefix(prefix, body)
+        })
+        .collect()
 }
 
 /// Interactive prompt widget driven by

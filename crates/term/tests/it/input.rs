@@ -1,4 +1,5 @@
-//! Integration tests for [`KeyReader`] escape sequence and UTF-8 decoding.
+//! Integration tests for [`KeyReader`] escape sequence, Alt/Option word keys,
+//! bracketed paste, and UTF-8 decoding.
 
 use std::io::Cursor;
 
@@ -44,8 +45,8 @@ fn decodes_csi_arrows_navigation_and_backtab() {
 }
 
 #[test]
-fn decodes_ss3_sequences_and_drains_modified_csi_cleanly() {
-    let stream = b"\x1bOA\x1bOB\x1bOC\x1bOD\x1bOH\x1bOF\x1b[1;5A\x1b[99;2~x";
+fn decodes_ss3_sequences_and_modified_csi_word_arrows() {
+    let stream = b"\x1bOA\x1bOB\x1bOC\x1bOD\x1bOH\x1bOF\x1b[1;5A\x1b[1;3D\x1b[1;3C\x1b[1;5D\x1b[1;5C\x1b[99;2~x";
     assert_eq!(
         decode_all(stream),
         [
@@ -56,10 +57,44 @@ fn decodes_ss3_sequences_and_drains_modified_csi_cleanly() {
             Key::Home,
             Key::End,
             Key::Up,
+            Key::WordLeft,
+            Key::WordRight,
+            Key::WordLeft,
+            Key::WordRight,
             Key::Unknown,
             Key::Char('x'),
         ]
     );
+}
+
+#[test]
+fn decodes_alt_option_keys_and_alt_backspace() {
+    let stream = b"\x1bb\x1bf\x1bd\x1bB\x1b\x7f\x1b\x08";
+    assert_eq!(
+        decode_all(stream),
+        [
+            Key::Alt('b'),
+            Key::Alt('f'),
+            Key::Alt('d'),
+            Key::Alt('b'),
+            Key::AltBackspace,
+            Key::AltBackspace,
+        ]
+    );
+}
+
+#[test]
+fn decodes_bracketed_paste_stripping_newlines_and_expanding_tabs() {
+    let mut stream = Vec::new();
+    stream.extend_from_slice(b"\x1b[200~hello\tworld\r\n");
+    stream.extend_from_slice("日本\n".as_bytes());
+    stream.extend_from_slice(b"\x1b[201~\r");
+    assert_eq!(
+        decode_all(&stream),
+        [Key::Paste("hello world日本".to_owned()), Key::Enter]
+    );
+    assert_eq!(decode_all(b"\x1b[200~\x1b[201~a"), [Key::Char('a')]);
+    assert_eq!(decode_all(b"\x1b[200~\r\n\x1b[201~a"), [Key::Char('a')]);
 }
 
 #[test]
@@ -90,10 +125,10 @@ fn decodes_control_keys_printable_ascii_and_utf8() {
 }
 
 #[test]
-fn decodes_standalone_escape_and_preserves_following_key_in_direct_mode() {
+fn decodes_standalone_escape_and_preserves_following_non_alt_key_in_direct_mode() {
     assert_eq!(decode_all(b"\x1b"), [Key::Escape]);
     assert_eq!(decode_all(b"\x1b\r"), [Key::Escape, Key::Enter]);
-    assert_eq!(decode_all(b"\x1bq"), [Key::Escape, Key::Char('q')]);
+    assert_eq!(decode_all(b"\x1b1"), [Key::Escape, Key::Char('1')]);
 }
 
 #[test]
@@ -102,4 +137,6 @@ fn handles_truncated_sequences_and_invalid_utf8_without_panicking() {
     assert_eq!(decode_all(b"\x1bO"), [Key::Unknown]);
     assert_eq!(decode_all(&[0xff, b'a']), [Key::Unknown, Key::Char('a')]);
     assert_eq!(decode_all(&[0xc3]), [Key::Unknown]);
+    assert_eq!(decode_all(b"\x1b[200~ab"), [Key::Paste("ab".to_owned())]);
+    assert_eq!(decode_all(b"\x1b[200~"), []);
 }
