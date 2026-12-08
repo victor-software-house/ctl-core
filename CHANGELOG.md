@@ -1,5 +1,10 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.4](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.3...v0.9.0-rc.4) - 2026-12-08
+
+- Add modular, feature-gated live terminal regions (`live`), safe Unix raw keyboard input (`raw-input`), rail note cards (`NoteBox`), and customizable interactive prompts and multi-step forms (`prompt-core`, `prompt-select`, `prompt-input`, `prompt-form`, and umbrella `prompt`) with zero `unsafe` code and zero impact on non-prompt feature tiers ([#431](https://github.com/victor-software-house/ctl-core/pull/431)).
+- Add the opt-in `mcp-unixd` feature wiring `unixd` (`unixd-mcp` + `unixd-service`) for single-daemon MCP transport over private `0600` Unix domain sockets: `ctl_core::mcp::unixd` (`McpDaemonConfig` with `bon::Builder`, `ServeMode`, `McpTransportError`, `McpServer::serve_unixd` / `serve_daemon` / `serve_daemon_until_signal`, `bridge_stdio`, `bridge_stdio_io`, `install_service`, `uninstall_service`, and platform unit renderers) plus built-in `<cli> mcp` (`--stdio`, `--in-process`, `serve`, `install`, `uninstall`) through `App::run_mcp` ([#426](https://github.com/victor-software-house/ctl-core/pull/426)).
+
 ## ctl-core [0.9.0-rc.3](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.2...v0.9.0-rc.3) - 2026-12-07
 
 ### Changed
