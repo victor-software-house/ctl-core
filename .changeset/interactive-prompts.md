@@ -1,6 +1,4 @@
 ---
-ctl-layout: patch
-ctl-term: patch
 ctl-core: patch
 ---
 
