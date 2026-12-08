@@ -4,6 +4,7 @@ use std::iter;
 
 use ctl_layout::{Column, Definitions, Fallback, Frame, Indent, Rule, Stack, Table};
 use ctl_text::{Context, Measurement, Overflow, Renderable, Text};
+use rstest::rstest;
 
 use crate::common::{cells, flags, ledger, lines, paths, queue, releases, widest};
 
@@ -198,17 +199,17 @@ fn a_stack_and_an_indent_can_borrow_their_children() {
     assert_eq!(lines(&rule, 5), ["─────"]);
 }
 
-#[test]
-fn an_empty_table_draws_nothing_and_measures_zero_in_every_frame() {
-    for frame in [Frame::Grid, Frame::HeaderRule, Frame::Plain] {
-        let table = Table::new([Column::untitled(), Column::untitled()]).frame(frame);
-        assert!(lines(&table, 80).is_empty(), "{frame:?}");
-        assert_eq!(
-            table.measure(&Context::new(80)),
-            Measurement::exact(0),
-            "{frame:?}"
-        );
-    }
+#[rstest]
+fn an_empty_table_draws_nothing_and_measures_zero_in_every_frame(
+    #[values(Frame::Grid, Frame::HeaderRule, Frame::Plain)] frame: Frame,
+) {
+    let table = Table::new([Column::untitled(), Column::untitled()]).frame(frame);
+    assert!(lines(&table, 80).is_empty(), "{frame:?}");
+    assert_eq!(
+        table.measure(&Context::new(80)),
+        Measurement::exact(0),
+        "{frame:?}"
+    );
 }
 
 #[test]

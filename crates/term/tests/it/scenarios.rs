@@ -6,6 +6,7 @@
 use ctl_term::{ColorDepth, ColorMode, Console, DetectOptions, Error, RESET, Stream, Terminal};
 use ctl_text::anstyle::{AnsiColor, RgbColor};
 use ctl_text::{Line, Text};
+use rstest::rstest;
 
 use crate::common::{ESC, PIPE, Rows, TERMINAL, console, fg, line, red, widest};
 
@@ -118,24 +119,17 @@ fn a_24_bit_colour_on_a_16_colour_terminal_is_a_named_colour() {
     assert_eq!(console.render(&text), "\u{1b}[91malert\u{1b}[0m\n");
 }
 
-#[test]
-fn a_colour_is_converted_for_each_depth_the_environment_names() {
+#[rstest]
+#[case::truecolor(&[("COLORTERM", "truecolor")], "\u{1b}[38;2;255;0;0malert\u{1b}[0m\n")]
+#[case::ansi256(&[("TERM", "xterm-256color")], "\u{1b}[38;5;196malert\u{1b}[0m\n")]
+#[case::ansi16(&[("TERM", "xterm")], "\u{1b}[91malert\u{1b}[0m\n")]
+fn a_colour_is_converted_for_each_depth_the_environment_names(
+    #[case] variables: &[(&str, &str)],
+    #[case] expected: &str,
+) {
     let text = Text::styled("alert", fg(RgbColor(255, 0, 0)));
-    let cases: [(&[(&str, &str)], &str); 3] = [
-        (
-            &[("COLORTERM", "truecolor")],
-            "\u{1b}[38;2;255;0;0malert\u{1b}[0m\n",
-        ),
-        (
-            &[("TERM", "xterm-256color")],
-            "\u{1b}[38;5;196malert\u{1b}[0m\n",
-        ),
-        (&[("TERM", "xterm")], "\u{1b}[91malert\u{1b}[0m\n"),
-    ];
-    for (variables, expected) in cases {
-        let console = console(PIPE, ColorMode::Always, variables);
-        assert_eq!(console.render(&text), expected, "{variables:?}");
-    }
+    let console = console(PIPE, ColorMode::Always, variables);
+    assert_eq!(console.render(&text), expected, "{variables:?}");
 }
 
 #[test]
@@ -241,16 +235,13 @@ fn an_error_becomes_an_io_error_of_the_same_kind() {
     assert_eq!(full.to_string(), "disk full");
 }
 
-#[test]
-fn named_colours_are_the_same_at_every_depth() {
+#[rstest]
+#[case::truecolor(&[("COLORTERM", "truecolor")])]
+#[case::ansi256(&[("TERM", "xterm-256color")])]
+#[case::ansi16(&[])]
+fn named_colours_are_the_same_at_every_depth(#[case] variables: &[(&str, &str)]) {
     let text = Text::styled("ok", fg(AnsiColor::Green));
     let expected = "\u{1b}[32mok\u{1b}[0m\n";
-    for variables in [
-        &[("COLORTERM", "truecolor")][..],
-        &[("TERM", "xterm-256color")][..],
-        &[][..],
-    ] {
-        let console = console(PIPE, ColorMode::Always, variables);
-        assert_eq!(console.render(&text), expected, "{variables:?}");
-    }
+    let console = console(PIPE, ColorMode::Always, variables);
+    assert_eq!(console.render(&text), expected, "{variables:?}");
 }
