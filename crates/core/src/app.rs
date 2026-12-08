@@ -13,20 +13,21 @@
 //!
 //! A failure goes to stderr in each format's own error form, so stdout
 //! holds nothing after a failed run. That covers a handler error, a parse
-//! error, and a result whose [`Present::outcome`](view::Present::outcome) is an
-//! error.
+//! error, and a result whose
+//! [`Present::outcome`](crate::view::Present::outcome) is an error.
 //!
-//! A handler returns a [`Present`](view::Present) value, or a
-//! [`Reply`](view::Reply) that is a value or a stream of
-//! [`Records`](view::Records), and prints nothing. Help, errors, and results
-//! share one renderer, one theme, and one width policy. A stream of records
-//! is written as it is produced under `--stream`; see
-//! [`Records`](view::Records).
+//! A handler returns a [`Present`](crate::view::Present) value, or a
+//! [`Reply`](crate::view::Reply) that is a value or a stream of
+//! [`Records`](crate::view::Records), and prints nothing. Help, errors, and
+//! results share one renderer, one theme, and one width policy. A stream of
+//! records is written as it is produced under `--stream`; see
+//! [`Records`](crate::view::Records).
 //!
 //! # Exit codes
 //!
-//! - A result exits with its [`Present::exit_code`](view::Present::exit_code),
-//!   0 by default. Records exit 0.
+//! - A result exits with its
+//!   [`Present::exit_code`](crate::view::Present::exit_code), 0 by default.
+//!   Records exit 0.
 //! - A handler error, or an error from the iterator of a stream of records,
 //!   exits 1, or with the code of the [`CommandError`] in its chain. A JSON
 //!   envelope carries that error's `kind` value.
@@ -38,14 +39,13 @@
 //!   [`BrokenPipe::Fail`].
 
 use std::ffi::OsString;
-use std::io::{self, IsTerminal as _, Write as _};
 use std::marker::PhantomData;
 use std::process::ExitCode;
-use std::{env, fmt};
+use std::{fmt, io};
 
-use anyhow::Result;
-use clap::error::ErrorKind;
-use clap::{ArgMatches, Command, CommandFactory, Parser};
+use clap::Command;
+#[cfg(feature = "completion")]
+use clap::CommandFactory;
 
 use crate::catalog::CommandMeta;
 #[cfg(feature = "skill")]
@@ -53,24 +53,15 @@ use crate::catalog::skill::SkillProse;
 use crate::color::ColorMode;
 #[cfg(feature = "completion")]
 use crate::completion;
-#[cfg(feature = "input-document")]
-use crate::format::format_prefix;
-use crate::format::{FormatName, Formats, PRETTY, unknown_stream_default};
+use crate::format::Formats;
 use crate::help::CommandGroup;
-#[cfg(feature = "input-document")]
-use crate::input::InputError;
-use crate::model::ErrorBody;
-use crate::render::{self, RenderOptions};
+use crate::render::RenderOptions;
 use crate::theme::Theme;
 #[cfg(feature = "usage")]
 use crate::usage;
-use crate::view::{self, JsonLayout, Respond, View};
-use crate::{flags, github_actions, help, parser};
+use crate::view::{JsonLayout, View};
 
-mod arg_filter;
 pub mod catalog;
-mod catalog_support;
-mod command_error;
 #[cfg(feature = "input-document")]
 pub(crate) mod document;
 pub(crate) mod error_body;
@@ -84,20 +75,17 @@ mod format_select;
 mod input;
 #[cfg(feature = "mcp")]
 pub mod mcp;
+mod run;
 pub(crate) mod schema;
-mod suggest;
 
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
-use catalog_support::BuiltinVerb;
-pub use command_error::CommandError;
+use catalog::support::BuiltinVerb;
 #[cfg(feature = "input-document")]
 pub use document::InputConflicts;
-use format_select::{exit_code, is_clap_display, requested_format};
-pub use suggest::MissingArgContext;
-
-/// The `kind` value of a parse error's JSON envelope when Clap reports a
-/// usage error.
-const USAGE_KIND: &str = "usage";
+pub use error_body::command_error::CommandError;
+pub use error_body::suggest::MissingArgContext;
+#[cfg(any(feature = "describe", feature = "mcp-unixd"))]
+use format_select::requested_format;
 
 type BeforeParse = Box<dyn Fn(&[OsString], &Command) -> Option<ExitCode>>;
 type SelectView<C> = Box<dyn Fn(&C) -> View>;
@@ -169,7 +157,7 @@ pub struct App<C> {
     #[cfg(feature = "man")]
     man_enabled: BuiltinVerb,
     #[cfg(feature = "mcp")]
-    mcp: catalog_support::AppMcpState,
+    mcp: catalog::support::AppMcpState,
     #[cfg(feature = "input-document")]
     input: bool,
     #[cfg(feature = "input-document")]
@@ -178,7 +166,7 @@ pub struct App<C> {
     mounted_as: Option<String>,
     #[cfg(feature = "usage")]
     render_usage: RenderUsage,
-    missing_suggesters: suggest::MissingArgSuggesters,
+    missing_suggesters: error_body::suggest::MissingArgSuggesters,
     marker: PhantomData<C>,
 }
 
@@ -226,7 +214,7 @@ impl<C> App<C> {
             #[cfg(feature = "man")]
             man_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "mcp")]
-            mcp: catalog_support::AppMcpState::new(),
+            mcp: catalog::support::AppMcpState::new(),
             #[cfg(feature = "input-document")]
             input: true,
             #[cfg(feature = "input-document")]
@@ -235,7 +223,7 @@ impl<C> App<C> {
             mounted_as: None,
             #[cfg(feature = "usage")]
             render_usage: Box::new(usage::spec),
-            missing_suggesters: suggest::MissingArgSuggesters::default(),
+            missing_suggesters: error_body::suggest::MissingArgSuggesters::default(),
             marker: PhantomData,
         }
     }
@@ -494,447 +482,6 @@ impl<C> App<C> {
     }
 }
 
-impl<C> App<C>
-where
-    C: Parser + CommandFactory,
-{
-    /// JSON Schema object for the keys an input document accepts on the
-    /// command at `path`, or `None` when `path` names no subcommand (including
-    /// Clap's generated `help` subcommand).
-    ///
-    /// Pass `&[]` for the root command. Each property records `x-ctl-flag`
-    /// (`--<long>`) or `x-ctl-positional` (0-based rank), and the schema
-    /// lists argument conflicts under `x-ctl-conflicts` and required groups
-    /// under `x-ctl-one-of`.
-    ///
-    /// ```
-    /// use ctl_core::prelude::*;
-    ///
-    /// #[derive(Parser)]
-    /// #[command(version, about = "toy")]
-    /// struct Cli {
-    ///     #[command(flatten)]
-    ///     output: OutputArgs,
-    ///     #[command(subcommand)]
-    ///     command: Command,
-    /// }
-    ///
-    /// #[derive(Subcommand)]
-    /// enum Command {
-    ///     /// Add an item.
-    ///     Add {
-    ///         #[arg(long)]
-    ///         title: String,
-    ///     },
-    /// }
-    ///
-    /// let schema = App::<Cli>::new("toy").input_schema(&["add"]).unwrap();
-    /// assert_eq!(schema["type"], "object");
-    /// assert_eq!(schema["properties"]["title"]["type"], "string");
-    /// assert_eq!(schema["properties"]["title"]["x-ctl-flag"], "--title");
-    /// assert_eq!(schema["required"], serde_json::json!(["title"]));
-    /// ```
-    #[cfg(feature = "input-document")]
-    #[must_use]
-    pub fn input_schema(&self, path: &[&str]) -> Option<serde_json::Value> {
-        if !self.input {
-            return None;
-        }
-        let command = self.formats.augment(C::command());
-        let command = self.with_input_flags(command);
-        let reserved: Vec<&str> = self.formats.shorthands().map(|(long, _)| long).collect();
-        schema::input_schema(&command, path, &reserved)
-    }
-
-    /// Run against the process argv and return the exit code for `main`.
-    ///
-    /// The handler `execute` gets the parsed CLI. An `Err` from it is written
-    /// to stderr as an error (`bin: message`, or a JSON envelope). The message
-    /// is its outermost error, and the rest of the `anyhow` chain is the
-    /// envelope's `causes`; an input's problems are its `problems`. It exits 1,
-    /// or with the exit code of the first [`CommandError`] in the chain, whose
-    /// `kind` value the envelope carries.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the command disables `-h/--help` or `-V/--version`.
-    /// With `input-document` it also panics when the command declares an
-    /// argument with the id `input` or `input_format`, or the long name
-    /// `input` or `input-format`, at any level.
-    /// Rename the flag, or call `App::without_input`.
-    #[must_use = "return it from main, or the command exits 0"]
-    pub fn run<T>(self, execute: impl FnOnce(C) -> Result<T>) -> ExitCode
-    where
-        T: Respond,
-    {
-        self.run_from(env::args_os(), execute)
-    }
-
-    /// Run against explicit argv. The first item is the binary name.
-    ///
-    /// The result is the same as [`Self::run`]. Use it in tests with a fixed
-    /// argv.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the command disables `-h/--help` or `-V/--version`.
-    /// With `input-document` it also panics when the command declares an
-    /// argument with the id `input` or `input_format`, or the long name
-    /// `input` or `input-format`, at any level.
-    /// Rename the flag, or call `App::without_input`.
-    #[must_use = "return it from main, or the command exits 0"]
-    pub fn run_from<T>(
-        self,
-        args: impl IntoIterator<Item = impl Into<OsString>>,
-        execute: impl FnOnce(C) -> Result<T>,
-    ) -> ExitCode
-    where
-        T: Respond,
-    {
-        let raw = args.into_iter().map(Into::into).collect::<Vec<_>>();
-        let words = raw
-            .iter()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect::<Vec<_>>();
-        #[cfg(not(feature = "input-document"))]
-        let command = self.formats.augment(C::command());
-        #[cfg(feature = "input-document")]
-        let command = {
-            let command = self.formats.augment(C::command());
-            self.with_input_flags(command)
-        };
-        let mut visible = command.clone();
-        catalog_support::apply_cli_visibility(&mut visible, &self.command_meta);
-
-        if let Some(code) = self.try_builtin_dispatch(&command, &visible, &raw, &words) {
-            return code;
-        }
-        let command = visible;
-
-        let parsed = parser::parsed_output(command.clone(), &raw);
-        let named = parsed.matches.as_ref().and_then(|matches| {
-            requested_format(&command, matches, &self.formats).unwrap_or(Some(FormatName::JSON))
-        });
-        let streamed = parsed
-            .matches
-            .as_ref()
-            .is_some_and(|matches| matches!(matches.try_get_one::<bool>("stream"), Ok(Some(true))));
-        let raw_request = View::requested(named, parsed.color).stream(streamed);
-        let raw_view = self.configured_view(
-            self.resolve(&raw_request)
-                .unwrap_or_else(|_| View::new(&PRETTY, parsed.color)),
-        );
-        for warning in raw_view.env_warnings(render::process_env) {
-            let _ = writeln!(io::stderr().lock(), "{}: warning: {warning}", self.bin);
-        }
-        if words.len() == 1 && parser::requires_input(&command) {
-            return self.written(
-                help::emit_bare_grouped(command, &raw_view.render_options(), &self.command_groups),
-                ExitCode::from(2),
-            );
-        }
-        match help::try_emit_grouped(
-            &command,
-            &words,
-            &raw_view.render_options(),
-            &self.command_groups,
-        ) {
-            Ok(true) => return ExitCode::SUCCESS,
-            Ok(false) => {}
-            Err(error) => return self.written(Err(error), ExitCode::SUCCESS),
-        }
-
-        let error_view = self.parse_error_view(&raw, &raw_request, parsed.color);
-        let selected = parsed.matches.as_ref();
-        let matches = match self.matched(&command, &raw, &words, &error_view, selected) {
-            Ok(matches) => matches,
-            Err(code) => return code,
-        };
-        let requested = match requested_format(&command, &matches, &self.formats) {
-            Ok(requested) => requested,
-            Err(error) => return self.clap_error(&error, &error_view, &words, &command, selected),
-        };
-        let cli = match C::from_arg_matches(&matches) {
-            Ok(cli) => cli,
-            Err(error) => return self.clap_error(&error, &error_view, &words, &command, selected),
-        };
-        let view = self.configured_view((self.select_view)(&cli).with_request(requested));
-        if view.is_stream()
-            && view.names_no_format()
-            && self.formats.get(self.formats.stream_name()).is_none()
-        {
-            let error =
-                unknown_stream_default(self.formats.stream_name(), &mut self.formats.names())
-                    .format(&mut command.clone());
-            return self.clap_error(&error, &error_view, &words, &command, selected);
-        }
-        let view = match self.resolve(&view) {
-            Ok(view) => view,
-            Err(error) => {
-                let message = error.to_string();
-                let body = ErrorBody::new(self.bin.as_str(), message.clone()).with_text(message);
-                return self.write_app_error(&raw_view, &body, ExitCode::FAILURE);
-            }
-        };
-        match execute(cli) {
-            Ok(value) => {
-                let code = ExitCode::from(value.reply_exit_code());
-                match value.deliver(&view) {
-                    Ok(None) => self.written(Ok(()), code),
-                    Ok(Some(error)) => self.failed(&view, &error),
-                    Err(error) => self.written(Err(error), code),
-                }
-            }
-            Err(error) => self.failed(&view, &error),
-        }
-    }
-
-    fn try_builtin_dispatch(
-        &self,
-        command: &Command,
-        visible: &Command,
-        raw: &[OsString],
-        words: &[String],
-    ) -> Option<ExitCode> {
-        #[cfg(not(any(
-            feature = "usage",
-            feature = "describe",
-            feature = "skill",
-            feature = "man"
-        )))]
-        let _ = (command, words);
-
-        #[cfg(feature = "usage")]
-        if let Some(task) = &self.mounted_as
-            && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
-        {
-            let mut command = command.clone();
-            if !self.command_meta.is_empty() {
-                catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
-            }
-            command.set_bin_name(&spec_bin);
-            let spec = (self.render_usage)(command, &spec_bin);
-            return Some(self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS));
-        }
-
-        for hook in &self.before_parse {
-            if let Some(code) = hook(raw, visible) {
-                return Some(code);
-            }
-        }
-
-        #[cfg(feature = "describe")]
-        if let Some(code) = catalog_support::try_run_describe(self, command, raw, words) {
-            return Some(code);
-        }
-
-        #[cfg(feature = "skill")]
-        if let Some(code) = catalog_support::try_run_skill(self, command, raw, words) {
-            return Some(code);
-        }
-
-        #[cfg(feature = "man")]
-        if let Some(code) = catalog_support::try_run_man(self, command, raw, words) {
-            return Some(code);
-        }
-
-        None
-    }
-
-    /// Parse `raw` against `command` with the variables under the command
-    /// line and, when `--input` names a document, the document's tokens in
-    /// it. A failure has been reported already, and its code is the error.
-    fn matched(
-        &self,
-        command: &Command,
-        raw: &[OsString],
-        words: &[String],
-        error_view: &View,
-        selected: Option<&ArgMatches>,
-    ) -> Result<ArgMatches, ExitCode> {
-        let parse = flags::env_under_flags(parser::apply_defaults(command.clone()), raw)
-            .map_err(|error| self.clap_error(&error, error_view, words, command, selected))?;
-        #[cfg(feature = "input-document")]
-        let document = self.joined_document(&parse, raw).map_err(|refused| {
-            self.document_error(error_body::refused_document(&self.bin, refused), error_view)
-        })?;
-        #[cfg(feature = "input-document")]
-        let tokens = document.as_ref().map_or(raw, |joined| joined.argv());
-        #[cfg(not(feature = "input-document"))]
-        let tokens = raw;
-        parse.try_get_matches_from(tokens).map_err(|error| {
-            #[cfg(feature = "input-document")]
-            if let Some(refused) = document.as_ref().and_then(|joined| joined.blame(&error)) {
-                let body = error_body::refused_value(&self.bin, refused, &error, command, selected);
-                return self.document_error(body, error_view);
-            }
-            self.clap_error(&error, error_view, words, command, selected)
-        })
-    }
-
-    /// `command` with `--input` and `--input-format`, unless the CLI called
-    /// [`Self::without_input`]. They read `<PREFIX>_INPUT` and
-    /// `<PREFIX>_INPUT_FORMAT` under the prefix `--format` reads its variable
-    /// with.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the command already declares a flag of either name.
-    #[cfg(feature = "input-document")]
-    fn with_input_flags(&self, command: Command) -> Command {
-        if !self.input {
-            return command;
-        }
-        assert!(
-            !document::clashes(&command),
-            "the command declares `input` or `input-format`, which App adds to every command; rename that flag, or call App::without_input"
-        );
-        let prefix = format_prefix(&command);
-        document::add_flags(command, prefix.as_deref())
-    }
-
-    /// The document `--input` names, joined into `raw`, or `None` when
-    /// the run names none or the CLI removed the flags.
-    #[cfg(feature = "input-document")]
-    fn joined_document(
-        &self,
-        parse: &Command,
-        raw: &[OsString],
-    ) -> Result<Option<document::Joined>, InputError> {
-        if !self.input {
-            return Ok(None);
-        }
-        let reserved = self
-            .formats
-            .shorthands()
-            .map(|(long, _)| long)
-            .collect::<Vec<_>>();
-        document::join(parse, raw, self.input_conflicts, &reserved)
-    }
-
-    /// Report a refused document as a usage error: exit code 2, in the error
-    /// form of `view`, so a machine format carries no ANSI.
-    #[cfg(feature = "input-document")]
-    fn document_error(&self, body: ErrorBody, view: &View) -> ExitCode {
-        self.write_app_error(view, &body.kind(USAGE_KIND), ExitCode::from(2))
-    }
-
-    /// Write `error` to stderr in `view`'s error form and return its exit
-    /// code: 1, or the code of the first [`CommandError`] in its chain, whose
-    /// `kind` value the JSON envelope carries. A handler error and the error
-    /// of a stream of records both end here.
-    fn failed(&self, view: &View, error: &anyhow::Error) -> ExitCode {
-        let mut body = error_body::handler_error(&self.bin, error);
-        let mut code = ExitCode::FAILURE;
-        if let Some(failure) = CommandError::find(error) {
-            code = ExitCode::from(failure.code().get());
-            if let Some(kind) = failure.kind_name() {
-                body = body.kind(kind);
-            }
-        }
-        self.write_app_error(view, &body, code)
-    }
-
-    /// Write `body` to stderr through `view`, emit a GitHub Actions
-    /// `::error::` annotation when `GITHUB_ACTIONS=true` and `view` is not
-    /// machine-readable, and return `code`.
-    fn write_app_error(&self, view: &View, body: &ErrorBody, code: ExitCode) -> ExitCode {
-        let written = view.write_error(body);
-        github_actions::maybe_emit_error_annotation(body, view);
-        self.written(written, code)
-    }
-
-    /// `view` with its format settled against this CLI's registry and the
-    /// terminal check on stdout.
-    fn resolve(&self, view: &View) -> io::Result<View> {
-        (*view).resolve(&self.formats, io::stdout().is_terminal())
-    }
-
-    /// Report a parse error, or print the help or version Clap stopped for.
-    /// Help always comes from ctl-core's renderer, so it needs none of Clap's
-    /// `help` or `color` features. `command` is the one `App` augmented with
-    /// the registered formats. `selected` is the lenient read of the
-    /// arguments, which picks the command whose usage line the error carries.
-    fn clap_error(
-        &self,
-        error: &clap::Error,
-        view: &View,
-        args: &[String],
-        command: &Command,
-        selected: Option<&ArgMatches>,
-    ) -> ExitCode {
-        let code = exit_code(error.exit_code());
-        let kind = error.kind();
-        if !is_clap_display(kind) {
-            let body = error_body::parse_error(&self.bin, error, command, selected);
-            let mut body = suggest::attach_missing(
-                &self.missing_suggesters,
-                &self.bin,
-                error,
-                command,
-                selected,
-                body,
-            );
-            if error.exit_code() == 2 {
-                body = body.kind(USAGE_KIND);
-            }
-            return self.write_app_error(view, &body, code);
-        }
-        let options = view.render_options();
-        #[expect(
-            clippy::wildcard_enum_match_arm,
-            reason = "clap::error::ErrorKind is non-exhaustive and only DisplayVersion and DisplayHelp write to stdout"
-        )]
-        let written = match kind {
-            ErrorKind::DisplayVersion => view::write_stdout(error.to_string().as_bytes()),
-            ErrorKind::DisplayHelp => {
-                help::emit_selected(command, args, &options, &self.command_groups)
-            }
-            _ => help::emit_selected_to_stderr(command, args, &options, &self.command_groups),
-        };
-        self.written(written, code)
-    }
-
-    /// The view for a parse error.
-    ///
-    /// Clap's lenient read stops at the bad argument. A `--format json` after
-    /// it goes unseen. The error would then print as text, coloured when
-    /// `CLICOLOR_FORCE` or `FORCE_COLOR` is set, to a caller that asked for a
-    /// machine format and pipes it to `jq`.
-    ///
-    /// So the shorthand of a registered format, `--json`, or a long
-    /// `--format <name>` or `--format=<name>` that names a registered format,
-    /// before `--` picks that format's error form, and a machine format never
-    /// carries ANSI. Among `--format` values the last one Clap accepts wins in
-    /// either direction, as it does in a full parse, so a later
-    /// `--format pretty` undoes an earlier `--format json`. A shorthand asks
-    /// for its format wherever it stands.
-    ///
-    /// The short `-f` is left out, because a CLI may bind it to another
-    /// flag. The scan is lexical, so a domain option whose value happens to be
-    /// `--format=json` also gets a JSON error. That only changes how a failed
-    /// parse is reported.
-    ///
-    /// A `--stream` after the bad argument goes unseen the same way, and would
-    /// leave the error in the piped default. So the scan finds it too, and when
-    /// no format is named, the view is `request` resolved under `--stream`, in
-    /// the stream default's error form. `request` is the view the lenient read
-    /// built, before it settled a format. When the scan finds nothing,
-    /// `request` resolves as it did.
-    fn parse_error_view(&self, raw: &[OsString], request: &View, color: ColorMode) -> View {
-        let (last, saw_stream) = format_select::scan_parse_error_format(&self.formats, raw);
-        let streamed = request.is_stream() || saw_stream;
-        let Some(format) = last.and_then(|name| self.formats.get(name)) else {
-            return self.configured_view(
-                self.resolve(&(*request).stream(streamed))
-                    .unwrap_or_else(|_| View::new(&PRETTY, color)),
-            );
-        };
-        let color = if format.machine() { ColorMode::Never } else { color };
-        self.configured_view(View::new(format, color))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -947,7 +494,8 @@ mod tests {
     use ctl_text::anstyle::Effects;
     use serde::Serialize;
 
-    use super::{App, BrokenPipe, is_clap_display, requested_format};
+    use super::format_select::{is_clap_display, requested_format};
+    use super::{App, BrokenPipe};
     use crate::document::{Document, Fields};
     use crate::format::{FormatName, Formats, JSON, PRETTY};
     use crate::render::{RecordStyle, RenderOptions};

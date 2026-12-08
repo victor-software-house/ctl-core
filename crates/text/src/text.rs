@@ -1,14 +1,19 @@
 //! Styled text that spans lines.
 
+pub(crate) mod line;
+pub(crate) mod link;
+pub(crate) mod span;
+pub(crate) mod style;
+
 use std::num::NonZeroU16;
 
 use anstyle::Style;
 
-use crate::line::Line;
-use crate::link::Link;
+use self::line::Line;
+use self::link::Link;
+use self::span::Span;
 use crate::protocol::{Context, Measurement, Renderable};
 use crate::sanitize::{Breaks, clean, expand_tabs};
-use crate::span::Span;
 use crate::wrap::Overflow;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

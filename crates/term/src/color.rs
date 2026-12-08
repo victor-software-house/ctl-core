@@ -2,7 +2,7 @@
 
 use anstyle::Color;
 
-use crate::palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
+use crate::encode::palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
 
 /// Whether to write colour, as the caller asked.
 ///

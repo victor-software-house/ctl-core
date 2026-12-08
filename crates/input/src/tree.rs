@@ -14,9 +14,15 @@
 //! [`Node::mapping`], [`Scalar::new`] and [`Tag::new`], and a later release
 //! can add a field.
 
+pub(crate) mod entries;
+pub(crate) mod field_path;
+pub(crate) mod kept;
+
 use std::ops::Range;
 
-use super::{At, Step};
+use field_path::Step;
+
+use crate::error::placing::At;
 
 /// One node of a text: its bytes, the alias that replayed it, its tag and what
 /// it holds.

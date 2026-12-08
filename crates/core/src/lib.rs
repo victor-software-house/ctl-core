@@ -270,42 +270,38 @@ pub mod app;
 pub use app::catalog;
 #[cfg(feature = "mcp")]
 pub use app::mcp;
-pub mod color;
-#[cfg(feature = "completion")]
-pub mod completion;
-#[cfg(feature = "document")]
-pub mod document;
-pub mod format;
-pub mod github_actions;
-#[cfg(feature = "man")]
-pub mod man;
-pub mod model;
+#[cfg(feature = "cli")]
+mod cli;
+mod integrations;
+mod output;
+pub mod prelude;
 
+#[cfg(feature = "input-document")]
+#[doc(hidden)]
+pub use app::InputConflicts;
+#[cfg(feature = "app")]
+#[doc(hidden)]
+pub use app::{App, BrokenPipe, CommandError, MissingArgContext};
+#[cfg(feature = "completion")]
+pub use cli::completion;
+#[cfg(feature = "cli")]
+pub use cli::flags;
+#[cfg(feature = "help")]
+pub use cli::help;
+#[cfg(feature = "man")]
+pub use cli::man;
+#[cfg(feature = "cli")]
+pub use cli::parser;
+#[cfg(feature = "shell")]
+pub use cli::shell;
+#[cfg(feature = "shell-init")]
+pub use cli::shell_init;
+#[cfg(feature = "usage")]
+pub use cli::usage;
+#[doc(hidden)]
+pub use color::ColorMode;
 #[cfg(feature = "fixture")]
 pub use ctl_fixture as fixture;
-#[cfg(feature = "cli")]
-pub mod flags;
-#[cfg(feature = "help")]
-pub mod help;
-#[cfg(feature = "cli")]
-pub mod parser;
-pub mod prelude;
-#[cfg(feature = "prompt-core")]
-pub use render::prompt;
-#[cfg(feature = "render")]
-pub mod render;
-#[cfg(feature = "schema")]
-pub mod schema;
-#[cfg(feature = "shell")]
-pub mod shell;
-#[cfg(feature = "shell-init")]
-pub mod shell_init;
-#[cfg(feature = "render")]
-mod theme;
-#[cfg(feature = "usage")]
-pub mod usage;
-#[cfg(feature = "validate")]
-pub mod validate;
 #[cfg(any(
     feature = "input-yaml",
     feature = "input-json",
@@ -321,17 +317,6 @@ pub use ctl_term as term;
 pub use ctl_text as text;
 #[cfg(feature = "unsafe-chars")]
 pub use ctl_text::unsafe_chars;
-#[cfg(feature = "view")]
-pub mod view;
-
-#[cfg(feature = "input-document")]
-#[doc(hidden)]
-pub use app::InputConflicts;
-#[cfg(feature = "app")]
-#[doc(hidden)]
-pub use app::{App, BrokenPipe, CommandError, MissingArgContext};
-#[doc(hidden)]
-pub use color::ColorMode;
 #[cfg(feature = "document")]
 #[doc(hidden)]
 pub use document::Document;
@@ -357,8 +342,24 @@ pub use format::FormatName;
 pub use format::{Format, Formats};
 #[doc(hidden)]
 pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
+pub use integrations::github_actions;
+#[cfg(feature = "schema")]
+pub use integrations::schema;
+#[cfg(feature = "validate")]
+pub use integrations::validate;
 #[doc(hidden)]
 pub use model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion};
+#[cfg(feature = "document")]
+pub use output::document;
+#[cfg(feature = "render")]
+pub use output::render;
+#[cfg(feature = "prompt-core")]
+pub use output::render::prompt;
+#[cfg(feature = "render")]
+pub(crate) use output::render::theme;
+#[cfg(feature = "view")]
+pub use output::view;
+pub use output::{color, format, model};
 #[cfg(any(feature = "view", feature = "help"))]
 #[doc(hidden)]
 pub use render::{

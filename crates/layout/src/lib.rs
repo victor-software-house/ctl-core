@@ -145,38 +145,25 @@
 //!
 //! This crate has no optional features.
 
-mod align;
-mod breakpoint;
-mod column;
-mod definitions;
-mod fallback;
-mod frame;
-mod glyphs;
-mod indent;
-mod lines;
-mod rail;
-mod record;
-mod rule;
-mod stack;
 mod table;
-mod widths;
+mod widgets;
 
-pub use align::Align;
-pub use breakpoint::Breakpoint;
-pub use column::Column;
 #[doc(no_inline)]
 pub use ctl_text;
 pub use ctl_text::{Context, Overflow, Renderable, Text};
-pub use definitions::Definitions;
-pub use fallback::Fallback;
-pub use frame::{Frame, RecordStyle, RowSeparation};
-pub use indent::Indent;
-pub use rail::{NoteBox, NoteFooter, NotePadding};
-pub use record::Record;
-pub use rule::Rule;
-pub use stack::Stack;
 pub use table::Table;
-pub use widths::WidthBalance;
+pub use table::align::Align;
+pub use table::column::Column;
+pub use table::frame::{Frame, RecordStyle, RowSeparation};
+pub use table::widths::WidthBalance;
+pub use widgets::breakpoint::Breakpoint;
+pub use widgets::definitions::Definitions;
+pub use widgets::fallback::Fallback;
+pub use widgets::indent::Indent;
+pub use widgets::rail::{NoteBox, NoteFooter, NotePadding};
+pub use widgets::record::Record;
+pub use widgets::rule::Rule;
+pub use widgets::stack::Stack;
 
 /// The README's examples, compiled and run as doctests.
 #[doc =

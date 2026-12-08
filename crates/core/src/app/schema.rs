@@ -1,6 +1,6 @@
 //! JSON Schema for the keys an input document accepts on one command.
 //!
-//! Calls [`super::arg_filter::usable`] and [`super::arg_filter::named`] so the
+//! Calls [`arg_filter::usable`] and [`arg_filter::named`] so the
 //! keys in the schema match what reading a document accepts.
 
 use std::any::TypeId;
@@ -9,7 +9,9 @@ use std::collections::{BTreeSet, HashMap};
 use clap::{Arg, ArgAction, Command, Id};
 use serde_json::{Map, Number, Value};
 
-use super::arg_filter::{named, usable};
+pub(in crate::app) mod arg_filter;
+
+use self::arg_filter::{named, usable};
 
 #[derive(Clone, Copy)]
 enum ScalarKind {

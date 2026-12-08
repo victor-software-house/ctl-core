@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use ctl_text::Line;
 
 use crate::encode::Encoder;
-use crate::hyperlink::Hyperlinks;
+use crate::encode::hyperlink::Hyperlinks;
 use crate::terminal::Terminal;
 
 /// DECTCEM sequence that hides the terminal cursor during live redraws.

@@ -3,7 +3,7 @@
 use std::num::NonZeroU16;
 
 use crate::cells::TAB_WIDTH;
-use crate::line::Line;
+use crate::text::line::Line;
 
 /// The narrowest and widest a piece of content can usefully be, in cells.
 ///

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use clap::{Arg, Command, Id, value_parser};
 
 use self::encode::{Encoded, On, Refusal};
-use super::arg_filter::named;
+use super::schema::arg_filter::named;
 use crate::flags::{Placed, levels, placed};
 use crate::input::format::Format;
 use crate::input::tree::{Node, NodeKind};

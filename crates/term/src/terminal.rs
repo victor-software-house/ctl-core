@@ -4,7 +4,7 @@
 use std::env;
 
 use crate::color::{ColorDepth, ColorMode};
-use crate::hyperlink;
+use crate::encode::hyperlink;
 use crate::stream::Probe;
 #[cfg(feature = "detect")]
 use crate::stream::Stream;
