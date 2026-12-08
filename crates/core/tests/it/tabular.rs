@@ -124,14 +124,18 @@ fn written(format: &'static dyn Format, document: Document) -> String {
 
 #[rstest::rstest]
 fn every_format_on_every_case_is_a_reviewed_snapshot(
-    #[values(("tsv", &TSV as &'static dyn Format), ("csv", &CSV), ("markdown", &MARKDOWN))]
+    #[values(
+        ("tsv", &TSV as &'static dyn Format),
+        ("csv", &CSV as &'static dyn Format),
+        ("markdown", &MARKDOWN as &'static dyn Format),
+    )]
     format_writer: (&str, &'static dyn Format),
     #[values(
         ("headers", headers_table as Build),
-        ("plain", plain_table),
-        ("fields", fields),
-        ("report", report),
-        ("hostile", hostile),
+        ("plain", plain_table as Build),
+        ("fields", fields as Build),
+        ("report", report as Build),
+        ("hostile", hostile as Build),
     )]
     case_builder: (&str, Build),
 ) {

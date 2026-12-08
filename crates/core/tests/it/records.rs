@@ -1080,15 +1080,15 @@ fn status(test: &str, format: &str, mode: StreamMode) -> Option<String> {
     )
 }
 
-fn assert_two_tables_same_bytes_streamed(test: &str, format: &str, text: &str) {
+fn assert_two_tables_same_bytes_streamed(test: &str, format: &str, expected: &str) {
     let Some(streamed) = status(test, format, StreamMode::Streamed) else {
         return;
     };
     let Some(collected) = status(test, format, StreamMode::Collected) else {
         return;
     };
-    assert_eq!(collected, text, "{format}");
-    assert_eq!(streamed, text, "{format}");
+    assert_eq!(collected, expected, "{format}");
+    assert_eq!(streamed, expected, "{format}");
 }
 
 tabular_child_tests! {
@@ -1100,11 +1100,11 @@ tabular_child_tests! {
     a_value_of_two_tables_of_one_header_writes_the_same_bytes_streamed_in_markdown => ("markdown", "# one\n\n| k | v |\n| --- | --- |\n| a | 1 |\n\n# two\n\n| k | v |\n| --- | --- |\n| b | 2 |\n");
 }
 
-fn assert_adjacent_tables_not_merged(test: &str, format: &str, text: &str) {
+fn assert_adjacent_tables_not_merged(test: &str, format: &str, expected: &str) {
     let Some(stdout) = streamed(test, "pair", format) else {
         return;
     };
-    assert_eq!(stdout, text, "{format}");
+    assert_eq!(stdout, expected, "{format}");
 }
 
 tabular_child_tests! {
@@ -1191,11 +1191,11 @@ fn a_markdown_section_title_ends_the_table() {
     assert_eq!(stdout, MARKDOWN_AFTER_HEADING);
 }
 
-fn assert_empty_record_changes_nothing(test: &str, format: &str, text: &str) {
+fn assert_empty_record_changes_nothing(test: &str, format: &str, expected: &str) {
     let Some(stdout) = streamed(test, "empty", format) else {
         return;
     };
-    assert_eq!(stdout, text, "{format}");
+    assert_eq!(stdout, expected, "{format}");
 }
 
 tabular_child_tests! {
