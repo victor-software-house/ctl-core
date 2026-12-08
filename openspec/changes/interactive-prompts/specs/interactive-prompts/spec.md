@@ -22,12 +22,12 @@ Define modular, feature-gated live terminal redraws, safe Unix raw keyboard deco
 #### Scenario: LiveRegion redraws in place and restores cursor visibility
 
 - **WHEN** a caller renders two frames through `LiveRegion` with colour enabled and finishes the region
-- **THEN** the second frame rewinds the previous line count before redrawing, clears trailing lines, and emits cursor-show on finish
+- **THEN** each redraw is wrapped in DEC 2026 synchronised output (`ESC [ ? 2026 h` ... `ESC [ ? 2026 l`), identical frames write zero bytes, unchanged leading lines are skipped during diffing, wide edge-wrapped glyphs count exact physical rows, and `finish` or `TerminalGuard` drop restores cursor visibility
 
-#### Scenario: KeyReader decodes CSI arrows, Shift+Tab, UTF-8, and standalone Escape
+#### Scenario: KeyReader decodes CSI arrows, Shift+Tab, Alt/Option keys, bracketed paste, UTF-8, and standalone Escape
 
-- **WHEN** a caller feeds `ESC [ A`, `ESC [ Z`, multi-byte UTF-8 text, and a lone `ESC` byte into `KeyReader`
-- **THEN** it yields `Key::Up`, `Key::BackTab`, the decoded `Key::Char` values, and `Key::Escape` in order
+- **WHEN** a caller feeds `ESC [ A`, `ESC [ Z`, `ESC b`, `ESC 0x7f`, `ESC [ 1 ; 3 D`, `ESC [ 200 ~ ... ESC [ 201 ~`, multi-byte UTF-8 text, and a lone `ESC` byte into `KeyReader`
+- **THEN** it yields `Key::Up`, `Key::BackTab`, `Key::Alt('b')`, `Key::AltBackspace`, `Key::WordLeft`, unwrapped paste characters with embedded newlines stripped, the decoded `Key::Char` values, and `Key::Escape` in order
 
 ### Requirement: Modular feature-gated prompt widgets and forms in ctl-core
 
@@ -36,7 +36,12 @@ Define modular, feature-gated live terminal redraws, safe Unix raw keyboard deco
 #### Scenario: PromptSession embeds a Document and completes interactive prompts
 
 - **WHEN** a caller runs `intro`, `document`, `Select`, `MultiSelect`, `Confirm`, `Input`, `Password`, and `outro` over a scripted `PromptSession::with_io`
-- **THEN** `Document` blocks render through the active `Theme` inside a `NoteBox`, invalid `Input` displays a `!` warning without exiting, and committed answers render with `✔`
+- **THEN** `Document` blocks render through the active `Theme` inside a `NoteBox`, invalid `Input` displays a `!` warning without exiting, `MultiSelect` renders a colour-independent focus pointer, `Input` parks the native cursor and supports readline/Option editing plus distinct default/placeholder hints, and committed answers render with `✔`
+
+#### Scenario: Prompts preserve rail integrity on narrow, short, and resized terminals
+
+- **WHEN** a prompt renders on a narrow or short terminal or the PTY resizes mid-session
+- **THEN** headers, warnings, footer hints, long choice labels, confirmation options, and committed summaries wrap or clip cleanly on the vertical rail, choice viewports clamp to the live terminal height, and `LiveRegion` reflows row accounting on resize without leaving duplicate frames
 
 #### Scenario: Form supports conditional steps and BackTab navigation
 

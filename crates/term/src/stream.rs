@@ -5,6 +5,8 @@ use std::io::{self, IsTerminal};
 #[cfg(all(feature = "detect", unix))]
 use std::os::fd::AsFd;
 
+#[cfg(all(feature = "detect", feature = "live", unix))]
+use terminal_size::Height;
 #[cfg(all(feature = "detect", unix))]
 use terminal_size::{Width, terminal_size_of};
 
@@ -101,5 +103,42 @@ fn columns_of(stream: impl AsFd) -> Option<u16> {
 /// so another target gets no width from the window.
 #[cfg(all(feature = "detect", not(unix)))]
 fn columns_of<T>(_stream: T) -> Option<u16> {
+    None
+}
+
+/// Query the live `(columns, rows)` window size of `stream` when it is attached
+/// to a Unix terminal with non-zero dimensions.
+///
+/// Returns `None` when `stream` is redirected, reports zero cells in either
+/// axis, or runs on a non-Unix target.
+#[cfg(all(feature = "detect", feature = "live"))]
+#[must_use]
+pub fn window_size(stream: Stream) -> Option<(u16, u16)> {
+    match stream {
+        Stream::Stdout => {
+            let handle = io::stdout();
+            handle
+                .is_terminal()
+                .then(|| dimensions_of(handle))
+                .flatten()
+        }
+        Stream::Stderr => {
+            let handle = io::stderr();
+            handle
+                .is_terminal()
+                .then(|| dimensions_of(handle))
+                .flatten()
+        }
+    }
+}
+
+#[cfg(all(feature = "detect", feature = "live", unix))]
+fn dimensions_of(stream: impl AsFd) -> Option<(u16, u16)> {
+    let (Width(columns), Height(rows)) = terminal_size_of(stream)?;
+    (columns > 0 && rows > 0).then_some((columns, rows))
+}
+
+#[cfg(all(feature = "detect", feature = "live", not(unix)))]
+fn dimensions_of<T>(_stream: T) -> Option<(u16, u16)> {
     None
 }

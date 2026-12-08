@@ -60,7 +60,7 @@ impl LineBuffer {
                     false
                 }
             }
-            Key::Delete => {
+            Key::Delete | Key::Ctrl('d') => {
                 if self.cursor < self.chars.len() {
                     self.chars.remove(self.cursor);
                     true
@@ -68,7 +68,7 @@ impl LineBuffer {
                     false
                 }
             }
-            Key::Left => {
+            Key::Left | Key::Ctrl('b') => {
                 if self.cursor > 0 {
                     self.cursor -= 1;
                     true
@@ -76,7 +76,7 @@ impl LineBuffer {
                     false
                 }
             }
-            Key::Right => {
+            Key::Right | Key::Ctrl('f') => {
                 if self.cursor < self.chars.len() {
                     self.cursor += 1;
                     true
@@ -84,32 +84,91 @@ impl LineBuffer {
                     false
                 }
             }
+            Key::WordLeft | Key::Alt('b') => self.move_word_left(),
+            Key::WordRight | Key::Alt('f') => self.move_word_right(),
             Key::Home | Key::Ctrl('a') => {
-                self.cursor = 0;
-                true
+                if self.cursor > 0 {
+                    self.cursor = 0;
+                    true
+                } else {
+                    false
+                }
             }
             Key::End | Key::Ctrl('e') => {
-                self.cursor = self.chars.len();
-                true
+                if self.cursor < self.chars.len() {
+                    self.cursor = self.chars.len();
+                    true
+                } else {
+                    false
+                }
             }
             Key::Ctrl('u') => {
-                self.chars.clear();
-                self.cursor = 0;
-                true
-            }
-            Key::Ctrl('w') => {
-                while self.cursor > 0 && self.chars[self.cursor - 1].is_whitespace() {
-                    self.cursor -= 1;
-                    self.chars.remove(self.cursor);
+                if self.cursor > 0 {
+                    self.chars.drain(..self.cursor);
+                    self.cursor = 0;
+                    true
+                } else {
+                    false
                 }
-                while self.cursor > 0 && !self.chars[self.cursor - 1].is_whitespace() {
-                    self.cursor -= 1;
-                    self.chars.remove(self.cursor);
-                }
-                true
             }
+            Key::Ctrl('k') => {
+                if self.cursor < self.chars.len() {
+                    self.chars.truncate(self.cursor);
+                    true
+                } else {
+                    false
+                }
+            }
+            Key::AltBackspace | Key::Ctrl('w') => self.delete_word_left(),
+            Key::Alt('d') => self.delete_word_right(),
             _ => false,
         }
+    }
+
+    fn move_word_left(&mut self) -> bool {
+        let before = self.cursor;
+        while self.cursor > 0 && self.chars[self.cursor - 1].is_whitespace() {
+            self.cursor -= 1;
+        }
+        while self.cursor > 0 && !self.chars[self.cursor - 1].is_whitespace() {
+            self.cursor -= 1;
+        }
+        self.cursor != before
+    }
+
+    fn move_word_right(&mut self) -> bool {
+        let before = self.cursor;
+        while self.cursor < self.chars.len() && self.chars[self.cursor].is_whitespace() {
+            self.cursor += 1;
+        }
+        while self.cursor < self.chars.len() && !self.chars[self.cursor].is_whitespace() {
+            self.cursor += 1;
+        }
+        self.cursor != before
+    }
+
+    fn delete_word_left(&mut self) -> bool {
+        let before = self.cursor;
+        while self.cursor > 0 && self.chars[self.cursor - 1].is_whitespace() {
+            self.cursor -= 1;
+            self.chars.remove(self.cursor);
+        }
+        while self.cursor > 0 && !self.chars[self.cursor - 1].is_whitespace() {
+            self.cursor -= 1;
+            self.chars.remove(self.cursor);
+        }
+        self.cursor != before
+    }
+
+    fn delete_word_right(&mut self) -> bool {
+        let before = self.chars.len();
+        while self.cursor < self.chars.len() && self.chars[self.cursor].is_whitespace() {
+            self.chars.remove(self.cursor);
+        }
+        while self.cursor < self.chars.len() && !self.chars[self.cursor].is_whitespace() {
+            self.chars.remove(self.cursor);
+        }
+        self.chars.len() != before
     }
 
     pub(super) fn push_rendered(
@@ -152,13 +211,14 @@ impl LineBuffer {
     pub(super) fn cursor_position(
         &self,
         ctx: &FrameContext<'_>,
+        line_index: usize,
         mask: Option<char>,
     ) -> CursorPosition {
         let prefix_width = ctx.active_rail_prefix(RailTone::Active).width();
         let column = self
             .visible_window(prefix_width, ctx.width(), mask)
             .cursor_column;
-        CursorPosition::new(1, column)
+        CursorPosition::new(line_index, column)
     }
 
     fn visible_window(
@@ -352,8 +412,7 @@ impl Widget for Input {
 
     fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
         let tone = if self.warning.is_some() { RailTone::Warning } else { RailTone::Active };
-        let mut lines = Vec::new();
-        lines.push(ctx.header_active(&self.prompt, None, tone));
+        let mut lines = ctx.header_active_lines(&self.prompt, None, tone);
 
         let mut field = ctx.active_rail_prefix(tone);
         let placeholder_text = self.placeholder.as_deref().or(self.default_text.as_deref());
@@ -362,14 +421,31 @@ impl Widget for Input {
         lines.push(field);
 
         if let Some(warning) = &self.warning {
-            lines.push(ctx.warning_line(warning));
+            lines.extend(ctx.warning_lines(warning));
         }
 
         if ctx.show_hints() {
-            let default_hint =
-                if ctx.box_chars() == BoxChars::Ascii { "enter confirm" } else { "⏎ confirm" };
-            let hint_text = self.hint_override.as_deref().unwrap_or(default_hint);
-            lines.push(ctx.footer_hint_line(hint_text, tone));
+            let is_ascii = ctx.box_chars() == BoxChars::Ascii;
+            let default_hint = match (
+                self.buffer.is_empty(),
+                self.default_text.as_deref(),
+                self.placeholder.as_deref(),
+            ) {
+                (true, Some(_), None) if is_ascii => "enter use default".to_owned(),
+                (true, Some(_), None) => "⏎ use default".to_owned(),
+                (true, Some(default), Some(_)) if is_ascii => format!("enter default: {default}"),
+                (true, Some(default), Some(_)) => format!("⏎ default: {default}"),
+                (false, Some(_) | None, Some(_) | None) | (true, None, Some(_) | None)
+                    if is_ascii =>
+                {
+                    "enter confirm".to_owned()
+                }
+                (false, Some(_) | None, Some(_) | None) | (true, None, Some(_) | None) => {
+                    "⏎ confirm".to_owned()
+                }
+            };
+            let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
+            lines.extend(ctx.footer_hint_lines(hint_text, tone));
         } else {
             lines.push(ctx.active_rail_end(tone));
         }
@@ -377,7 +453,9 @@ impl Widget for Input {
     }
 
     fn cursor_position(&self, ctx: &FrameContext<'_>) -> Option<CursorPosition> {
-        Some(self.buffer.cursor_position(ctx, None))
+        let tone = if self.warning.is_some() { RailTone::Warning } else { RailTone::Active };
+        let field_line = ctx.header_active_lines(&self.prompt, None, tone).len();
+        Some(self.buffer.cursor_position(ctx, field_line, None))
     }
 
     fn render_submitted(&self, ctx: &FrameContext<'_>, value: &Self::Output) -> Vec<Line> {

@@ -5,8 +5,9 @@ use std::io::{self, Read, Stderr, Write};
 
 use ctl_layout::{NoteBox, NoteFooter, NotePadding};
 use ctl_term::{
-    DEFAULT_ESCAPE_TIMEOUT, DetectOptions, EscapeProbe, KeyReader, LiveRegion, Probe, RawGuard,
-    RawStdin, Stream, Terminal,
+    DEFAULT_COLUMN_BUFFER, DEFAULT_ESCAPE_TIMEOUT, DEFAULT_MINIMUM_WIDTH, DetectOptions,
+    EscapeProbe, KeyReader, LiveRegion, Probe, RawGuard, RawStdin, Stream, Terminal, TerminalGuard,
+    window_size,
 };
 use ctl_text::{Context, Line, Renderable, Span, Style, Text as StyledText};
 
@@ -17,6 +18,10 @@ use super::theme::PromptTheme;
 use super::widget::{FrameContext, NavigationMode, StepOutcome, Widget, WidgetStep};
 use crate::document::Document;
 use crate::render::DEFAULT_FALLBACK_WIDTH;
+
+/// Vertical rows reserved for prompt header, footer hint, and scroll markers
+/// when clamping choice viewports to the terminal height.
+const VIEWPORT_CHROME_ROWS: u16 = 5;
 
 /// Runs a sequence of interactive prompts and embedded [`Document`] cards on a
 /// vertical rail.
@@ -225,20 +230,14 @@ impl<R: Read, W: Write> PromptSession<R, W> {
         widget.check_ready()?;
 
         let _raw_guard = self.use_raw_guard.then(RawGuard::enter).transpose()?;
-
-        let width = self.width();
-        let ctx = FrameContext::new(
-            &self.theme,
-            &self.glyphs,
-            width,
-            self.options.box_chars_mode(),
-            self.options.max_visible_rows(),
-            self.options.hint_visibility(),
-            navigation,
-            progress,
-        );
+        let terminal_guard = self
+            .use_raw_guard
+            .then(TerminalGuard::enter_stderr)
+            .transpose()?;
 
         let result = loop {
+            let (width, max_visible) = self.live_frame_bounds();
+            let ctx = self.build_context(width, max_visible, navigation, progress);
             let active = widget.render_active(&ctx);
             let cursor = widget.cursor_position(&ctx);
             if let Err(err) = self
@@ -258,7 +257,10 @@ impl<R: Read, W: Write> PromptSession<R, W> {
             match widget.handle_key(key, navigation) {
                 WidgetStep::Continue => {}
                 WidgetStep::Submit(value) => {
-                    let committed = widget.render_submitted(&ctx, &value);
+                    let (final_width, final_visible) = self.live_frame_bounds();
+                    let final_ctx =
+                        self.build_context(final_width, final_visible, navigation, progress);
+                    let committed = widget.render_submitted(&final_ctx, &value);
                     if let Err(err) = self.region.commit(&mut self.writer, &committed) {
                         let _ = self.region.finish(&mut self.writer);
                         return Err(PromptError::from(err));
@@ -274,7 +276,10 @@ impl<R: Read, W: Write> PromptSession<R, W> {
                     break StepOutcome::Back;
                 }
                 WidgetStep::Cancel => {
-                    let cancelled = widget.render_cancelled(&ctx);
+                    let (final_width, final_visible) = self.live_frame_bounds();
+                    let final_ctx =
+                        self.build_context(final_width, final_visible, navigation, progress);
+                    let cancelled = widget.render_cancelled(&final_ctx);
                     if let Err(err) = self.region.commit(&mut self.writer, &cancelled) {
                         let _ = self.region.finish(&mut self.writer);
                         return Err(PromptError::from(err));
@@ -284,11 +289,67 @@ impl<R: Read, W: Write> PromptSession<R, W> {
             }
         };
 
+        if let Some(guard) = terminal_guard {
+            guard.disarm()?;
+        }
         Ok(result)
     }
 
+    fn build_context(
+        &self,
+        width: u16,
+        max_visible: usize,
+        navigation: NavigationMode,
+        progress: Option<(usize, usize)>,
+    ) -> FrameContext<'_> {
+        FrameContext::new(
+            &self.theme,
+            &self.glyphs,
+            width,
+            self.options.box_chars_mode(),
+            max_visible,
+            self.options.hint_visibility(),
+            navigation,
+            progress,
+        )
+    }
+
+    fn live_frame_bounds(&mut self) -> (u16, usize) {
+        let queried = self
+            .use_raw_guard
+            .then(|| window_size(Stream::Stderr))
+            .flatten();
+        if let Some((cols, _)) = queried {
+            self.region.set_columns(Some(cols));
+        }
+        let width = self.options.explicit_width().unwrap_or_else(|| {
+            queried.map_or_else(
+                || self.width(),
+                |(cols, _)| {
+                    cols.saturating_sub(DEFAULT_COLUMN_BUFFER)
+                        .max(DEFAULT_MINIMUM_WIDTH.min(cols))
+                        .max(1)
+                },
+            )
+        });
+        let height = self
+            .options
+            .explicit_height()
+            .or_else(|| queried.map(|(_, rows)| rows));
+        let max_visible = height.map_or_else(
+            || self.options.max_visible_rows(),
+            |rows| {
+                self.options.max_visible_rows().min(usize::from(
+                    rows.saturating_sub(VIEWPORT_CHROME_ROWS).max(1),
+                ))
+            },
+        );
+        (width, max_visible)
+    }
+
     fn render_card(&mut self, title: &str, child: &dyn Renderable) -> Result<(), PromptError> {
-        let context = Context::new(self.width()).using_box_chars(self.options.box_chars_mode());
+        let (width, _) = self.live_frame_bounds();
+        let context = Context::new(width).using_box_chars(self.options.box_chars_mode());
         let styled_title = StyledText::styled(title, self.theme.title_style());
         let card = NoteBox::new(styled_title, child)
             .marker(self.glyphs.note_glyph())

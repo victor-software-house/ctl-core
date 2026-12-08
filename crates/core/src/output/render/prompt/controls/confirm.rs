@@ -1,7 +1,7 @@
 //! Interactive boolean [`Confirm`] prompt.
 
 use ctl_term::Key;
-use ctl_text::{Line, Span, Style};
+use ctl_text::{BoxChars, Line, Span, Style};
 
 use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 
@@ -62,8 +62,7 @@ impl Widget for Confirm {
     type Output = bool;
 
     fn render_active(&self, ctx: &FrameContext<'_>) -> Vec<Line> {
-        let mut lines = Vec::new();
-        lines.push(ctx.header_active(&self.prompt, None, RailTone::Active));
+        let mut lines = ctx.header_active_lines(&self.prompt, None, RailTone::Active);
 
         let ((yes_glyph, yes_icon_style, yes_text_style), (no_glyph, no_icon_style, no_text_style)) =
             if self.selected {
@@ -101,17 +100,30 @@ impl Widget for Confirm {
         choice.push(Span::new(no_glyph, no_icon_style));
         choice.push(Span::new(" ", Style::new()));
         choice.push(Span::new(&self.no_label, no_text_style));
-        lines.push(choice);
+        if choice.width() <= ctx.width() {
+            lines.push(choice);
+        } else {
+            let mut yes_row = ctx.active_rail_prefix(RailTone::Active);
+            yes_row.push(Span::new(yes_glyph, yes_icon_style));
+            yes_row.push(Span::new(" ", Style::new()));
+            yes_row.push(Span::new(&self.yes_label, yes_text_style));
+            let mut no_row = ctx.active_rail_prefix(RailTone::Active);
+            no_row.push(Span::new(no_glyph, no_icon_style));
+            no_row.push(Span::new(" ", Style::new()));
+            no_row.push(Span::new(&self.no_label, no_text_style));
+            lines.push(yes_row);
+            lines.push(no_row);
+        }
 
         if ctx.show_hints() {
             let sep = ctx.glyphs().separator_glyph();
-            let default_hint = if ctx.box_chars() == ctl_text::BoxChars::Ascii {
+            let default_hint = if ctx.box_chars() == BoxChars::Ascii {
                 format!("left/right toggle {sep} y/n {sep} enter confirm")
             } else {
                 format!("←→ toggle {sep} y/n {sep} ⏎ confirm")
             };
             let hint_text = self.hint_override.as_deref().unwrap_or(&default_hint);
-            lines.push(ctx.footer_hint_line(hint_text, RailTone::Active));
+            lines.extend(ctx.footer_hint_lines(hint_text, RailTone::Active));
         } else {
             lines.push(ctx.active_rail_end(RailTone::Active));
         }

@@ -23,13 +23,14 @@ pub struct PromptGlyphs {
     radio_off: String,
     check_on: String,
     check_off: String,
+    pointer: String,
     separator: String,
     mask: char,
 }
 
 impl PromptGlyphs {
     /// Refined Unicode rail preset using the workspace's pre-approved status
-    /// symbols (`✔`, `✘`, `!`, `◆`, `◇`, `●`/`○`, `■`/`□`, `·`).
+    /// symbols (`✔`, `✘`, `!`, `◆`, `◇`, `●`/`○`, `■`/`□`, `›`, `·`).
     #[must_use]
     pub fn unicode() -> Self {
         Self {
@@ -45,6 +46,7 @@ impl PromptGlyphs {
             radio_off: "○".to_owned(),
             check_on: "■".to_owned(),
             check_off: "□".to_owned(),
+            pointer: "›".to_owned(),
             separator: "·".to_owned(),
             mask: '•',
         }
@@ -76,6 +78,7 @@ impl PromptGlyphs {
             radio_off: "( )".to_owned(),
             check_on: "[x]".to_owned(),
             check_off: "[ ]".to_owned(),
+            pointer: ">".to_owned(),
             separator: "-".to_owned(),
             mask: '*',
         }
@@ -171,6 +174,14 @@ impl PromptGlyphs {
         self
     }
 
+    /// Replace the focused-row pointer shown beside multi-select checkboxes so
+    /// focus remains visible even without colour.
+    #[must_use]
+    pub fn pointer(mut self, glyph: impl Into<String>) -> Self {
+        self.pointer = glyph.into();
+        self
+    }
+
     /// Replace the separator drawn between labels and hints.
     #[must_use]
     pub fn separator(mut self, glyph: impl Into<String>) -> Self {
@@ -255,6 +266,12 @@ impl PromptGlyphs {
     #[must_use]
     pub fn check_off_glyph(&self) -> &str {
         &self.check_off
+    }
+
+    /// Focused-row pointer displayed beside multi-select checkboxes.
+    #[must_use]
+    pub fn pointer_glyph(&self) -> &str {
+        &self.pointer
     }
 
     /// Separator drawn between labels and hints.

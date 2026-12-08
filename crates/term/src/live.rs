@@ -5,8 +5,9 @@
 //! in place, clear, or commit permanently.
 
 use std::io::{self, Write};
+use std::slice;
 
-use ctl_text::Line;
+use ctl_text::{Line, prefix_len, text_width};
 
 use crate::encode::Encoder;
 use crate::encode::hyperlink::Hyperlinks;
@@ -20,6 +21,67 @@ const SHOW_CURSOR: &str = "\u{1b}[?25h";
 
 /// CSI sequence that clears from the cursor to the end of the screen.
 const CLEAR_TO_END: &str = "\u{1b}[J";
+
+/// DEC private mode 2026 sequence beginning a synchronised atomic terminal
+/// update so supporting terminals paint the entire redraw on one frame.
+const SYNC_BEGIN: &str = "\u{1b}[?2026h";
+
+/// DEC private mode 2026 sequence ending a synchronised atomic terminal update.
+const SYNC_END: &str = "\u{1b}[?2026l";
+
+/// DECSET 2004 sequence enabling bracketed paste mode.
+const PASTE_ENABLE: &str = "\u{1b}[?2004h";
+
+/// DECRST 2004 sequence disabling bracketed paste mode.
+const PASTE_DISABLE: &str = "\u{1b}[?2004l";
+
+/// RAII guard that enables bracketed paste (`DECSET 2004`) on standard error
+/// and unconditionally disables it and restores the terminal cursor
+/// (`DECTCEM`) on drop, including during stack unwinding.
+#[derive(Debug)]
+pub struct TerminalGuard {
+    active: bool,
+}
+
+impl TerminalGuard {
+    /// Enable bracketed paste mode on standard error and return a guard that
+    /// restores bracketed paste and cursor visibility if dropped without
+    /// [`Self::disarm`].
+    ///
+    /// # Errors
+    ///
+    /// Returns any I/O error raised while writing or flushing standard error.
+    pub fn enter_stderr() -> io::Result<Self> {
+        let mut stderr = io::stderr();
+        stderr.write_all(PASTE_ENABLE.as_bytes())?;
+        stderr.flush()?;
+        Ok(Self { active: true })
+    }
+
+    /// Disable bracketed paste mode cleanly after normal prompt completion
+    /// without emitting an extra cursor-show sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns any I/O error raised while writing or flushing standard error.
+    pub fn disarm(mut self) -> io::Result<()> {
+        self.active = false;
+        let mut stderr = io::stderr();
+        stderr.write_all(PASTE_DISABLE.as_bytes())?;
+        stderr.flush()
+    }
+}
+
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        if self.active {
+            let mut stderr = io::stderr();
+            let _ = stderr.write_all(PASTE_DISABLE.as_bytes());
+            let _ = stderr.write_all(SHOW_CURSOR.as_bytes());
+            let _ = stderr.flush();
+        }
+    }
+}
 
 /// How a [`LiveRegion`] writes successive frames.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -54,13 +116,14 @@ impl CursorPosition {
 /// Manages an active terminal region that redraws [`Line`] frames through
 /// [`Encoder`].
 ///
-/// In [`RedrawMode::InPlace`], [`LiveRegion::redraw`] hides the cursor on the
-/// first frame, rewinds over previously drawn physical rows, clears trailing
-/// cells, and writes the new frame. [`LiveRegion::redraw_with_cursor`] also
-/// supports parking the terminal's native cursor at a [`CursorPosition`] inside
-/// the active frame (for example on a text input row) while keeping it hidden
-/// during redraws to avoid flicker. [`LiveRegion::commit`] replaces the active
-/// frame with permanent lines and restores the cursor. In
+/// In [`RedrawMode::InPlace`], [`LiveRegion::redraw`] wraps each redraw in
+/// DEC 2026 synchronised output (`\x1b[?2026h` ... `\x1b[?2026l`), skips
+/// identical frames, diffs unchanged leading lines, rewinds over changed
+/// physical rows, clears trailing cells, and writes only the changed suffix.
+/// [`LiveRegion::redraw_with_cursor`] also supports parking the terminal's
+/// native cursor at a [`CursorPosition`] inside the active frame (moving only
+/// the cursor when the frame text is unchanged). [`LiveRegion::commit`]
+/// replaces the active frame with permanent lines and restores the cursor. In
 /// [`RedrawMode::Append`], no cursor-control escape sequences are written.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LiveRegion {
@@ -70,6 +133,11 @@ pub struct LiveRegion {
     drawn_lines: usize,
     cursor_row: usize,
     cursor_hidden: bool,
+    last_lines: Vec<Line>,
+    last_encoded: Vec<String>,
+    last_row_counts: Vec<usize>,
+    last_cursor: Option<CursorPosition>,
+    reflowed: bool,
 }
 
 impl LiveRegion {
@@ -83,6 +151,11 @@ impl LiveRegion {
             drawn_lines: 0,
             cursor_row: 0,
             cursor_hidden: false,
+            last_lines: Vec::new(),
+            last_encoded: Vec::new(),
+            last_row_counts: Vec::new(),
+            last_cursor: None,
+            reflowed: false,
         }
     }
 
@@ -97,6 +170,11 @@ impl LiveRegion {
             drawn_lines: 0,
             cursor_row: 0,
             cursor_hidden: false,
+            last_lines: Vec::new(),
+            last_encoded: Vec::new(),
+            last_row_counts: Vec::new(),
+            last_cursor: None,
+            reflowed: false,
         }
     }
 
@@ -119,6 +197,34 @@ impl LiveRegion {
     pub fn with_columns(mut self, columns: u16) -> Self {
         self.columns = (columns > 0).then_some(columns);
         self
+    }
+
+    /// Update the physical terminal column width used to count wrapped rows.
+    ///
+    /// Passing `Some(0)` or `None` clears the width bound. When the width
+    /// changes while a live frame is on screen, cached row and cursor offsets
+    /// are recomputed for the reflowed lines and the next redraw repaints the
+    /// whole frame rather than diffing against pre-resize rows.
+    pub fn set_columns(&mut self, columns: Option<u16>) {
+        let next = columns.filter(|&width| width > 0);
+        if self.columns == next {
+            return;
+        }
+        self.columns = next;
+        if self.drawn_lines > 0 {
+            self.reflowed = true;
+            let row_counts: Vec<usize> = self
+                .last_lines
+                .iter()
+                .map(|line| physical_rows(line, self.columns))
+                .collect();
+            let total: usize = row_counts.iter().copied().sum();
+            self.drawn_lines = total;
+            self.cursor_row = self.last_cursor.map_or(total, |pos| {
+                physical_cursor(&self.last_lines, pos, self.columns).0
+            });
+            self.last_row_counts = row_counts;
+        }
     }
 
     /// The physical terminal column width used for wrapped-row accounting.
@@ -204,9 +310,11 @@ impl LiveRegion {
     ///
     /// When `cursor` is `Some(pos)` and `pos.line < lines.len()`, the cursor is
     /// kept hidden while rewinding and painting the frame to avoid flicker,
-    /// then moved to `(pos.line, pos.column)` (accounting for wrapped rows) and
-    /// made visible. In [`RedrawMode::Append`], `cursor` is ignored and no
-    /// escape sequences are emitted.
+    /// then moved to `(pos.line, pos.column)` (accounting for wrapped wide
+    /// glyphs) and made visible. When the frame text is unchanged, only cursor
+    /// movement is emitted; when both text and cursor are unchanged, nothing is
+    /// written. In [`RedrawMode::Append`], `cursor` is ignored and no escape
+    /// sequences are emitted.
     ///
     /// # Errors
     ///
@@ -221,49 +329,116 @@ impl LiveRegion {
             let encoded = self.encoder.encode(lines);
             writer.write_all(encoded.as_bytes())?;
             writer.flush()?;
-            self.drawn_lines = 0;
-            self.cursor_row = 0;
+            self.reset_active_state();
             return Ok(());
         }
 
+        let encoded_lines: Vec<String> = lines
+            .iter()
+            .map(|line| self.encoder.encode(slice::from_ref(line)))
+            .collect();
+        let row_counts: Vec<usize> = lines
+            .iter()
+            .map(|line| physical_rows(line, self.columns))
+            .collect();
+        let total_rows: usize = row_counts.iter().copied().sum();
+        let effective_cursor = cursor.filter(|pos| pos.line < lines.len());
+
+        if self.drawn_lines > 0 && !self.reflowed && encoded_lines == self.last_encoded {
+            if effective_cursor == self.last_cursor {
+                return Ok(());
+            }
+            return self.move_cursor_only(writer, lines, total_rows, effective_cursor);
+        }
+
+        let first_diff = if self.drawn_lines == 0 || self.reflowed {
+            0
+        } else {
+            self.last_encoded
+                .iter()
+                .zip(&encoded_lines)
+                .zip(self.last_row_counts.iter().zip(&row_counts))
+                .take_while(|((prev, next), (prev_rows, next_rows))| {
+                    prev == next && prev_rows == next_rows
+                })
+                .count()
+        };
+        let unchanged_rows: usize = row_counts[..first_diff].iter().copied().sum();
+
         let mut out = String::new();
+        out.push_str(SYNC_BEGIN);
         if !self.cursor_hidden {
             out.push_str(HIDE_CURSOR);
             self.cursor_hidden = true;
         }
-        self.push_rewind(&mut out);
-        out.push_str(&self.encoder.encode(lines));
+        if self.drawn_lines > 0 {
+            push_vertical_move(&mut out, self.cursor_row, unchanged_rows);
+            out.push_str(CLEAR_TO_END);
+        }
+        for encoded in &encoded_lines[first_diff..] {
+            out.push_str(encoded);
+        }
 
-        let total_rows: usize = lines
-            .iter()
-            .map(|line| physical_rows(line.width(), self.columns))
-            .sum();
-
-        let (next_cursor_row, next_cursor_hidden) = cursor
-            .filter(|pos| pos.line < lines.len())
-            .map_or((total_rows, true), |pos| {
+        let (next_cursor_row, next_cursor_hidden) =
+            effective_cursor.map_or((total_rows, true), |pos| {
                 let (target_row, target_col) = physical_cursor(lines, pos, self.columns);
-                let up = total_rows.saturating_sub(target_row);
-                if up > 0 {
-                    out.push_str("\u{1b}[");
-                    out.push_str(&up.to_string());
-                    out.push('A');
-                }
-                out.push('\r');
-                if target_col > 0 {
-                    out.push_str("\u{1b}[");
-                    out.push_str(&target_col.to_string());
-                    out.push('C');
-                }
+                push_park_cursor(&mut out, total_rows, target_row, target_col);
                 out.push_str(SHOW_CURSOR);
                 (target_row, false)
             });
+        out.push_str(SYNC_END);
 
         writer.write_all(out.as_bytes())?;
         writer.flush()?;
         self.drawn_lines = total_rows;
         self.cursor_row = next_cursor_row;
         self.cursor_hidden = next_cursor_hidden;
+        self.last_lines = lines.to_vec();
+        self.last_encoded = encoded_lines;
+        self.last_row_counts = row_counts;
+        self.last_cursor = effective_cursor;
+        self.reflowed = false;
+        Ok(())
+    }
+
+    fn move_cursor_only<W: Write>(
+        &mut self,
+        writer: &mut W,
+        lines: &[Line],
+        total_rows: usize,
+        effective_cursor: Option<CursorPosition>,
+    ) -> io::Result<()> {
+        let mut out = String::new();
+        out.push_str(SYNC_BEGIN);
+        let (next_cursor_row, next_cursor_hidden) = effective_cursor.map_or_else(
+            || {
+                if !self.cursor_hidden {
+                    out.push_str(HIDE_CURSOR);
+                }
+                push_vertical_move(&mut out, self.cursor_row, total_rows);
+                (total_rows, true)
+            },
+            |pos| {
+                let (target_row, target_col) = physical_cursor(lines, pos, self.columns);
+                push_vertical_move(&mut out, self.cursor_row, target_row);
+                if target_col > 0 {
+                    out.push_str("\u{1b}[");
+                    out.push_str(&target_col.to_string());
+                    out.push('C');
+                }
+                if self.cursor_hidden {
+                    out.push_str(SHOW_CURSOR);
+                }
+                (target_row, false)
+            },
+        );
+        out.push_str(SYNC_END);
+
+        writer.write_all(out.as_bytes())?;
+        writer.flush()?;
+        self.cursor_row = next_cursor_row;
+        self.cursor_hidden = next_cursor_hidden;
+        self.last_cursor = effective_cursor;
         Ok(())
     }
 
@@ -277,11 +452,12 @@ impl LiveRegion {
             return Ok(());
         }
         let mut out = String::new();
+        out.push_str(SYNC_BEGIN);
         self.push_rewind(&mut out);
+        out.push_str(SYNC_END);
         writer.write_all(out.as_bytes())?;
         writer.flush()?;
-        self.drawn_lines = 0;
-        self.cursor_row = 0;
+        self.reset_active_state();
         Ok(())
     }
 
@@ -294,17 +470,20 @@ impl LiveRegion {
     pub fn commit<W: Write>(&mut self, writer: &mut W, lines: &[Line]) -> io::Result<()> {
         let mut out = String::new();
         if self.mode == RedrawMode::InPlace {
+            out.push_str(SYNC_BEGIN);
             self.push_rewind(&mut out);
         }
         out.push_str(&self.encoder.encode(lines));
         if self.cursor_hidden {
             out.push_str(SHOW_CURSOR);
         }
+        if self.mode == RedrawMode::InPlace {
+            out.push_str(SYNC_END);
+        }
         writer.write_all(out.as_bytes())?;
         writer.flush()?;
         self.cursor_hidden = false;
-        self.drawn_lines = 0;
-        self.cursor_row = 0;
+        self.reset_active_state();
         Ok(())
     }
 
@@ -328,54 +507,157 @@ impl LiveRegion {
             writer.write_all(out.as_bytes())?;
             writer.flush()?;
         }
+        self.reset_active_state();
+        self.show_cursor(writer)
+    }
+
+    fn reset_active_state(&mut self) {
         self.drawn_lines = 0;
         self.cursor_row = 0;
-        self.show_cursor(writer)
+        self.last_lines.clear();
+        self.last_encoded.clear();
+        self.last_row_counts.clear();
+        self.last_cursor = None;
+        self.reflowed = false;
     }
 
     fn push_rewind(&self, out: &mut String) {
         if self.drawn_lines > 0 {
-            out.push('\r');
-            if self.cursor_row > 0 {
-                out.push_str("\u{1b}[");
-                out.push_str(&self.cursor_row.to_string());
-                out.push('A');
-            }
+            push_vertical_move(out, self.cursor_row, 0);
             out.push_str(CLEAR_TO_END);
         }
     }
 }
 
+fn push_vertical_move(out: &mut String, from_row: usize, to_row: usize) {
+    out.push('\r');
+    if from_row > to_row {
+        let up = from_row - to_row;
+        out.push_str("\u{1b}[");
+        out.push_str(&up.to_string());
+        out.push('A');
+    } else if to_row > from_row {
+        let down = to_row - from_row;
+        out.push_str("\u{1b}[");
+        out.push_str(&down.to_string());
+        out.push('B');
+    }
+}
+
+fn push_park_cursor(out: &mut String, total_rows: usize, target_row: usize, target_col: u16) {
+    let up = total_rows.saturating_sub(target_row);
+    if up > 0 {
+        out.push_str("\u{1b}[");
+        out.push_str(&up.to_string());
+        out.push('A');
+    }
+    out.push('\r');
+    if target_col > 0 {
+        out.push_str("\u{1b}[");
+        out.push_str(&target_col.to_string());
+        out.push('C');
+    }
+}
+
 /// Physical `(row, column)` coordinates within `lines` for a logical cursor
-/// position, accounting for soft wrapping at `columns`.
+/// position, accounting for terminal soft wrapping of wide glyphs at `columns`.
 fn physical_cursor(lines: &[Line], pos: CursorPosition, columns: Option<u16>) -> (usize, u16) {
     let base_row: usize = lines
         .iter()
         .take(pos.line)
-        .map(|line| physical_rows(line.width(), columns))
+        .map(|line| physical_rows(line, columns))
         .sum();
     let Some(cols) = columns.filter(|&width| width > 0) else {
         return (base_row, pos.column);
     };
-    let line_width = lines.get(pos.line).map_or(0, Line::width);
-    let max_offset = physical_rows(line_width, Some(cols)).saturating_sub(1);
-    let raw_offset = usize::from(pos.column / cols);
-    if raw_offset > max_offset {
+    let Some(line) = lines.get(pos.line) else {
+        return (base_row, pos.column.min(cols.saturating_sub(1)));
+    };
+
+    let max_offset = physical_rows(line, Some(cols)).saturating_sub(1);
+    let mut row = 0usize;
+    let mut col = 0u16;
+    let mut remaining = pos.column;
+
+    for span in line.spans() {
+        let mut rest = span.text();
+        while !rest.is_empty() && remaining > 0 {
+            let rem = cols.saturating_sub(col);
+            let budget = rem.min(remaining);
+            let fit = prefix_len(rest, budget);
+            if fit > 0 {
+                let consumed = text_width(&rest[..fit]);
+                col = col.saturating_add(consumed);
+                remaining = remaining.saturating_sub(consumed);
+                rest = &rest[fit..];
+            } else if col > 0 && prefix_len(rest, rem) == 0 {
+                row = row.saturating_add(1);
+                col = 0;
+            } else if col == 0 && remaining >= cols {
+                let mut chars = rest.chars();
+                let _ = chars.next();
+                rest = chars.as_str();
+                remaining = remaining.saturating_sub(cols);
+                row = row.saturating_add(1);
+            } else {
+                break;
+            }
+        }
+    }
+
+    if remaining > 0 {
+        let extra = col.saturating_add(remaining);
+        row = row.saturating_add(usize::from(extra / cols));
+        col = extra % cols;
+    }
+
+    if col >= cols {
+        if row < max_offset {
+            row = row.saturating_add(1);
+            col = 0;
+        } else {
+            col = cols.saturating_sub(1);
+        }
+    }
+
+    if row > max_offset {
         (base_row.saturating_add(max_offset), cols.saturating_sub(1))
     } else {
-        (base_row.saturating_add(raw_offset), pos.column % cols)
+        (base_row.saturating_add(row), col)
     }
 }
 
-/// Physical terminal rows occupied by a line of `line_width` display columns
-/// inside a terminal of `columns` width.
-fn physical_rows(line_width: u16, columns: Option<u16>) -> usize {
+/// Physical terminal rows occupied by `line` inside a terminal of `columns`
+/// width, matching how terminals move a 2-column glyph whole to the next row
+/// when only one cell remains on the current row.
+fn physical_rows(line: &Line, columns: Option<u16>) -> usize {
     let Some(cols) = columns.filter(|&width| width > 0) else {
         return 1;
     };
-    if line_width == 0 {
-        1
-    } else {
-        usize::from(line_width.saturating_sub(1) / cols).saturating_add(1)
+    let mut row = 0usize;
+    let mut col = 0u16;
+    for span in line.spans() {
+        let mut rest = span.text();
+        while !rest.is_empty() {
+            let rem = cols.saturating_sub(col);
+            let fit = prefix_len(rest, rem);
+            if fit > 0 {
+                col = col.saturating_add(text_width(&rest[..fit]));
+                rest = &rest[fit..];
+                if !rest.is_empty() {
+                    row = row.saturating_add(1);
+                    col = 0;
+                }
+            } else if col > 0 {
+                row = row.saturating_add(1);
+                col = 0;
+            } else {
+                let mut chars = rest.chars();
+                let _ = chars.next();
+                rest = chars.as_str();
+                col = cols;
+            }
+        }
     }
+    row.saturating_add(1)
 }

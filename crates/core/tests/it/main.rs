@@ -97,6 +97,8 @@ mod parity;
 mod parse;
 #[cfg(feature = "prompt")]
 mod prompt;
+#[cfg(feature = "prompt")]
+mod prompt_ergonomics;
 #[cfg(all(unix, feature = "prompt"))]
 mod prompt_pty;
 #[cfg(feature = "app")]
