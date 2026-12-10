@@ -84,21 +84,21 @@ url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012783"
 provenance = "github-attestations"
 
 [[tools.mr-boxington]]
-version = "1.31.0"
-backend = "packslip:github.com/jdx/mr-boxington"
-specifiers = ["1.31.0"]
+version = "2.0.2-vsh.1"
+backend = "packslip:victor-software-house/mr-boxington"
+specifiers = ["2.0.2-vsh.1"]
 
 [tools.mr-boxington."platforms.linux-x64"]
-checksum = "sha256:f692bf576fdcf0d9e98e0f2b2bd6fb6236c452556646b9b782feeb244f388f4d"
-url = "https://github.com/jdx/mr-boxington/releases/download/v1.31.0/mbx-x86_64-unknown-linux-gnu.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/mr-boxington/.github/workflows/release.yml"
-repository_ids = { repository = "1340721957" }
+checksum = "sha256:0b797f560830d1414c57c2a83019db10bf7c27861e7ea6a41032cc8e806b0efc"
+url = "https://github.com/victor-software-house/mr-boxington/releases/download/v2.0.2-vsh.1/mbx-x86_64-unknown-linux-musl.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1490506030" }
 
 [tools.mr-boxington."platforms.macos-arm64"]
-checksum = "sha256:e8fd3f7dcff328470ce161cad92d64352ea50c33ff63deabe318a826a3dc694d"
-url = "https://github.com/jdx/mr-boxington/releases/download/v1.31.0/mbx-aarch64-apple-darwin.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/mr-boxington/.github/workflows/release.yml"
-repository_ids = { repository = "1340721957" }
+checksum = "sha256:635f897597b8584f6217598c9e45ef2693e07c9dc6f2cf81c436f03fe0a8cdf4"
+url = "https://github.com/victor-software-house/mr-boxington/releases/download/v2.0.2-vsh.1/mbx-aarch64-apple-darwin.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1490506030" }
 
 [[tools."packslip:victor-software-house/verctl"]]
 version = "0.10.0-rc.3"

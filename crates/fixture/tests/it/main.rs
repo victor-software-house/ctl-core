@@ -348,7 +348,7 @@ mod git_scenarios {
         let tenth = built.sha("10-tenth");
         assert_eq!(built.repo().head(), tenth);
         assert_eq!(built.repo().git(&["rev-parse", "HEAD~1"]), second);
-        assert_eq!(built.root().read("state.txt").trim(), "tenth");
+        assert_eq!(built.root().read("state").trim(), "tenth");
     }
 
     #[test]
