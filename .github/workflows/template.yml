@@ -42,7 +42,7 @@ jobs:
   # It installs its tools through the release mirror with a session token.
   template:
     if: ${{ !github.event.pull_request.draft }}
-    uses: victor-software-house/actions/.github/workflows/template-check.yml@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
+    uses: victor-software-house/actions/.github/workflows/template-check.yml@61de308acf4d06b9456ee64e9b3891c3b8542fb4 # main, 2026-12-10
     permissions:
       contents: read
       # The mise action exchanges it for the mirror's session token.
