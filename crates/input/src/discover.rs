@@ -1,7 +1,12 @@
 //! Upward repository discovery and path resolution for CLI configuration files.
 
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
+
+#[cfg(unix)]
+use rustix::process::geteuid;
 
 use super::formats::{CONFIG_DIR, Formats};
 use super::{Input, InputError};
@@ -23,8 +28,8 @@ pub enum SearchBoundary {
     CurrentDirOnly,
     /// Walk upward from the starting directory until a directory holding
     /// `.git` (directory or worktree file), `$HOME` (unless owned `.git` is
-    /// present), the temp root, a foreign-owned ancestor, or the filesystem
-    /// root.
+    /// present), the temp root, a world-writable or sticky ancestor, a
+    /// foreign-owned ancestor, or the filesystem root.
     GitOrFsRoot,
 }
 
@@ -162,7 +167,7 @@ impl Formats {
     ) -> Result<Option<LocatedConfig>, InputError> {
         let canonical_start = fs::canonicalize(start)
             .map_err(|error| InputError::unread(start.display().to_string(), &error))?;
-        let boundaries = SearchStopRoots::detect(&canonical_start);
+        let boundaries = SearchStopRoots::detect();
         self.locate_config_with(&canonical_start, stem, search, &boundaries)
     }
 
@@ -306,21 +311,24 @@ enum GitPresence {
     Absent,
 }
 
+#[cfg(unix)]
+const SHARED_DIR_BITS: u32 = 0o1002;
+
 struct SearchStopRoots {
     home: Option<PathBuf>,
     temp: Option<PathBuf>,
     #[cfg(unix)]
-    process_uid: Option<u32>,
+    process_uid: u32,
 }
 
 impl SearchStopRoots {
-    fn detect(canonical_start: &Path) -> Self {
+    fn detect() -> Self {
         let home = env::var_os("HOME")
             .filter(|raw| !raw.is_empty())
             .and_then(|raw| fs::canonicalize(raw).ok());
         let temp = fs::canonicalize(env::temp_dir()).ok();
         #[cfg(unix)]
-        let process_uid = proc_self_euid().or_else(|| dir_uid(canonical_start));
+        let process_uid = geteuid().as_raw();
         Self {
             home,
             temp,
@@ -343,9 +351,7 @@ impl SearchStopRoots {
             return false;
         }
         #[cfg(unix)]
-        if let (Some(expected), Some(actual)) = (self.process_uid, dir_uid(dir))
-            && actual != expected
-        {
+        if !self.is_trusted_ancestor(dir) {
             return false;
         }
         if self.home.as_deref() == Some(dir) {
@@ -353,9 +359,7 @@ impl SearchStopRoots {
                 return false;
             }
             #[cfg(unix)]
-            if let Some(expected) = self.process_uid
-                && dir_uid(marker) != Some(expected)
-            {
+            if dir_uid(marker) != Some(self.process_uid) {
                 return false;
             }
             return true;
@@ -363,23 +367,19 @@ impl SearchStopRoots {
         let _ = marker;
         true
     }
-}
 
-#[cfg(unix)]
-fn proc_self_euid() -> Option<u32> {
-    let status = fs::read_to_string("/proc/self/status").ok()?;
-    for line in status.lines() {
-        if let Some(rest) = line.strip_prefix("Uid:") {
-            return rest.split_whitespace().nth(1)?.parse().ok();
-        }
+    #[cfg(unix)]
+    fn is_trusted_ancestor(&self, dir: &Path) -> bool {
+        let Ok(meta) = fs::symlink_metadata(dir) else {
+            return false;
+        };
+        let mode = meta.permissions().mode();
+        meta.uid() == self.process_uid && (mode & SHARED_DIR_BITS) == 0
     }
-    None
 }
 
 #[cfg(unix)]
 fn dir_uid(path: &Path) -> Option<u32> {
-    use std::os::unix::fs::MetadataExt as _;
-
     fs::symlink_metadata(path).ok().map(|meta| meta.uid())
 }
 

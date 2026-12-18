@@ -225,11 +225,13 @@ dependencies = [
 name = "ctl-input"
 version = "0.9.0-rc.6"
 dependencies = [
+ "ctl-fixture",
  "document-features",
  "garde",
  "indoc",
  "insta",
  "rstest",
+ "rustix",
  "serde",
  "serde_json",
  "toml",

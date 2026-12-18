@@ -147,6 +147,7 @@ version = "0.9.0-rc.6"
 dependencies = [
  "document-features",
  "garde",
+ "rustix",
  "serde",
  "toml",
  "vsh-serde-saphyr",
