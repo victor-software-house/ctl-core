@@ -29,6 +29,7 @@ CARGO_COMMENT_MAX_PERCENT = 50
 CARGO_COMMENT_MIN_LINES = 20
 GENERATED_PATHS = []
 FIXTURE_PATHS = ["tests/fixtures/**", "crates/*/tests/fixtures/**"]
+PERF_MANIFEST = "bench/Cargo.toml"
 CHECK_FIXTURE_SUFFIX = True
 BASELINE_FILE = Path("structure-baseline.toml")
 
@@ -714,17 +715,116 @@ def evaluate_cargo_comments() -> tuple[list[str], list[str]]:
     return warnings, errors
 
 
+def is_asset_file(path: Path) -> bool:
+    parts = path.parts
+    return any(
+        parts[idx] == "src" and idx + 1 < len(parts) and parts[idx + 1] == "assets"
+        for idx in range(len(parts) - 1)
+    )
+
+
+CONVENTIONAL_TXT_NAMES = frozenset(
+    {
+        "CMakeLists.txt",
+        "humans.txt",
+        "requirements.txt",
+        "robots.txt",
+        "security.txt",
+    }
+)
+
+
+def is_legal_notice(name: str) -> bool:
+    upper = name.upper()
+    return upper.startswith(("LICENSE", "LICENCE", "NOTICE", "COPYING"))
+
+
 def evaluate_fixture_suffixes() -> list[str]:
-    if not CHECK_FIXTURE_SUFFIX or not FIXTURE_REGEXES:
+    if not CHECK_FIXTURE_SUFFIX:
         return []
     errors: list[str] = []
     for path in git_ls_files():
-        if is_fixture(path) and path.name.endswith(".fixture"):
-            real_name = path.name.removesuffix(".fixture")
+        in_fixture = is_fixture(path)
+        in_assets = is_asset_file(path)
+        if not in_fixture and not in_assets:
+            continue
+        name = path.name
+        if name.endswith(".fixture"):
+            real_name = name.removesuffix(".fixture")
             errors.append(
                 f"✘ {path.as_posix()}: rename to {real_name} "
                 "(fixture directories already skip linters; do not add a .fixture suffix)"
             )
+        elif name.endswith(".txt") and not is_legal_notice(name) and name not in CONVENTIONAL_TXT_NAMES:
+            stem = name.removesuffix(".txt")
+            if "." in stem:
+                errors.append(
+                    f"✘ {path.as_posix()}: rename to {stem} "
+                    "(use the real language extension instead of a .txt suffix)"
+                )
+            else:
+                errors.append(
+                    f"✘ {path.as_posix()}: replace .txt with a real language or format extension "
+                    "(do not use .txt for fixtures or embedded assets)"
+                )
+    return errors
+
+
+def iter_manifest_dep_tables(data: dict[str, object]) -> list[dict[str, object]]:
+    tables: list[dict[str, object]] = []
+    for key in ("dependencies", "dev-dependencies", "build-dependencies"):
+        table = data.get(key)
+        if isinstance(table, dict):
+            tables.append(table)
+    workspace = data.get("workspace")
+    if isinstance(workspace, dict):
+        ws_deps = workspace.get("dependencies")
+        if isinstance(ws_deps, dict):
+            tables.append(ws_deps)
+    targets = data.get("target")
+    if isinstance(targets, dict):
+        for cfg_table in targets.values():
+            if not isinstance(cfg_table, dict):
+                continue
+            for key in ("dependencies", "dev-dependencies", "build-dependencies"):
+                table = cfg_table.get(key)
+                if isinstance(table, dict):
+                    tables.append(table)
+    patch = data.get("patch")
+    if isinstance(patch, dict):
+        for source_table in patch.values():
+            if isinstance(source_table, dict):
+                tables.append(source_table)
+    return tables
+
+
+def is_parent_path(raw: str) -> bool:
+    return ".." in Path(raw.replace("\\", "/")).parts
+
+
+def evaluate_cargo_parent_paths() -> list[str]:
+    perf_path = Path(PERF_MANIFEST).as_posix()
+    errors: list[str] = []
+    for manifest in git_ls_files("Cargo.toml", "**/Cargo.toml"):
+        if is_generated(manifest) or is_fixture(manifest):
+            continue
+        posix = manifest.as_posix()
+        if posix == perf_path or "fuzz" in manifest.parts:
+            continue
+        try:
+            data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        for dep_table in iter_manifest_dep_tables(data):
+            for name, spec in dep_table.items():
+                if not isinstance(spec, dict):
+                    continue
+                raw_path = spec.get("path")
+                if isinstance(raw_path, str) and is_parent_path(raw_path):
+                    errors.append(
+                        f"✘ {posix}: dependency '{name}' climbs with '..' ({raw_path}); "
+                        "join the root Cargo workspace and inherit with workspace = true"
+                    )
     return errors
 
 
@@ -1030,6 +1130,7 @@ def main() -> int:
     errors.extend(cargo_errors)
     errors.extend(evaluate_integration_binaries(all_rs))
     errors.extend(evaluate_fixture_suffixes())
+    errors.extend(evaluate_cargo_parent_paths())
     errors.extend(evaluate_musl_allocator(all_rs))
     for line in warnings:
         print(line, file=sys.stderr)
