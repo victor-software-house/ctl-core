@@ -37,6 +37,8 @@ mod hyperlinks;
 mod input;
 #[cfg(all(feature = "input", feature = "fixture"))]
 mod input_config;
+#[cfg(all(feature = "input", feature = "fixture"))]
+mod input_discover;
 #[cfg(all(
     feature = "input-document",
     feature = "fixture",

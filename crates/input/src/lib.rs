@@ -17,9 +17,10 @@
 //! A text's [`Format`] is chosen, never guessed. [`Input::open`] takes it from
 //! the file's extension through the process's [`Formats`] registry,
 //! [`Input::open_config`] discovers `.config/<stem>.<ext>` across every
-//! registered format, [`Formats::open`] reads through a registry of the
-//! caller's, and [`Input::new_with_format`] takes it for text in memory. With
-//! `yaml`, `Input::new` and `Input::read` are YAML.
+//! registered format, [`Input::locate_config`] and [`Input::resolve_config`]
+//! walk upward to the repository root, [`Formats::open`] reads through a
+//! registry of the caller's, and [`Input::new_with_format`] takes it for text
+//! in memory. With `yaml`, `Input::new` and `Input::read` are YAML.
 //!
 //! ## The tree, the format trait and the registry
 //!
@@ -124,6 +125,8 @@
     doc = "[`Input`]: crate#cargo-features",
     doc = "[`Input::open`]: crate#cargo-features",
     doc = "[`Input::open_config`]: crate#cargo-features",
+    doc = "[`Input::locate_config`]: crate#cargo-features",
+    doc = "[`Input::resolve_config`]: crate#cargo-features",
     doc = "[`Input::new_with_format`]: crate#cargo-features",
     doc = "[`Tagged`]: crate#cargo-features",
     doc = "[`Keyed`]: crate#cargo-features",
@@ -146,6 +149,7 @@ use garde::Validate;
 use serde::de::DeserializeOwned;
 
 pub mod de;
+mod discover;
 mod error;
 pub mod format;
 mod formats;
@@ -153,6 +157,7 @@ mod limits;
 pub mod tree;
 
 pub use de::{Keyed, Tagged, VariantKey};
+pub use discover::{ConfigSearch, LocatedConfig, RootFallback, SearchBoundary, project_root_of};
 #[cfg(feature = "yaml")]
 use error::input_error::read_text;
 pub use error::input_error::{InputError, Problem};
@@ -307,6 +312,57 @@ impl Input {
     /// the sole match requires a disabled feature, or when reading fails.
     pub fn open_config(root: &Path, stem: &str) -> Result<Self, InputError> {
         default_formats().open_config(root, stem)
+    }
+
+    /// Locate a configuration file named `<stem>.<ext>` starting at `start`
+    /// through the process's registry according to `search`.
+    ///
+    /// Returns `Ok(None)` when no matching file exists within the search
+    /// boundary.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] when multiple config files match in the same
+    /// directory, when the sole match requires a disabled feature, or on an I/O
+    /// failure.
+    pub fn locate_config(
+        start: &Path,
+        stem: &str,
+        search: ConfigSearch,
+    ) -> Result<Option<LocatedConfig>, InputError> {
+        default_formats().locate_config(start, stem, search)
+    }
+
+    /// Locate a configuration file named `<stem>.<ext>` through the process's
+    /// registry, failing with
+    /// [`io::ErrorKind::NotFound`](std::io::ErrorKind::NotFound) when absent.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] with `NotFound` when absent, or any conflict,
+    /// disabled-feature, or I/O failure from [`Self::locate_config`].
+    pub fn find_config(
+        start: &Path,
+        stem: &str,
+        search: ConfigSearch,
+    ) -> Result<LocatedConfig, InputError> {
+        default_formats().find_config(start, stem, search)
+    }
+
+    /// Resolve an explicit configuration path or discover `<stem>.<ext>`
+    /// through the process's registry according to `search`.
+    ///
+    /// # Errors
+    ///
+    /// An [`InputError`] when an explicit path has an unsupported extension or
+    /// when discovery fails.
+    pub fn resolve_config(
+        explicit: Option<&Path>,
+        start: &Path,
+        stem: &str,
+        search: ConfigSearch,
+    ) -> Result<LocatedConfig, InputError> {
+        default_formats().resolve_config(explicit, start, stem, search)
     }
 
     /// Set how the text is written, over what the constructor took.
