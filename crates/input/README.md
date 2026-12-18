@@ -9,6 +9,7 @@ Each problem carries the line and column of the field it names, and downstream c
 ## What it provides
 
 - `Input`, which reads a file or text in memory, in a format chosen by the extension or by the caller, and parses it into a serde type. A format is a value, the built-in `YAML`, `JSON` and `TOML` or one the CLI writes, and a `Formats` registry finds it by extension.
+- `ConfigSearch`, `LocatedConfig`, `Input::{locate_config, find_config, resolve_config}`, and `project_root_of`, which locate `<stem>.<ext>` in `.config/` or the directory itself upward to `.git` and derive the owning project root.
 - `Input::check` and `Input::load`, which validate with garde and place each problem on its line.
 - `FieldPath` and `Input::place`, which place a problem of the CLI's own the same way.
 - `Limits`, the bounds on input size, depth, and node count, set by the call, the repository, or the process.

@@ -22,25 +22,25 @@ workspace = true
 ## tree with serde-saphyr, and every problem is placed on its file and line
 ## from that tree. Adds the YAML-only `Limits` fields. Needs no garde without
 ## `validate`.
-yaml = ["dep:serde", "dep:serde-saphyr"]
+yaml = ["dep:serde", "dep:serde-saphyr", "dep:rustix"]
 
 ## Declared input from TOML: the `TOML` format reads a text into the located
 ## tree with the `toml` crate, so `Input::open` reads `.toml` files and each
 ## problem is placed on its line and column. Needs no YAML crate, and no garde
 ## without `validate`.
-toml = ["dep:serde", "dep:toml"]
+toml = ["dep:serde", "dep:toml", "dep:rustix"]
 
 ## Declared input from JSON: the `JSON` format reads a text into the located
 ## tree with its own strict RFC 8259 reader, so `Input::open` reads `.json`
 ## files and each problem is placed on its line and column. Needs no JSON
 ## crate, no YAML crate, and no garde without `validate`.
-json = ["dep:serde"]
+json = ["dep:serde", "dep:rustix"]
 
 ## Declared input from JSONC (JSON with line and block comments and trailing
 ## commas): the `JSONC` format shares the built-in JSON reader with zero extra
 ## dependencies, so `Input::open` reads `.jsonc` files and each problem is
 ## placed on its line and column.
-jsonc = ["dep:serde"]
+jsonc = ["dep:serde", "dep:rustix"]
 
 ## Validate with garde: `Input::check` and `Input::load`.
 validate = ["dep:garde"]
@@ -52,7 +52,11 @@ serde = { workspace = true, optional = true }
 serde-saphyr = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 
+[target."cfg(unix)".dependencies]
+rustix = { workspace = true, optional = true, features = ["process"] }
+
 [dev-dependencies]
+ctl-fixture.workspace = true
 garde = { workspace = true, features = ["derive"] }
 indoc.workspace = true
 insta.workspace = true

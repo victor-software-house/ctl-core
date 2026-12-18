@@ -240,6 +240,10 @@ impl Formats {
         if let Some(path) = self.discover(&dir, stem)? {
             return self.open(&path);
         }
+        Err(self.not_found_error(&dir, stem))
+    }
+
+    pub(crate) fn not_found_error(&self, dir: &Path, stem: &str) -> InputError {
         let default_extension = self
             .registered
             .first()
@@ -247,10 +251,10 @@ impl Formats {
             .unwrap_or("toml");
         let expected = dir.join(format!("{stem}.{default_extension}"));
         let accepted = self.accepted();
-        Err(InputError::not_found(
+        InputError::not_found(
             expected.display().to_string(),
             format!("config file not found; {accepted}"),
-        ))
+        )
     }
 
     fn probe_extensions(&self) -> Vec<&'static str> {
@@ -287,7 +291,7 @@ impl Formats {
 
     /// What a refusal tells a person to name the file: every registered
     /// extension, sorted, as `*.ext`.
-    fn accepted(&self) -> String {
+    pub(crate) fn accepted(&self) -> String {
         let mut extensions: Vec<String> = Vec::new();
         for extension in self
             .registered
