@@ -22,8 +22,9 @@ pub enum SearchBoundary {
     /// Inspect only the starting directory.
     CurrentDirOnly,
     /// Walk upward from the starting directory until a directory holding
-    /// `.git` (directory or worktree file), `$HOME` or the temp root (unless
-    /// `.git` is present), a foreign-owned ancestor, or the filesystem root.
+    /// `.git` (directory or worktree file), `$HOME` (unless owned `.git` is
+    /// present), the temp root, a foreign-owned ancestor, or the filesystem
+    /// root.
     GitOrFsRoot,
 }
 
@@ -192,7 +193,7 @@ impl Formats {
                             return Err(InputError::unread(marker.display().to_string(), &error));
                         }
                     };
-                    if !boundaries.should_probe(dir, position, git) {
+                    if !boundaries.should_probe(dir, &marker, position, git) {
                         break;
                     }
                     if let Some(found) = self.probe_dir(dir, stem, search.root_fallback)? {
@@ -319,8 +320,7 @@ impl SearchStopRoots {
             .and_then(|raw| fs::canonicalize(raw).ok());
         let temp = fs::canonicalize(env::temp_dir()).ok();
         #[cfg(unix)]
-        let process_uid = proc_self_euid()
-            .or_else(|| first_existing_uid(&[home.as_deref(), Some(canonical_start)]));
+        let process_uid = proc_self_euid().or_else(|| dir_uid(canonical_start));
         Self {
             home,
             temp,
@@ -329,11 +329,17 @@ impl SearchStopRoots {
         }
     }
 
-    fn should_probe(&self, dir: &Path, position: WalkPosition, git: GitPresence) -> bool {
+    fn should_probe(
+        &self,
+        dir: &Path,
+        marker: &Path,
+        position: WalkPosition,
+        git: GitPresence,
+    ) -> bool {
         if position == WalkPosition::Start {
             return true;
         }
-        if dir.parent().is_none() {
+        if dir.parent().is_none() || self.temp.as_deref() == Some(dir) {
             return false;
         }
         #[cfg(unix)]
@@ -342,8 +348,20 @@ impl SearchStopRoots {
         {
             return false;
         }
-        git == GitPresence::Present
-            || (self.home.as_deref() != Some(dir) && self.temp.as_deref() != Some(dir))
+        if self.home.as_deref() == Some(dir) {
+            if git != GitPresence::Present {
+                return false;
+            }
+            #[cfg(unix)]
+            if let Some(expected) = self.process_uid
+                && dir_uid(marker) != Some(expected)
+            {
+                return false;
+            }
+            return true;
+        }
+        let _ = marker;
+        true
     }
 }
 
@@ -353,16 +371,6 @@ fn proc_self_euid() -> Option<u32> {
     for line in status.lines() {
         if let Some(rest) = line.strip_prefix("Uid:") {
             return rest.split_whitespace().nth(1)?.parse().ok();
-        }
-    }
-    None
-}
-
-#[cfg(unix)]
-fn first_existing_uid(candidates: &[Option<&Path>]) -> Option<u32> {
-    for path in candidates.iter().flatten() {
-        if let Some(uid) = dir_uid(path) {
-            return Some(uid);
         }
     }
     None
