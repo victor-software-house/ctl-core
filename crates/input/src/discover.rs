@@ -1,6 +1,7 @@
 //! Upward repository discovery and path resolution for CLI configuration files.
 
-use std::path::{Path, PathBuf, absolute};
+use std::path::{Path, PathBuf};
+use std::{env, fs};
 
 use super::formats::{CONFIG_DIR, Formats};
 use super::{Input, InputError};
@@ -21,7 +22,8 @@ pub enum SearchBoundary {
     /// Inspect only the starting directory.
     CurrentDirOnly,
     /// Walk upward from the starting directory until a directory holding
-    /// `.git` (directory or worktree file) or the filesystem root.
+    /// `.git` (directory or worktree file), `$HOME`, the temp root, a
+    /// foreign-owned ancestor, or the filesystem root.
     GitOrFsRoot,
 }
 
@@ -157,16 +159,32 @@ impl Formats {
         stem: &str,
         search: ConfigSearch,
     ) -> Result<Option<LocatedConfig>, InputError> {
-        let abs_start = absolute(start)
+        let canonical_start = fs::canonicalize(start)
             .map_err(|error| InputError::unread(start.display().to_string(), &error))?;
-        let mut cursor = Some(abs_start.as_path());
+        let boundaries = SearchStopRoots::detect(&canonical_start);
+        self.locate_config_with(&canonical_start, stem, search, &boundaries)
+    }
+
+    fn locate_config_with(
+        &self,
+        canonical_start: &Path,
+        stem: &str,
+        search: ConfigSearch,
+        boundaries: &SearchStopRoots,
+    ) -> Result<Option<LocatedConfig>, InputError> {
+        let mut cursor = Some(canonical_start);
         while let Some(dir) = cursor {
-            if let Some(found) = self.probe_dir(dir, stem, search.root_fallback)? {
-                return Ok(Some(found));
-            }
             match search.boundary {
-                SearchBoundary::CurrentDirOnly => break,
+                SearchBoundary::CurrentDirOnly => {
+                    return self.probe_dir(dir, stem, search.root_fallback);
+                }
                 SearchBoundary::GitOrFsRoot => {
+                    if boundaries.stops_at(dir) {
+                        break;
+                    }
+                    if let Some(found) = self.probe_dir(dir, stem, search.root_fallback)? {
+                        return Ok(Some(found));
+                    }
                     let marker = dir.join(".git");
                     match marker.try_exists() {
                         Ok(true) => break,
@@ -265,3 +283,53 @@ impl Formats {
         }
     }
 }
+
+struct SearchStopRoots {
+    home: Option<PathBuf>,
+    temp: Option<PathBuf>,
+    #[cfg(unix)]
+    start_uid: Option<u32>,
+}
+
+impl SearchStopRoots {
+    fn detect(canonical_start: &Path) -> Self {
+        let home = env::var_os("HOME")
+            .filter(|raw| !raw.is_empty())
+            .and_then(|raw| fs::canonicalize(raw).ok());
+        let temp = fs::canonicalize(env::temp_dir()).ok();
+        #[cfg(unix)]
+        let start_uid = dir_uid(canonical_start);
+        Self {
+            home,
+            temp,
+            #[cfg(unix)]
+            start_uid,
+        }
+    }
+
+    fn stops_at(&self, dir: &Path) -> bool {
+        if dir.parent().is_none() {
+            return true;
+        }
+        if self.home.as_deref() == Some(dir) || self.temp.as_deref() == Some(dir) {
+            return true;
+        }
+        #[cfg(unix)]
+        if let (Some(expected), Some(actual)) = (self.start_uid, dir_uid(dir))
+            && actual != expected
+        {
+            return true;
+        }
+        false
+    }
+}
+
+#[cfg(unix)]
+fn dir_uid(path: &Path) -> Option<u32> {
+    use std::os::unix::fs::MetadataExt as _;
+
+    fs::symlink_metadata(path).ok().map(|meta| meta.uid())
+}
+
+#[cfg(test)]
+mod tests;

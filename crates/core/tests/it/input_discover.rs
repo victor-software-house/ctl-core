@@ -1,5 +1,6 @@
 //! Upward project config discovery, `.config/` vs root fallback, boundaries,
 //! and explicit path resolution.
+use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -46,12 +47,14 @@ fn upward_discovery_finds_config_from_nested_subdirectory(
     let written = root.file(config_rel, body);
     let nested = root.dir("crates/pm-cli/src");
 
+    let expected_root = fs::canonicalize(root.path()).unwrap();
+    let expected_written = expected_root.join(config_rel);
     let search = ConfigSearch::project().with_root_fallback(fallback);
     let located = Formats::builtin()
         .find_config(&nested, "pm", search)
         .unwrap();
-    assert_eq!(located.path(), written.as_path());
-    assert_eq!(located.root(), root.path());
+    assert_eq!(located.path(), expected_written.as_path());
+    assert_eq!(located.root(), expected_root.as_path());
 
     let parsed: Settings = Formats::builtin()
         .open_located(&located)
@@ -66,8 +69,9 @@ fn upward_discovery_finds_config_from_nested_subdirectory(
     );
 
     let (path, owner) = located.into_parts();
-    assert_eq!(path, written);
-    assert_eq!(owner, root.path());
+    assert_eq!(path, expected_written);
+    assert_eq!(owner, expected_root);
+    let _ = written;
 }
 
 #[test]
@@ -157,7 +161,12 @@ fn upward_discovery_stops_at_git_boundary(#[case] label: &str, #[case] marker: G
         "},
     );
     let inner = Input::find_config(&nested, "pm", ConfigSearch::project()).unwrap();
-    assert_eq!(inner.root(), outer.path().join("repo").as_path());
+    assert_eq!(
+        inner.root(),
+        fs::canonicalize(outer.path().join("repo"))
+            .unwrap()
+            .as_path()
+    );
 }
 
 #[test]
@@ -217,8 +226,10 @@ fn nearest_directory_config_shadows_parent_without_conflict() {
     let search =
         ConfigSearch::in_dir(RootFallback::AllowRoot).with_boundary(SearchBoundary::GitOrFsRoot);
     let located = Input::find_config(&nested, "pm", search).unwrap();
-    assert_eq!(located.path(), inner_cfg.as_path());
-    assert_eq!(located.root(), outer.path().join("packages/app").as_path());
+    let expected_app = fs::canonicalize(outer.path().join("packages/app")).unwrap();
+    assert_eq!(located.path(), expected_app.join("pm.toml").as_path());
+    assert_eq!(located.root(), expected_app.as_path());
+    let _ = inner_cfg;
 
     let bounded = search.with_boundary(SearchBoundary::CurrentDirOnly);
     assert_eq!(Input::locate_config(&nested, "pm", bounded).unwrap(), None);
@@ -237,6 +248,41 @@ fn upward_discovery_without_git_returns_none_at_fs_root() {
     )
     .unwrap();
     assert_eq!(found, None);
+}
+
+#[test]
+fn upward_discovery_collapses_parent_dir_traversal() {
+    let suite = Suite::new("input-discover-dotdot");
+    let outer = suite.scenario("parent-traversal");
+    outer.file(
+        ".config/pm.toml",
+        indoc! {"
+            name = 'outer'
+        "},
+    );
+    let child = outer.dir("repo/sub");
+    outer.dir("repo/.git");
+    let traversed = outer.path().join("repo/sub/..");
+
+    assert_eq!(
+        Input::locate_config(&child, "pm", ConfigSearch::project()).unwrap(),
+        None
+    );
+    assert_eq!(
+        Input::locate_config(&traversed, "pm", ConfigSearch::project()).unwrap(),
+        None
+    );
+
+    outer.file(
+        "repo/pm.toml",
+        indoc! {"
+            name = 'repo'
+        "},
+    );
+    let found = Input::find_config(&traversed, "pm", ConfigSearch::project()).unwrap();
+    let expected_repo = fs::canonicalize(outer.path().join("repo")).unwrap();
+    assert_eq!(found.root(), expected_repo.as_path());
+    assert_eq!(found.path(), expected_repo.join("pm.toml").as_path());
 }
 
 #[test]
