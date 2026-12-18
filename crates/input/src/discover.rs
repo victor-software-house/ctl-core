@@ -22,8 +22,8 @@ pub enum SearchBoundary {
     /// Inspect only the starting directory.
     CurrentDirOnly,
     /// Walk upward from the starting directory until a directory holding
-    /// `.git` (directory or worktree file), `$HOME`, the temp root, a
-    /// foreign-owned ancestor, or the filesystem root.
+    /// `.git` (directory or worktree file), `$HOME` or the temp root (unless
+    /// `.git` is present), a foreign-owned ancestor, or the filesystem root.
     GitOrFsRoot,
 }
 
@@ -149,10 +149,10 @@ impl Formats {
     ///
     /// # Errors
     ///
-    /// Returns an [`InputError`] when multiple config files match in the same
-    /// directory (including both `.config/<stem>.<ext>` and `<stem>.<ext>`),
-    /// when the sole match requires a disabled feature, or when probing the
-    /// filesystem fails.
+    /// Returns an [`InputError`] when `start` cannot be canonicalized, when
+    /// multiple config files match in the same directory (including both
+    /// `.config/<stem>.<ext>` and `<stem>.<ext>`), when the sole match requires
+    /// a disabled feature, or when probing the filesystem fails.
     pub fn locate_config(
         &self,
         start: &Path,
@@ -179,20 +179,29 @@ impl Formats {
                     return self.probe_dir(dir, stem, search.root_fallback);
                 }
                 SearchBoundary::GitOrFsRoot => {
-                    if boundaries.stops_at(dir) {
+                    let position = if dir == canonical_start {
+                        WalkPosition::Start
+                    } else {
+                        WalkPosition::Ancestor
+                    };
+                    let marker = dir.join(".git");
+                    let git = match marker.try_exists() {
+                        Ok(true) => GitPresence::Present,
+                        Ok(false) => GitPresence::Absent,
+                        Err(error) => {
+                            return Err(InputError::unread(marker.display().to_string(), &error));
+                        }
+                    };
+                    if !boundaries.should_probe(dir, position, git) {
                         break;
                     }
                     if let Some(found) = self.probe_dir(dir, stem, search.root_fallback)? {
                         return Ok(Some(found));
                     }
-                    let marker = dir.join(".git");
-                    match marker.try_exists() {
-                        Ok(true) => break,
-                        Ok(false) => cursor = dir.parent(),
-                        Err(error) => {
-                            return Err(InputError::unread(marker.display().to_string(), &error));
-                        }
+                    if git == GitPresence::Present {
+                        break;
                     }
+                    cursor = dir.parent();
                 }
             }
         }
@@ -284,11 +293,23 @@ impl Formats {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WalkPosition {
+    Start,
+    Ancestor,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GitPresence {
+    Present,
+    Absent,
+}
+
 struct SearchStopRoots {
     home: Option<PathBuf>,
     temp: Option<PathBuf>,
     #[cfg(unix)]
-    start_uid: Option<u32>,
+    process_uid: Option<u32>,
 }
 
 impl SearchStopRoots {
@@ -298,30 +319,53 @@ impl SearchStopRoots {
             .and_then(|raw| fs::canonicalize(raw).ok());
         let temp = fs::canonicalize(env::temp_dir()).ok();
         #[cfg(unix)]
-        let start_uid = dir_uid(canonical_start);
+        let process_uid = proc_self_euid()
+            .or_else(|| first_existing_uid(&[home.as_deref(), Some(canonical_start)]));
         Self {
             home,
             temp,
             #[cfg(unix)]
-            start_uid,
+            process_uid,
         }
     }
 
-    fn stops_at(&self, dir: &Path) -> bool {
-        if dir.parent().is_none() {
+    fn should_probe(&self, dir: &Path, position: WalkPosition, git: GitPresence) -> bool {
+        if position == WalkPosition::Start {
             return true;
         }
-        if self.home.as_deref() == Some(dir) || self.temp.as_deref() == Some(dir) {
-            return true;
+        if dir.parent().is_none() {
+            return false;
         }
         #[cfg(unix)]
-        if let (Some(expected), Some(actual)) = (self.start_uid, dir_uid(dir))
+        if let (Some(expected), Some(actual)) = (self.process_uid, dir_uid(dir))
             && actual != expected
         {
-            return true;
+            return false;
         }
-        false
+        git == GitPresence::Present
+            || (self.home.as_deref() != Some(dir) && self.temp.as_deref() != Some(dir))
     }
+}
+
+#[cfg(unix)]
+fn proc_self_euid() -> Option<u32> {
+    let status = fs::read_to_string("/proc/self/status").ok()?;
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("Uid:") {
+            return rest.split_whitespace().nth(1)?.parse().ok();
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+fn first_existing_uid(candidates: &[Option<&Path>]) -> Option<u32> {
+    for path in candidates.iter().flatten() {
+        if let Some(uid) = dir_uid(path) {
+            return Some(uid);
+        }
+    }
+    None
 }
 
 #[cfg(unix)]
