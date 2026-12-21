@@ -49,18 +49,18 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bon"
-version = "3.10.3"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a05442cd7005532d0cfedec676b5b9333d2b4c7c3afabe2b1a9ce2742fbe2ee6"
+checksum = "7ed3b5bb051fa6dea4d3c76a53381fc77e0db320d30da832cdd1d5c1257b2206"
 dependencies = [
  "bon-macros",
 ]
 
 [[package]]
 name = "bon-macros"
-version = "3.10.3"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93833e97ac7c46ba97045afcf247238c27057538fcf2f06344662ddd5f567be6"
+checksum = "7b8a07831e6b0d9038b116b052b6534bfb96d7a2363c77dcb3a141368bec7b42"
 dependencies = [
  "darling",
  "ident_case",
@@ -128,9 +128,9 @@ dependencies = [
 
 [[package]]
 name = "clap_complete"
-version = "4.6.11"
+version = "4.6.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "037e2a1a92236d0aff7e845093f64661d6df4c02c9fcc61a60e9e1d736fa392f"
+checksum = "6a35200383f20018d41c14d1ab19c1727c697f544492143f7d93aa39f0187848"
 dependencies = [
  "clap",
  "clap_lex",
@@ -271,7 +271,7 @@ dependencies = [
  "rstest",
  "unicode-bidi",
  "unicode-segmentation",
- "unicode-width 0.2.2",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -337,9 +337,9 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "erased-serde"
-version = "0.4.11"
+version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e59b668157f32d3459d4bd634861a06ffa2503a461ca5f0916b9f0252605e66"
+checksum = "8c54bb9649de9c5a40d6b8cca14d0f3d5e785b4351af73ba52de5e3b98809075"
 dependencies = [
  "serde",
  "serde_core",
@@ -448,9 +448,9 @@ dependencies = [
 
 [[package]]
 name = "indoc"
-version = "2.0.8"
+version = "2.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a37b2691796cffeb8a8cd305ac66e65841559f147f4e63231d0eafa4db5384d1"
+checksum = "76e7217d10630ccd0e2f599fb4093264334839c620648a103ac60b863438b05d"
 dependencies = [
  "rustversion",
 ]
@@ -1067,9 +1067,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "unicode-segmentation"
-version = "1.13.3"
+version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "unicode-width"
@@ -1079,15 +1079,15 @@ checksum = "7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af"
 
 [[package]]
 name = "unicode-width"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4ac048d71ede7ee76d585517add45da530660ef4390e49b098733c6e897f254"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "unixd"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8f5b96f208883f14fc03e973e66ba895566615ee395cd6e1d42f7d89a3b3b2"
+checksum = "f17b34f30cf36cf0ef8cf4e1a4b9e5673165cef71528e4b518e4038202592733"
 dependencies = [
  "document-features",
  "unixd-mcp",
@@ -1098,9 +1098,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-mcp"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d81a00262f1d5c84dc9bab596c04259d8b9a7e228001917bba61f3ab5e972b1"
+checksum = "54d3bde694df3d761bfebbd09d1eed1a51d5d3dce822b2a23f22b75c02498b6f"
 dependencies = [
  "cc",
  "document-features",
@@ -1114,9 +1114,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-os"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d1f1799b8d71cc3e46a125bb301ac4a1075ce351fb09739f8086da4cd9a494a"
+checksum = "f3a3bf6069e37f30088d4fe127015f6ef512094dc0b4195d200f7a315ca523c3"
 dependencies = [
  "document-features",
  "rustix",
@@ -1125,9 +1125,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-protocol"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec668eded514197b44f23595a31efe01e2df56fbf3954c59c1e9e86507ef70cf"
+checksum = "e0218096b1746b2a07f3d167299eb522eb1f23922bdb9c24d06b6d50978649ef"
 dependencies = [
  "document-features",
  "memchr",
@@ -1138,9 +1138,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-secrets"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da8d0489c835d6d4a3d0320db48547601ee985082174740473bbfde2e82e87f7"
+checksum = "edb9a1c8643b229ae6a37bd32c4e9694334c2719d8168163b7307e13a33416d0"
 dependencies = [
  "document-features",
  "rustix",
@@ -1150,9 +1150,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-service"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0713d6872ed9d589604ced811767a23d090581dbd3cf35b01941e1d528594bfd"
+checksum = "48aebc03916dfccfefa1fbdc312099d4bdbebc1f2299d3b1f75c0a6d438da349"
 dependencies = [
  "cc",
  "document-features",

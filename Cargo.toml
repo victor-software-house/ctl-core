@@ -30,7 +30,7 @@ clap = { version = "4.6.10", default-features = false, features = [
 # Exact pin: FieldPath uses garde's doc-hidden `Path::__iter`.
 garde = { version = "=0.23.0", default-features = false }
 # Exact pin: `unstable-dynamic` carries no semver promise.
-clap_complete = { version = "=4.6.11", default-features = false, features = [
+clap_complete = { version = "=4.6.12", default-features = false, features = [
   "unstable-dynamic",
 ] }
 document-features = "0.2.12"
