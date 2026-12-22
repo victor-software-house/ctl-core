@@ -14,6 +14,8 @@ extend-ignore-re = [
 [default.extend-words]
 # The Rust terminal UI crate, cited in the rendering research.
 ratatui = "ratatui"
+# arbitre lints the workflows.
+arbitre = "arbitre"
 
 [files]
 # Folded narrow tables split words mid-word on purpose, and coloured parity
