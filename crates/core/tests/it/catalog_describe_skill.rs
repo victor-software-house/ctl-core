@@ -3,7 +3,6 @@
 use std::collections::BTreeSet;
 
 use clap::{ArgAction, ValueEnum};
-use ctl_core::catalog::skill::{SkillProse, render_skill};
 use ctl_core::catalog::{
     ArgumentRequirement, ArgumentScope, CatalogReport, CommandExample, CommandHints, CommandMeta,
     ErrorKindDoc, Exposure,
@@ -97,11 +96,21 @@ fn configured_app() -> App<ToyCli> {
                 ),
         )
         .command_meta(CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_usage_spec()))
-        .with_skill_prose(
-            SkillProse::new()
-                .trigger("Use when managing repository tasks.")
-                .constraint("Never pass secrets on the command line.")
-                .workflow("Run `toy status` before mutating the queue."),
+        .skill(
+            SkillDoc::new()
+                .description("Manage repository tasks deterministically.")
+                .section("Triggers", "- Use when managing repository tasks.")
+                .section("Constraints", "- Never pass secrets on the command line.")
+                .section("Workflows", "- Run `toy status` before mutating the queue.")
+                .topic(
+                    SkillTopic::new(
+                        "queue",
+                        "Queue workflows and priority levels",
+                        "Use `toy queue add --title <TITLE>` to append tasks.",
+                    )
+                    .alias("tasks")
+                    .keyword("priority"),
+                ),
         )
 }
 
@@ -240,20 +249,21 @@ fn describe_report_renders_json_and_pretty_deterministically() {
 fn skill_markdown_is_deterministic_and_reflects_catalog() {
     let app = configured_app();
     let catalog = app.catalog();
-    let prose = SkillProse::new()
-        .trigger("Use when managing repository tasks.")
-        .constraint("Never pass secrets on the command line.")
-        .workflow("Run `toy status` before mutating the queue.");
+    let doc = app.skill_doc();
 
-    let first = render_skill(&catalog, &prose);
-    let second = render_skill(&catalog, &prose);
-    assert_eq!(first, second, "render_skill output is deterministic");
-    let header_lines: Vec<&str> = first.lines().take(2).collect();
+    let first = doc.render_guide(&catalog);
+    let second = doc.render_guide(&catalog);
+    assert_eq!(first, second, "render_guide output is deterministic");
+    let stub = doc.render_stub(&catalog);
+    let header_lines: Vec<&str> = stub.lines().take(2).collect();
     assert_eq!(
         header_lines,
         vec!["---", "name: toy"],
-        "skill output begins with YAML frontmatter"
+        "skill stub begins with YAML frontmatter"
     );
+    app.verify_skill_stub(&stub)
+        .expect("configured app skill passes contract and stub check");
+
     let lines: Vec<&str> = first.lines().collect();
     let has_triggers = lines.contains(&"## Triggers");
     assert!(has_triggers, "skill output includes Triggers section");
@@ -275,6 +285,11 @@ fn skill_markdown_is_deterministic_and_reflects_catalog() {
     );
     let has_conflict_row = lines.contains(&"| `conflict` | 3 | Duplicate task title |");
     assert!(has_conflict_row, "skill output includes error kinds table");
+    assert_eq!(
+        lines.last().copied(),
+        Some("[toy:skill] end of guide v1.2.3"),
+        "live skill guide ends with versioned sentinel"
+    );
 }
 
 #[test]

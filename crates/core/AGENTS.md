@@ -35,7 +35,11 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
   - `mount_directives` are `raw`, `raw_args`, and `mount_line`, the block every served CLI-proxy task carries, so piped output stays byte for byte what the CLI wrote.
   - Completion is its own `completion` feature, below.
 - Single-source `CommandCatalog` (`app` feature): binary name, package metadata, top-level commands, groups, leaf commands, aliases, visibility, declared arguments, inherited globals, input/output schemas, hints, error kinds, examples, and short-option audits (`require_shorts`).
-  Feeds `describe`, `skill`, `man`, `mcp`, `mcp-unixd`, `--usage-spec` visibility alignment, and consumer operator documentation templates with one Clap walker and no template-engine dependency.
+  Feeds `describe`, `skill`, `man`, `mcp`, `mcp-unixd`, `--usage-spec` visibility alignment, and consumer operator documentation without any template-engine dependency.
+  - Progressive three-tier skills (`skill` feature): `SkillDoc`, `SkillTopic`, `SkillBudget`, `SkillName`, `SkillDescription`, `SkillFrontmatter`, and built-in `<cli> skill [TOPIC] [--stub | --frontmatter | --full | --topics]` plus `App::verify_skill` and `App::verify_skill_stub` contract checks.
+  - Dedicated `AgentHelp` help footer (`help` / `app`): rendered as its own `Agent` section after `Examples` (defaulting to `--help` only and auto-enabled when built-in `skill` is active; override via `App::agent_help`, disable via `App::without_agent_help`).
+  - Zero-subprocess agent shell detection (`agent` / `AgentMode`): appends targeted command help to stderr on non-machine exit-2 usage errors when an agent shell is detected; opt out via `CTL_NO_AGENT_MODE`, `<ENV_PREFIX>_NO_AGENT_MODE`, or `App::without_agent_mode`.
+  - Zero-dependency global similarity suggestions (`app`): Damerau-Levenshtein + prefix/substring typo hints on unknown subcommands (including active built-in verbs), long flags, enumerated values, and `describe`/`man`/`skill <topic>` lookups in both pretty stderr and `ParseFailure` JSON without enabling `clap/suggestions`; disable via `App::without_suggestions`.
   - `mcp-unixd` builds on `unixd` (`unixd-mcp` + `unixd-service`) to serve `<cli> mcp` (`--stdio` bridge, `--in-process` fallback, `serve`, `install`, `uninstall`) through `App::run_mcp` and `mcp::unixd::McpDaemonConfig`.
 - Declared input (`validate`, `input-toml`, `input-yaml`, `input-jsonc`, `input-json`, `input` features): shared garde rules, uniform `.config/<stem>.<ext>` discovery, and one loader for TOML, YAML, JSONC, or JSON.
   The loader lives in the `ctl-input` crate, which ctl-core re-exports as `input`.
@@ -280,10 +284,9 @@ See [`docs/presentation.md`](../../docs/presentation.md).
 
 ## Operator documents
 
-Consumer skills and installed instructions are committed rendered artifacts.
-Their source templates import `ctl/version.md.jinja`, `ctl/invocation.md.jinja`, or `ctl/commands.md.jinja` and retain domain prose.
-Tests build `Surface` from the consumer's Clap type and byte-compare the render with the committed file.
-Do not restore token scans, copied command lists, or a second no-`--` rule.
+Consumer skills derive directly from `CommandCatalog` and `SkillDoc` (`App::skill`), with committed `skills/<tool>/SKILL.md` files holding the portable Tier 1 `--stub` output (`stub-version`, independent of the binary version).
+Consumer tests verify the live guide and stub byte-for-byte through `App::verify_skill_stub` (`SkillDoc::check_stub`).
+Do not restore token scans, copied command lists, or template-engine skill renders.
 
 ## Consumers
 

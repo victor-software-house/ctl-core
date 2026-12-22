@@ -1,207 +1,537 @@
-//! Deterministic `SKILL.md` generator backed by [`CommandCatalog`].
+//! Type-safe progressive `SKILL.md` generator backed by [`CommandCatalog`].
+//!
+//! Three progressive-disclosure tiers derive from one [`SkillDoc`] declaration:
+//!
+//! 1. **Tier 1 (`<cli> skill --stub`):** portable ~20-line `agentskills.io`
+//!    stub carrying an independent `stub-version` and zero binary version so
+//!    committed stubs never churn on routine releases.
+//! 2. **Tier 2 (`<cli> skill`):** compact live guide combining real Markdown
+//!    sections with live `CommandCatalog` tables and a configurable runtime
+//!    end-of-guide sentinel.
+//! 3. **Tier 3 (`<cli> skill <topic>`):** on-demand deep-dive guides with
+//!    similarity matching on unknown topic names.
 
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use super::{CommandCatalog, CommandExample};
+use crate::app::error_body::similarity;
 
-use serde_json::Value;
+mod budget;
+mod frontmatter;
+mod render;
+mod verify;
 
-use super::{CommandCatalog, CommandEntry, ErrorKindDoc, format_hints, required_names};
+pub use budget::{BudgetFormula, SkillBudget};
+pub use frontmatter::{
+    FrontmatterError, MAX_COMPATIBILITY_LEN, MAX_SKILL_DESCRIPTION_LEN, MAX_SKILL_NAME_LEN,
+    SkillDescription, SkillFrontmatter, SkillName,
+};
+pub use verify::{ExampleRequirement, SkillCheckError, SkillCheckPolicy, SkillViolation};
 
-/// Optional prose slots appended to the generated `SKILL.md` document.
+/// Default `metadata.stub-version` embedded in Tier 1 `SKILL.md` stubs.
+pub const DEFAULT_STUB_VERSION: &str = "1";
+
+/// One ordered block inside a Tier 2 [`SkillDoc`] guide.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum SkillPart {
+    /// Author-written Markdown section under `## <heading>`.
+    Markdown {
+        /// Section heading text without leading `#` characters.
+        heading: String,
+        /// Markdown body (typically loaded via `include_str!` or `indoc!`).
+        body: String,
+    },
+    /// Compact `CommandCatalog` summary table and schema pointer.
+    Commands,
+    /// Usage examples gathered from `CommandExample` and `SkillDoc::example`.
+    Examples,
+    /// Output format, `--input`, and environment binding summary.
+    Environment,
+    /// Documented error kinds and exit codes from `CommandCatalog`.
+    Errors,
+    /// Index of registered Tier 3 [`SkillTopic`] entries.
+    Topics,
+}
+
+/// Controls the trailing end-of-guide sentinel appended to Tier 2 and Tier 3
+/// outputs so agents can detect truncated stdout.
+///
+/// The set is closed because a sentinel is either ctl-core's default, a custom
+/// marker string, or disabled.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct SkillProse {
-    /// When an agent should load this skill.
-    pub triggers: Vec<String>,
-    /// Hard rules or invariants agents must preserve.
-    pub constraints: Vec<String>,
-    /// Recommended multi-step workflows.
-    pub workflows: Vec<String>,
+pub enum SkillSentinel {
+    /// Emit `[<bin>:skill] end of guide v<version>` (or without `v<version>`
+    /// when the binary has no version).
+    #[default]
+    Default,
+    /// Emit an exact custom marker line.
+    Custom(String),
+    /// Omit the trailing sentinel line.
+    Disabled,
 }
 
-impl SkillProse {
-    /// Empty prose configuration.
+/// One Tier 3 deep-dive topic served by `<cli> skill <slug>`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct SkillTopic {
+    /// Canonical lowercase slug (`a-z`, `0-9`, `-`).
+    pub slug: String,
+    /// One-line summary shown in the Tier 2 topics table and `--topics`.
+    pub summary: String,
+    /// Markdown body rendered for `<cli> skill <slug>`.
+    pub body: String,
+    /// Exact alternative names accepted by `<cli> skill <alias>`.
+    pub aliases: Vec<String>,
+    /// Extra search keywords considered by typo and similarity matching.
+    pub keywords: Vec<String>,
+}
+
+impl SkillTopic {
+    /// Create a deep-dive topic with its slug, one-line summary, and Markdown
+    /// body.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new(
+        slug: impl Into<String>,
+        summary: impl Into<String>,
+        body: impl Into<String>,
+    ) -> Self {
         Self {
-            triggers: Vec::new(),
-            constraints: Vec::new(),
-            workflows: Vec::new(),
+            slug: slug.into(),
+            summary: summary.into(),
+            body: body.into(),
+            aliases: Vec::new(),
+            keywords: Vec::new(),
         }
     }
 
-    /// Append one trigger sentence.
+    /// Register an alternative name that resolves directly to this topic.
     #[must_use]
-    pub fn trigger(mut self, text: impl Into<String>) -> Self {
-        self.triggers.push(text.into());
+    pub fn alias(mut self, alias: impl Into<String>) -> Self {
+        self.aliases.push(alias.into());
         self
     }
 
-    /// Append one constraint sentence.
+    /// Register a keyword used when ranking similarity suggestions for unknown
+    /// topic queries.
     #[must_use]
-    pub fn constraint(mut self, text: impl Into<String>) -> Self {
-        self.constraints.push(text.into());
-        self
-    }
-
-    /// Append one workflow step or summary.
-    #[must_use]
-    pub fn workflow(mut self, text: impl Into<String>) -> Self {
-        self.workflows.push(text.into());
+    pub fn keyword(mut self, keyword: impl Into<String>) -> Self {
+        self.keywords.push(keyword.into());
         self
     }
 }
 
-/// Render a deterministic `SKILL.md` document with YAML frontmatter from
-/// `catalog` and `prose`.
-#[must_use]
-pub fn render_skill(catalog: &CommandCatalog, prose: &SkillProse) -> String {
-    let mut out = String::new();
-    let description = catalog
-        .about
-        .as_deref()
-        .unwrap_or("Command-line interface reference.");
-    let _ = writeln!(out, "---");
-    let _ = writeln!(out, "name: {}", catalog.name);
-    let _ = writeln!(out, "description: {}", yaml_quote(description));
-    let _ = writeln!(out, "---");
-    out.push('\n');
-    let _ = writeln!(out, "# {}", catalog.name);
-    out.push('\n');
-    let _ = writeln!(out, "{description}");
+/// One relative offline reference link listed in the Tier 1 `SKILL.md` stub.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SkillReference {
+    /// Relative path inside the skill directory, such as
+    /// `references/bootstrap.md`.
+    pub path: String,
+    /// Human-readable link title.
+    pub title: String,
+}
 
-    write_bullet_section(&mut out, "Triggers", &prose.triggers);
-    write_bullet_section(&mut out, "Constraints", &prose.constraints);
-    write_bullet_section(&mut out, "Workflows", &prose.workflows);
+impl SkillReference {
+    /// Create an offline reference link for the Tier 1 stub.
+    #[must_use]
+    pub fn new(path: impl Into<String>, title: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            title: title.into(),
+        }
+    }
+}
 
-    let commands: Vec<&CommandEntry> = catalog.skill_commands().collect();
-    out.push('\n');
-    let _ = writeln!(out, "## Commands");
-    out.push('\n');
-    if commands.is_empty() {
-        let _ = writeln!(out, "No public commands are registered.");
-    } else {
-        let _ = writeln!(out, "| Command | Summary | Hints |");
-        let _ = writeln!(out, "| --- | --- | --- |");
-        for entry in &commands {
-            let summary = entry.about.as_deref().unwrap_or("");
-            let _ = writeln!(
-                out,
-                "| `{}` | {} | {} |",
-                entry.invocation(&catalog.name),
-                escape_cell(summary),
-                format_hints(entry.hints),
-            );
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one independent opt-out flag per built-in catalog section"
+)]
+pub(super) struct OmittedSections {
+    pub(super) commands: bool,
+    pub(super) examples: bool,
+    pub(super) environment: bool,
+    pub(super) errors: bool,
+    pub(super) topics: bool,
+}
+
+/// Declarative, type-safe skill document configuration attached to
+/// [`App::skill`](crate::App::skill).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SkillDoc {
+    pub(super) frontmatter: SkillFrontmatter,
+    pub(super) stub_version: String,
+    pub(super) stub_intro: Option<String>,
+    pub(super) parts: Vec<SkillPart>,
+    pub(super) examples: Vec<CommandExample>,
+    pub(super) topics: Vec<SkillTopic>,
+    pub(super) references: Vec<SkillReference>,
+    pub(super) budget: SkillBudget,
+    pub(super) sentinel: SkillSentinel,
+    pub(super) omitted: OmittedSections,
+}
+
+impl Default for SkillDoc {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SkillDoc {
+    /// Create a default skill document deriving `name` and `description` from
+    /// [`CommandCatalog`] with complexity-scaled line budgeting and default
+    /// sentinel enabled.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            frontmatter: SkillFrontmatter::default(),
+            stub_version: DEFAULT_STUB_VERSION.to_owned(),
+            stub_intro: None,
+            parts: Vec::new(),
+            examples: Vec::new(),
+            topics: Vec::new(),
+            references: Vec::new(),
+            budget: SkillBudget::default(),
+            sentinel: SkillSentinel::Default,
+            omitted: OmittedSections::default(),
         }
     }
 
-    write_inputs_section(&mut out, &catalog.name, &commands);
-    write_errors_section(&mut out, &commands);
-    out
-}
-
-fn write_bullet_section(out: &mut String, heading: &str, items: &[String]) {
-    if items.is_empty() {
-        return;
+    /// Set the explicit `agentskills.io` skill name (overrides catalog name).
+    #[must_use]
+    pub fn name(mut self, name: SkillName) -> Self {
+        self.frontmatter.name = Some(name.into_inner());
+        self
     }
-    out.push('\n');
-    let _ = writeln!(out, "## {heading}");
-    out.push('\n');
-    for item in items {
-        let _ = writeln!(out, "- {item}");
-    }
-}
 
-fn write_inputs_section(out: &mut String, bin: &str, commands: &[&CommandEntry]) {
-    let with_inputs: Vec<(&CommandEntry, &serde_json::Map<String, Value>)> = commands
-        .iter()
-        .filter_map(|entry| {
-            let props = entry
-                .input_schema
-                .get("properties")
-                .and_then(Value::as_object)?;
-            (!props.is_empty()).then_some((*entry, props))
+    /// Set the `agentskills.io` skill description (overrides catalog `about`).
+    #[must_use]
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.frontmatter.description = Some(description.into());
+        self
+    }
+
+    /// Set a pre-validated [`SkillDescription`].
+    #[must_use]
+    pub fn validated_description(mut self, description: SkillDescription) -> Self {
+        self.frontmatter.description = Some(description.into_inner());
+        self
+    }
+
+    /// Set the `license` frontmatter field.
+    #[must_use]
+    pub fn license(mut self, license: impl Into<String>) -> Self {
+        self.frontmatter.license = Some(license.into());
+        self
+    }
+
+    /// Set the `compatibility` frontmatter field (maximum 500 characters).
+    #[must_use]
+    pub fn compatibility(mut self, compatibility: impl Into<String>) -> Self {
+        self.frontmatter.compatibility = Some(compatibility.into());
+        self
+    }
+
+    /// Insert one string-to-string `metadata` entry into the frontmatter.
+    #[must_use]
+    pub fn metadata(mut self, key: impl Into<String>, entry: impl Into<String>) -> Self {
+        self.frontmatter.metadata.insert(key.into(), entry.into());
+        self
+    }
+
+    /// Append one entry to `allowed-tools` in the frontmatter.
+    #[must_use]
+    pub fn allowed_tool(mut self, tool: impl Into<String>) -> Self {
+        self.frontmatter.allowed_tools.push(tool.into());
+        self
+    }
+
+    /// Set the independent `metadata.stub-version` carried by Tier 1 stubs
+    /// (default `"1"`). Never depends on the binary version.
+    #[must_use]
+    pub fn stub_version(mut self, version: impl Into<String>) -> Self {
+        self.stub_version = version.into();
+        self
+    }
+
+    /// Override the introductory paragraph rendered in the Tier 1 stub.
+    #[must_use]
+    pub fn stub_intro(mut self, intro: impl Into<String>) -> Self {
+        self.stub_intro = Some(intro.into());
+        self
+    }
+
+    /// Append an author-written Markdown section under `## <heading>`.
+    #[must_use]
+    pub fn section(mut self, heading: impl Into<String>, body: impl Into<String>) -> Self {
+        self.parts.push(SkillPart::Markdown {
+            heading: heading.into(),
+            body: body.into(),
+        });
+        self
+    }
+
+    /// Place the live `## Commands` table at this position in the guide.
+    #[must_use]
+    pub fn commands_slot(mut self) -> Self {
+        self.parts.push(SkillPart::Commands);
+        self
+    }
+
+    /// Place the `## Examples` block at this position in the guide.
+    #[must_use]
+    pub fn examples_slot(mut self) -> Self {
+        self.parts.push(SkillPart::Examples);
+        self
+    }
+
+    /// Place the `## Output, input, and environment` block at this position.
+    #[must_use]
+    pub fn environment_slot(mut self) -> Self {
+        self.parts.push(SkillPart::Environment);
+        self
+    }
+
+    /// Place the `## Error kinds` table at this position.
+    #[must_use]
+    pub fn errors_slot(mut self) -> Self {
+        self.parts.push(SkillPart::Errors);
+        self
+    }
+
+    /// Place the `## Topics` index at this position.
+    #[must_use]
+    pub fn topics_slot(mut self) -> Self {
+        self.parts.push(SkillPart::Topics);
+        self
+    }
+
+    /// Omit the auto-appended `## Commands` section.
+    #[must_use]
+    pub const fn omit_commands(mut self) -> Self {
+        self.omitted.commands = true;
+        self
+    }
+
+    /// Omit the auto-appended `## Examples` section.
+    #[must_use]
+    pub const fn omit_examples(mut self) -> Self {
+        self.omitted.examples = true;
+        self
+    }
+
+    /// Omit the auto-appended `## Output, input, and environment` section.
+    #[must_use]
+    pub const fn omit_environment(mut self) -> Self {
+        self.omitted.environment = true;
+        self
+    }
+
+    /// Omit the auto-appended `## Error kinds` section.
+    #[must_use]
+    pub const fn omit_errors(mut self) -> Self {
+        self.omitted.errors = true;
+        self
+    }
+
+    /// Omit the auto-appended `## Topics` section.
+    #[must_use]
+    pub const fn omit_topics(mut self) -> Self {
+        self.omitted.topics = true;
+        self
+    }
+
+    /// Add one top-level usage example to the `## Examples` section.
+    #[must_use]
+    pub fn example(mut self, summary: impl Into<String>, invocation: impl Into<String>) -> Self {
+        self.examples.push(CommandExample::new(summary, invocation));
+        self
+    }
+
+    /// Register a Tier 3 deep-dive [`SkillTopic`] served by
+    /// `<cli> skill <slug>`.
+    #[must_use]
+    pub fn topic(mut self, topic: SkillTopic) -> Self {
+        self.topics.push(topic);
+        self
+    }
+
+    /// Register an offline reference link rendered in the Tier 1 stub.
+    #[must_use]
+    pub fn reference(mut self, path: impl Into<String>, title: impl Into<String>) -> Self {
+        self.references.push(SkillReference::new(path, title));
+        self
+    }
+
+    /// Configure the Tier 2 line-budget policy checked by [`Self::check`].
+    #[must_use]
+    pub const fn budget(mut self, budget: SkillBudget) -> Self {
+        self.budget = budget;
+        self
+    }
+
+    /// Set a fixed maximum line count for Tier 2 guides.
+    #[must_use]
+    pub const fn max_lines(mut self, lines: usize) -> Self {
+        self.budget = SkillBudget::Fixed(lines);
+        self
+    }
+
+    /// Disable Tier 2 line-budget enforcement.
+    #[must_use]
+    pub const fn without_line_budget(mut self) -> Self {
+        self.budget = SkillBudget::Unlimited;
+        self
+    }
+
+    /// Configure a custom trailing end-of-guide sentinel line.
+    #[must_use]
+    pub fn sentinel(mut self, marker: impl Into<String>) -> Self {
+        self.sentinel = SkillSentinel::Custom(marker.into());
+        self
+    }
+
+    /// Omit the trailing end-of-guide sentinel line.
+    #[must_use]
+    pub fn without_sentinel(mut self) -> Self {
+        self.sentinel = SkillSentinel::Disabled;
+        self
+    }
+
+    /// Registered Tier 3 deep-dive topics.
+    #[must_use]
+    pub fn topics(&self) -> &[SkillTopic] {
+        &self.topics
+    }
+
+    /// Look up one registered topic by exact slug or alias (case-insensitive).
+    #[must_use]
+    pub fn find_topic(&self, query: &str) -> Option<&SkillTopic> {
+        let needle = query.trim();
+        self.topics.iter().find(|topic| {
+            topic.slug.eq_ignore_ascii_case(needle)
+                || topic
+                    .aliases
+                    .iter()
+                    .any(|alias| alias.eq_ignore_ascii_case(needle))
         })
-        .collect();
-    if with_inputs.is_empty() {
-        return;
     }
-    out.push('\n');
-    let _ = writeln!(out, "## Inputs");
-    for (entry, props) in with_inputs {
-        let required = required_names(&entry.input_schema);
-        out.push('\n');
-        let _ = writeln!(out, "### `{}`", entry.invocation(bin));
-        out.push('\n');
-        let _ = writeln!(out, "| Key | Type | Required | Details |");
-        let _ = writeln!(out, "| --- | --- | --- | --- |");
-        let sorted: BTreeMap<&String, &Value> = props.iter().collect();
-        for (key, schema) in sorted {
-            let kind = schema
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("string");
-            let req = if required.contains(&key.as_str()) { "yes" } else { "no" };
-            let details = format_property_details(schema);
-            let _ = writeln!(
-                out,
-                "| `{key}` | `{kind}` | {req} | {} |",
-                escape_cell(&details),
-            );
+
+    /// Suggest up to 3 close topic slugs for an unknown `query`, matching
+    /// against topic slugs, aliases, and keywords.
+    #[must_use]
+    pub fn suggest_topics(&self, query: &str) -> Vec<String> {
+        let mut pairs: Vec<(&str, &str)> = Vec::new();
+        for topic in &self.topics {
+            pairs.push((topic.slug.as_str(), topic.slug.as_str()));
+            for alias in &topic.aliases {
+                pairs.push((alias.as_str(), topic.slug.as_str()));
+            }
+            for keyword in &topic.keywords {
+                pairs.push((keyword.as_str(), topic.slug.as_str()));
+            }
         }
+        similarity::rank_labeled_candidates(query, &pairs, 3)
+    }
+
+    /// Render Tier 1 portable `SKILL.md` stub (`<cli> skill --stub`).
+    #[must_use]
+    pub fn render_stub(&self, catalog: &CommandCatalog) -> String {
+        render::render_stub(catalog, self)
+    }
+
+    /// Render Tier 2 compact live guide (`<cli> skill`).
+    #[must_use]
+    pub fn render_guide(&self, catalog: &CommandCatalog) -> String {
+        render::render_guide(catalog, self, render::FrontmatterInclusion::Omit)
+    }
+
+    /// Render Tier 2 live guide prefixed with `agentskills.io` YAML
+    /// frontmatter (`<cli> skill --frontmatter`).
+    #[must_use]
+    pub fn render_guide_with_frontmatter(&self, catalog: &CommandCatalog) -> String {
+        render::render_guide(catalog, self, render::FrontmatterInclusion::Include)
+    }
+
+    /// Render `--full` expanded guide with per-command input tables and every
+    /// Tier 3 topic body.
+    #[must_use]
+    pub fn render_full(&self, catalog: &CommandCatalog) -> String {
+        render::render_full(catalog, self, render::FrontmatterInclusion::Omit)
+    }
+
+    /// Render `--full` expanded guide prefixed with `agentskills.io` YAML
+    /// frontmatter.
+    #[must_use]
+    pub fn render_full_with_frontmatter(&self, catalog: &CommandCatalog) -> String {
+        render::render_full(catalog, self, render::FrontmatterInclusion::Include)
+    }
+
+    /// Render one Tier 3 topic guide (`<cli> skill <topic>`), returning `None`
+    /// when `query` matches no slug or alias.
+    #[must_use]
+    pub fn render_topic(&self, catalog: &CommandCatalog, query: &str) -> Option<String> {
+        let topic = self.find_topic(query)?;
+        Some(render::render_topic(catalog, self, topic))
+    }
+
+    /// Render the topic index table (`<cli> skill --topics`).
+    #[must_use]
+    pub fn render_topics_index(&self, catalog: &CommandCatalog) -> String {
+        render::render_topics_index(catalog, self)
+    }
+
+    /// Validate frontmatter, topic slugs, usage examples, and Tier 2 line
+    /// budget against `catalog`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SkillCheckError`] listing every contract violation.
+    pub fn check(&self, catalog: &CommandCatalog) -> Result<(), SkillCheckError> {
+        verify::check_doc(catalog, self, SkillCheckPolicy::new())
+    }
+
+    /// Like [`Self::check`], using an explicit [`SkillCheckPolicy`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SkillCheckError`] listing every contract violation.
+    pub fn check_with(
+        &self,
+        catalog: &CommandCatalog,
+        policy: SkillCheckPolicy,
+    ) -> Result<(), SkillCheckError> {
+        verify::check_doc(catalog, self, policy)
+    }
+
+    /// Validate `self` and verify that `committed` matches
+    /// [`Self::render_stub`] byte for byte.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SkillCheckError`] listing every contract or stub-drift
+    /// violation.
+    pub fn check_stub(
+        &self,
+        catalog: &CommandCatalog,
+        committed: &str,
+    ) -> Result<(), SkillCheckError> {
+        verify::check_stub(catalog, self, committed, SkillCheckPolicy::new())
+    }
+
+    /// Like [`Self::check_stub`], using an explicit [`SkillCheckPolicy`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SkillCheckError`] listing every contract or stub-drift
+    /// violation.
+    pub fn check_stub_with(
+        &self,
+        catalog: &CommandCatalog,
+        committed: &str,
+        policy: SkillCheckPolicy,
+    ) -> Result<(), SkillCheckError> {
+        verify::check_stub(catalog, self, committed, policy)
     }
 }
 
-fn format_property_details(schema: &Value) -> String {
-    let mut parts = Vec::new();
-    if let Some(desc) = schema.get("description").and_then(Value::as_str) {
-        parts.push(desc.to_owned());
-    }
-    if let Some(choices) = schema.get("enum").and_then(Value::as_array) {
-        let names: Vec<&str> = choices.iter().filter_map(Value::as_str).collect();
-        if !names.is_empty() {
-            parts.push(format!("choices: {}", names.join(", ")));
-        }
-    }
-    if let Some(default) = schema.get("default") {
-        parts.push(format!("default: {default}"));
-    }
-    parts.join("; ")
-}
-
-fn write_errors_section(out: &mut String, commands: &[&CommandEntry]) {
-    let mut unique: BTreeMap<&str, &ErrorKindDoc> = BTreeMap::new();
-    for entry in commands {
-        for doc in &entry.errors {
-            unique.entry(doc.code.as_str()).or_insert(doc);
-        }
-    }
-    if unique.is_empty() {
-        return;
-    }
-    out.push('\n');
-    let _ = writeln!(out, "## Error kinds");
-    out.push('\n');
-    let _ = writeln!(out, "| Kind | Exit code | Description |");
-    let _ = writeln!(out, "| --- | --- | --- |");
-    for doc in unique.values() {
-        let _ = writeln!(
-            out,
-            "| `{}` | {} | {} |",
-            doc.code,
-            doc.exit_code,
-            escape_cell(&doc.description),
-        );
-    }
-}
-
-fn yaml_quote(text: &str) -> String {
-    let escaped = text
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', " ");
-    format!(r#""{escaped}""#)
-}
-
-fn escape_cell(text: &str) -> String {
-    text.replace('|', "\\|").replace('\n', " ")
-}
+#[cfg(test)]
+mod tests;

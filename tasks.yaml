@@ -114,6 +114,39 @@ queue:
       - rust-toolchain.toml, mise tool pins (vale or replacement, cargo-deny, lefthook, mr-boxington), and .github/workflows/release.yml verctl pin (v0.9.x) are current and CI passes.
     notes:
       - '2026-12-04: org Renovate weekly runs on 2026-11-23 and 2026-11-30 arrived 12-13 hours late after its internal Monday before-9am BRT window closed, leaving ctl-core without update PRs.'
+
+  - id: CTC-094
+    title: >-
+      Replace SkillProse with native progressive skills, agent help, and global
+      similarity suggestions
+    scope: "ctl-core: catalog/skill, cli/help, app/agent, app/error_body, ctl-fixture"
+    outcome: >-
+      CLIs built on ctl-core ship progressive three-tier skills, configurable agent
+      help and error recovery, and zero-dep did-you-mean suggestions across commands,
+      flags, values, and built-in verbs without template engines or SkillProse.
+    blocked_by: []
+    acceptance:
+      - SkillProse and App::with_skill_prose are removed and replaced by type-safe SkillDoc, SkillTopic, SkillBudget, and built-in skill flags (--stub, --frontmatter, --full, --topics, <topic>).
+      - App exposes configurable AgentHelp footer (separate from Examples) and zero-subprocess agent env detection emitting targeted help on non-JSON exit-2 errors.
+      - Zero-dependency similarity matching suggests close commands, built-in verbs, flags, values, and topics in both pretty stderr and ParseFailure JSON without enabling clap/suggestions.
+      - Full verify, check:features, check:tree, check:size, and coverage gates pass on Linux x86-64.
+    plan: openspec/changes/native-skills-and-suggestions/proposal.md
+
+  - id: CTC-095
+    title: >-
+      Add lightweight local BM25 and trigram search across skill topics and command
+      catalog
+    scope: "ctl-core: catalog, skill"
+    outcome: >-
+      Agents and users can query skill topics and command descriptions with
+      zero-database local BM25 and trigram ranking when exact or edit-distance matches are not
+      enough.
+    blocked_by: []
+    acceptance:
+      - Zero-dependency local BM25 and trigram scorer ranks CommandCatalog entries and SkillTopic bodies by natural-language query without external databases or network calls.
+      - Exposed through a configurable query path on skill/describe and covered by deterministic ranking tests and .text size budgets.
+    notes:
+      - Follow-up to native-skills-and-suggestions Damerau-Levenshtein typo matching; stays minimal and local with no embedded vector or KV database.
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker

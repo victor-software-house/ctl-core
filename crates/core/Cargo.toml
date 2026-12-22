@@ -143,8 +143,9 @@ usage = ["cli", "clap/usage"]
 ## built-in `describe [path...]` verb.
 describe = ["app"]
 
-## Deterministic `skill` verb emitting a Markdown `SKILL.md` document from
-## `CommandCatalog` and optional `SkillProse`.
+## Progressive three-tier `skill` verb (`--stub`, live guide, `<topic>`,
+## `--frontmatter`, `--full`, `--topics`) backed by `CommandCatalog` and
+## `SkillDoc`.
 skill = ["app"]
 
 ## Zero-dependency roff `man(1)` page generator from `CommandCatalog` and the

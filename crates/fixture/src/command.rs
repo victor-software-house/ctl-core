@@ -12,8 +12,9 @@ use std::process::{Command, Output};
 
 /// Environment variables removed by [`scrub_env`] and [`cli_command`].
 ///
-/// Any additional inherited variable whose name starts with `CTL_CORE_` is
-/// also removed at call time.
+/// Any additional inherited variable whose name starts with `CTL_CORE_`,
+/// `CODEX_`, or `CURSOR_`, or ends with `_NO_AGENT_MODE`, is also removed at
+/// call time.
 pub const SCRUBBED_ENV_VARS: &[&str] = &[
     "CLICOLOR",
     "CLICOLOR_FORCE",
@@ -29,6 +30,14 @@ pub const SCRUBBED_ENV_VARS: &[&str] = &[
     "CTL_CORE_COLUMN_FLOOR",
     "CTL_CORE_TABLE_FIT",
     "CTL_CORE_JSON_LAYOUT",
+    "AI_AGENT",
+    "CLAUDECODE",
+    "CLAUDE_CODE",
+    "GEMINI_CLI",
+    "ANTIGRAVITY_AGENT",
+    "OPENCODE_CLIENT",
+    "AGENT",
+    "CTL_NO_AGENT_MODE",
 ];
 
 /// Environment variables set by [`run_json_under_forced_color`] to simulate an
@@ -40,8 +49,9 @@ pub const FORCED_COLOR_ENV: &[(&str, &str)] = &[
     ("COLORTERM", "truecolor"),
 ];
 
-/// Remove ambient colour, width, CI annotation, and `CTL_CORE_*` variables
-/// from `command` so child binaries run in a deterministic environment.
+/// Remove ambient colour, width, CI annotation, agent-shell, and `CTL_CORE_*`
+/// variables from `command` so child binaries run in a deterministic
+/// environment.
 ///
 /// Set test-specific overrides after calling this helper.
 pub fn scrub_env(command: &mut Command) -> &mut Command {
@@ -49,10 +59,12 @@ pub fn scrub_env(command: &mut Command) -> &mut Command {
         command.env_remove(variable);
     }
     for (key, _) in env::vars_os() {
-        if key
-            .to_str()
-            .is_some_and(|name| name.starts_with("CTL_CORE_"))
-        {
+        if key.to_str().is_some_and(|name| {
+            name.starts_with("CTL_CORE_")
+                || name.starts_with("CODEX_")
+                || name.starts_with("CURSOR_")
+                || name.ends_with("_NO_AGENT_MODE")
+        }) {
             command.env_remove(key);
         }
     }
