@@ -51,7 +51,7 @@ where
         app.resolve(&raw_request)
             .unwrap_or_else(|_| View::new(&PRETTY, parsed.color)),
     );
-    match help::try_emit_grouped(&mcp_cmd, &sub_words, &raw_view.render_options(), &[]) {
+    match help::try_emit_grouped(&mcp_cmd, &sub_words, &raw_view.render_options(), &[], None) {
         Ok(true) => return ExitCode::SUCCESS,
         Ok(false) => {}
         Err(error) => return app.written(Err(error), ExitCode::SUCCESS),

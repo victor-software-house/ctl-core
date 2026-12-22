@@ -49,18 +49,19 @@ use clap::CommandFactory;
 
 use crate::catalog::CommandMeta;
 #[cfg(feature = "skill")]
-use crate::catalog::skill::SkillProse;
+use crate::catalog::skill::SkillDoc;
 use crate::color::ColorMode;
 #[cfg(feature = "completion")]
 use crate::completion;
 use crate::format::Formats;
-use crate::help::CommandGroup;
+use crate::help::{AgentHelp, CommandGroup};
 use crate::render::RenderOptions;
 use crate::theme::Theme;
 #[cfg(feature = "usage")]
 use crate::usage;
 use crate::view::{JsonLayout, View};
 
+pub mod agent;
 pub mod catalog;
 #[cfg(feature = "input-document")]
 pub(crate) mod document;
@@ -78,6 +79,7 @@ pub mod mcp;
 mod run;
 pub(crate) mod schema;
 
+pub use agent::AgentMode;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use catalog::support::BuiltinVerb;
 #[cfg(feature = "input-document")]
@@ -86,6 +88,26 @@ pub use error_body::command_error::CommandError;
 pub use error_body::suggest::MissingArgContext;
 #[cfg(any(feature = "describe", feature = "mcp-unixd"))]
 use format_select::requested_format;
+
+/// Whether automatic zero-dependency typo suggestions are attached to parse
+/// errors.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum AutoSuggestions {
+    Enabled,
+    Disabled,
+}
+
+/// How [`App`] chooses the dedicated `Agent` footer in root help.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+enum AgentHelpSetting {
+    /// Emit the default agent footer when built-in `skill` is active.
+    #[default]
+    Auto,
+    /// Always emit this explicit footer.
+    Custom(AgentHelp),
+    /// Never emit an agent footer.
+    Disabled,
+}
 
 type BeforeParse = Box<dyn Fn(&[OsString], &Command) -> Option<ExitCode>>;
 type SelectView<C> = Box<dyn Fn(&C) -> View>;
@@ -148,12 +170,15 @@ pub struct App<C> {
     broken_pipe: BrokenPipe,
     command_groups: Vec<CommandGroup>,
     command_meta: Vec<CommandMeta>,
+    agent_mode: AgentMode,
+    agent_help: AgentHelpSetting,
+    auto_suggestions: AutoSuggestions,
     #[cfg(feature = "describe")]
     describe_enabled: BuiltinVerb,
     #[cfg(feature = "skill")]
     skill_enabled: BuiltinVerb,
     #[cfg(feature = "skill")]
-    skill_prose: SkillProse,
+    skill_doc: SkillDoc,
     #[cfg(feature = "man")]
     man_enabled: BuiltinVerb,
     #[cfg(feature = "mcp")]
@@ -205,12 +230,15 @@ impl<C> App<C> {
             broken_pipe: BrokenPipe::Ignore,
             command_groups: Vec::new(),
             command_meta: Vec::new(),
+            agent_mode: AgentMode::Auto,
+            agent_help: AgentHelpSetting::Auto,
+            auto_suggestions: AutoSuggestions::Enabled,
             #[cfg(feature = "describe")]
             describe_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "skill")]
             skill_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "skill")]
-            skill_prose: SkillProse::new(),
+            skill_doc: SkillDoc::new(),
             #[cfg(feature = "man")]
             man_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "mcp")]
@@ -367,6 +395,46 @@ impl<C> App<C> {
     #[must_use]
     pub fn broken_pipe(mut self, policy: BrokenPipe) -> Self {
         self.broken_pipe = policy;
+        self
+    }
+
+    /// Configure whether agent environment detection appends targeted command
+    /// help to stderr on non-machine exit-2 usage errors. Defaults to
+    /// [`AgentMode::Auto`].
+    #[must_use]
+    pub const fn agent_mode(mut self, mode: AgentMode) -> Self {
+        self.agent_mode = mode;
+        self
+    }
+
+    /// Disable automatic agent-mode error help regardless of environment
+    /// variables.
+    #[must_use]
+    pub const fn without_agent_mode(mut self) -> Self {
+        self.agent_mode = AgentMode::Never;
+        self
+    }
+
+    /// Install a dedicated [`AgentHelp`] footer section rendered apart from
+    /// `Examples` on root help.
+    #[must_use]
+    pub fn agent_help(mut self, help: AgentHelp) -> Self {
+        self.agent_help = AgentHelpSetting::Custom(help);
+        self
+    }
+
+    /// Disable the dedicated [`AgentHelp`] footer even when built-in `skill`
+    /// is enabled.
+    #[must_use]
+    pub fn without_agent_help(mut self) -> Self {
+        self.agent_help = AgentHelpSetting::Disabled;
+        self
+    }
+
+    /// Disable automatic zero-dependency typo suggestions on parse errors.
+    #[must_use]
+    pub const fn without_suggestions(mut self) -> Self {
+        self.auto_suggestions = AutoSuggestions::Disabled;
         self
     }
 

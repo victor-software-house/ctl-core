@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 
 use crate::app::InputConflicts;
 #[cfg(feature = "skill")]
-use crate::catalog::skill::{SkillProse, render_skill};
+use crate::catalog::skill::SkillDoc;
 use crate::catalog::{CommandCatalog, CommandEntry, required_names};
 use crate::format::Formats;
 use crate::render::RenderOptions;
@@ -123,7 +123,7 @@ pub struct McpServer<C, F, T> {
     pub(super) catalog: CommandCatalog,
     pub(super) policy: McpPolicy,
     #[cfg(feature = "skill")]
-    pub(super) skill_prose: SkillProse,
+    pub(super) skill_doc: SkillDoc,
     pub(super) execute: F,
     marker: PhantomData<fn(C) -> T>,
 }
@@ -155,7 +155,7 @@ where
         render_options: &RenderOptions,
         catalog: CommandCatalog,
         policy: McpPolicy,
-        #[cfg(feature = "skill")] skill_prose: SkillProse,
+        #[cfg(feature = "skill")] skill_doc: SkillDoc,
         execute: F,
     ) -> Self {
         Self {
@@ -167,7 +167,7 @@ where
             catalog,
             policy,
             #[cfg(feature = "skill")]
-            skill_prose,
+            skill_doc,
             execute,
             marker: PhantomData,
         }
@@ -384,12 +384,22 @@ where
             "mimeType": "application/json",
         })];
         #[cfg(feature = "skill")]
-        resources.push(json!({
-            "uri": self.resource_uri("skill"),
-            "name": "skill",
-            "description": "Deterministic agent SKILL.md reference",
-            "mimeType": "text/markdown",
-        }));
+        {
+            resources.push(json!({
+                "uri": self.resource_uri("skill"),
+                "name": "skill",
+                "description": "Progressive agent skill guide",
+                "mimeType": "text/markdown",
+            }));
+            for topic in self.skill_doc.topics() {
+                resources.push(json!({
+                    "uri": self.resource_uri(&format!("skill/{}", topic.slug)),
+                    "name": format!("skill_{}", topic.slug),
+                    "description": topic.summary,
+                    "mimeType": "text/markdown",
+                }));
+            }
+        }
         if self.policy.expose_read_only_resources {
             for entry in self.resource_commands() {
                 let suffix = entry.path.join("/");
@@ -426,7 +436,13 @@ where
         }
         #[cfg(feature = "skill")]
         if uri == self.resource_uri("skill") {
-            let text = render_skill(&self.catalog.for_mcp(), &self.skill_prose);
+            let text = self.skill_doc.render_guide(&self.catalog.for_mcp());
+            return Ok(resource_contents(uri, "text/markdown", &text));
+        }
+        #[cfg(feature = "skill")]
+        if let Some(slug) = uri.strip_prefix(&format!("{}/", self.resource_uri("skill")))
+            && let Some(text) = self.skill_doc.render_topic(&self.catalog.for_mcp(), slug)
+        {
             return Ok(resource_contents(uri, "text/markdown", &text));
         }
         if self.policy.expose_read_only_resources

@@ -1,0 +1,11 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: topic
+---
+# toy skill: modes
+
+Execution modes
+
+Choose `fast` or `full`.
+
+[toy:skill:modes] end of topic v1.2.3

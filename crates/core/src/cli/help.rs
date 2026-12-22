@@ -32,6 +32,10 @@ use crate::document::{Document, Role, Section, Table, Text};
 use crate::parser;
 use crate::render::RenderOptions;
 
+mod agent;
+
+pub use agent::{AgentHelp, AgentHelpPlacement};
+
 const NARROW_HELP_WIDTH: u16 = 64;
 
 /// Print styled help to stdout when the process argv asks for it, and return
@@ -106,7 +110,7 @@ pub fn try_emit_from_with_options<C: CommandFactory>(
     args: &[String],
     options: RenderOptions,
 ) -> io::Result<bool> {
-    try_emit_grouped(&C::command(), args, &options, &[])
+    try_emit_grouped(&C::command(), args, &options, &[], None)
 }
 
 /// Print the root command's help to stderr, as shown for a bare invocation of
@@ -124,32 +128,38 @@ pub fn try_emit_from_with_options<C: CommandFactory>(
     reason = "public signature that takes the options by value, as every RenderOptions builder does; a reference would break every caller"
 )]
 pub fn emit_bare_with_options<C: CommandFactory>(options: RenderOptions) -> io::Result<()> {
-    emit_bare_grouped(C::command(), &options, &[])
+    emit_bare_grouped(C::command(), &options, &[], None)
 }
 
 /// [`emit_bare_with_options`] for `command`, with the root's commands under
-/// `groups`. `App` passes the command it augmented with the CLI's formats.
+/// `groups` and optional `agent_help`. `App` passes the command it augmented
+/// with the CLI's formats.
 pub(crate) fn emit_bare_grouped(
     command: Command,
     options: &RenderOptions,
     groups: &[CommandGroup],
+    agent_help: Option<&AgentHelp>,
 ) -> io::Result<()> {
-    options.print_for(Stream::Stderr, &render(command, Detail::Short, groups))
+    options.print_for(
+        Stream::Stderr,
+        &render(command, Detail::Short, groups, agent_help),
+    )
 }
 
 /// [`try_emit_from_with_options`] for `command`, with the root's commands
-/// under `groups`.
+/// under `groups` and optional `agent_help`.
 pub(crate) fn try_emit_grouped(
     command: &Command,
     args: &[String],
     options: &RenderOptions,
     groups: &[CommandGroup],
+    agent_help: Option<&AgentHelp>,
 ) -> io::Result<bool> {
     let raw = args.iter().map(OsString::from).collect::<Vec<_>>();
     if !parser::wants_help(command, &raw) {
         return Ok(false);
     }
-    emit_selected(command, args, options, groups)?;
+    emit_selected(command, args, options, groups, agent_help)?;
     Ok(true)
 }
 
@@ -161,27 +171,35 @@ pub(crate) fn emit_selected(
     args: &[String],
     options: &RenderOptions,
     groups: &[CommandGroup],
+    agent_help: Option<&AgentHelp>,
 ) -> io::Result<()> {
     let (command, is_root) = help_command(declared, args);
     let groups = if is_root { groups } else { &[] };
+    let footer = if is_root { agent_help } else { None };
     options.print_for(
         Stream::Stdout,
-        &render(command, detail(declared, args), groups),
+        &render(command, detail(declared, args), groups, footer),
     )
 }
 
 /// The summary help for the command `args` select, to stderr. Clap asks for
-/// it when a command that requires an argument or a subcommand gets neither.
+/// it when a command that requires an argument or a subcommand gets neither,
+/// or when agent mode appends targeted help after a usage error.
 #[cfg(feature = "app")]
 pub(crate) fn emit_selected_to_stderr(
     declared: &Command,
     args: &[String],
     options: &RenderOptions,
     groups: &[CommandGroup],
+    agent_help: Option<&AgentHelp>,
 ) -> io::Result<()> {
     let (command, is_root) = help_command(declared, args);
     let groups = if is_root { groups } else { &[] };
-    options.print_for(Stream::Stderr, &render(command, Detail::Short, groups))
+    let footer = if is_root { agent_help } else { None };
+    options.print_for(
+        Stream::Stderr,
+        &render(command, Detail::Short, groups, footer),
+    )
 }
 
 /// The usage line of the command `selected` reached, without its `Usage:`
@@ -295,11 +313,17 @@ fn select_command(mut command: Command, mut declared: Command, args: &[String]) 
 /// command definition, as [`parser::verify`] does.
 #[must_use]
 pub fn document(command: Command) -> Document {
-    render(command, Detail::Short, &[])
+    render(command, Detail::Short, &[], None)
 }
 
-/// The help document at `detail`, with the commands under `groups` first.
-fn render(command: Command, detail: Detail, groups: &[CommandGroup]) -> Document {
+/// The help document at `detail`, with the commands under `groups` first and
+/// an optional dedicated `agent_help` footer after `Examples`.
+fn render(
+    command: Command,
+    detail: Detail,
+    groups: &[CommandGroup],
+    agent_help: Option<&AgentHelp>,
+) -> Document {
     let mut command = parser::with_help(command);
     command.build();
     let usage = command.render_usage().to_string();
@@ -326,6 +350,12 @@ fn render(command: Command, detail: Detail, groups: &[CommandGroup]) -> Document
             "Examples",
             Document::new().verbatim(text.trim_start_matches('\n')),
         ));
+    }
+    if let Some(footer) = agent_help
+        && footer.should_render(detail)
+        && let Some(section) = footer.to_section()
+    {
+        output = output.section(section);
     }
     output
 }

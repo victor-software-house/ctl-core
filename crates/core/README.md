@@ -15,9 +15,10 @@ Clap types ──→ App ──→ typed domain result ──┬──→ JSON
 
 ## What it provides
 
-- Document-rendered `-h`/`--help` and `-V`/`--version` wrapped to terminal width, supporting `after_help` examples, `long_about`/`long_help`, visible aliases, and `App::command_group` sections.
+- Document-rendered `-h`/`--help` and `-V`/`--version` wrapped to terminal width, supporting `after_help` examples, dedicated `AgentHelp` footers, `long_about`/`long_help`, visible aliases, and `App::command_group` sections.
 - Reusable CLI flags (`-c`/`--color`, `-f`/`--format`, `--json`, `-n`/`--dry-run`, `-q`/`--quiet`) and `#[command(env_prefix = "MYCTL")]` binding every long option to `MYCTL_<LONG>`.
 - Strict stream separation: success writes to stdout, errors write to stderr (leaving stdout empty), JSON never contains ANSI escape bytes, and `--quiet` hides only successful human output.
+- Zero-dependency typo suggestions across subcommands (including built-in verbs), long flags, and enumerated values, plus zero-subprocess agent shell detection (`ctl_core::agent`) that appends targeted command help on non-JSON exit-2 usage errors.
 - Typed `CommandError` values with custom exit codes and machine-readable `kind` tags in the JSON error envelope, plus configurable broken-pipe handling (`App::broken_pipe(BrokenPipe::Fail)`).
 - Shell completion (`<bin> completion <SHELL>` for bash, zsh, fish, PowerShell, and elvish) and shell initialization (`<bin> init <SHELL>` for bash, zsh, and fish) behind `completion` and `shell-init`.
 - Strict config loading and garde validation with file and line diagnostics via [`ctl-input`](https://crates.io/crates/ctl-input) (`ctl_core::input`), including `Input::place`, `Input::place_key`, `Input::flattened`, `Input::top_level`, `InputError::{try_new, whole}`, and YAML `Tagged<T>`.
@@ -79,7 +80,7 @@ The default feature is `app`; enable only the tiers your crate uses:
 | `help` | Styled help via the document renderer |
 | `app` | Full lifecycle: parse, run, present, exit, and `CommandCatalog` |
 | `usage` | mise Usage spec (`--usage-spec`) for mounted tasks |
-| `describe`, `skill`, `man`, `mcp` | Built-in `describe`, `skill`, roff `man(1)` pages, and transport-agnostic MCP server over `CommandCatalog` |
+| `describe`, `skill`, `man`, `mcp` | Built-in `describe`, progressive three-tier `skill` (`SkillDoc`), roff `man(1)` pages, and transport-agnostic MCP server over `CommandCatalog` |
 | `unsafe-chars` | `unsafe_chars::is_unsafe` and `strip_unsafe` |
 | `schema` | JSON Schema for the JSON envelope |
 | `validate`, `input-yaml`, `input-json`, `input-toml`, `input` | Shared garde validators and strict config loaders (`input` enables `input-yaml` + `validate`) |

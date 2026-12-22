@@ -68,10 +68,12 @@ pub use output::{Output, Sink};
 pub use pretty::{PRETTY, Pretty};
 #[cfg(feature = "view")]
 pub use registry::Formats;
+#[cfg(feature = "input-document")]
+pub(crate) use registry::declares;
+#[cfg(feature = "app")]
+pub(crate) use registry::format_prefix;
 #[cfg(feature = "view")]
 pub(crate) use registry::unregistered;
-#[cfg(feature = "input-document")]
-pub(crate) use registry::{declares, format_prefix};
 #[cfg(feature = "view")]
 pub use stream::RecordWriter;
 #[cfg(feature = "view")]

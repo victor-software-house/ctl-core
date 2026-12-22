@@ -152,11 +152,21 @@
 //! [`App::catalog`] builds a single-source [`catalog::CommandCatalog`] from
 //! the Clap command tree and optional [`catalog::CommandMeta`]. Opt-in
 //! `describe`, `skill`, and `man` features serve `<cli> describe [path...]`,
-//! `<cli> skill`, and `<cli> man [path...]` from that catalog, opt-in `mcp`
-//! builds a transport-agnostic [`mcp::McpServer`] executing tools and read-only
-//! resources in-process, and opt-in `mcp-unixd` adds single-daemon Unix socket
-//! transport ([`mcp::unixd`]) and built-in `<cli> mcp` dispatch via
+//! progressive three-tier `<cli> skill [topic]
+//! [--stub|--frontmatter|--full|--topics]`, and `<cli> man [path...]` from that
+//! catalog, opt-in `mcp` builds a transport-agnostic [`mcp::McpServer`]
+//! executing tools and read-only resources (including `skill` and
+//! `skill/<topic>`) in-process, and opt-in `mcp-unixd` adds single-daemon Unix
+//! socket transport ([`mcp::unixd`]) and built-in `<cli> mcp` dispatch via
 //! [`App::run_mcp`].
+//!
+//! `App` also provides zero-dependency typo suggestions across subcommands
+//! (including active built-in verbs), long flags, and enumerated values without
+//! enabling Clap's `suggestions` feature (`App::without_suggestions`), a
+//! dedicated [`help::AgentHelp`] footer apart from `Examples`
+//! (`App::agent_help`, `App::without_agent_help`), and zero-subprocess agent
+//! environment detection ([`agent`], [`AgentMode`]) that appends targeted
+//! command help to stderr on non-machine exit-2 usage errors.
 //!
 //! Opt-in `live` exposes cursor-managed live redraw regions and rail note
 //! cards without raw keyboard input. Opt-in `prompt-core`, `prompt-select`,
@@ -169,9 +179,16 @@
     doc = "[`App`]: crate#cargo-features",
     doc = "[`App::broken_pipe`]: crate#cargo-features",
     doc = "[`App::catalog`]: crate#cargo-features",
+    doc = "[`agent`]: crate#cargo-features",
+    doc = "[`AgentMode`]: crate#cargo-features",
     doc = "[`catalog::CommandCatalog`]: crate#cargo-features",
     doc = "[`catalog::CommandMeta`]: crate#cargo-features",
     doc = "[`CommandError`]: crate#cargo-features"
+)]
+#![cfg_attr(
+    not(feature = "help"),
+    doc = "",
+    doc = "[`help::AgentHelp`]: crate#cargo-features"
 )]
 #![cfg_attr(
     not(feature = "mcp"),
@@ -267,6 +284,8 @@ compile_error!(
 #[cfg(feature = "app")]
 pub mod app;
 #[cfg(feature = "app")]
+pub use app::agent;
+#[cfg(feature = "app")]
 pub use app::catalog;
 #[cfg(feature = "mcp")]
 pub use app::mcp;
@@ -283,13 +302,16 @@ pub mod prelude;
 pub use app::InputConflicts;
 #[cfg(feature = "app")]
 #[doc(hidden)]
-pub use app::{App, BrokenPipe, CommandError, MissingArgContext};
+pub use app::{AgentMode, App, BrokenPipe, CommandError, MissingArgContext};
 #[cfg(feature = "completion")]
 pub use cli::completion;
 #[cfg(feature = "cli")]
 pub use cli::flags;
 #[cfg(feature = "help")]
 pub use cli::help;
+#[cfg(feature = "help")]
+#[doc(hidden)]
+pub use cli::help::{AgentHelp, AgentHelpPlacement};
 #[cfg(feature = "man")]
 pub use cli::man;
 #[cfg(feature = "cli")]

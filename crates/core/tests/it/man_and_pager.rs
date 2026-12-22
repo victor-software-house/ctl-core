@@ -15,8 +15,6 @@ use std::time::Duration;
 use std::{env, iter};
 
 use clap::ValueEnum;
-#[cfg(all(unix, feature = "describe", feature = "skill"))]
-use ctl_core::catalog::skill::{SkillProse, render_skill};
 use ctl_core::catalog::{CommandExample, CommandMeta, ErrorKindDoc};
 use ctl_core::man::{render_all, render_command, render_group, render_root};
 use ctl_core::prelude::*;
@@ -381,7 +379,7 @@ fn piped_skill_and_describe_bypass_pager() {
     }
 
     let catalog = man_app().catalog();
-    let expected_skill = render_skill(&catalog, &SkillProse::new());
+    let expected_skill = SkillDoc::new().render_guide(&catalog);
 
     let skill = spawn_piped(TEST, &[("VERB", "skill"), ("PAGER", "tr a-z A-Z")]);
     assert!(skill.status.success());
@@ -421,7 +419,7 @@ fn tty_skill_and_describe_pipe_through_pager_but_json_bypasses_it() {
     }
 
     let catalog = man_app().catalog();
-    let expected_skill = render_skill(&catalog, &SkillProse::new());
+    let expected_skill = SkillDoc::new().render_guide(&catalog);
 
     let (status, skill_tty) =
         spawn_on_pty(TEST, &[("PAGER_CASE", "skill"), ("PAGER", "tr a-z A-Z")]);

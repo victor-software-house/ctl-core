@@ -10,19 +10,18 @@ use anyhow::Result;
 use clap::error::ErrorKind;
 use clap::{ArgMatches, Command, CommandFactory, Parser};
 
-use super::App;
 use super::catalog::support as catalog_support;
 #[cfg(feature = "input-document")]
 use super::document;
 use super::error_body::command_error::CommandError;
-use super::error_body::{self, suggest};
+use super::error_body::{self, similarity, suggest};
 use super::format_select::{self, exit_code, is_clap_display, requested_format};
 #[cfg(feature = "input-document")]
 use super::schema;
+use super::{AgentHelpSetting, App, AutoSuggestions};
 use crate::color::ColorMode;
-#[cfg(feature = "input-document")]
-use crate::format::format_prefix;
-use crate::format::{FormatName, PRETTY, unknown_stream_default};
+use crate::format::{FormatName, PRETTY, format_prefix, unknown_stream_default};
+use crate::help::AgentHelp;
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
 use crate::model::ErrorBody;
@@ -168,9 +167,15 @@ where
         for warning in raw_view.env_warnings(render::process_env) {
             let _ = writeln!(io::stderr().lock(), "{}: warning: {warning}", self.bin);
         }
+        let agent_help = self.resolved_agent_help(&command);
         if words.len() == 1 && parser::requires_input(&command) {
             return self.written(
-                help::emit_bare_grouped(command, &raw_view.render_options(), &self.command_groups),
+                help::emit_bare_grouped(
+                    command,
+                    &raw_view.render_options(),
+                    &self.command_groups,
+                    agent_help.as_ref(),
+                ),
                 ExitCode::from(2),
             );
         }
@@ -179,6 +184,7 @@ where
             &words,
             &raw_view.render_options(),
             &self.command_groups,
+            agent_help.as_ref(),
         ) {
             Ok(true) => return ExitCode::SUCCESS,
             Ok(false) => {}
@@ -406,8 +412,14 @@ where
     ) -> ExitCode {
         let code = exit_code(error.exit_code());
         let kind = error.kind();
+        let agent_help = self.resolved_agent_help(command);
         if !is_clap_display(kind) {
-            let body = error_body::parse_error(&self.bin, error, command, selected);
+            let mut body = error_body::parse_error(&self.bin, error, command, selected);
+            if self.auto_suggestions == AutoSuggestions::Enabled {
+                let builtins = self.active_builtins(command);
+                body =
+                    similarity::attach_similarity(error, command, selected, args, &builtins, body);
+            }
             let mut body = suggest::attach_missing(
                 &self.missing_suggesters,
                 &self.bin,
@@ -419,7 +431,23 @@ where
             if error.exit_code() == 2 {
                 body = body.code(USAGE_KIND);
             }
-            return self.write_app_error(view, &body, code);
+            let status = self.write_app_error(view, &body, code);
+            if error.exit_code() == 2
+                && !view.is_machine_error()
+                && self
+                    .agent_mode
+                    .resolved_active(format_prefix(command).as_deref())
+            {
+                let _ = writeln!(io::stderr().lock());
+                let _ = help::emit_selected_to_stderr(
+                    command,
+                    args,
+                    &view.render_options(),
+                    &self.command_groups,
+                    None,
+                );
+            }
+            return status;
         }
         let options = view.render_options();
         #[expect(
@@ -428,12 +456,96 @@ where
         )]
         let written = match kind {
             ErrorKind::DisplayVersion => view::write_stdout(error.to_string().as_bytes()),
-            ErrorKind::DisplayHelp => {
-                help::emit_selected(command, args, &options, &self.command_groups)
-            }
-            _ => help::emit_selected_to_stderr(command, args, &options, &self.command_groups),
+            ErrorKind::DisplayHelp => help::emit_selected(
+                command,
+                args,
+                &options,
+                &self.command_groups,
+                agent_help.as_ref(),
+            ),
+            _ => help::emit_selected_to_stderr(
+                command,
+                args,
+                &options,
+                &self.command_groups,
+                agent_help.as_ref(),
+            ),
         };
         self.written(written, code)
+    }
+
+    /// Resolve the dedicated [`AgentHelp`] footer for root help, honouring
+    /// explicit overrides, opt-outs, and the default when built-in `skill` is
+    /// active.
+    pub(super) fn resolved_agent_help(&self, command: &Command) -> Option<AgentHelp> {
+        #[cfg(not(feature = "skill"))]
+        let _ = command;
+        match &self.agent_help {
+            AgentHelpSetting::Custom(footer) => Some(footer.clone()),
+            AgentHelpSetting::Disabled => None,
+            AgentHelpSetting::Auto => {
+                #[cfg(feature = "skill")]
+                {
+                    let skill_active = self.skill_enabled.is_enabled()
+                        && command.find_subcommand("skill").is_none();
+                    if !skill_active {
+                        return None;
+                    }
+                    #[cfg(feature = "describe")]
+                    if self.describe_enabled.is_enabled()
+                        && command.find_subcommand("describe").is_none()
+                    {
+                        return Some(AgentHelp::for_bin_with_describe(&self.bin));
+                    }
+                    Some(AgentHelp::for_bin(&self.bin))
+                }
+                #[cfg(not(feature = "skill"))]
+                {
+                    None
+                }
+            }
+        }
+    }
+
+    /// Active built-in framework verbs that are enabled and not shadowed by a
+    /// CLI-declared subcommand, used for root subcommand typo suggestions.
+    pub(super) fn active_builtins(&self, command: &Command) -> Vec<&'static str> {
+        #[cfg(not(any(
+            feature = "describe",
+            feature = "skill",
+            feature = "man",
+            feature = "mcp-unixd"
+        )))]
+        {
+            let _ = command;
+            Vec::new()
+        }
+        #[cfg(any(
+            feature = "describe",
+            feature = "skill",
+            feature = "man",
+            feature = "mcp-unixd"
+        ))]
+        {
+            let mut builtins = Vec::new();
+            #[cfg(feature = "describe")]
+            if self.describe_enabled.is_enabled() && command.find_subcommand("describe").is_none() {
+                builtins.push("describe");
+            }
+            #[cfg(feature = "skill")]
+            if self.skill_enabled.is_enabled() && command.find_subcommand("skill").is_none() {
+                builtins.push("skill");
+            }
+            #[cfg(feature = "man")]
+            if self.man_enabled.is_enabled() && command.find_subcommand("man").is_none() {
+                builtins.push("man");
+            }
+            #[cfg(feature = "mcp-unixd")]
+            if self.mcp.builtin_enabled.is_enabled() && command.find_subcommand("mcp").is_none() {
+                builtins.push("mcp");
+            }
+            builtins
+        }
     }
 
     /// The view for a parse error.

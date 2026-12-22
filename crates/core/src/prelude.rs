@@ -60,9 +60,15 @@ pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 #[cfg(feature = "input-document")]
 pub use crate::app::InputConflicts;
 #[cfg(feature = "app")]
-pub use crate::app::{App, BrokenPipe, CommandError, MissingArgContext};
+pub use crate::app::{AgentMode, App, BrokenPipe, CommandError, MissingArgContext};
 #[cfg(feature = "app")]
 pub use crate::catalog::CommandCatalog;
+#[cfg(feature = "skill")]
+pub use crate::catalog::skill::{
+    BudgetFormula, ExampleRequirement, FrontmatterError, SkillBudget, SkillCheckError,
+    SkillCheckPolicy, SkillDescription, SkillDoc, SkillFrontmatter, SkillName, SkillPart,
+    SkillReference, SkillSentinel, SkillTopic, SkillViolation,
+};
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
@@ -77,6 +83,8 @@ pub use crate::flags::{
 pub use crate::format::FormatName;
 #[cfg(feature = "view")]
 pub use crate::format::{Format, Formats};
+#[cfg(feature = "help")]
+pub use crate::help::{AgentHelp, AgentHelpPlacement};
 pub use crate::model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion};
 #[cfg(feature = "cli")]
 pub use crate::parser::verify;

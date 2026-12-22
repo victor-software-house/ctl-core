@@ -6,6 +6,8 @@
 
 mod common;
 
+#[cfg(feature = "app")]
+mod agent_and_suggestions;
 #[cfg(all(feature = "describe", feature = "skill"))]
 mod catalog_describe_skill;
 #[cfg(feature = "app")]

@@ -24,6 +24,7 @@ use crate::model::InputProblem;
 use crate::model::{ErrorBody, ParseFailure};
 
 pub(in crate::app) mod command_error;
+pub(crate) mod similarity;
 pub(in crate::app) mod suggest;
 
 /// The body of a parse error: clap's first line as `message`, clap's text

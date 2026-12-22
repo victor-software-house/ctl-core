@@ -60,3 +60,9 @@ Help
 ┌────┬────────┬──┬──────────────────────────────────────┐
 │ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
 └────┴────────┴──┴──────────────────────────────────────┘
+
+Agent
+Are you an AI agent? SKIP if a toy skill is already in your context.
+
+Run `toy skill` for the agent guide, or `toy describe <command> --json` for
+schemas.
