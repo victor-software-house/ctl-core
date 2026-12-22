@@ -46,7 +46,7 @@ Repository-specific tasks live in `mise-tasks/`:
 - `check:tree` ensures the `app` feature tree stays free of replaced terminal crates (`comfy-table`, `crossterm`, `anstream`, `anstyle-parse`, `console`).
 - `check:size` checks release `.text` budgets in `[workspace.metadata.size]` on Linux x86-64; intentional growth updates the budget in the same PR.
 
-CI calls `victor-software-house/actions/.github/workflows/rust-ci.yml` (`verify / Verify`) and `template-check.yml` (`template / Template`), caching objects through `actions/mbx-cache` (`mr_boxington = true` on stable Rust `1.100.0`).
+CI calls `victor-software-house/actions/.github/workflows/rust-ci.yml` (`verify / Verify`) and `template-check.yml` (`template / Template`), caching objects through `actions/mbx-cache` (`mr_boxington = true` on stable Rust `1.100.1`).
 Nightly Rust handles rustfmt unstable options and docs.rs rustdoc builds (`--cfg docsrs`).
 Keep `mise.toml`, `rust-toolchain.toml`, and `rust-version` pinned to the same stable version (`check:toolchain`).
 `check:repo` runs zero-compile repository checks (tombi, rumdl, typos, hakkiri prose, shellcheck/shfmt, jactionlint, conftest workflow policy, and OpenSpec).
