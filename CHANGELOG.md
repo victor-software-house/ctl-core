@@ -1,5 +1,13 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.8](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.7...v0.9.0-rc.8) - 2026-12-22
+
+### Breaking
+
+- Replace `SkillProse` and `App::with_skill_prose` with type-safe progressive three-tier skills (`SkillDoc`, `SkillTopic`, `SkillBudget`, `--stub`, `--frontmatter`, `--full`, `--topics`, `<topic>`, and `verify_skill` / `verify_skill_stub`).
+  Add dedicated configurable `AgentHelp` footers separate from `Examples`, plus zero-subprocess agent environment detection with exit-2 targeted error help (`ctl_core::agent`, `AgentMode`).
+  Add global zero-dependency typo similarity suggestions across parse and built-in verb errors without `clap/suggestions`, and scrub agent environment variables in `ctl_fixture::scrub_env` ([#450](https://github.com/victor-software-house/ctl-core/pull/450)).
+
 ## ctl-core [0.9.0-rc.7](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.6...v0.9.0-rc.7) - 2026-12-18
 
 - Add upward project configuration discovery (`ConfigSearch`, `LocatedConfig`, `RootFallback`, `SearchBoundary`, and `project_root_of`) to `ctl-input` and re-export it through `ctl-core::input` ([#445](https://github.com/victor-software-house/ctl-core/pull/445)).
