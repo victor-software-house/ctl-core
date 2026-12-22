@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use indoc::indoc;
 use rstest::rstest;
@@ -6,7 +8,7 @@ use super::{
     BudgetFormula, ExampleRequirement, SkillBudget, SkillCheckPolicy, SkillDescription, SkillDoc,
     SkillName, SkillTopic,
 };
-use crate::catalog::CommandCatalog;
+use crate::catalog::{CommandCatalog, CommandExample, ErrorKindDoc};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {
@@ -169,4 +171,152 @@ fn check_catches_budget_examples_and_stub_drift() {
         )
         .expect_err("stale stub fails");
     assert_eq!(drift.violations()[0].check, "stub_drift");
+    assert!(
+        drift
+            .to_string()
+            .starts_with("skill contract failed with 1 violation(s):")
+    );
+}
+
+#[test]
+fn frontmatter_accessors_and_contract_violations_are_reported() {
+    let valid_name = SkillName::parse("my-cli").expect("valid name");
+    assert_eq!(valid_name.as_str(), "my-cli");
+    assert_eq!(valid_name.as_ref(), "my-cli");
+    assert_eq!(valid_name.to_string(), "my-cli");
+
+    let overlong_name = SkillName::parse("a".repeat(65)).expect_err("overlong name fails");
+    assert_eq!(overlong_name.field(), "name");
+    assert_eq!(overlong_name.reason(), "length 65 exceeds maximum 64");
+    assert_eq!(
+        overlong_name.to_string(),
+        "invalid skill name: length 65 exceeds maximum 64"
+    );
+
+    let valid_desc = SkillDescription::parse("Manage tasks.").expect("valid desc");
+    assert_eq!(valid_desc.as_ref(), "Manage tasks.");
+    assert_eq!(valid_desc.to_string(), "Manage tasks.");
+
+    let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
+    let invalid = SkillDoc::default()
+        .name(valid_name)
+        .validated_description(valid_desc)
+        .license("   ")
+        .compatibility("x".repeat(501))
+        .metadata("", "val")
+        .metadata("key", "  ")
+        .allowed_tool("   ")
+        .stub_version("  ")
+        .section("", "  ")
+        .reference("", "")
+        .topic(SkillTopic::new("BAD_SLUG", "", ""))
+        .topic(SkillTopic::new("modes", "Mode summary", "Mode body"))
+        .topic(SkillTopic::new("modes", "Dup summary", "Dup body").alias("other"))
+        .topic(SkillTopic::new("other", "Other", "Body").alias("modes"));
+
+    let err = invalid.check(&catalog).expect_err("invalid doc fails");
+    let unique_checks: BTreeSet<&str> = err.violations().iter().map(|v| v.check).collect();
+    assert_eq!(
+        unique_checks,
+        BTreeSet::from([
+            "examples",
+            "frontmatter",
+            "reference",
+            "section",
+            "stub_version",
+            "topic",
+        ])
+    );
+    assert!(err.violations()[0].to_string().starts_with('['));
+
+    let blank_compat = SkillDoc::new()
+        .compatibility("   ")
+        .example("Run status", "toy status")
+        .check(&catalog)
+        .expect_err("blank compatibility fails");
+    assert_eq!(blank_compat.violations()[0].check, "frontmatter");
+}
+
+#[derive(Parser)]
+#[command(name = "toy", version = "1.2.3", about = "Manage toy tasks")]
+struct RichCli {
+    /// Output format.
+    #[arg(long, global = true, env = "TOY_FORMAT")]
+    format: Option<String>,
+    /// Structured input path.
+    #[arg(long, global = true, env = "TOY_INPUT")]
+    input: Option<String>,
+    #[command(subcommand)]
+    command: ToyCommand,
+}
+
+#[test]
+fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
+    let mut catalog = CommandCatalog::for_cli::<RichCli>("toy");
+    if let Some(first) = catalog.commands.first_mut() {
+        first
+            .errors
+            .push(ErrorKindDoc::new("not_found", 1, "Target | missing"));
+        first
+            .examples
+            .push(CommandExample::new("Check status", "toy status"));
+    }
+
+    let doc = SkillDoc::new()
+        .description(r#"Quote "and" \slash"#)
+        .compatibility("Requires Unix")
+        .metadata("owner", "team")
+        .stub_intro("Custom intro line.")
+        .commands_slot()
+        .examples_slot()
+        .environment_slot()
+        .errors_slot()
+        .topics_slot()
+        .sentinel("[custom:end]")
+        .without_line_budget()
+        .topic(SkillTopic::new("env", "Environment guide", "Set env vars."));
+
+    doc.check(&catalog).expect("rich doc passes check");
+    let guide_fm = doc.render_guide_with_frontmatter(&catalog);
+    assert!(guide_fm.starts_with("---"));
+    assert_eq!(guide_fm.lines().last(), Some("[custom:end]"));
+
+    let full_fm = doc.render_full_with_frontmatter(&catalog);
+    assert!(full_fm.starts_with("---"));
+    assert_eq!(full_fm.lines().last(), Some("[custom:end]"));
+
+    let topics_idx = doc.render_topics_index(&catalog);
+    assert!(topics_idx.lines().any(|line| line.starts_with("| `env` |")));
+
+    let empty_topics_idx = SkillDoc::new().render_topics_index(&catalog);
+    assert!(
+        empty_topics_idx
+            .lines()
+            .any(|line| line == "No deep-dive topics are registered.")
+    );
+
+    let omitted = SkillDoc::new()
+        .omit_commands()
+        .omit_examples()
+        .omit_environment()
+        .omit_errors()
+        .omit_topics()
+        .without_sentinel();
+    let minimal_guide = omitted.render_guide(&catalog);
+    assert!(!minimal_guide.lines().any(|line| line.starts_with("## ")));
+    assert!(
+        !omitted
+            .render_stub(&catalog)
+            .lines()
+            .any(|line| line.starts_with("Verify the output ends with"))
+    );
+    assert!(omitted.render_topic(&catalog, "missing").is_none());
+
+    let formula = BudgetFormula::default()
+        .base_lines(50)
+        .min_lines(60)
+        .max_lines(200);
+    let computed = SkillBudget::Scaled(formula).limit_for(&catalog, 2);
+    assert!(computed.is_some_and(|n| (60..=200).contains(&n)));
+    assert_eq!(SkillBudget::Unlimited.limit_for(&catalog, 2), None);
 }

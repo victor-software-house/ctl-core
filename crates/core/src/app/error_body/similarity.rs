@@ -459,7 +459,7 @@ fn score_term(needle: &str, candidate: &str) -> Option<(MatchTier, usize)> {
     }
     let needle_len = needle.chars().count();
     let hay_len = hay.chars().count();
-    if needle_len >= 2 && (hay.starts_with(needle) || needle.starts_with(&hay)) {
+    if needle_len >= 2 && (hay.starts_with(needle) || (hay_len >= 2 && needle.starts_with(&hay))) {
         return Some((MatchTier::Prefix, hay_len.abs_diff(needle_len)));
     }
     if needle_len >= 3 && hay.contains(needle) {

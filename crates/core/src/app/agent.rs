@@ -69,8 +69,12 @@ pub fn resolved_is_agent() -> bool {
 pub fn resolved_is_agent_with_prefix(env_prefix: Option<&str>) -> bool {
     let prefixed_disable = disable_name(env_prefix);
     let mut detected = false;
-    for (key, val) in env::vars() {
-        match classify_entry(&key, &val, prefixed_disable.as_deref()) {
+    for (key, val) in env::vars_os() {
+        let Some(key) = key.to_str() else {
+            continue;
+        };
+        let val = val.to_string_lossy();
+        match classify_entry(key, val.as_ref(), prefixed_disable.as_deref()) {
             EnvSignal::Disabled => return false,
             EnvSignal::Agent => detected = true,
             EnvSignal::Neutral => {}

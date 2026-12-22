@@ -646,7 +646,7 @@ fn build_skill_command(bin: &str, root: &Command) -> Command {
                 Arg::new("topic")
                     .value_name("TOPIC")
                     .help("Deep-dive topic slug to print")
-                    .conflicts_with_all(["stub", "full", "topics"]),
+                    .conflicts_with_all(["stub", "frontmatter", "full", "topics"]),
             )
             .arg(
                 Arg::new("stub")

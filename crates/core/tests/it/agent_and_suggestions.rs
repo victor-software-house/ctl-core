@@ -361,3 +361,76 @@ fn skill_stub_flag_emits_portable_stub() {
     let expected = build_app().skill_doc().render_stub(&build_app().catalog());
     assert_eq!(stdout, expected);
 }
+
+#[cfg(feature = "skill")]
+#[test]
+fn skill_topic_conflicts_with_frontmatter_and_modes_render() {
+    let test = "skill_topic_conflicts_with_frontmatter_and_modes_render";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        assert_eq!(
+            child::case(|| run(build_app(), &["skill", "auth", "--frontmatter"])),
+            ExitCode::from(2)
+        );
+        return;
+    };
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("cannot be used with"),
+        "expected clap conflict error for topic + --frontmatter: {stderr}"
+    );
+
+    let app = build_app();
+    app.verify_skill()
+        .expect("default skill passes verify_skill");
+    app.verify_skill_with(SkillCheckPolicy::new().examples(ExampleRequirement::Optional))
+        .expect("policy verify passes");
+    let stub = app.skill_doc().render_stub(&app.catalog());
+    app.verify_skill_stub(&stub)
+        .expect("matching stub passes verify_skill_stub");
+}
+
+#[test]
+fn agent_mode_and_without_agent_help_controls_apply() {
+    let test = "agent_mode_and_without_agent_help_controls_apply";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        let app = build_app()
+            .agent_mode(AgentMode::Always)
+            .without_agent_help();
+        assert_eq!(
+            child::case(|| run(app, &["deploy", "--bogus"])),
+            ExitCode::from(2)
+        );
+        return;
+    };
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("Usage: toy deploy")),
+        "AgentMode::Always appends targeted help: {stderr}"
+    );
+}
+
+#[test]
+fn without_agent_mode_and_agent_help_builders_suppress_defaults() {
+    let test = "without_agent_mode_and_agent_help_builders_suppress_defaults";
+    let Some(output) = child::in_child(SCOPE, test, &[("AI_AGENT", "1")]) else {
+        let app = build_app().without_agent_mode().without_agent_help();
+        assert_eq!(
+            child::case(|| run(app, &["deploy", "--bogus"])),
+            ExitCode::from(2)
+        );
+        return;
+    };
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.contains("Target environment"),
+        "without_agent_mode suppresses appended help: {stderr}"
+    );
+
+    let custom = AgentHelp::for_bin("toy")
+        .opening("Updated opening.")
+        .lines(["Line one.", "Line two."]);
+    assert_eq!(custom.opening, "Updated opening.");
+    assert_eq!(custom.lines.len(), 2);
+}
