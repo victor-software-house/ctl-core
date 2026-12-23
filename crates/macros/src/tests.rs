@@ -115,6 +115,53 @@ fn skill_and_topic_macros_expand_cleanly_and_catch_duplicates() {
 }
 
 #[test]
+fn skill_if_else_allows_same_topic_in_mutually_exclusive_branches() {
+    let exclusive = expand_skill(quote! {
+        description: "Manage tasks.",
+        @if flag {
+            topic("store") { summary: "Fast store", p { "Fast." } }
+        } else {
+            topic("store") { summary: "Full store", p { "Full." } }
+        }
+    });
+    assert_eq!(exclusive.to_string().matches("compile_error !").count(), 0);
+
+    let outer_conflict = expand_skill(quote! {
+        description: "Manage tasks.",
+        topic("store") { summary: "Top", p { "Top." } }
+        @if flag {
+            topic("alpha") { summary: "Alpha", p { "A." } }
+        } else {
+            topic("store") { summary: "Conflict", p { "B." } }
+        }
+    });
+    assert_eq!(
+        outer_conflict
+            .to_string()
+            .matches("compile_error !")
+            .count(),
+        1
+    );
+
+    let inner_conflict = expand_skill(quote! {
+        description: "Manage tasks.",
+        @if flag {
+            topic("store") { summary: "One", p { "A." } }
+            topic("store") { summary: "Two", p { "B." } }
+        } else {
+            topic("other") { summary: "Other", p { "C." } }
+        }
+    });
+    assert_eq!(
+        inner_conflict
+            .to_string()
+            .matches("compile_error !")
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn macro_parsers_recover_cleanly_from_malformed_and_control_edge_cases() {
     let cases = [
         expand_text(quote! {

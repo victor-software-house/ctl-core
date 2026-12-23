@@ -139,10 +139,27 @@ impl SkillState {
         }
         self.probes.extend(then_state.probes);
         self.probes.extend(else_state.probes);
-        self.static_topic_names
-            .extend(then_state.static_topic_names);
-        self.static_topic_names
-            .extend(else_state.static_topic_names);
+
+        // Mutually exclusive branches may define the same topic slug/alias
+        // independently; validate each branch internally, then merge one
+        // case-insensitive union so conflicts with surrounding topics still
+        // fail.
+        validate_unique_topic_names(&then_state.static_topic_names, diag);
+        validate_unique_topic_names(&else_state.static_topic_names, diag);
+        let mut branch_union: Vec<(Span, String)> = Vec::new();
+        for entry in then_state
+            .static_topic_names
+            .into_iter()
+            .chain(else_state.static_topic_names)
+        {
+            if !branch_union
+                .iter()
+                .any(|(_, seen)| seen.eq_ignore_ascii_case(&entry.1))
+            {
+                branch_union.push(entry);
+            }
+        }
+        self.static_topic_names.extend(branch_union);
     }
 }
 
