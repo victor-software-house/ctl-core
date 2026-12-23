@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use clap::{Arg, Command, Id, value_parser};
 
-use self::encode::{Encoded, On, Refusal};
+use self::encode::{Encoded, On, Refusal, encode};
 use super::schema::arg_filter::named;
 use crate::flags::{Placed, levels, placed};
 use crate::input::format::Format;
@@ -190,7 +190,7 @@ impl<'a> Reading<'a> {
                 ));
                 continue;
             };
-            match encode::encode(arg, value, self.format, self.level) {
+            match encode(arg, value, self.format, self.level) {
                 Ok(Encoded::Absent) => {}
                 Ok(encoded) => planned.push(Planned { name, arg, encoded }),
                 Err(refusal) => problems.push(refused(self.input, name, refusal)),
@@ -408,7 +408,7 @@ fn join_on_levels(
         policy,
         reserved,
         placed: &placed,
-        deepest: levels.len() - 1,
+        deepest: levels.len().saturating_sub(1),
     };
     let (argv, supplied, path) = input.tree(|root| {
         let NodeBody::Mapping(entries) = root.body() else {

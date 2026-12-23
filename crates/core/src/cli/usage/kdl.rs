@@ -103,7 +103,7 @@ impl Node {
     }
 
     fn write(&self, f: &mut Formatter<'_>, depth: usize) -> fmt::Result {
-        let indent = depth * INDENT;
+        let indent = depth.saturating_mul(INDENT);
         write!(f, "{:indent$}", "")?;
         write_word(f, &self.name)?;
         for entry in &self.entries {
@@ -113,7 +113,7 @@ impl Node {
         if !self.children.is_empty() {
             f.write_str(" {\n")?;
             for child in &self.children {
-                child.write(f, depth + 1)?;
+                child.write(f, depth.saturating_add(1))?;
             }
             write!(f, "{:indent$}}}", "")?;
         }
@@ -249,13 +249,13 @@ fn raw_hashes(text: &str) -> usize {
         .map(|(start, _)| {
             bytes
                 .iter()
-                .skip(start + MULTILINE_QUOTES.len())
+                .skip(start.saturating_add(MULTILINE_QUOTES.len()))
                 .take_while(|&&byte| byte == b'#')
                 .count()
         })
         .max()
         .unwrap_or(0);
-    longest + 1
+    longest.saturating_add(1)
 }
 
 /// Whether `text` written bare reads back as the same string: an identifier

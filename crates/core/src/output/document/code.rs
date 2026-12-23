@@ -1,5 +1,7 @@
 //! Structured code-block node for [`Document`](super::Document).
 
+use unindent::unindent;
+
 /// A fenced or preformatted block of source code with an optional language tag.
 ///
 /// In `markdown` output, a `CodeBlock` renders as a backtick-fenced code block
@@ -45,7 +47,7 @@ impl CodeBlock {
     #[must_use]
     pub fn dedent(language: impl Into<String>, source: impl Into<String>) -> Self {
         let raw = source.into();
-        Self::new(language, unindent::unindent(&raw))
+        Self::new(language, unindent(&raw))
     }
 
     /// Build an untagged code block after stripping shared leading indentation
@@ -53,7 +55,7 @@ impl CodeBlock {
     #[must_use]
     pub fn dedent_plain(source: impl Into<String>) -> Self {
         let raw = source.into();
-        Self::plain(unindent::unindent(&raw))
+        Self::plain(unindent(&raw))
     }
 
     /// The optional language identifier (for example `"sh"` or `"toml"`).

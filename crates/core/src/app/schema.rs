@@ -334,7 +334,7 @@ fn cross_arg_markers(
             .collect();
         if !group.clone().is_multiple() {
             for (index, left) in keys.iter().enumerate() {
-                for right in keys.iter().skip(index + 1) {
+                for right in keys.iter().skip(index.saturating_add(1)) {
                     insert_pair(&mut conflicts, left.as_str(), right.as_str());
                 }
             }

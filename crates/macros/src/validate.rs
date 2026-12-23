@@ -29,8 +29,9 @@ pub(crate) fn validate_non_empty(
 /// duplicate literal's `Span`.
 pub(crate) fn validate_unique_topic_names(entries: &[(Span, String)], diag: &mut Diagnostics) {
     for (index, (span, name)) in entries.iter().enumerate() {
-        if let Some((_, earlier)) = entries[..index]
+        if let Some((_, earlier)) = entries
             .iter()
+            .take(index)
             .find(|(_, prev)| prev.eq_ignore_ascii_case(name))
         {
             diag.error(

@@ -1,4 +1,6 @@
 //! Flatten mixins: shorts, longs, `--preview`, `-c` ownership.
+use std::iter;
+
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
 use ctl_core::flags::switch;
@@ -193,7 +195,7 @@ fn json_is_format_json_in_every_format_struct() {
 #[case::json_before_format(&["--json", "--format", "pretty", "status"])]
 #[case::json_after_format(&["--format", "pretty", "status", "--json"])]
 fn json_beside_another_format_is_a_usage_error(#[case] args: &[&str]) {
-    let error = Toy::try_parse_from(["toy"].into_iter().chain(args.iter().copied())).unwrap_err();
+    let error = Toy::try_parse_from(iter::once("toy").chain(args.iter().copied())).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{args:?}");
 }
 

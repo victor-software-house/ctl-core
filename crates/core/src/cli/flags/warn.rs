@@ -116,10 +116,13 @@ where
             saw_no = true;
         }
     }
-    if saw_yes && saw_no {
+    if saw_yes
+        && saw_no
+        && let (Some(&first_yes), Some(&first_no)) = (yes.first(), no.first())
+    {
         vec![FlagWarning {
             clash: FlagClash::Contradictory,
-            names: vec![yes[0].to_owned(), no[0].to_owned()],
+            names: vec![first_yes.to_owned(), first_no.to_owned()],
         }]
     } else {
         Vec::new()

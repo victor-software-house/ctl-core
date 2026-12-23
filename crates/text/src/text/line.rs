@@ -96,7 +96,7 @@ impl Line {
             if trailing == last.text.len() {
                 self.spans.pop();
             } else {
-                let kept = last.text.len() - trailing;
+                let kept = last.text.len().saturating_sub(trailing);
                 last.text.truncate(kept);
                 break;
             }
@@ -175,7 +175,7 @@ impl Line {
 /// join, so no joined copy of the text is built.
 fn continuation_len(before: &str, after: &str) -> usize {
     let junction = before.len();
-    let mut cursor = GraphemeCursor::new(junction, junction + after.len(), true);
+    let mut cursor = GraphemeCursor::new(junction, junction.saturating_add(after.len()), true);
     loop {
         match cursor.is_boundary(after, junction) {
             Ok(true)
@@ -185,14 +185,24 @@ fn continuation_len(before: &str, after: &str) -> usize {
                 | GraphemeIncomplete::InvalidOffset,
             ) => return 0,
             Ok(false) => break,
-            Err(GraphemeIncomplete::PreContext(end)) => cursor.provide_context(&before[..end], 0),
+            Err(GraphemeIncomplete::PreContext(end)) => {
+                let Some(prefix) = before.get(..end) else {
+                    return 0;
+                };
+                cursor.provide_context(prefix, 0);
+            }
         }
     }
     loop {
         match cursor.next_boundary(after, junction) {
             Ok(Some(end)) => return end.saturating_sub(junction),
             Ok(None) => return after.len(),
-            Err(GraphemeIncomplete::PreContext(end)) => cursor.provide_context(&before[..end], 0),
+            Err(GraphemeIncomplete::PreContext(end)) => {
+                let Some(prefix) = before.get(..end) else {
+                    return 0;
+                };
+                cursor.provide_context(prefix, 0);
+            }
             Err(
                 GraphemeIncomplete::PrevChunk
                 | GraphemeIncomplete::NextChunk

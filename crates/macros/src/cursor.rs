@@ -82,14 +82,14 @@ impl Cursor {
     /// Consume and return the next token.
     pub(crate) fn next(&mut self) -> Option<TokenTree> {
         let token = self.tokens.get(self.pos).cloned()?;
-        self.pos += 1;
+        self.pos = self.pos.saturating_add(1);
         Some(token)
     }
 
     /// Consume an identifier if the next token is one.
     pub(crate) fn eat_ident(&mut self) -> Option<Ident> {
         if let Some(TokenTree::Ident(ident)) = self.peek().cloned() {
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             Some(ident)
         } else {
             None
@@ -116,7 +116,7 @@ impl Cursor {
         if let Some(TokenTree::Punct(punct)) = self.peek().cloned()
             && punct.as_char() == ch
         {
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             return Some(punct);
         }
         None
@@ -131,7 +131,7 @@ impl Cursor {
             && p2.as_char() == second
         {
             let span = p1.span();
-            self.pos += 2;
+            self.pos = self.pos.saturating_add(2);
             return Some(span);
         }
         None
@@ -147,7 +147,7 @@ impl Cursor {
         if let Some(TokenTree::Group(group)) = self.peek().cloned()
             && group.delimiter() == delimiter
         {
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             return Some(group);
         }
         None
@@ -159,7 +159,7 @@ impl Cursor {
             && let Some(decoded) = decode_string_literal(&lit)
         {
             let span = lit.span();
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             return Some(StringLit {
                 decoded,
                 span,
@@ -222,10 +222,10 @@ impl Cursor {
             if let TokenTree::Punct(ref punct) = tt
                 && matches!(punct.as_char(), ',' | ';')
             {
-                self.pos += 1;
+                self.pos = self.pos.saturating_add(1);
                 break;
             }
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             tt.to_tokens(&mut out);
         }
         out

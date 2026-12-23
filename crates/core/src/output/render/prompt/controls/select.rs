@@ -1,5 +1,7 @@
 //! Single-choice [`Select`] prompt and shared [`Choice`] item model.
 
+use std::num::NonZeroUsize;
+
 use ctl_term::Key;
 use ctl_text::{BoxChars, Line, Span, Style};
 
@@ -97,8 +99,8 @@ impl<T> Select<T> {
     /// Start with focus on choice `index`, clamped to the last valid item.
     #[must_use]
     pub fn initial(mut self, index: usize) -> Self {
-        if !self.choices.is_empty() {
-            self.cursor = index.min(self.choices.len() - 1);
+        if let Some(last) = self.choices.len().checked_sub(1) {
+            self.cursor = index.min(last);
         }
         self
     }
@@ -173,7 +175,7 @@ impl<T: Clone> Widget for Select<T> {
         }
 
         if end < self.choices.len() {
-            let remaining = self.choices.len() - end;
+            let remaining = self.choices.len().saturating_sub(end);
             let arrow = if is_ascii { "v" } else { "↓" };
             let mut down = ctx.active_rail_prefix(RailTone::Active);
             down.push(Span::new(
@@ -208,21 +210,21 @@ impl<T: Clone> Widget for Select<T> {
     }
 
     fn handle_key(&mut self, key: Key, navigation: NavigationMode) -> WidgetStep<Self::Output> {
-        let len = self.choices.len();
-        if len == 0 {
+        let Some(len) = NonZeroUsize::new(self.choices.len()) else {
             return WidgetStep::Cancel;
-        }
+        };
+        let last = len.get().saturating_sub(1);
         #[expect(
             clippy::wildcard_enum_match_arm,
             reason = "ctl_term::Key is non-exhaustive"
         )]
         match key {
             Key::Up | Key::Char('k') | Key::Ctrl('p') => {
-                self.cursor = if self.cursor == 0 { len - 1 } else { self.cursor - 1 };
+                self.cursor = self.cursor.checked_sub(1).unwrap_or(last);
                 WidgetStep::Continue
             }
             Key::Down | Key::Char('j') | Key::Ctrl('n') => {
-                self.cursor = (self.cursor + 1) % len;
+                self.cursor = self.cursor.saturating_add(1) % len;
                 WidgetStep::Continue
             }
             Key::Home => {
@@ -230,7 +232,7 @@ impl<T: Clone> Widget for Select<T> {
                 WidgetStep::Continue
             }
             Key::End => {
-                self.cursor = len - 1;
+                self.cursor = last;
                 WidgetStep::Continue
             }
             Key::PageUp => {
@@ -238,10 +240,15 @@ impl<T: Clone> Widget for Select<T> {
                 WidgetStep::Continue
             }
             Key::PageDown => {
-                self.cursor = (self.cursor + 5).min(len - 1);
+                self.cursor = self.cursor.saturating_add(5).min(last);
                 WidgetStep::Continue
             }
-            Key::Enter => WidgetStep::Submit(self.choices[self.cursor].answer().clone()),
+            Key::Enter => self
+                .choices
+                .get(self.cursor)
+                .map_or(WidgetStep::Cancel, |choice| {
+                    WidgetStep::Submit(choice.answer().clone())
+                }),
             Key::BackTab if navigation == NavigationMode::AllowBack => WidgetStep::Back,
             Key::Escape | Key::Ctrl('c') | Key::Eof => WidgetStep::Cancel,
             _ => WidgetStep::Continue,
@@ -256,8 +263,10 @@ pub(super) fn viewport_range(total: usize, cursor: usize, max_visible: usize) ->
         return (0, total);
     }
     let half = window / 2;
-    let start = cursor.saturating_sub(half).min(total - window);
-    (start, start + window)
+    let start = cursor
+        .saturating_sub(half)
+        .min(total.saturating_sub(window));
+    (start, start.saturating_add(window))
 }
 
 /// Target label column width used to align choice hints across rows without

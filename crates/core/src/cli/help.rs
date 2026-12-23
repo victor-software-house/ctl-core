@@ -461,7 +461,7 @@ fn argument_sections(mut output: Document, command: &Command, detail: Detail) ->
     {
         let heading = arg
             .get_help_heading()
-            .map_or_else(|| "Options".to_owned(), ToString::to_string);
+            .map_or_else(|| "Options".to_owned(), ToOwned::to_owned);
         if !headings.contains(&heading) {
             headings.push(heading);
         }

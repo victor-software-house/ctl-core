@@ -306,12 +306,17 @@ pub(crate) fn position(text: &str, offset: usize) -> (usize, usize) {
         .map_or((text, offset), |rest| {
             (rest, offset.saturating_sub('\u{feff}'.len_utf8()))
         });
-    let before = String::from_utf8_lossy(&text.as_bytes()[..offset.min(text.len())]);
+    let before = String::from_utf8_lossy(
+        text.as_bytes()
+            .get(..offset.min(text.len()))
+            .unwrap_or_default(),
+    );
     let line = before.split('\n').count();
-    let column = 1 + before
+    let column = before
         .rsplit('\n')
         .next()
-        .map_or(0, |last| last.chars().count());
+        .map_or(0, |last| last.chars().count())
+        .saturating_add(1);
     (line, column)
 }
 

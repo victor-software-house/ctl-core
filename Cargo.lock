@@ -270,6 +270,7 @@ dependencies = [
  "prettyplease",
  "proc-macro2",
  "quote",
+ "rstest",
  "syn 3.0.10",
  "unindent",
 ]

@@ -4,8 +4,11 @@
 
 use indoc::indoc;
 use insta::assert_snapshot;
+use prettyplease::unparse;
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
+use rstest::rstest;
+use syn::{File, parse2};
 
 use crate::cursor::Diagnostics;
 use crate::parse_doc::expand_doc;
@@ -16,8 +19,8 @@ use crate::validate::{validate_non_empty, validate_unique_topic_names};
 
 fn format_tokens(tokens: &TokenStream) -> String {
     let wrapped = quote!(fn __expanded() { #tokens });
-    let file: syn::File = syn::parse2(wrapped).expect("macro emits syntactically valid Rust");
-    prettyplease::unparse(&file)
+    let file: File = parse2(wrapped).expect("macro emits syntactically valid Rust");
+    unparse(&file)
 }
 
 #[test]
@@ -161,92 +164,103 @@ fn skill_if_else_allows_same_topic_in_mutually_exclusive_branches() {
     );
 }
 
-#[test]
-fn macro_parsers_recover_cleanly_from_malformed_and_control_edge_cases() {
-    let cases = [
-        expand_text(quote! {
-            plain("a") plain { "b" }
-            code() code("a", "b", "c") code
-            link link("https://a.test") link("a", "b", "c")
-            @if cond { "t" } else { "f" }
-            @if cond "no-brace"
-            @if cond { "t" } else "no-brace"
-            @for x in xs { (x) }
-            @for bad_header { "x" }
-            @for (x in xs) "no-brace"
-            @unknown { "x" }
-            @ 123
-        }),
-        expand_doc(quote! {
-            h p section section("T") ul ol
-            ul { li bad 123 @if c { li { "a" } } else { li { "b" } } @for (x in xs) { li { (x) } } }
-            table table { bad } table { head } table(123) { head { "A" } }
-            table(bogus) { head { code("A"), id("B"), numeric("C"), ellipsis("D"), bad("E") } }
-            table {
-                head { "A", "B" }
-                row row { "only1" } bad 123
-                @if c { row { "1", { "2" } } } else { row { "3", "4" } }
-                @for (x in xs) { row { x, x } }
-            }
-            code_block verbatim
-            fields fields { "k" => { "v" }, bad_entry }
-            fields { @if c { "a" => "1", } else { "b" => "2", } @for ((k, v) in m) { k => v, } }
-            notice notice() notice(bogus) { "x" } notice(error)
-            rule 123
-            @if c { p { "a" } } else { p { "b" } }
-        }),
-        expand_skill(quote! {
-            description "",
-            name: "valid-name",
-            license: "",
-            compatibility: "Requires Unix",
-            allowed_tools: ["a"],
-            stub: StubConfig::new(),
-            budget: SkillBudget::Unlimited,
-            sentinel: SkillSentinel::Disabled,
-            stub_intro: "hi",
-            metadata { "k" => "v", bad }
-            metadata
-            references { "p" => "t", }
-            examples { @if c { "a" => "b", } @for ((k, v) in xs) { k => v, } "" => "", bad }
-            examples
-            examples_slot; environment_slot; errors_slot; topics_slot; omit_commands;
-            topic topics: dyn_topics, topics,
-            @if flag {
-                license: "MIT",
-                metadata { "env" => "ci", }
-                p { "cond" }
-                examples { "s" => "c", }
-                topic("dup") { summary: "One", p { "a" } }
-            } else {
-                p { "fallback" }
-            }
-            @if flag "missing",
-            @for (x in xs) {
-                topic("dup") { summary: "Two", p { (x) } }
-            }
-            @for (x in xs) "missing",
-            @for bad { p { "x" } }
-            @bogus { p { "x" } }
-            @ 123
-            unknown_directive
-        }),
-        expand_topic(quote! {
-            @if cond { p { "before frontmatter" } }
-            (extra_doc)
-            slug: "valid-slug",
-            summary: "",
-            aliases: ["a"],
-            keywords: ["k"],
-            slug: dyn_slug,
-            unknown_kw
-            123
-        }),
-    ];
-
-    let errors: Vec<usize> = cases
-        .iter()
-        .map(|ts| ts.to_string().matches("compile_error !").count())
-        .collect();
-    assert_eq!(errors, vec![14, 30, 20, 2]);
+#[rstest]
+#[case::text(
+    expand_text(quote! {
+        plain("a") plain { "b" }
+        code() code("a", "b", "c") code
+        link link("https://a.test") link("a", "b", "c")
+        @if cond { "t" } else { "f" }
+        @if cond "no-brace"
+        @if cond { "t" } else "no-brace"
+        @for x in xs { (x) }
+        @for bad_header { "x" }
+        @for (x in xs) "no-brace"
+        @unknown { "x" }
+        @ 123
+    }),
+    14,
+)]
+#[case::doc(
+    expand_doc(quote! {
+        h p section section("T") ul ol
+        ul { li bad 123 @if c { li { "a" } } else { li { "b" } } @for (x in xs) { li { (x) } } }
+        table table { bad } table { head } table(123) { head { "A" } }
+        table(bogus) { head { code("A"), id("B"), numeric("C"), ellipsis("D"), bad("E") } }
+        table {
+            head { "A", "B" }
+            row row { "only1" } bad 123
+            @if c { row { "1", { "2" } } } else { row { "3", "4" } }
+            @for (x in xs) { row { x, x } }
+        }
+        code_block verbatim
+        fields fields { "k" => { "v" }, bad_entry }
+        fields { @if c { "a" => "1", } else { "b" => "2", } @for ((k, v) in m) { k => v, } }
+        notice notice() notice(bogus) { "x" } notice(error)
+        rule 123
+        @if c { p { "a" } } else { p { "b" } }
+    }),
+    30,
+)]
+#[case::skill(
+    expand_skill(quote! {
+        description "",
+        name: "valid-name",
+        license: "",
+        compatibility: "Requires Unix",
+        allowed_tools: ["a"],
+        stub: StubConfig::new(),
+        budget: SkillBudget::Unlimited,
+        sentinel: SkillSentinel::Disabled,
+        stub_intro: "hi",
+        metadata { "k" => "v", bad }
+        metadata
+        references { "p" => "t", }
+        examples { @if c { "a" => "b", } @for ((k, v) in xs) { k => v, } "" => "", bad }
+        examples
+        examples_slot; environment_slot; errors_slot; topics_slot; omit_commands;
+        topic topics: dyn_topics, topics,
+        @if flag {
+            license: "MIT",
+            metadata { "env" => "ci", }
+            p { "cond" }
+            examples { "s" => "c", }
+            topic("dup") { summary: "One", p { "a" } }
+        } else {
+            p { "fallback" }
+        }
+        @if flag "missing",
+        @for (x in xs) {
+            topic("dup") { summary: "Two", p { (x) } }
+        }
+        @for (x in xs) "missing",
+        @for bad { p { "x" } }
+        @bogus { p { "x" } }
+        @ 123
+        unknown_directive
+    }),
+    20,
+)]
+#[case::topic(
+    expand_topic(quote! {
+        @if cond { p { "before frontmatter" } }
+        (extra_doc)
+        slug: "valid-slug",
+        summary: "",
+        aliases: ["a"],
+        keywords: ["k"],
+        slug: dyn_slug,
+        unknown_kw
+        123
+    }),
+    2,
+)]
+fn macro_parsers_recover_cleanly_from_malformed_and_control_edge_cases(
+    #[case] expanded: TokenStream,
+    #[case] expected_errors: usize,
+) {
+    assert_eq!(
+        expanded.to_string().matches("compile_error !").count(),
+        expected_errors
+    );
 }

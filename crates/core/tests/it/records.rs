@@ -346,8 +346,8 @@ fn events(mode: &str) -> anyhow::Result<Records<'static>> {
                 .into_iter()
                 .map(Ok),
         ),
-        "pair" => Records::new(header, [Event::Pair { n: 1 }].into_iter().map(Ok)),
-        "wide" => Records::new(header, [Event::Wide { n: 1 }].into_iter().map(Ok)),
+        "pair" => Records::new(header, iter::once(Event::Pair { n: 1 }).map(Ok)),
+        "wide" => Records::new(header, iter::once(Event::Wide { n: 1 }).map(Ok)),
         "empty" => aside(header, Event::Empty),
         "paragraph" => aside(header, Event::Aside),
         "heading" => aside(header, Event::Title),

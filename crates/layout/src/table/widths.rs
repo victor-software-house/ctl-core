@@ -1,7 +1,7 @@
 //! Choosing the width of each column of a table.
 
 use std::cmp::Ordering;
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroU64};
 
 /// How a [`Table`](crate::Table) distributes width across shrinkable columns
 /// when its natural widths exceed the available width.
@@ -199,23 +199,30 @@ fn shrink_unweighted(widths: &mut [u16], limits: &[u16], available: u16) {
             .unwrap_or(0);
         let stop = group
             .iter()
-            .map(|index| limits[*index])
+            .filter_map(|index| limits.get(*index).copied())
             .fold(next, u16::max);
         let members = u64::try_from(group.len()).unwrap_or(u64::MAX);
-        let cells = u64::from(widest - stop).saturating_mul(members);
+        let cells = u64::from(widest.saturating_sub(stop)).saturating_mul(members);
         if missing >= cells {
-            for index in &group {
-                widths[*index] = stop;
+            for &index in &group {
+                if let Some(slot) = widths.get_mut(index) {
+                    *slot = stop;
+                }
             }
-            missing -= cells;
+            missing = missing.saturating_sub(cells);
         } else {
-            let each = u16::try_from(missing / members).unwrap_or(u16::MAX);
-            let extra = usize::try_from(missing % members).unwrap_or(usize::MAX);
-            for index in &group {
-                widths[*index] -= each;
+            let each = u16::try_from(missing.checked_div(members).unwrap_or(0)).unwrap_or(u16::MAX);
+            let extra =
+                usize::try_from(missing.checked_rem(members).unwrap_or(0)).unwrap_or(usize::MAX);
+            for &index in &group {
+                if let Some(slot) = widths.get_mut(index) {
+                    *slot = slot.saturating_sub(each);
+                }
             }
-            for index in group.iter().rev().take(extra) {
-                widths[*index] -= 1;
+            for &index in group.iter().rev().take(extra) {
+                if let Some(slot) = widths.get_mut(index) {
+                    *slot = slot.saturating_sub(1);
+                }
             }
             return;
         }
@@ -276,13 +283,18 @@ fn clamp_water_fill_pass(
     let mut clamped_scaled: u64 = 0;
     let mut upper_hits = Vec::new();
     let mut lower_hits = Vec::new();
-    for index in 0..widths.len() {
-        if fixed[index].is_some() {
+    for (index, ((slot, (&width, &limit)), &share)) in fixed
+        .iter()
+        .zip(widths.iter().zip(limits))
+        .zip(shares)
+        .enumerate()
+    {
+        if slot.is_some() {
             continue;
         }
-        let scaled = remaining.saturating_mul(u64::from(shares[index].get()));
-        let high = u64::from(widths[index]).saturating_mul(total_share);
-        let low = u64::from(limits[index]).saturating_mul(total_share);
+        let scaled = remaining.saturating_mul(NonZeroU64::from(share).get());
+        let high = u64::from(width).saturating_mul(total_share);
+        let low = u64::from(limit).saturating_mul(total_share);
         if scaled >= high {
             upper_hits.push(index);
             clamped_scaled = clamped_scaled.saturating_add(high);
@@ -296,24 +308,19 @@ fn clamp_water_fill_pass(
     if upper_hits.is_empty() && lower_hits.is_empty() {
         return false;
     }
+    let assign = |fixed: &mut [Option<u16>], indices: &[usize], source: &[u16]| {
+        for &index in indices {
+            if let (Some(slot), Some(&value)) = (fixed.get_mut(index), source.get(index)) {
+                *slot = Some(value);
+            }
+        }
+    };
     match clamped_scaled.cmp(&target_scaled) {
-        Ordering::Less => {
-            for index in upper_hits {
-                fixed[index] = Some(widths[index]);
-            }
-        }
-        Ordering::Greater => {
-            for index in lower_hits {
-                fixed[index] = Some(limits[index]);
-            }
-        }
+        Ordering::Less => assign(fixed, &upper_hits, widths),
+        Ordering::Greater => assign(fixed, &lower_hits, limits),
         Ordering::Equal => {
-            for index in upper_hits {
-                fixed[index] = Some(widths[index]);
-            }
-            for index in lower_hits {
-                fixed[index] = Some(limits[index]);
-            }
+            assign(fixed, &upper_hits, widths);
+            assign(fixed, &lower_hits, limits);
         }
     }
     true
@@ -332,7 +339,6 @@ fn shrink_weighted_water_fill(
         return;
     }
 
-    let len = widths.len();
     let mut fixed = init_fixed(widths, limits);
     let target = u64::from(available);
 
@@ -341,9 +347,9 @@ fn shrink_weighted_water_fill(
         let remaining = target.saturating_sub(fixed_sum);
         let total_share: u64 = fixed
             .iter()
-            .enumerate()
-            .filter(|(_, value)| value.is_none())
-            .map(|(index, _)| u64::from(shares[index].get()))
+            .zip(shares)
+            .filter(|(value, _)| value.is_none())
+            .map(|(_, &share)| NonZeroU64::from(share).get())
             .sum();
         if total_share == 0 {
             break;
@@ -354,15 +360,16 @@ fn shrink_weighted_water_fill(
 
         let mut distributed: u64 = 0;
         let mut remainders: Vec<(usize, u64)> = Vec::new();
-        for index in 0..len {
-            if fixed[index].is_some() {
+        for (index, (slot, &share)) in fixed.iter_mut().zip(shares).enumerate() {
+            if slot.is_some() {
                 continue;
             }
-            let scaled = remaining.saturating_mul(u64::from(shares[index].get()));
-            let floor_val = u16::try_from(scaled / total_share).unwrap_or(u16::MAX);
-            fixed[index] = Some(floor_val);
+            let scaled = remaining.saturating_mul(NonZeroU64::from(share).get());
+            let floor_val =
+                u16::try_from(scaled.checked_div(total_share).unwrap_or(0)).unwrap_or(u16::MAX);
+            *slot = Some(floor_val);
             distributed = distributed.saturating_add(u64::from(floor_val));
-            remainders.push((index, scaled % total_share));
+            remainders.push((index, scaled.checked_rem(total_share).unwrap_or(0)));
         }
         distribute_remainders(
             &mut fixed,
@@ -384,16 +391,16 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
     }
 
     let min_sum = min_width_sum(widths, limits);
-    let len = widths.len();
     let mut fixed = init_fixed(widths, limits);
     let mut remaining_slack = u64::from(available).saturating_sub(min_sum);
 
     loop {
-        let total_weight: u64 = (0..len)
-            .filter(|index| fixed[*index].is_none())
-            .map(|index| {
-                u64::from(widths[index] - limits[index])
-                    .saturating_mul(u64::from(shares[index].get()))
+        let total_weight: u64 = fixed
+            .iter()
+            .zip(widths.iter().zip(limits).zip(shares))
+            .filter(|(slot, _)| slot.is_none())
+            .map(|(_, ((&width, &limit), &share))| {
+                u64::from(width.saturating_sub(limit)).saturating_mul(NonZeroU64::from(share).get())
             })
             .sum();
         if total_weight == 0 {
@@ -401,14 +408,16 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
         }
 
         let mut capped = false;
-        for index in 0..len {
-            if fixed[index].is_some() {
+        for (slot, ((&width, &limit), &share)) in
+            fixed.iter_mut().zip(widths.iter().zip(limits).zip(shares))
+        {
+            if slot.is_some() {
                 continue;
             }
-            let cap = u64::from(widths[index] - limits[index]);
-            let weight = cap.saturating_mul(u64::from(shares[index].get()));
+            let cap = u64::from(width.saturating_sub(limit));
+            let weight = cap.saturating_mul(NonZeroU64::from(share).get());
             if remaining_slack.saturating_mul(weight) >= cap.saturating_mul(total_weight) {
-                fixed[index] = Some(widths[index]);
+                *slot = Some(width);
                 remaining_slack = remaining_slack.saturating_sub(cap);
                 capped = true;
             }
@@ -419,17 +428,22 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
 
         let mut distributed: u64 = 0;
         let mut remainders: Vec<(usize, u64)> = Vec::new();
-        for index in 0..len {
-            if fixed[index].is_some() {
+        for (index, (slot, ((&width, &limit), &share))) in fixed
+            .iter_mut()
+            .zip(widths.iter().zip(limits).zip(shares))
+            .enumerate()
+        {
+            if slot.is_some() {
                 continue;
             }
-            let cap = u64::from(widths[index] - limits[index]);
-            let weight = cap.saturating_mul(u64::from(shares[index].get()));
+            let cap = u64::from(width.saturating_sub(limit));
+            let weight = cap.saturating_mul(NonZeroU64::from(share).get());
             let scaled = remaining_slack.saturating_mul(weight);
-            let gain = u16::try_from(scaled / total_weight).unwrap_or(u16::MAX);
-            fixed[index] = Some(limits[index].saturating_add(gain));
+            let gain =
+                u16::try_from(scaled.checked_div(total_weight).unwrap_or(0)).unwrap_or(u16::MAX);
+            *slot = Some(limit.saturating_add(gain));
             distributed = distributed.saturating_add(u64::from(gain));
-            remainders.push((index, scaled % total_weight));
+            remainders.push((index, scaled.checked_rem(total_weight).unwrap_or(0)));
         }
         distribute_remainders(
             &mut fixed,
@@ -453,7 +467,14 @@ fn distribute_remainders(
         let best = remainders
             .iter()
             .enumerate()
-            .filter(|(_, (index, _))| fixed[*index].is_some_and(|slot| slot < upper[*index]))
+            .filter(|(_, (index, _))| {
+                fixed
+                    .get(*index)
+                    .copied()
+                    .flatten()
+                    .zip(upper.get(*index).copied())
+                    .is_some_and(|(slot, limit)| slot < limit)
+            })
             .max_by(|(_, (idx_a, rem_a)), (_, (idx_b, rem_b))| {
                 rem_a.cmp(rem_b).then_with(|| idx_b.cmp(idx_a))
             })
@@ -461,11 +482,11 @@ fn distribute_remainders(
         let Some((pos, index)) = best else {
             break;
         };
-        if let Some(slot) = fixed[index].as_mut() {
-            *slot += 1;
+        if let Some(Some(slot)) = fixed.get_mut(index) {
+            *slot = slot.saturating_add(1);
         }
         remainders.swap_remove(pos);
-        leftover -= 1;
+        leftover = leftover.saturating_sub(1);
     }
 }
 

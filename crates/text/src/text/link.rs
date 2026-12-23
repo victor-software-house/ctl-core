@@ -144,10 +144,13 @@ impl Link {
         for byte in path.as_os_str().as_encoded_bytes() {
             if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'.' | b'_' | b'~') {
                 url.push(char::from(*byte));
-            } else {
+            } else if let (Some(&hi), Some(&lo)) = (
+                HEX_DIGITS.get(usize::from(byte >> 4)),
+                HEX_DIGITS.get(usize::from(byte & 0xf)),
+            ) {
                 url.push('%');
-                url.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
-                url.push(char::from(HEX_DIGITS[usize::from(byte & 0xf)]));
+                url.push(char::from(hi));
+                url.push(char::from(lo));
             }
         }
         Self::new(url)

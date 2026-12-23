@@ -355,7 +355,7 @@ impl LiveRegion {
                 })
                 .count()
         };
-        let unchanged_rows: usize = row_counts[..first_diff].iter().copied().sum();
+        let unchanged_rows: usize = row_counts.iter().take(first_diff).copied().sum();
 
         let mut out = String::new();
         out.push_str(SYNC_BEGIN);
@@ -367,7 +367,7 @@ impl LiveRegion {
             push_vertical_move(&mut out, self.cursor_row, unchanged_rows);
             out.push_str(CLEAR_TO_END);
         }
-        for encoded in &encoded_lines[first_diff..] {
+        for encoded in encoded_lines.iter().skip(first_diff) {
             out.push_str(encoded);
         }
 
@@ -487,7 +487,7 @@ impl LiveRegion {
     /// Returns any I/O error raised while writing or flushing `writer`.
     pub fn finish<W: Write>(&mut self, writer: &mut W) -> io::Result<()> {
         if self.mode == RedrawMode::InPlace && self.drawn_lines > self.cursor_row {
-            let down = self.drawn_lines - self.cursor_row;
+            let down = self.drawn_lines.saturating_sub(self.cursor_row);
             let mut out = String::new();
             out.push_str("\u{1b}[");
             out.push_str(&down.to_string());
@@ -524,12 +524,12 @@ impl LiveRegion {
 fn push_vertical_move(out: &mut String, from_row: usize, to_row: usize) {
     out.push('\r');
     if from_row > to_row {
-        let up = from_row - to_row;
+        let up = from_row.saturating_sub(to_row);
         out.push_str("\u{1b}[");
         out.push_str(&up.to_string());
         out.push('A');
     } else if to_row > from_row {
-        let down = to_row - from_row;
+        let down = to_row.saturating_sub(from_row);
         out.push_str("\u{1b}[");
         out.push_str(&down.to_string());
         out.push('B');
@@ -577,11 +577,13 @@ fn physical_cursor(lines: &[Line], pos: CursorPosition, columns: Option<u16>) ->
             let rem = cols.saturating_sub(col);
             let budget = rem.min(remaining);
             let fit = prefix_len(rest, budget);
-            if fit > 0 {
-                let consumed = text_width(&rest[..fit]);
+            if fit > 0
+                && let Some((head, tail)) = rest.split_at_checked(fit)
+            {
+                let consumed = text_width(head);
                 col = col.saturating_add(consumed);
                 remaining = remaining.saturating_sub(consumed);
-                rest = &rest[fit..];
+                rest = tail;
             } else if col > 0 && prefix_len(rest, rem) == 0 {
                 row = row.saturating_add(1);
                 col = 0;
@@ -599,8 +601,8 @@ fn physical_cursor(lines: &[Line], pos: CursorPosition, columns: Option<u16>) ->
 
     if remaining > 0 {
         let extra = col.saturating_add(remaining);
-        row = row.saturating_add(usize::from(extra / cols));
-        col = extra % cols;
+        row = row.saturating_add(usize::from(extra.checked_div(cols).unwrap_or(0)));
+        col = extra.checked_rem(cols).unwrap_or(0);
     }
 
     if col >= cols {
@@ -633,9 +635,11 @@ fn physical_rows(line: &Line, columns: Option<u16>) -> usize {
         while !rest.is_empty() {
             let rem = cols.saturating_sub(col);
             let fit = prefix_len(rest, rem);
-            if fit > 0 {
-                col = col.saturating_add(text_width(&rest[..fit]));
-                rest = &rest[fit..];
+            if fit > 0
+                && let Some((head, tail)) = rest.split_at_checked(fit)
+            {
+                col = col.saturating_add(text_width(head));
+                rest = tail;
                 if !rest.is_empty() {
                     row = row.saturating_add(1);
                     col = 0;
