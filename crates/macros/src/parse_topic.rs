@@ -6,6 +6,7 @@ use quote::quote;
 
 use crate::cursor::{Cursor, Diagnostics, as_single_string_lit};
 use crate::parse_doc::{parse_doc_blocks, parse_known_block};
+use crate::parse_inline::parse_control;
 use crate::validate::{validate_non_empty, validate_slug, validate_unique_topic_names};
 
 /// Expand `topic! { slug: "...", summary: "...", ... }` into a `SkillTopic`.
@@ -55,9 +56,18 @@ pub(crate) fn parse_topic_body(
             parse_topic_frontmatter(&ident, cursor, static_names, diag, &mut builder_chain);
             continue;
         }
-        if cursor.peek_punct('@') || cursor.peek_group(Delimiter::Parenthesis) {
-            doc_stmts.extend(parse_doc_blocks(cursor, &doc_ident, diag));
-            break;
+        if cursor.peek_punct('@') {
+            parse_control(cursor, diag, &mut doc_stmts, |inner, inner_diag| {
+                parse_doc_blocks(inner, &doc_ident, inner_diag)
+            });
+            continue;
+        }
+        if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
+            let expr = group.stream();
+            doc_stmts.extend(quote! {
+                #doc_ident = #doc_ident.extend(#expr);
+            });
+            continue;
         }
         if let Some(ident) = cursor.eat_ident() {
             if parse_known_block(&ident, cursor, &doc_ident, diag, &mut doc_stmts) {
@@ -169,5 +179,42 @@ fn is_topic_frontmatter_key(cursor: &Cursor) -> bool {
 pub(crate) fn expect_colon(cursor: &mut Cursor, span: Span, field: &str, diag: &mut Diagnostics) {
     if cursor.eat_punct(':').is_none() {
         diag.error(span, format!("expected `:` after `{field}`"));
+    }
+}
+
+/// Parse a `{ "key" => "value", }` map block with static non-empty validation.
+pub(crate) fn parse_string_map(
+    span: Span,
+    cursor: &mut Cursor,
+    kw: &str,
+    diag: &mut Diagnostics,
+    out: &mut TokenStream,
+    emit: impl Fn(TokenStream, TokenStream) -> TokenStream,
+) {
+    let Some(group) = cursor.eat_group(Delimiter::Brace) else {
+        diag.error(span, format!(r#"expected `{kw} {{ "key" => "value", }}`"#));
+        return;
+    };
+    let mut c = Cursor::new(group.stream());
+    while !c.is_empty() {
+        if c.eat_punct(',').is_some() {
+            continue;
+        }
+        let Some(k) = c.collect_until_fat_arrow() else {
+            diag.error(
+                c.current_span(),
+                format!("expected `key => value` inside `{kw}`"),
+            );
+            let _ = c.rest();
+            break;
+        };
+        let v = c.collect_until_sep();
+        if let Some(lit) = as_single_string_lit(&k) {
+            let _ = validate_non_empty(lit.span, &lit.decoded, kw, diag);
+        }
+        if let Some(lit) = as_single_string_lit(&v) {
+            let _ = validate_non_empty(lit.span, &lit.decoded, kw, diag);
+        }
+        out.extend(emit(k, v));
     }
 }

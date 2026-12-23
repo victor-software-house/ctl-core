@@ -165,6 +165,9 @@ pub mod completions {
 /// `rust-analyzer` provides hover docs, autocomplete, and go-to-definition
 /// inside `text!`, `p { ... }`, and `li { ... }`.
 pub mod inline {
+    /// Plain span(s) (`Role::Plain`).
+    pub const fn plain() {}
+
     /// Inline code span(s) (`Role::Code`). Accepts a string, array/slice/Vec
     /// (joined by `", "`), an optional custom separator (`code(list, "/")`), or
     /// nested spans (`code { ... }`).

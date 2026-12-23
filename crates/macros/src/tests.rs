@@ -151,3 +151,151 @@ fn skill_and_topic_macros_expand_cleanly_and_catch_duplicates() {
         @r#"{ { let mut __ctl_topic_doc = :: ctl_core :: document :: Document :: new () ; let _ : fn (:: ctl_core :: __dsl :: completions :: DocBlocks) = | __v | { if let :: ctl_core :: __dsl :: completions :: DocBlocks :: p { } = __v { } } ; __ctl_topic_doc = __ctl_topic_doc . paragraph ({ let mut __ctl_text = :: ctl_core :: document :: Text :: new () ; __ctl_text = __ctl_text . text ("Exports env vars.") ; __ctl_text }) ; :: ctl_core :: catalog :: skill :: SkillTopic :: builder () . slug (const { :: ctl_core :: catalog :: skill :: TopicSlug :: from_static ("projections") }) . summary ("Built-in presets") . aliases (["presets"]) . body (__ctl_topic_doc) . build () } }"#
     );
 }
+
+#[test]
+fn string_literal_decoder_handles_escapes_raw_strings_and_non_strings() {
+    use proc_macro2::Literal;
+
+    use crate::dedent::decode_string_literal;
+
+    let decoded = |raw: &str| {
+        let stream: proc_macro2::TokenStream = raw.parse().expect("valid token");
+        let Some(proc_macro2::TokenTree::Literal(lit)) = stream.into_iter().next() else {
+            panic!("expected literal for {raw}");
+        };
+        decode_string_literal(&lit)
+    };
+
+    assert_eq!(decoded(r#""plain""#).as_deref(), Some("plain"));
+    let raw_token = format!("r#{q}raw {q}text{q}{q}#", q = '"');
+    assert_eq!(decoded(&raw_token).as_deref(), Some(r#"raw "text""#));
+    assert_eq!(
+        decoded(r#""a\tb\r\n\'\"\\""#).as_deref(),
+        Some("a\tb\r\n'\"\\")
+    );
+    assert_eq!(
+        decoded(r#""\0\x41\u{1F600}""#).as_deref(),
+        Some("\0A\u{1F600}")
+    );
+    let continuation = format!(r#""hello \{}    world""#, '\n');
+    assert_eq!(decoded(&continuation).as_deref(), Some("hello world"));
+    assert_eq!(decode_string_literal(&Literal::u32_suffixed(7)), None);
+}
+
+#[test]
+fn validators_report_length_character_and_boundary_errors() {
+    let span = Span::call_site();
+    let mut diag = Diagnostics::default();
+
+    let long_slug = "a".repeat(65);
+    assert!(!validate_slug(span, &long_slug, "name", &mut diag));
+    assert!(!validate_slug(span, "bad-", "name", &mut diag));
+    assert!(!validate_slug(span, "bad_slug", "name", &mut diag));
+
+    let long_desc = "d".repeat(1025);
+    assert!(!validate_description(span, "", &mut diag));
+    assert!(!validate_description(span, &long_desc, &mut diag));
+
+    let long_compat = "c".repeat(501);
+    assert!(!validate_compatibility(span, "   ", &mut diag));
+    assert!(!validate_compatibility(span, &long_compat, &mut diag));
+
+    let long_url = format!("https://example.com/{}", "x".repeat(2080));
+    assert!(!validate_url(span, &long_url, &mut diag));
+    assert!(!validate_url(
+        span,
+        "https://example.com/has space",
+        &mut diag
+    ));
+    assert!(!diag.is_empty());
+}
+
+#[test]
+fn macro_parsers_recover_cleanly_from_malformed_and_control_edge_cases() {
+    let cases = [
+        expand_text(quote! {
+            plain("a") plain { "b" }
+            code() code("a", "b", "c") code
+            link link("https://a.test") link("a", "b", "c")
+            link("javascript:alert(1)", "bad")
+            @if cond { "t" } else { "f" }
+            @if cond "no-brace"
+            @if cond { "t" } else "no-brace"
+            @for x in xs { (x) }
+            @for bad_header { "x" }
+            @for (x in xs) "no-brace"
+            @unknown { "x" }
+            @ 123
+        }),
+        expand_doc(quote! {
+            h p section section("T") ul ol
+            ul { li bad 123 @if c { li { "a" } } else { li { "b" } } @for (x in xs) { li { (x) } } }
+            table table { bad } table { head } table(123) { head { "A" } }
+            table(bogus) { head { code("A"), id("B"), numeric("C"), ellipsis("D"), bad("E") } }
+            table {
+                head { "A", "B" }
+                row row { "only1" } bad 123
+                @if c { row { "1", { "2" } } } else { row { "3", "4" } }
+                @for (x in xs) { row { x, x } }
+            }
+            code_block verbatim
+            fields fields { "k" => { "v" }, bad_entry }
+            fields { @if c { "a" => "1", } else { "b" => "2", } @for ((k, v) in m) { k => v, } }
+            notice notice() notice(bogus) { "x" } notice(error)
+            rule 123
+            @if c { p { "a" } } else { p { "b" } }
+        }),
+        expand_skill(quote! {
+            description "",
+            name: "BAD",
+            license: "",
+            compatibility: "",
+            allowed_tools: ["a"],
+            stub: StubConfig::new(),
+            budget: SkillBudget::Unlimited,
+            sentinel: SkillSentinel::Disabled,
+            stub_intro: "hi",
+            metadata { "k" => "v", bad }
+            metadata
+            references { "p" => "t", }
+            examples { @if c { "a" => "b", } @for ((k, v) in xs) { k => v, } "" => "", bad }
+            examples
+            examples_slot; environment_slot; errors_slot; topics_slot; omit_commands;
+            topic topics: dyn_topics, topics,
+            @if flag {
+                license: "MIT",
+                metadata { "env" => "ci", }
+                p { "cond" }
+                examples { "s" => "c", }
+                topic("dup") { summary: "One", p { "a" } }
+            }
+            @if flag "missing",
+            @for (x in xs) {
+                topic("dup") { summary: "Two", p { (x) } }
+            }
+            @for (x in xs) "missing",
+            @for bad { p { "x" } }
+            @bogus { p { "x" } }
+            @ 123
+            unknown_directive
+        }),
+        expand_topic(quote! {
+            @if cond { p { "before frontmatter" } }
+            (extra_doc)
+            slug: "valid-slug",
+            summary: "",
+            aliases: ["a"],
+            keywords: ["k"],
+            slug: "BAD",
+            slug: dyn_slug,
+            unknown_kw
+            123
+        }),
+    ];
+
+    let errors: Vec<usize> = cases
+        .iter()
+        .map(|ts| ts.to_string().matches("compile_error !").count())
+        .collect();
+    assert_eq!(errors, vec![15, 30, 23, 3]);
+}

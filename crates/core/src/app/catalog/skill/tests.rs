@@ -9,7 +9,7 @@ use super::{
     assert_valid_compatibility,
 };
 use crate::catalog::{CommandCatalog, CommandExample, ErrorKindDoc};
-use crate::document::{Document, doc};
+use crate::document::{Block, Document, Text, doc};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {
@@ -487,7 +487,14 @@ fn skill_and_topic_macros_and_typestate_builders_cover_full_dsl() {
         .description_from_catalog()
         .license("MIT")
         .build()
-        .example("Run status", "toy status");
+        .allowed_tools(["Bash(toy:*)"])
+        .block(Block::Paragraph(Text::plain("Extra block.")))
+        .examples([("Run status", "toy status")])
+        .extend_topics([crate::topic! {
+            slug: "extra",
+            summary: "Extra topic",
+            p { "Extra body." }
+        }]);
     built
         .check(&catalog)
         .expect("typestate builder doc passes check");

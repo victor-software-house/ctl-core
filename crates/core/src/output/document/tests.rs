@@ -259,12 +259,30 @@ fn document_ast_constructors_and_conversions_work() {
     let linked = text! {
         link(&url) { "docs" } " "
         link("https://agentskills.io/spec", "spec") " "
+        plain("raw") " " plain { "wrapped" } " "
         id("A-1") " " metavar("<FILE>") " "
         strong("bold") " " em("em") " "
         code(["-c", "-d"]) " " code(["-p", "-P"], "/") " "
         warning("w") " " error("e") " " heading("h") br;
         "next line"
     };
+    super::dsl::inline::plain();
+    super::dsl::inline::code();
+    super::dsl::inline::id();
+    super::dsl::inline::metavar();
+    super::dsl::inline::muted();
+    super::dsl::inline::strong();
+    super::dsl::inline::em();
+    super::dsl::inline::success();
+    super::dsl::inline::warning();
+    super::dsl::inline::error();
+    super::dsl::inline::heading();
+    super::dsl::inline::link();
+    super::dsl::inline::br();
+    assert_eq!(
+        Link::from_static("https://agentskills.io").as_str(),
+        "https://agentskills.io"
+    );
     assert_eq!(linked.spans().first().and_then(Span::link), Some(&url));
     assert!(linked.spans().iter().any(|s| s.role() == Role::LineBreak));
 

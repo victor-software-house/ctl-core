@@ -6,7 +6,7 @@ use quote::quote;
 use crate::cursor::{Cursor, Diagnostics, as_single_string_lit};
 use crate::parse_doc::{is_ident, parse_known_block};
 use crate::parse_inline::{parse_control, parse_control_header, parse_for_header};
-use crate::parse_topic::{expect_colon, parse_topic_body};
+use crate::parse_topic::{expect_colon, parse_string_map, parse_topic_body};
 use crate::validate::{
     validate_compatibility, validate_description, validate_non_empty, validate_slug,
     validate_unique_topic_names,
@@ -67,6 +67,7 @@ struct SkillState {
     metadata_stmts: TokenStream,
     probes: TokenStream,
     static_topic_names: Vec<(Span, String)>,
+    non_conditional: Vec<(Span, String)>,
 }
 
 fn parse_skill_entries(cursor: &mut Cursor, state: &mut SkillState, diag: &mut Diagnostics) {
@@ -109,6 +110,7 @@ fn parse_skill_ident(
         "topics_slot" => push_slot(ident, "Topics", cursor, state),
         "omit_commands" | "omit_examples" | "omit_environment" | "omit_errors" | "omit_topics" => {
             let _ = cursor.eat_punct(';');
+            state.non_conditional.push((span, name));
             state.post_chain.extend(quote!(.#ident()));
         }
         "examples" => parse_examples_block(span, cursor, diag, &mut state.examples_stmts),
@@ -128,14 +130,17 @@ fn parse_skill_frontmatter(
     let span = ident.span();
     match name {
         "description" => {
+            state.non_conditional.push((span, name.to_owned()));
             parse_description_field(ident, cursor, state, diag);
             true
         }
         "name" => {
+            state.non_conditional.push((span, name.to_owned()));
             parse_name_field(ident, cursor, state, diag);
             true
         }
         "license" => {
+            state.non_conditional.push((span, name.to_owned()));
             expect_colon(cursor, span, "license", diag);
             let expr = cursor.collect_until_sep();
             if let Some(lit) = as_single_string_lit(&expr) {
@@ -145,6 +150,7 @@ fn parse_skill_frontmatter(
             true
         }
         "compatibility" => {
+            state.non_conditional.push((span, name.to_owned()));
             expect_colon(cursor, span, "compatibility", diag);
             let expr = cursor.collect_until_sep();
             if let Some(lit) = as_single_string_lit(&expr) {
@@ -154,12 +160,14 @@ fn parse_skill_frontmatter(
             true
         }
         "allowed_tools" | "stub" | "budget" | "sentinel" => {
+            state.non_conditional.push((span, name.to_owned()));
             expect_colon(cursor, span, name, diag);
             let expr = cursor.collect_until_sep();
             state.builder_chain.extend(quote!(.#ident(#expr)));
             true
         }
         "stub_intro" => {
+            state.non_conditional.push((span, name.to_owned()));
             expect_colon(cursor, span, "stub_intro", diag);
             let expr = cursor.collect_until_sep();
             state.post_chain.extend(quote!(.stub_intro(#expr)));
@@ -180,6 +188,7 @@ fn parse_skill_frontmatter(
             true
         }
         "references" => {
+            state.non_conditional.push((span, name.to_owned()));
             let mut ref_stmts = TokenStream::new();
             parse_string_map(
                 span,
@@ -409,42 +418,6 @@ fn parse_examples_entries(cursor: &mut Cursor, diag: &mut Diagnostics) -> TokenS
     out
 }
 
-fn parse_string_map(
-    span: Span,
-    cursor: &mut Cursor,
-    kw: &str,
-    diag: &mut Diagnostics,
-    out: &mut TokenStream,
-    emit: impl Fn(TokenStream, TokenStream) -> TokenStream,
-) {
-    let Some(group) = cursor.eat_group(Delimiter::Brace) else {
-        diag.error(span, format!(r#"expected `{kw} {{ "key" => "value", }}`"#));
-        return;
-    };
-    let mut c = Cursor::new(group.stream());
-    while !c.is_empty() {
-        if c.eat_punct(',').is_some() {
-            continue;
-        }
-        let Some(k) = c.collect_until_fat_arrow() else {
-            diag.error(
-                c.current_span(),
-                format!("expected `key => value` inside `{kw}`"),
-            );
-            let _ = c.rest();
-            break;
-        };
-        let v = c.collect_until_sep();
-        if let Some(lit) = as_single_string_lit(&k) {
-            let _ = validate_non_empty(lit.span, &lit.decoded, kw, diag);
-        }
-        if let Some(lit) = as_single_string_lit(&v) {
-            let _ = validate_non_empty(lit.span, &lit.decoded, kw, diag);
-        }
-        out.extend(emit(k, v));
-    }
-}
-
 fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut Diagnostics) {
     let at_span = cursor
         .eat_punct('@')
@@ -463,7 +436,7 @@ fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut D
             let mut inner = SkillState::default();
             let mut then_c = Cursor::new(then_group.stream());
             parse_skill_entries(&mut then_c, &mut inner, diag);
-            emit_wrapped_skill(inner, state, |stmts| quote!(if #cond { #stmts }));
+            emit_wrapped_skill(inner, state, diag, |stmts| quote!(if #cond { #stmts }));
         }
         "for" => {
             let Some((pat, iter)) = parse_for_header(cursor, kw.span(), diag) else {
@@ -476,7 +449,12 @@ fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut D
             let mut inner = SkillState::default();
             let mut body_c = Cursor::new(body_group.stream());
             parse_skill_entries(&mut body_c, &mut inner, diag);
-            emit_wrapped_skill(inner, state, |stmts| quote!(for #pat in #iter { #stmts }));
+            emit_wrapped_skill(
+                inner,
+                state,
+                diag,
+                |stmts| quote!(for #pat in #iter { #stmts }),
+            );
         }
         other => diag.error(kw.span(), format!("unknown directive `@{other}`")),
     }
@@ -485,8 +463,15 @@ fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut D
 fn emit_wrapped_skill(
     inner: SkillState,
     state: &mut SkillState,
+    diag: &mut Diagnostics,
     wrap: impl Fn(TokenStream) -> TokenStream,
 ) {
+    for (span, field) in inner.non_conditional {
+        diag.error(
+            span,
+            format!("`{field}` cannot appear inside `@if` or `@for` in `skill!`"),
+        );
+    }
     if !inner.parts_stmts.is_empty() {
         state.parts_stmts.extend(wrap(inner.parts_stmts));
     }
@@ -496,4 +481,9 @@ fn emit_wrapped_skill(
     if !inner.topics_stmts.is_empty() {
         state.topics_stmts.extend(wrap(inner.topics_stmts));
     }
+    if !inner.metadata_stmts.is_empty() {
+        state.metadata_stmts.extend(wrap(inner.metadata_stmts));
+    }
+    state.probes.extend(inner.probes);
+    state.static_topic_names.extend(inner.static_topic_names);
 }
