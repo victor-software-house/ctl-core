@@ -109,7 +109,7 @@
 //! ## The rendering engine
 //!
 //! A [`Document`] renders through three companion crates, which a CLI can also
-//! use directly through the re-exports [`text`], [`layout`], and
+//! use directly through the re-exports [`mod@text`], [`layout`], and
 //! [`term`] (`term` with `view` or `help`):
 //!
 //! - `ctl-text`: styled spans, lines, and text, with widths counted in terminal
@@ -248,7 +248,7 @@
     doc = "",
     doc = "[`RenderOptions`]: crate#cargo-features",
     doc = "[`Theme`]: crate#cargo-features",
-    doc = "[`text`]: crate#cargo-features",
+    doc = "[`mod@text`]: crate#cargo-features",
     doc = "[`layout`]: crate#cargo-features",
     doc = "[`text::Text`]: crate#cargo-features"
 )]
@@ -284,6 +284,9 @@
 compile_error!(
     "ctl-core's `input-document` feature reads a document through an input format: also turn on `input-toml`, `input-yaml`, `input-jsonc`, `input-json` or `input`"
 );
+
+#[cfg(any(feature = "skill", test))]
+extern crate self as ctl_core;
 
 #[cfg(feature = "app")]
 pub mod app;
@@ -342,6 +345,10 @@ pub use ctl_fixture as fixture;
 pub use ctl_input as input;
 #[cfg(feature = "render")]
 pub use ctl_layout as layout;
+#[cfg(feature = "document")]
+pub use ctl_macros::{doc, text};
+#[cfg(feature = "skill")]
+pub use ctl_macros::{skill, topic};
 #[cfg(any(feature = "view", feature = "help", feature = "live"))]
 pub use ctl_term as term;
 #[cfg(feature = "render")]
@@ -352,10 +359,16 @@ pub use ctl_text::unsafe_chars;
 #[doc(hidden)]
 pub use document::Document;
 #[cfg(feature = "document")]
+pub use document::IntoSpans;
+#[cfg(feature = "document")]
+#[doc(hidden)]
+pub use document::dsl as __dsl;
+#[cfg(feature = "document")]
 #[doc(hidden)]
 pub use document::{
-    Block, CellLineLimit, CodeBlock, Column, Fields, IntoRow, List, ListEntry, ListMarker, Notice,
-    NoticeLevel, Role, Rule, Section, Span, Stacked, Table, TableBuilder, TableFit, Text,
+    Block, CellLineLimit, CodeBlock, Column, DEFAULT_SPAN_SEPARATOR, Fields, IntoRow, List,
+    ListEntry, ListMarker, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table,
+    TableBuilder, TableFit, Text,
 };
 #[cfg(feature = "cli")]
 #[doc(hidden)]

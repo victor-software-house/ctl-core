@@ -67,16 +67,17 @@ pub use crate::app::{App, BrokenPipe, CommandError, MissingArgContext};
 pub use crate::catalog::CommandCatalog;
 #[cfg(feature = "skill")]
 pub use crate::catalog::skill::{
-    BudgetFormula, ExampleRequirement, FrontmatterError, SkillBudget, SkillCheckError,
-    SkillCheckPolicy, SkillDescription, SkillDoc, SkillFrontmatter, SkillName, SkillPart,
-    SkillReference, SkillSentinel, SkillTopic, SkillViolation, StubConfig, TopicSlug,
+    BudgetFormula, DescriptionSource, ExampleRequirement, FrontmatterError, SkillBudget,
+    SkillCheckError, SkillCheckPolicy, SkillDescription, SkillDoc, SkillDocBuilder,
+    SkillFrontmatter, SkillName, SkillPart, SkillReference, SkillSentinel, SkillTopic,
+    SkillTopicBuilder, SkillViolation, StubConfig, TopicSlug,
 };
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
-    CellLineLimit, CodeBlock, Column, Document, Fields, IntoRow, List, ListEntry, ListMarker,
-    Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table, TableBuilder, TableFit, Text,
-    doc, text,
+    CellLineLimit, CodeBlock, Column, DEFAULT_SPAN_SEPARATOR, Document, Fields, IntoRow, IntoSpans,
+    List, ListEntry, ListMarker, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table,
+    TableBuilder, TableFit, Text, doc, text,
 };
 #[cfg(feature = "cli")]
 pub use crate::flags::{
@@ -122,3 +123,5 @@ pub use crate::view::{
     Captured, DEFAULT_JSON_LAYOUT_ENV, DEFAULT_JSON_LAYOUT_ENVS, Destination, JsonLayout, Outcome,
     Present, View,
 };
+#[cfg(feature = "skill")]
+pub use crate::{skill, topic};

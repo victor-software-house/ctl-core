@@ -1,0 +1,30 @@
+[package]
+name = "ctl-macros"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Error-recovering compile-time DSL proc-macros (skill!, topic!, doc!, text!) for ctl-core"
+license.workspace = true
+repository.workspace = true
+keywords = ["cli", "macros", "document", "markdown"]
+categories = ["command-line-interface", "development-tools::procedural-macro-helpers"]
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cap-lints", "warn"]
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+
+[dev-dependencies]
+indoc.workspace = true
+insta.workspace = true
+rstest.workspace = true

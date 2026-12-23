@@ -97,6 +97,48 @@ const fn count_utf8_chars(raw: &str) -> usize {
     count
 }
 
+/// Compile-time check for a static `compatibility` note (non-empty, trimmed,
+/// at most [`MAX_COMPATIBILITY_LEN`] Unicode scalar values).
+///
+/// # Panics
+///
+/// Fails compilation in `const` evaluation when `raw` is empty, has leading or
+/// trailing ASCII whitespace, or exceeds [`MAX_COMPATIBILITY_LEN`] characters.
+pub const fn assert_valid_compatibility(raw: &str) {
+    let bytes = raw.as_bytes();
+    assert!(!bytes.is_empty(), "skill compatibility must not be empty");
+    assert!(
+        !bytes[0].is_ascii_whitespace() && !bytes[bytes.len() - 1].is_ascii_whitespace(),
+        "static skill compatibility must not have leading or trailing whitespace"
+    );
+    assert!(
+        count_utf8_chars(raw) <= MAX_COMPATIBILITY_LEN,
+        "skill compatibility exceeds maximum 500 characters"
+    );
+}
+
+/// Compile-time check that every slug or alias in `names` is unique under
+/// ASCII case-insensitive comparison.
+///
+/// # Panics
+///
+/// Fails compilation in `const` evaluation when two entries match
+/// case-insensitively.
+pub const fn assert_unique_topic_names(names: &[&str]) {
+    let mut i = 0;
+    while i < names.len() {
+        let mut j = i + 1;
+        while j < names.len() {
+            assert!(
+                !names[i].eq_ignore_ascii_case(names[j]),
+                "duplicate topic slug or alias (case-insensitive)"
+            );
+            j += 1;
+        }
+        i += 1;
+    }
+}
+
 /// Validated `agentskills.io` skill name: 1 to 64 lowercase ASCII alphanumeric
 /// characters or single internal hyphens.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

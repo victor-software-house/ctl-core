@@ -25,26 +25,49 @@
 //!     .notice(Notice::new(NoticeLevel::Warning, "one row is stale"));
 //! assert_eq!(document.blocks().len(), 4);
 //! ```
+//!
+//! Compile-time checks reject mismatched table row arity, unsafe static URLs,
+//! and unsupported `IntoSpans` types before a binary links:
+//!
+//! ```compile_fail
+//! use ctl_core::doc;
+//!
+//! let _bad = doc! {
+//!     table {
+//!         head { "A", "B" }
+//!         row { "only-one" }
+//!     }
+//! };
+//! ```
+//!
+//! ```compile_fail
+//! use ctl_core::text;
+//!
+//! let _bad = text! { link("javascript:alert(1)", "bad") };
+//! ```
+//!
+//! ```compile_fail
+//! use ctl_core::text;
+//!
+//! let _bad = text! { code(42_u32) };
+//! ```
 
 pub use ctl_text::{Link, LinkError};
 
 mod code;
+#[doc(hidden)]
+pub mod dsl;
 mod list;
-mod macros;
 mod table;
 #[cfg(test)]
 mod tests;
 mod text;
 
 pub use code::CodeBlock;
+pub use ctl_macros::{doc, text};
 pub use list::{List, ListEntry, ListMarker};
-#[doc(inline)]
-pub use macros::text;
 pub use table::{CellLineLimit, Column, IntoRow, Stacked, Table, TableBuilder, TableFit};
-pub use text::{Role, Span, Text};
-
-#[doc(inline)]
-pub use crate::doc;
+pub use text::{DEFAULT_SPAN_SEPARATOR, IntoSpans, Role, Span, Text};
 
 /// An ordered list of blocks that make up a command's human output.
 ///

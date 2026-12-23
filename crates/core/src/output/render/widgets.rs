@@ -327,6 +327,10 @@ impl Renderer {
     fn push_spans(&self, target: &mut StyledText, text: &Text, default: Option<Role>) {
         let theme = self.options.theme;
         for span in text.spans() {
+            if span.role() == Role::LineBreak {
+                target.push("\n", theme.role_style(Role::Plain));
+                continue;
+            }
             let role = match (span.role(), default) {
                 (Role::Plain, Some(default)) => default,
                 (role, _) => role,

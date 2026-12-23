@@ -156,6 +156,49 @@ impl Link {
         Self::new(url)
     }
 
+    /// Validate a static URL literal under the same rules as [`Self::new`],
+    /// suitable for `const { ... }` evaluation.
+    ///
+    /// # Panics
+    ///
+    /// Fails compilation in a `const` context (or panics at run time) when
+    /// `url` exceeds [`MAX_LINK_LEN`] bytes, lacks an `http://`, `https://`,
+    /// or `file://` scheme followed by content, or contains a non-graphic or
+    /// unsafe character.
+    pub const fn assert_valid_url(url: &str) {
+        let bytes = url.as_bytes();
+        assert!(
+            bytes.len() <= MAX_LINK_LEN,
+            "link exceeds maximum 2083 bytes"
+        );
+        assert!(
+            has_scheme_const(bytes),
+            "link must start with http://, https://, or file:// followed by content"
+        );
+        let mut index = 0;
+        while index < bytes.len() {
+            assert!(
+                bytes[index].is_ascii_graphic(),
+                "link must contain printable non-whitespace ASCII only"
+            );
+            index += 1;
+        }
+    }
+
+    /// Construct a [`Link`] from a statically validated URL literal.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `url` violates [`Self::assert_valid_url`]. Call inside
+    /// `ctl-macros` or after `const { Link::assert_valid_url(url) }`.
+    #[must_use]
+    pub fn from_static(url: &'static str) -> Self {
+        Self::assert_valid_url(url);
+        Self {
+            url: Arc::from(url),
+        }
+    }
+
     /// The URL.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -167,6 +210,29 @@ impl fmt::Display for Link {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.url)
     }
+}
+
+/// `const` scheme check matching [`has_scheme`].
+const fn has_scheme_const(bytes: &[u8]) -> bool {
+    starts_with_scheme_const(bytes, b"http")
+        || starts_with_scheme_const(bytes, b"https")
+        || starts_with_scheme_const(bytes, b"file")
+}
+
+const fn starts_with_scheme_const(bytes: &[u8], scheme: &[u8]) -> bool {
+    if bytes.len() <= scheme.len() + 3 {
+        return false;
+    }
+    let mut index = 0;
+    while index < scheme.len() {
+        if !bytes[index].eq_ignore_ascii_case(&scheme[index]) {
+            return false;
+        }
+        index += 1;
+    }
+    bytes[scheme.len()] == b':'
+        && bytes[scheme.len() + 1] == b'/'
+        && bytes[scheme.len() + 2] == b'/'
 }
 
 /// Whether `url` starts with an allowed scheme, `://`, and at least one more

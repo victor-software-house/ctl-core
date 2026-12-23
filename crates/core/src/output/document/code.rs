@@ -37,6 +37,25 @@ impl CodeBlock {
         }
     }
 
+    /// Build a language-tagged code block after stripping common leading
+    /// indentation and a single empty leading or trailing line.
+    ///
+    /// Relative indentation inside `source` is preserved. Call [`Self::new`]
+    /// when intentional base indentation must stay untouched.
+    #[must_use]
+    pub fn dedent(language: impl Into<String>, source: impl Into<String>) -> Self {
+        let raw = source.into();
+        Self::new(language, dedent_source(&raw))
+    }
+
+    /// Build an untagged code block after stripping common leading indentation
+    /// and a single empty leading or trailing line.
+    #[must_use]
+    pub fn dedent_plain(source: impl Into<String>) -> Self {
+        let raw = source.into();
+        Self::plain(dedent_source(&raw))
+    }
+
     /// The optional language identifier (for example `"sh"` or `"toml"`).
     #[must_use]
     pub fn language(&self) -> Option<&str> {
@@ -48,4 +67,46 @@ impl CodeBlock {
     pub fn source(&self) -> &str {
         &self.source
     }
+}
+
+/// Strip one blank leading/trailing line and the shared leading space/tab
+/// indentation across non-empty lines while keeping relative indentation.
+#[must_use]
+pub(crate) fn dedent_source(raw: &str) -> String {
+    let normalized = raw.replace("\r\n", "\n");
+    let mut lines: Vec<&str> = normalized.split('\n').collect();
+    if lines
+        .first()
+        .is_some_and(|line| line.bytes().all(|b| matches!(b, b' ' | b'\t')))
+    {
+        lines.remove(0);
+    }
+    if lines
+        .last()
+        .is_some_and(|line| line.bytes().all(|b| matches!(b, b' ' | b'\t')))
+    {
+        let _ = lines.pop();
+    }
+    let min_indent = lines
+        .iter()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            line.bytes()
+                .take_while(|b| matches!(b, b' ' | b'\t'))
+                .count()
+        })
+        .min()
+        .unwrap_or(0);
+    let mut out = String::with_capacity(normalized.len());
+    for (index, line) in lines.iter().enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        if line.trim().is_empty() {
+            continue;
+        }
+        let trim_at = min_indent.min(line.len());
+        out.push_str(&line[trim_at..]);
+    }
+    out
 }

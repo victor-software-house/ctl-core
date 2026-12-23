@@ -127,7 +127,7 @@ impl Theme {
     #[must_use]
     pub const fn role_style(self, role: Role) -> Style {
         match role {
-            Role::Plain => self.plain,
+            Role::Plain | Role::LineBreak => self.plain,
             Role::Heading => self.heading,
             Role::Success => self.success,
             Role::Warning => self.warning,
@@ -156,6 +156,7 @@ impl Theme {
             Role::Id => self.id = style,
             Role::Strong => self.strong = style,
             Role::Emphasis => self.emphasis = style,
+            Role::LineBreak => {}
         }
         self
     }

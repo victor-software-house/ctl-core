@@ -101,9 +101,9 @@ fn doc_and_text_macros_build_structured_trees() {
             li { "Run " code { "pm verify" } " to re-hash every materialized store tree against " code { "pm.lock" } "." }
             li { "Run " code { "pm store status" } " to inspect store disk usage and active root counts." }
             li {
-                "Run " code { "pm store gc --dry-run" } " before " code { "pm store gc" }
+                "Run " code("pm store gc --dry-run") " before " code("pm store gc")
                 " to prune unused store trees and dead root links."
-                code("sh") { "pm store gc --dry-run" }
+                code_block("sh") { "pm store gc --dry-run" }
             }
         }
     };
@@ -179,8 +179,8 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
         ul {
             li { "Run " code { "pm verify" } " against " code { "pm.lock" } "." }
             li {
-                "Run " code { "pm store gc --dry-run" } " first."
-                code("sh") { "pm store gc --dry-run" }
+                "Run " code("pm store gc --dry-run") " first."
+                code_block("sh") { "pm store gc --dry-run" }
             }
         }
     };
@@ -258,11 +258,15 @@ fn document_ast_constructors_and_conversions_work() {
 
     let linked = text! {
         link(&url) { "docs" } " "
-        id { "A-1" } " " metavar { "<FILE>" } " "
-        strong { "bold" } " " b { "b" } " " em { "em" } " " i { "i" } " "
-        warning { "w" } " " error { "e" } " " heading { "h" }
+        link("https://agentskills.io/spec", "spec") " "
+        id("A-1") " " metavar("<FILE>") " "
+        strong("bold") " " em("em") " "
+        code(["-c", "-d"]) " " code(["-p", "-P"], "/") " "
+        warning("w") " " error("e") " " heading("h") br;
+        "next line"
     };
     assert_eq!(linked.spans().first().and_then(Span::link), Some(&url));
+    assert!(linked.spans().iter().any(|s| s.role() == Role::LineBreak));
 
     let entry = ListEntry::new("lead")
         .paragraph("follow up")
@@ -297,4 +301,194 @@ fn document_ast_constructors_and_conversions_work() {
         let from_rule: Document = rule.into();
         assert_eq!(from_rule.blocks().len(), 1);
     }
+}
+
+#[test]
+fn into_spans_dispatches_single_values_and_collections_with_custom_separators() {
+    use std::borrow::Cow;
+
+    use super::text;
+
+    let owned = String::from("--json");
+    let cow: Cow<'_, str> = Cow::Borrowed("--quiet");
+    let slice: &[&str] = &["alpha", "beta"];
+    let vec_items = vec!["one".to_owned(), "two".to_owned()];
+
+    let joined = text! {
+        code("pm.lock") " | "
+        code(&owned) " | "
+        code(cow) " | "
+        code(["-c", "-d"]) " | "
+        code(slice) " | "
+        code(&vec_items) " | "
+        code(["-p", "-P"], "/") " | "
+        code(["a", "b"], "")
+    };
+
+    let code_texts: Vec<&str> = joined
+        .spans()
+        .iter()
+        .filter(|span| span.role() == Role::Code)
+        .map(Span::text)
+        .collect();
+    assert_eq!(
+        code_texts,
+        vec![
+            "pm.lock", "--json", "--quiet", "-c", "-d", "alpha", "beta", "one", "two", "-p", "-P",
+            "a", "b",
+        ]
+    );
+    let plain_texts: Vec<&str> = joined
+        .spans()
+        .iter()
+        .filter(|span| span.role() == Role::Plain)
+        .map(Span::text)
+        .collect();
+    assert_eq!(
+        plain_texts,
+        vec![
+            " | ", " | ", " | ", ", ", " | ", ", ", " | ", ", ", " | ", "/", " | ",
+        ]
+    );
+}
+
+#[test]
+fn code_block_dedent_and_verbatim_preserve_expected_indentation() {
+    use indoc::indoc;
+
+    use super::doc;
+
+    let indented = indoc! {r#"
+
+            [projections]
+              default = "nu"
+    "#};
+    let expected = indoc! {r#"
+        [projections]
+          default = "nu""#};
+    let runtime = CodeBlock::dedent("toml", indented);
+    let plain_runtime = CodeBlock::dedent_plain(indented);
+    assert_eq!(runtime.source(), expected);
+    assert_eq!(plain_runtime.source(), expected);
+
+    let doc_blocks = doc! {
+        code_block("toml") { indented }
+        code_block(verbatim "toml") { "    keep" }
+        code_block { indented }
+        code_block(verbatim) { "  raw" }
+    };
+    assert_eq!(doc_blocks.blocks().len(), 4);
+    assert_eq!(
+        doc_blocks.blocks()[0],
+        Block::Code(CodeBlock::new("toml", expected))
+    );
+    assert_eq!(
+        doc_blocks.blocks()[1],
+        Block::Code(CodeBlock::new("toml", "    keep"))
+    );
+    assert_eq!(
+        doc_blocks.blocks()[2],
+        Block::Code(CodeBlock::plain(expected))
+    );
+    assert_eq!(
+        doc_blocks.blocks()[3],
+        Block::Code(CodeBlock::plain("  raw"))
+    );
+}
+
+#[cfg(feature = "view")]
+#[test]
+fn hard_line_breaks_project_cleanly_across_markdown_pretty_and_tsv() {
+    use indoc::indoc;
+
+    use super::doc;
+    use crate::color::ColorMode;
+    use crate::format::{MARKDOWN, PRETTY, TSV};
+    use crate::view::{Present, View};
+
+    struct Sample(Document);
+    impl serde::Serialize for Sample {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.serialize_unit()
+        }
+    }
+    impl Present for Sample {
+        fn present(&self) -> Document {
+            self.0.clone()
+        }
+    }
+
+    let doc = doc! {
+        h { "Title" br; "line" }
+        p { "First line." br; "Second line." }
+        ul {
+            li { "Lead line." br; "Continuation line." }
+        }
+        table {
+            head { code("Flag"), "Description" }
+            row { "--env", { "Line A." br; "Line B." } }
+        }
+    };
+
+    let md = View::new(&MARKDOWN, ColorMode::Never)
+        .capture(&Sample(doc.clone()))
+        .expect("capture markdown");
+    assert_eq!(
+        md.text(),
+        indoc! {r"
+            # Title line
+
+            First line.\
+            Second line.
+
+            - Lead line.\
+              Continuation line.
+
+            | Flag | Description |
+            | --- | --- |
+            | `--env` | Line A.<br>Line B. |
+        "}
+    );
+
+    let pretty = View::new(&PRETTY, ColorMode::Never)
+        .width(80)
+        .capture(&Sample(doc.clone()))
+        .expect("capture pretty");
+    assert_eq!(
+        pretty.text(),
+        indoc! {"
+            Title
+            line
+
+            First line.
+            Second line.
+
+            · Lead line.
+              Continuation line.
+
+            ┌───────┬─────────────┐
+            │ Flag  ┆ Description │
+            ╞═══════╪═════════════╡
+            │ --env ┆ Line A.     │
+            │       ┆ Line B.     │
+            └───────┴─────────────┘
+        "}
+    );
+
+    let tsv = View::new(&TSV, ColorMode::Never)
+        .capture(&Sample(doc))
+        .expect("capture tsv");
+    assert_eq!(
+        tsv.text(),
+        indoc! {r"
+            First line.
+            Second line.
+
+            Lead line.
+            Continuation line.
+
+            Flag	Description
+            --env	Line A.\nLine B.
+        "}
+    );
 }

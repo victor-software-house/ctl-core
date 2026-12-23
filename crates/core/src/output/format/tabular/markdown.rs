@@ -81,11 +81,12 @@ fn safe_chars(text: &str) -> impl Iterator<Item = char> + '_ {
         .filter(|character| matches!(character, '\t' | '\n' | '\r') || !is_unsafe(*character))
 }
 
-/// Whether inline Markdown spans are written inside a pipe-table cell.
+/// Context controlling inline Markdown escaping.
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum CellEscaping {
     Plain,
     TableCell,
+    Heading,
 }
 
 /// Write an inline code span delimited by a backtick run longer than any run
@@ -122,7 +123,7 @@ fn write_inline_code(out: &mut Buffer, raw: &str, escaping: CellEscaping) {
                 }
             }
         }
-        CellEscaping::Plain => out.push_str(&cleaned),
+        CellEscaping::Plain | CellEscaping::Heading => out.push_str(&cleaned),
     }
     if needs_pad {
         out.push(' ');
@@ -133,12 +134,28 @@ fn write_inline_code(out: &mut Buffer, raw: &str, escaping: CellEscaping) {
 /// Write one semantic [`Span`] in Markdown, respecting `default_role` for plain
 /// spans and `escaping` inside pipe tables.
 fn write_span(out: &mut Buffer, span: &Span, default_role: Option<Role>, escaping: CellEscaping) {
+    if span.role() == Role::LineBreak {
+        match escaping {
+            CellEscaping::Plain => out.push_str("\\\n"),
+            CellEscaping::TableCell => out.push_str("<br>"),
+            CellEscaping::Heading => out.push(' '),
+        }
+        return;
+    }
     let role = match (span.role(), default_role) {
         (Role::Plain, Some(default)) => default,
         (role, _) => role,
     };
     let mut inner = Buffer::new("\n");
     match role {
+        Role::LineBreak => {
+            match escaping {
+                CellEscaping::Plain => out.push_str("\\\n"),
+                CellEscaping::TableCell => out.push_str("<br>"),
+                CellEscaping::Heading => out.push(' '),
+            }
+            return;
+        }
         Role::Code => write_inline_code(&mut inner, span.text(), escaping),
         Role::Strong => {
             let cleaned: String = safe_chars(span.text()).collect();
@@ -146,7 +163,7 @@ fn write_span(out: &mut Buffer, span: &Span, default_role: Option<Role>, escapin
                 inner.push_str("**");
                 match escaping {
                     CellEscaping::TableCell => escape_cell_chars(&mut inner, cleaned.chars()),
-                    CellEscaping::Plain => inner.push_str(&cleaned),
+                    CellEscaping::Plain | CellEscaping::Heading => inner.push_str(&cleaned),
                 }
                 inner.push_str("**");
             }
@@ -157,7 +174,7 @@ fn write_span(out: &mut Buffer, span: &Span, default_role: Option<Role>, escapin
                 inner.push('*');
                 match escaping {
                     CellEscaping::TableCell => escape_cell_chars(&mut inner, cleaned.chars()),
-                    CellEscaping::Plain => inner.push_str(&cleaned),
+                    CellEscaping::Plain | CellEscaping::Heading => inner.push_str(&cleaned),
                 }
                 inner.push('*');
             }
@@ -171,7 +188,7 @@ fn write_span(out: &mut Buffer, span: &Span, default_role: Option<Role>, escapin
         | Role::Muted
         | Role::Id => match escaping {
             CellEscaping::TableCell => escape_cell_chars(&mut inner, safe_chars(span.text())),
-            CellEscaping::Plain => inner.push_all(safe_chars(span.text())),
+            CellEscaping::Plain | CellEscaping::Heading => inner.push_all(safe_chars(span.text())),
         },
     }
     let rendered = inner.into_string();
@@ -243,7 +260,7 @@ fn fenced(out: &mut Buffer, language: Option<&str>, text: Source<'_>) {
 fn inline_heading(source: Source<'_>) -> Option<String> {
     let mut raw = Buffer::new("\n");
     match source {
-        Source::Text(text) => write_rich_text(&mut raw, text, None, CellEscaping::Plain),
+        Source::Text(text) => write_rich_text(&mut raw, text, None, CellEscaping::Heading),
         Source::Str(text) => raw.push_all(safe_chars(text)),
     }
     let rendered = raw.into_string();
