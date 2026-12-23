@@ -47,9 +47,10 @@ When no token resolves, return `AuthError::MissingToken` carrying a pre-filled G
 - **Alternative considered:** Integrating OS keychain (`keyring`) or calling `gh auth token` automatically. Keychain adds platform-specific native dependencies and signing considerations not yet owned by `ctl-core`; falling back to `gh auth token` reintroduces the `gh` binary dependency and hides which identity is pushing.
 - **Override and disable paths:** Callers override automatic env/command lookup by passing an explicit token to `TokenResolver::fixed`, override the API base URL via `GITHUB_API_URL` or `ClientConfig::api_base_url`, and disable command execution by leaving `command` unset or passing `TokenResolver::env_only()`.
 
-### 5. Secret redaction invariant
+### 5. Secret redaction and host allowlist invariants
 
 Mark every `Authorization` header as sensitive (`HeaderValue::set_sensitive(true)`), strip URLs from `reqwest::Error` via `reqwest::Error::without_url`, and scrub the resolved token from every HTTP error body, pkt-line error, and `Debug` implementation (`Token` wraps a private string whose `Debug` prints `<redacted>`).
+Reject any remote host other than `github.com` (normalizing `ssh.github.com` to `github.com`) or an explicitly configured enterprise host before resolving tokens or sending HTTP requests, so a crafted or typo-squatted remote URL can never receive `GITHUB_TOKEN`.
 
 ## Risks and Trade-offs
 

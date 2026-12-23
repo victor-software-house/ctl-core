@@ -51,6 +51,16 @@ When no token resolves, `TokenResolver::resolve` SHALL return `AuthError::Missin
 - **WHEN** `redact_userinfo("https://user:secret@github.com/acme/app.git")` is called
 - **THEN** it returns `"https://github.com/acme/app.git"`
 
+### Requirement: Host allowlist prevents sending tokens to arbitrary hosts
+
+`GitHubClient` and `push_ref` SHALL send tokens only to `github.com` (normalizing `ssh.github.com` to `github.com`) or an explicitly allowed GitHub Enterprise host configured by the caller.
+Any other host SHALL fail closed before token resolution or any HTTP request.
+
+#### Scenario: Unlisted host rejected before network I/O
+
+- **WHEN** `GitHubClient` or `push_ref` is constructed for host `attacker.example.com` with default allowed hosts (`["github.com"]`)
+- **THEN** it returns an invalid-host error without resolving tokens or issuing any HTTP request
+
 ### Requirement: Blocking REST client manages refs, default branch, and pull requests
 
 `GitHubClient` SHALL provide blocking REST methods for `commit_exists`, `create_ref`, `set_default_branch`, `find_open_pr` (matching only same-repository heads), `create_pr` (supporting `draft`), `update_pr`, and `get_pr_head`.
