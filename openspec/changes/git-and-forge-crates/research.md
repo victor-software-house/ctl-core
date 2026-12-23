@@ -62,7 +62,7 @@ OpenAPI generators cover REST only; GitHub mutations such as `createCommitOnBran
 Depending on `cynic` from `ctl-forge` (behind the opt-in `github-graphql` feature) does **not** relicense `ctl-core`, `ctl-forge`, `verctl`, or `forkctl`: all workspace crates stay `MIT`.
 Only modifications to `cynic`'s own MPL-2.0 source files would require MPL-2.0 disclosure, and `ctl-core` consumes `cynic` unmodified from crates.io.
 Adding `"MPL-2.0"` to `[licenses].allow` in [deny.toml][deny-toml] is therefore safe and documented.
-`cynic` currently depends on `thiserror 1.x` while `ctl-core` uses `thiserror 2.x`; if `cargo-deny` flags that version split, record a scoped `thiserror@1` skip entry in `deny.toml` until upstream upgrades.
+`cynic-codegen` (`3.14.0`) depends on `syn 2` (already skipped in `deny.toml` for `garde_derive`) and `thiserror 1.x` while `ctl-core` uses `thiserror 2.x`; record a scoped `thiserror@1` skip in `deny.toml` until upstream upgrades.
 
 ## 5. Codegen workspace architecture
 
