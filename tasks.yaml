@@ -116,23 +116,6 @@ queue:
     notes:
       - '2026-12-04: org Renovate weekly runs on 2026-11-23 and 2026-11-30 arrived 12-13 hours late after its internal Monday before-9am BRT window closed, leaving ctl-core without update PRs.'
 
-  - id: CTC-094
-    title: >-
-      Replace SkillProse with native progressive skills, agent help, and global
-      similarity suggestions
-    scope: "ctl-core: catalog/skill, cli/help, app/agent, app/error_body, ctl-fixture"
-    outcome: >-
-      CLIs built on ctl-core ship progressive three-tier skills, configurable agent
-      help and error recovery, and zero-dep did-you-mean suggestions across commands,
-      flags, values, and built-in verbs without template engines or SkillProse.
-    blocked_by: []
-    acceptance:
-      - SkillProse and App::with_skill_prose are removed and replaced by type-safe SkillDoc, SkillTopic, SkillBudget, and built-in skill flags (--stub, --frontmatter, --full, --topics, <topic>).
-      - App exposes configurable AgentHelp footer (separate from Examples) and zero-subprocess agent env detection emitting targeted help on non-JSON exit-2 errors.
-      - Zero-dependency similarity matching suggests close commands, built-in verbs, flags, values, and topics in both pretty stderr and ParseFailure JSON without enabling clap/suggestions.
-      - Full verify, check:features, check:tree, check:size, and coverage gates pass on Linux x86-64.
-    plan: openspec/changes/native-skills-and-suggestions/proposal.md
-
   - id: CTC-095
     title: >-
       Add lightweight local BM25 and trigram search across skill topics and command
@@ -291,6 +274,21 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-094
+    title: >-
+      Replace SkillProse with native progressive skills, agent help, and global
+      similarity suggestions
+    scope: "ctl-core: catalog/skill, cli/help, app/agent, app/error_body, ctl-fixture"
+    outcome: >-
+      CLIs built on ctl-core ship progressive three-tier skills, configurable agent
+      help and error recovery, and zero-dep did-you-mean suggestions across commands,
+      flags, values, and built-in verbs without template engines or SkillProse.
+    plan: openspec/changes/archive/2026-12-23-native-skills-and-suggestions/proposal.md
+    completed: 2026-12-23T16:27:11
+    evidence:
+      - openspec/changes/archive/2026-12-23-native-skills-and-suggestions/
+    disposition: completed
+
   - id: CTC-075
     title: Resolve deferred template v0.0.175 Rust lint baselines and ast-grep ignores
     scope: >-
