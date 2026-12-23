@@ -147,6 +147,19 @@ queue:
       - Exposed through a configurable query path on skill/describe and covered by deterministic ranking tests and .text size budgets.
     notes:
       - Follow-up to native-skills-and-suggestions Damerau-Levenshtein typo matching; stays minimal and local with no embedded vector or KV database.
+
+  - id: CTC-096
+    title: Add ctl-github leaf crate for GitHub REST and Smart HTTP push
+    scope: feature
+    outcome: >-
+      ctl CLIs share one native GitHub auth, REST, and exact-lease Smart HTTP push
+      crate without shelling out to git or gh.
+    blocked_by: []
+    acceptance:
+      - ctl-github compiles behind ctl-core's github feature with zero impact on existing size tiers.
+      - Smart HTTP push enforces exact-lease CAS and redacts tokens in every error.
+      - Token resolution supports env vars, an optional command, and a pre-filled token creation URL with no secret-manager coupling.
+    plan: openspec/changes/github-smart-http-push/proposal.md
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
