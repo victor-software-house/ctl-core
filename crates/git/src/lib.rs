@@ -5,6 +5,8 @@
 //! `Lease`, `HttpAuth`, and `AllowedHosts`) without pulling `reqwest` or
 //! `flate2` into consumers that only inspect local repositories.
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 pub mod remote;
 pub mod repo;
 

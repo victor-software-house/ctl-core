@@ -4,6 +4,8 @@
 //! All provider API domains are opt-in behind Cargo features so consumers
 //! compile only the endpoints they call.
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 pub mod auth;
 pub mod github;
 pub mod hosts;
