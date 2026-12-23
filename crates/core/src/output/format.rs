@@ -79,7 +79,11 @@ pub use stream::RecordWriter;
 #[cfg(feature = "view")]
 pub use tabular::csv::{CSV, Csv};
 #[cfg(feature = "view")]
-pub use tabular::markdown::{MARKDOWN, Markdown};
+pub(crate) use tabular::markdown::COMPACT_MARKDOWN;
+#[cfg(feature = "view")]
+pub use tabular::markdown::{
+    MARKDOWN, MARKDOWN_ALIGNED, Markdown, MarkdownOptions, MarkdownTableStyle,
+};
 #[cfg(feature = "view")]
 pub use tabular::tsv::{TSV, Tsv};
 

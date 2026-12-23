@@ -64,26 +64,23 @@ impl Present for Done {
 }
 
 fn build_app() -> App<Cli> {
-    let app = App::<Cli>::new("toy").view(|cli| cli.output.view());
+    let app = App::<Cli>::new("toy")
+        .fallback_width(Some(80))
+        .view(|cli| cli.output.view());
     #[cfg(feature = "skill")]
-    let app = app.skill(
-        SkillDoc::new()
-            .description(SkillDescription::from_static(
-                "Manage toy deployments safely.",
-            ))
-            .license("MIT")
-            .example("Inspect deployment status", "toy status --json")
-            .topic(
-                SkillTopic::new(
-                    TopicSlug::from_static("auth"),
-                    "Credentials and token setup",
-                    Document::new()
-                        .paragraph("Store tokens in your keyring rather than shell history."),
-                )
-                .alias("login")
-                .keyword("token"),
-            ),
-    );
+    let app = app.skill(skill! {
+        description: "Manage toy deployments safely.",
+        license: "MIT",
+        examples {
+            "Inspect deployment status" => "toy status --json",
+        }
+        topic("auth") {
+            summary: "Credentials and token setup",
+            aliases: ["login"],
+            keywords: ["token"],
+            p { "Store tokens in your keyring rather than shell history." }
+        }
+    });
     app
 }
 

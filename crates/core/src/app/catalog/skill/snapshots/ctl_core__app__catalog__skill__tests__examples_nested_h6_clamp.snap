@@ -1,0 +1,21 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: deep.to_markdown()
+---
+# L1
+
+## L2
+
+### L3
+
+#### L4
+
+##### L5
+
+###### Examples
+
+###### Deep `h6` example
+
+```sh
+toy status
+```

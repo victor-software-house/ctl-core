@@ -1,10 +1,14 @@
-//! Temporary fixture trees and declarative git repositories for integration
-//! tests.
+//! Temporary fixture trees, declarative git repositories, and composable CLI
+//! surface snapshot helpers for integration tests.
 //!
 //! A [`Suite`] owns a temporary directory named after a test suite, and each
 //! [`Suite::scenario`] owns a directory inside it. Both directories are removed
 //! when dropped, so tests clean up when they go out of scope. Every I/O setup
 //! failure panics with the failing path: a broken fixture is a broken test.
+//!
+//! For CLI surface snapshot suites (`--help`, `<cli> skill`, `<cli> describe`),
+//! pair `ctl_core::catalog::SurfaceCrawl` with [`SurfaceRunner`],
+//! [`assert_surface_snapshots!`], and [`surface_snapshot_tests!`].
 //!
 //! ## Example
 //!
@@ -19,7 +23,8 @@
 //!
 //! ## Cargo features
 //!
-//! Default features are empty and pull only `tempfile`.
+//! Default features are empty and pull only `bon`, `ctl-agents`, and
+//! `tempfile`.
 //!
 //! - `git`: adds [`TestRepo`], [`GitScenario`], and [`BuiltRepo`] for isolated
 //!   git repositories materialized from numbered real-extension commit folders
@@ -47,6 +52,7 @@ mod command;
 #[cfg(feature = "git")]
 pub mod git;
 mod source;
+mod surface;
 
 pub use command::{
     FORCED_COLOR_ENV, SCRUBBED_ENV_VARS, assert_no_ansi_bytes, cli_command,
@@ -57,6 +63,9 @@ pub use git::{BuiltRepo, GitScenario, TestRepo};
 #[doc(hidden)]
 pub use source::__private;
 pub use source::{FixtureDir, FixtureFile};
+pub use surface::{
+    AnsiPolicy, SurfaceRunner, SurfaceRunnerBuilder, SurfaceTarget, normalize_version,
+};
 
 /// Open a committed fixture directory under `<crate>/tests/fixtures/`.
 ///

@@ -2,15 +2,15 @@
 //! Tier 2 live guides, Tier 3 topics, and `--full` expanded guides.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 
 use serde_json::Value;
 
 use super::{SkillDoc, SkillPart, SkillSentinel, SkillTopic};
-use crate::catalog::{CommandCatalog, CommandEntry, ErrorKindDoc, format_hints, required_names};
-use crate::document::{
-    CodeBlock, Column, Document, List, ListEntry, Section, Table, Text, doc, text,
+use crate::catalog::{
+    CommandCatalog, CommandEntry, CommandExample, ErrorKindDoc, examples_section, format_hints,
+    required_names,
 };
+use crate::document::{Column, Document, List, ListEntry, Section, Table, Text, doc, text};
 
 /// Whether a Tier 2 guide begins with YAML frontmatter.
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -122,7 +122,7 @@ pub(crate) fn render_stub(catalog: &CommandCatalog, doc: &SkillDoc) -> String {
     let mut out = String::new();
     frontmatter.write_yaml(&mut out);
     out.push('\n');
-    out.push_str(&stub_document(catalog, doc).to_markdown());
+    out.push_str(&stub_document(catalog, doc).to_markdown_with(doc.markdown));
     out
 }
 
@@ -184,7 +184,7 @@ fn render_with_optional_frontmatter(
         frontmatter.write_yaml(&mut out);
         out.push('\n');
     }
-    out.push_str(&document.to_markdown());
+    out.push_str(&document.to_markdown_with(doc.markdown));
     out
 }
 
@@ -214,7 +214,7 @@ pub(crate) fn topic_document(
 
 /// Render one Tier 3 topic guide as Markdown.
 pub(crate) fn render_topic(catalog: &CommandCatalog, doc: &SkillDoc, topic: &SkillTopic) -> String {
-    topic_document(catalog, doc, topic).to_markdown()
+    topic_document(catalog, doc, topic).to_markdown_with(doc.markdown)
 }
 
 /// Build the semantic [`Document`] for `<cli> skill --topics`.
@@ -229,7 +229,7 @@ pub(crate) fn topics_index_document(catalog: &CommandCatalog, doc: &SkillDoc) ->
 
 /// Render the topic index for `<cli> skill --topics` as Markdown.
 pub(crate) fn render_topics_index(catalog: &CommandCatalog, doc: &SkillDoc) -> String {
-    topics_index_document(catalog, doc).to_markdown()
+    topics_index_document(catalog, doc).to_markdown_with(doc.markdown)
 }
 
 fn build_guide_document(
@@ -450,29 +450,14 @@ fn append_examples_section(
     skill: &SkillDoc,
     commands: &[&CommandEntry],
 ) -> Document {
-    let mut rows: Vec<(&str, &str)> = Vec::new();
-    for example in &skill.examples {
-        rows.push((example.summary.as_str(), example.invocation.as_str()));
-    }
+    let mut all: Vec<&CommandExample> = skill.examples.iter().collect();
     for entry in commands {
-        for example in &entry.examples {
-            rows.push((example.summary.as_str(), example.invocation.as_str()));
-        }
+        all.extend(&entry.examples);
     }
-    if rows.is_empty() {
-        return doc;
+    match examples_section(&all, skill.examples_layout) {
+        Some(section) => doc.section(section),
+        None => doc,
     }
-    let mut script = String::new();
-    for (summary, invocation) in rows {
-        if !summary.trim().is_empty() {
-            let _ = writeln!(script, "# {}", summary.trim());
-        }
-        let _ = writeln!(script, "{}", invocation.trim());
-    }
-    doc.section(Section::new(
-        "Examples",
-        Document::new().code(CodeBlock::new("sh", script)),
-    ))
 }
 
 fn append_environment_section(doc: Document, catalog: &CommandCatalog) -> Document {

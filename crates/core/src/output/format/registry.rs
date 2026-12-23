@@ -9,7 +9,7 @@ use clap::{Arg, ArgAction, Command};
 use crate::flags::env_name;
 #[cfg(feature = "cli")]
 use crate::format::FormatParser;
-use crate::format::{CSV, Format, FormatName, JSON, MARKDOWN, PRETTY, TSV};
+use crate::format::{COMPACT_MARKDOWN, CSV, Format, FormatName, JSON, PRETTY, TSV};
 
 /// The formats a CLI offers, and which one is the default.
 ///
@@ -53,7 +53,7 @@ impl Formats {
     #[must_use]
     pub fn builtin() -> Self {
         Self {
-            registered: vec![&PRETTY, &JSON, &TSV, &CSV, &MARKDOWN],
+            registered: vec![&PRETTY, &JSON, &TSV, &CSV, &COMPACT_MARKDOWN],
             terminal: FormatName::PRETTY,
             piped: FormatName::TSV,
             stream: FormatName::JSON,

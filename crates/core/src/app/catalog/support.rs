@@ -147,6 +147,17 @@ impl<C> App<C> {
         self
     }
 
+    /// Attach multiple per-command metadata ([`CommandMeta`]) entries in one
+    /// fluent builder chain.
+    #[must_use]
+    pub fn command_metas<I>(mut self, metas: I) -> Self
+    where
+        I: IntoIterator<Item = CommandMeta>,
+    {
+        self.command_meta.extend(metas);
+        self
+    }
+
     /// Disable the built-in `<cli> describe [path...]` subcommand.
     #[cfg(feature = "describe")]
     #[must_use]
@@ -533,7 +544,12 @@ pub(super) fn try_emit_builtin_help<C>(
     words: &[String],
     view: &View,
 ) -> Option<ExitCode> {
-    match help::try_emit_grouped(cmd, words, &view.render_options(), &[], None) {
+    match help::try_emit_grouped(
+        cmd,
+        words,
+        &view.render_options(),
+        &help::HelpExtras::empty(),
+    ) {
         Ok(true) => Some(ExitCode::SUCCESS),
         Ok(false) => None,
         Err(error) => Some(app.written(Err(error), ExitCode::SUCCESS)),

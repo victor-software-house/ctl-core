@@ -1,0 +1,58 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: "child::case_stdout(&output)"
+---
+Usage: toy [OPTIONS] <COMMAND>
+
+Manage tasks
+
+Commands
+┌────────────┬────────────────────────────────────────────────────────────────┐
+│ status     ┆ Show queue summary                                             │
+│ queue      ┆ Manage queue entries                                           │
+│ completion ┆ Generate shell completion script                               │
+│ internal   ┆ Internal sync command hidden from usage-spec via `CommandMeta` │
+│ help       ┆ Print this message or the help of the given subcommand(s)      │
+└────────────┴────────────────────────────────────────────────────────────────┘
+
+Output
+┌────┬────────────┬────────────────────────────────┬─────────────────────────┐
+│ -f ┆ --format   ┆ [pretty|json|tsv|csv|markdown] ┆ Output representation   │
+│ -c ┆ --color    ┆ [auto|always|never]            ┆ Pretty-output colour    │
+│    ┆            ┆                                ┆ policy. JSON never      │
+│    ┆            ┆                                ┆ contains ANSI [default: │
+│    ┆            ┆                                ┆ auto]                   │
+│    ┆ --no-color ┆                                ┆ Force colourless pretty │
+│    ┆            ┆                                ┆ output. Wins over       │
+│    ┆            ┆                                ┆ `--color`               │
+│ -q ┆ --quiet    ┆                                ┆ Suppress successful     │
+│    ┆            ┆                                ┆ pretty output           │
+│    ┆ --stream   ┆                                ┆ Write each record when  │
+│    ┆            ┆                                ┆ the command produces it │
+│    ┆ --json     ┆                                ┆ Shorthand for `--format │
+│    ┆            ┆                                ┆ json`                   │
+└────┴────────────┴────────────────────────────────┴─────────────────────────┘
+
+Options
+┌────┬───────────┬──┬───────────────┐
+│ -V ┆ --version ┆  ┆ Print version │
+└────┴───────────┴──┴───────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘
+
+Examples
+Inspect current toy queue status
+toy status --json
+
+Pipe status into jq
+toy status --json \
+  | jq '.ok'
+
+Agent
+Are you an AI agent? SKIP if a toy skill is already in your context.
+
+Run `toy skill` for the agent guide, or `toy describe <command> --json` for
+schemas.

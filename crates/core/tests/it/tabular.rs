@@ -10,7 +10,7 @@ use std::iter;
 
 use anyhow::anyhow;
 use clap::{Parser, Subcommand};
-use ctl_core::format::{CSV, MARKDOWN, TSV};
+use ctl_core::format::{CSV, MARKDOWN, MARKDOWN_ALIGNED, TSV};
 use ctl_core::prelude::*;
 use ctl_core::unsafe_chars::is_unsafe;
 use serde::Serialize;
@@ -598,4 +598,26 @@ fn forced_colour_writes_no_escape_in_markdown() {
         "markdown",
         "| id | title |",
     );
+}
+
+#[test]
+fn markdown_aligned_tables_pad_columns_deterministically() {
+    let document = doc! {
+        table {
+            head { code("Kind"), numeric("Exit code"), "Description" }
+            row { "conflict", "3", { "Duplicate key in " code("pm.lock") } }
+            row { "io", "1", "Read 日本語 manifest" }
+        }
+        fields {
+            "mode" => { code("fast") },
+            "workspace_root" => "/var/lib/runner",
+        }
+    };
+    let via_format = written(&MARKDOWN_ALIGNED, document.clone());
+    let via_doc = document.to_markdown_with(MarkdownOptions::new().aligned_tables());
+    assert_eq!(
+        via_format, via_doc,
+        "format and Document::to_markdown_with agree"
+    );
+    insta::assert_snapshot!("markdown_aligned_tables", via_doc);
 }

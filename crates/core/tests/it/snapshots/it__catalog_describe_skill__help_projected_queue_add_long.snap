@@ -1,0 +1,43 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: "child::case_stdout(&output)"
+---
+Usage: toy queue add [OPTIONS] --title <TITLE>
+
+Add a task to the queue
+
+Options
+┌──┬────────────┬───────────────────┬──────────────────────────────────┐
+│  ┆ --title    ┆ TITLE             ┆ Task title                       │
+│  ┆ --priority ┆ [low|normal|high] ┆ Priority level [default: normal] │
+└──┴────────────┴───────────────────┴──────────────────────────────────┘
+
+Output
+┌────┬────────────┬────────────────────────────────┬─────────────────────────┐
+│ -f ┆ --format   ┆ [pretty|json|tsv|csv|markdown] ┆ Output representation   │
+│ -c ┆ --color    ┆ [auto|always|never]            ┆ Pretty-output colour    │
+│    ┆            ┆                                ┆ policy. JSON never      │
+│    ┆            ┆                                ┆ contains ANSI [default: │
+│    ┆            ┆                                ┆ auto]                   │
+│    ┆ --no-color ┆                                ┆ Force colourless pretty │
+│    ┆            ┆                                ┆ output. Wins over       │
+│    ┆            ┆                                ┆ `--color`               │
+│ -q ┆ --quiet    ┆                                ┆ Suppress successful     │
+│    ┆            ┆                                ┆ pretty output           │
+│    ┆ --stream   ┆                                ┆ Write each record when  │
+│    ┆            ┆                                ┆ the command produces it │
+│    ┆ --json     ┆                                ┆ Shorthand for `--format │
+│    ┆            ┆                                ┆ json`                   │
+└────┴────────────┴────────────────────────────────┴─────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘
+
+Examples
+┌──────────────────────────┬────────────────────────────┐
+│ Task                     ┆ Command                    │
+╞══════════════════════════╪════════════════════════════╡
+│ Add a task via queue add ┆ toy queue add --title ship │
+└──────────────────────────┴────────────────────────────┘

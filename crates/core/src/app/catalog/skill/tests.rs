@@ -8,8 +8,11 @@ use super::{
     SkillName, SkillTopic, StubConfig, TopicSlug, assert_unique_topic_names,
     assert_valid_compatibility,
 };
-use crate::catalog::{CommandCatalog, CommandExample, ErrorKindDoc};
-use crate::document::{Block, Document, Text, doc};
+use crate::catalog::{
+    CommandCatalog, CommandExample, ErrorKindDoc, ExamplesLayout, examples_section,
+};
+use crate::document::{Block, Document, Section, Text, doc};
+use crate::format::MarkdownOptions;
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {
@@ -461,4 +464,107 @@ fn skill_and_topic_macros_and_typestate_builders_cover_full_dsl() {
         assert_valid_compatibility("Requires Unix");
         assert_unique_topic_names(&["modes", "projections"]);
     }
+}
+
+#[test]
+fn examples_layout_auto_table_sections_script_and_aligned_tables_snapshot_cleanly() {
+    let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
+
+    let auto_table = crate::skill! {
+        description: "Manage toy tasks.",
+        omit_commands;
+        omit_environment;
+        omit_errors;
+        omit_topics;
+        examples {
+            { "Check " code("toy") " status in fast mode" } => "toy status --mode fast",
+            "Add one task" => r#"toy add --title "ship""#,
+        }
+    };
+    insta::assert_snapshot!(
+        "skill_examples_auto_table",
+        auto_table.render_guide(&catalog)
+    );
+
+    let auto_mixed = crate::skill! {
+        description: "Manage toy tasks.",
+        omit_commands;
+        omit_environment;
+        omit_errors;
+        omit_topics;
+        examples {
+            { "Check " code("toy") " status in fast mode" } => "toy status --mode fast",
+            { "Pipe " code("status") " through " code("jq") } => code_block("sh") {
+                "
+                toy status --mode full --json \\
+                  | jq '.status'
+                "
+            },
+            "Add one task after checking" => r#"toy add --title "ship""#,
+        }
+    };
+    insta::assert_snapshot!(
+        "skill_examples_auto_mixed_sections",
+        auto_mixed.render_guide(&catalog)
+    );
+
+    let script_layout = auto_table
+        .examples_layout(ExamplesLayout::Script)
+        .without_sentinel();
+    insta::assert_snapshot!(
+        "skill_examples_script_layout",
+        script_layout.render_guide(&catalog)
+    );
+
+    let aligned = crate::skill! {
+        description: "Manage toy tasks.",
+        align_tables;
+        examples {
+            { "Check " code("toy") " status" } => "toy status --mode fast",
+        }
+        topic("modes") {
+            summary: "Execution modes",
+            table {
+                head { code("Mode"), numeric("Cost"), "Summary" }
+                row { "fast", "1", "Quick pass" }
+                row { "full", "10", "Exhaustive pass" }
+            }
+        }
+    };
+    assert_eq!(
+        aligned.markdown_options(),
+        MarkdownOptions::new().aligned_tables()
+    );
+    insta::assert_snapshot!("skill_aligned_tables_guide", aligned.render_guide(&catalog));
+    insta::assert_snapshot!(
+        "skill_aligned_tables_topic",
+        aligned
+            .render_topic(&catalog, "modes")
+            .expect("modes topic exists")
+    );
+
+    let deep = Document::new().section(Section::new(
+        "L1",
+        Section::new(
+            "L2",
+            Section::new(
+                "L3",
+                Section::new(
+                    "L4",
+                    Section::new(
+                        "L5",
+                        examples_section(
+                            &[&CommandExample::new(
+                                crate::text! { "Deep " code("h6") " example" },
+                                "toy status",
+                            )],
+                            ExamplesLayout::Sections,
+                        )
+                        .expect("non-empty examples section"),
+                    ),
+                ),
+            ),
+        ),
+    ));
+    insta::assert_snapshot!("examples_nested_h6_clamp", deep.to_markdown());
 }

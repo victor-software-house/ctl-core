@@ -15,7 +15,7 @@ Clap types ──→ App ──→ typed domain result ──┬──→ JSON
 
 ## What it provides
 
-- Document-rendered `-h`/`--help` and `-V`/`--version` wrapped to terminal width, supporting `after_help` examples, dedicated `AgentHelp` footers, `long_about`/`long_help`, visible aliases, and `App::command_group` sections.
+- Document-rendered `-h`/`--help` and `-V`/`--version` wrapped to terminal width, supporting `after_help` examples, projected `SkillDoc`/`CommandMeta` examples (`ExamplesLayout`, `HelpExamples`), dedicated `AgentHelp` footers, `long_about`/`long_help`, visible aliases, `App::command_metas`, and `App::command_group` sections.
 - Reusable CLI flags (`-c`/`--color`, `-f`/`--format`, `--json`, `-n`/`--dry-run`, `-q`/`--quiet`) and `#[command(env_prefix = "MYCTL")]` binding every long option to `MYCTL_<LONG>`.
 - Strict stream separation: success writes to stdout, errors write to stderr (leaving stdout empty), JSON never contains ANSI escape bytes, and `--quiet` hides only successful human output.
 - Zero-dependency typo suggestions across subcommands (including built-in verbs), long flags, and enumerated values, plus zero-subprocess agent shell detection ([`ctl-agents`](https://crates.io/crates/ctl-agents) re-exported as `ctl_core::agent`) that appends targeted command help on non-JSON exit-2 usage errors.
@@ -80,7 +80,7 @@ The default feature is `app`; enable only the tiers your crate uses:
 | `view` | Pretty, JSON, and colourless rendering over one model |
 | `cli` | Clap helpers (`OutputArgs`, `DryRunArgs`) and parser defaults |
 | `help` | Styled help via the document renderer |
-| `app` | Full lifecycle: parse, run, present, exit, and `CommandCatalog` |
+| `app` | Full lifecycle: parse, run, present, exit, `CommandCatalog`, and `SurfaceCrawl` |
 | `usage` | mise Usage spec (`--usage-spec`) for mounted tasks |
 | `describe`, `skill`, `man`, `mcp` | Built-in `describe`, progressive three-tier `skill` (`SkillDoc`), roff `man(1)` pages, and transport-agnostic MCP server over `CommandCatalog` |
 | `unsafe-chars` | `unsafe_chars::is_unsafe` and `strip_unsafe` |
@@ -88,7 +88,7 @@ The default feature is `app`; enable only the tiers your crate uses:
 | `validate`, `input-yaml`, `input-json`, `input-toml`, `input` | Shared garde validators and strict config loaders (`input` enables `input-yaml` + `validate`) |
 | `shell`, `completion`, `shell-init` | Shell completion and init subcommands |
 | `error-context` | Structured Clap parse error context in the JSON error envelope's `parse` field |
-| `fixture` | Declarative temporary file trees (`ctl-fixture`) for integration tests |
+| `fixture` | Declarative temporary file trees and CLI surface snapshot runners (`ctl-fixture`) for integration tests |
 
 ## Documentation
 

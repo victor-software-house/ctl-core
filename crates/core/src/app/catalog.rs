@@ -18,15 +18,18 @@ mod report;
 #[cfg(feature = "skill")]
 pub mod skill;
 pub(in crate::app) mod support;
+mod surface;
 mod walk;
 
 pub use args::{ArgumentRequirement, ArgumentScope, CommandArgument};
-pub use meta::{CommandExample, CommandHints, CommandMeta, ErrorKindDoc, Exposure};
+pub(crate) use meta::examples_section;
+pub use meta::{CommandExample, CommandHints, CommandMeta, ErrorKindDoc, ExamplesLayout, Exposure};
 pub use report::CatalogReport;
 #[cfg(feature = "skill")]
 pub(crate) use report::format_hints;
 #[cfg(any(feature = "skill", feature = "mcp"))]
 pub(crate) use report::required_names;
+pub use surface::{SurfaceCase, SurfaceCrawl, SurfaceCrawlBuilder, SurfaceGroup, SurfaceToggle};
 
 /// Non-leaf command group that owns nested subcommands.
 ///

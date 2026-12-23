@@ -1,0 +1,14 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: "aligned.render_topic(&catalog, \"modes\").expect(\"modes topic exists\")"
+---
+# toy skill: modes
+
+Execution modes
+
+| Mode   | Cost | Summary         |
+| ------ | ---: | --------------- |
+| `fast` |    1 | Quick pass      |
+| `full` |   10 | Exhaustive pass |
+
+[toy:skill:modes] end of topic v1.2.3

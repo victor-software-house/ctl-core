@@ -596,6 +596,23 @@ fn code_block_highlights_known_languages_with_nishiki_only_when_coloured() {
             .width(60),
     );
     assert_eq!(disabled, expected_plain);
+
+    let multiline = Document::new().code_block(
+        "sh",
+        indoc! {r"
+            toy status --json \
+              | jq '.ok'
+        "},
+    );
+    let highlighted_auto = multiline.render(RenderOptions::new(ColorMode::Auto).width(60));
+    assert_eq!(
+        highlighted_auto,
+        indoc! {r"
+            toy status --json \
+              | jq '.ok'
+        "},
+        "multi-line highlight clears per-line token buffer without duplicating shorter lines"
+    );
 }
 
 #[test]

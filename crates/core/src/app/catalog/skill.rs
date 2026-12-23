@@ -73,9 +73,10 @@ use std::collections::BTreeMap;
 
 use bon::Builder;
 
-use super::{CommandCatalog, CommandExample};
+use super::{CommandCatalog, CommandExample, ExamplesLayout};
 use crate::app::error_body::similarity;
 use crate::document::{Block, Document, Section, Text};
+use crate::format::MarkdownOptions;
 
 mod budget;
 mod frontmatter;
@@ -251,6 +252,8 @@ pub struct SkillDoc {
     pub(super) topics: Vec<SkillTopic>,
     pub(super) budget: SkillBudget,
     pub(super) sentinel: SkillSentinel,
+    pub(super) examples_layout: ExamplesLayout,
+    pub(super) markdown: MarkdownOptions,
     pub(super) omitted: OmittedSections,
 }
 
@@ -292,6 +295,8 @@ impl SkillDoc {
         topics: Vec<SkillTopic>,
         #[builder(default)] budget: SkillBudget,
         #[builder(default)] sentinel: SkillSentinel,
+        #[builder(default)] examples_layout: ExamplesLayout,
+        #[builder(default)] markdown: MarkdownOptions,
     ) -> Self {
         let description = match description {
             DescriptionSource::Explicit(desc) => Some(desc.into_string()),
@@ -312,6 +317,8 @@ impl SkillDoc {
             topics,
             budget,
             sentinel,
+            examples_layout,
+            markdown,
             omitted: OmittedSections::default(),
         }
     }
@@ -492,7 +499,7 @@ impl SkillDoc {
     }
 
     /// Add one top-level usage example to the `## Examples` section.
-    pub fn example(mut self, summary: impl Into<String>, invocation: impl Into<String>) -> Self {
+    pub fn example(mut self, summary: impl Into<Text>, invocation: impl Into<String>) -> Self {
         self.examples.push(CommandExample::new(summary, invocation));
         self
     }
@@ -551,6 +558,45 @@ impl SkillDoc {
     pub fn without_sentinel(mut self) -> Self {
         self.sentinel = SkillSentinel::Disabled;
         self
+    }
+
+    /// Choose how `## Examples` renders in both `<cli> skill` and `--help`.
+    /// Defaults to [`ExamplesLayout::Auto`].
+    pub const fn examples_layout(mut self, layout: ExamplesLayout) -> Self {
+        self.examples_layout = layout;
+        self
+    }
+
+    /// Configure GFM Markdown projection options (such as aligned pipe tables)
+    /// applied to every rendered Markdown tier of this skill.
+    pub const fn markdown(mut self, options: MarkdownOptions) -> Self {
+        self.markdown = options;
+        self
+    }
+
+    /// Pad GFM pipe tables in rendered Markdown tiers so column dividers align
+    /// vertically.
+    pub const fn align_tables(mut self) -> Self {
+        self.markdown = self.markdown.aligned_tables();
+        self
+    }
+
+    /// Configured [`ExamplesLayout`] policy.
+    #[must_use]
+    pub const fn configured_examples_layout(&self) -> ExamplesLayout {
+        self.examples_layout
+    }
+
+    /// Configured [`MarkdownOptions`] used for Markdown projection.
+    #[must_use]
+    pub const fn markdown_options(&self) -> MarkdownOptions {
+        self.markdown
+    }
+
+    /// Top-level [`CommandExample`] entries declared on this skill.
+    #[must_use]
+    pub fn configured_examples(&self) -> &[CommandExample] {
+        &self.examples
     }
 
     /// Registered Tier 3 deep-dive topics.

@@ -1,0 +1,30 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: aligned.render_guide(&catalog)
+---
+# toy
+
+Manage toy tasks.
+
+## Commands
+
+| Command      | Aliases | Summary        | Hints |
+| ------------ | ------- | -------------- | ----- |
+| `toy status` | `st`    | Inspect status | none  |
+| `toy add`    | -       | Add one task   | none  |
+
+Run `toy describe <command> --json` or `toy <command> --help` for exact flags, defaults, and input schemas.
+
+## Examples
+
+| Task               | Command                  |
+| ------------------ | ------------------------ |
+| Check `toy` status | `toy status --mode fast` |
+
+## Topics
+
+| Topic   | Command           | Summary         |
+| ------- | ----------------- | --------------- |
+| `modes` | `toy skill modes` | Execution modes |
+
+[toy:skill] end of guide v1.2.3

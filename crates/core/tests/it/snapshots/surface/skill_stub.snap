@@ -1,0 +1,29 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: __ctl_rendered
+---
+---
+name: toy
+description: Manage repository tasks deterministically.
+---
+
+# toy
+
+Manage repository tasks deterministically.
+
+## Live guide
+
+Run `toy skill` directly without piping to load the current CLI guide.
+
+Confirm that output ends with `[toy:skill] end of guide` so you know nothing was truncated.
+
+If tool output is truncated, write it to a temporary file and read it in chunks:
+
+```sh
+toy skill > "${TMPDIR:-/tmp}/toy-skill.md"
+```
+
+## Deep dives and exact schemas
+
+- Run `toy skill <topic>` (or `toy skill --topics`) for deep-dive reference guides.
+- Run `toy describe <command> --json` or `toy <command> --help` for exact flags, defaults, and input schemas.

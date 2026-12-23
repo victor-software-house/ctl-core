@@ -310,20 +310,20 @@ view = { features = "cli,view", text = 479487 }
 app = { features = "app", text = 610465 }
 # app plus Usage KDL spec writer.
 usage = { features = "app,usage", text = 664689 }
-# app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation.
-input = { features = "app,input", text = 1060534 }
+# app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation (measured on rustc 1.100.1).
+input = { features = "app,input", text = 1081942 }
 # app plus input-toml without YAML or garde.
 input-toml = { features = "app,input-toml", text = 745942 }
 # app plus zero-dependency strict JSON reader without YAML or garde.
 input-json = { features = "app,input-json", text = 687734 }
 # app plus zero-dependency JSONC reader (measured on rustc 1.100.1; +288 bytes over input-json).
 input-jsonc = { features = "app,input-jsonc", text = 688022 }
-# app plus aggregate input, --input/--input-format flags, and clap error-context.
-input-document = { features = "app,input,input-document", text = 1198214 }
+# app plus aggregate input, --input/--input-format flags, and clap error-context (measured on rustc 1.100.1).
+input-document = { features = "app,input,input-document", text = 1224310 }
 # app plus built-in `describe` command over CommandCatalog (measured on rustc 1.100.1).
 describe = { features = "app,describe", text = 766113 }
 # app plus built-in Document-backed progressive `skill` command over CommandCatalog (measured on rustc 1.100.1).
-skill = { features = "app,skill", text = 805725 }
+skill = { features = "app,skill", text = 822443 }
 # app plus transport-agnostic in-process MCP server (pulls input-document + input-json; measured on rustc 1.100.1).
 mcp = { features = "app,mcp", text = 886214 }
 # mcp plus single-daemon unixd transport, stdio bridge, and service installer (measured on rustc 1.100.1).

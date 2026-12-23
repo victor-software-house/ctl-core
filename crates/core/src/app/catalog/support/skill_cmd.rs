@@ -100,7 +100,7 @@ fn render_skill_doc<C>(app: &App<C>, document: &Document, format: SkillRenderFor
             view.render_options()
                 .render_for(ctl_term::Stream::Stdout, document)
         }
-        SkillRenderFormat::Markdown => document.to_markdown(),
+        SkillRenderFormat::Markdown => document.to_markdown_with(app.skill_doc.markdown_options()),
     }
 }
 

@@ -11,7 +11,7 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
   `--json` beside another `--format` on the command line is a usage error.
   `TOY_JSON` beside a `TOY_FORMAT` that names another format is a usage error too, and the command line wins over any variable.
 - The open output interface: `format::Format`, `Output`, `Sink`, and `Formats` with feature `view`, and `FormatName` (the value `--format` parses into).
-  `pretty`, `json`, `tsv`, `csv`, and `markdown` are built-in `Format` implementations.
+  `pretty`, `json`, `tsv`, `csv`, and `markdown` (`MARKDOWN` compact or `MARKDOWN_ALIGNED` / `MarkdownOptions::new().aligned_tables()` / `Document::to_markdown_with` for deterministic column-aligned pipe tables) are built-in `Format` implementations.
   `pretty` is the default on a terminal and `tsv` is the default when stdout is not one.
   A CLI that keeps `pretty` when piped sets `Formats::builtin().piped_default(FormatName::PRETTY)`.
   A CLI registers its own on `Formats` and installs them with `App::formats`
@@ -34,9 +34,9 @@ This guide covers this crate only; the repository's root [`AGENTS.md`](../../AGE
 - Mise Usage spec (`usage` feature): `--usage-spec[=BIN]`, `mount_directives`, and `App::usage_spec` enrichment, so consumers run `mise run q status` with no `--`.
   - `mount_directives` are `raw`, `raw_args`, and `mount_line`, the block every served CLI-proxy task carries, so piped output stays byte for byte what the CLI wrote.
   - Completion is its own `completion` feature, below.
-- Single-source `CommandCatalog` (`app` feature): binary name, package metadata, top-level commands, groups, leaf commands, aliases, visibility, declared arguments, inherited globals, input/output schemas, hints, error kinds, examples, and short-option audits (`require_shorts`).
-  Feeds `describe`, `skill`, `man`, `mcp`, `mcp-unixd`, `--usage-spec` visibility alignment, and consumer operator documentation without any template-engine dependency.
-  - Progressive three-tier skills (`skill` feature): `SkillDoc`, `SkillTopic`, `SkillBudget`, `SkillName`, `SkillDescription`, `SkillFrontmatter`, `bon` typestate builders, `skill!` / `topic!` proc-macros (`ctl-macros`), and built-in `<cli> skill [TOPIC] [--stub | --frontmatter | --full | --topics]` plus `App::verify_skill` and `App::verify_skill_stub` contract checks.
+- Single-source `CommandCatalog` (`app` feature): binary name, package metadata, top-level commands, groups, leaf commands, aliases, visibility, declared arguments, inherited globals, input/output schemas, hints, error kinds, structured `CommandExample` entries (rich inline `Text` summaries + `ExamplesLayout`), batch registration (`App::command_metas`), composable CLI surface crawling (`SurfaceCrawl`, `App::surface_cases`), and short-option audits (`require_shorts`).
+  Feeds `describe`, `skill`, `man`, `mcp`, `mcp-unixd`, `--help` examples projection (`HelpExamples`), `--usage-spec` visibility alignment, and consumer operator documentation without any template-engine dependency.
+  - Progressive three-tier skills (`skill` feature): `SkillDoc`, `SkillTopic`, `SkillBudget`, `SkillName`, `SkillDescription`, `SkillFrontmatter`, `ExamplesLayout`, optional `align_tables;` Markdown alignment, `bon` typestate builders, `skill!` / `topic!` proc-macros (`ctl-macros`), and built-in `<cli> skill [TOPIC] [--stub | --frontmatter | --full | --topics]` plus `App::verify_skill` and `App::verify_skill_stub` contract checks.
   - Dedicated `AgentHelp` help footer (`help` / `app`): rendered as its own `Agent` section after `Examples` (defaulting to `--help` only and auto-enabled when built-in `skill` is active; override via `App::agent_help`, disable via `App::without_agent_help`).
   - Zero-subprocess agent shell detection (`agent` / `AgentMode`): appends targeted command help to stderr on non-machine exit-2 usage errors when an agent shell is detected; opt out via `CTL_NO_AGENT_MODE`, `<ENV_PREFIX>_NO_AGENT_MODE`, or `App::without_agent_mode`.
   - Zero-dependency global similarity suggestions (`app`): Damerau-Levenshtein + prefix/substring typo hints on unknown subcommands (including active built-in verbs), long flags, enumerated values, and `describe`/`man`/`skill <topic>` lookups in both pretty stderr and `ParseFailure` JSON without enabling `clap/suggestions`; disable via `App::without_suggestions`.
@@ -392,9 +392,10 @@ Which templates a repository serves and what context they see stay with the CLI.
 
 ## Fixtures
 
-Enable `fixture` on the ctl-core dev-dependency.
+Enable `fixture` on the ctl-core dev-dependency (or depend directly on `ctl-fixture`).
 `Suite::new(name)` owns a temporary directory for a test file, and `suite.scenario(name)` owns one inside it; both are removed on drop.
 `root.file(path, body)` writes a fixture and its parent directories and returns the path; a path outside the root panics.
+For CLI surface snapshot suites (`--help`, `<cli> skill`, `<cli> describe`), pair `App::surface_cases(&SurfaceCrawl)` with `SurfaceRunner::builder()`, `assert_surface_snapshots!`, and `surface_snapshot_tests!` (imported directly from `ctl_fixture`).
 A CLI keeps no fixture wrapper of its own.
 `CTC-006` tracks the consumer moves.
 

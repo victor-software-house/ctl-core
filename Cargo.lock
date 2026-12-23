@@ -429,7 +429,9 @@ dependencies = [
 name = "ctl-fixture"
 version = "0.9.0-rc.12"
 dependencies = [
+ "bon",
  "ctl-agents",
+ "rstest",
  "tempfile",
 ]
 

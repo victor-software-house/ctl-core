@@ -1,0 +1,16 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: auto_table.render_guide(&catalog)
+---
+# toy
+
+Manage toy tasks.
+
+## Examples
+
+| Task | Command |
+| --- | --- |
+| Check `toy` status in fast mode | `toy status --mode fast` |
+| Add one task | `toy add --title "ship"` |
+
+[toy:skill] end of guide v1.2.3

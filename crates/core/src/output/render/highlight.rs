@@ -28,6 +28,7 @@ pub(super) fn highlight_lines(language: &str, source: &str, theme_name: &str) ->
     let mut out = Vec::new();
 
     for raw_line in kept.split('\n') {
+        tokens.clear();
         let _ = highlighter.line(raw_line, &mut state, &mut tokens);
         let mut line = Line::new();
         let mut start = 0usize;
@@ -38,8 +39,8 @@ pub(super) fn highlight_lines(language: &str, source: &str, theme_name: &str) ->
             {
                 let style = to_ctl_style(highlighter.style(&theme, token.stack()));
                 line.push(StyledSpan::new(slice, style));
+                start = end;
             }
-            start = end;
         }
         if start < raw_line.len()
             && let Some(rest) = raw_line.get(start..)

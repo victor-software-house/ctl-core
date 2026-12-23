@@ -2,10 +2,60 @@ use std::{io, mem};
 
 use indoc::indoc;
 
-use crate::document::{Block, CodeBlock, Document, List, ListMarker, Notice, Role, Span, Text};
+use crate::document::{
+    Block, CodeBlock, Document, Fields, List, ListMarker, Notice, Role, Span, Table, Text,
+};
+use crate::format::tabular::markdown_align::{write_aligned_fields, write_aligned_table};
 use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
 use crate::format::{Format, FormatName, MARKDOWN_ABOUT, Output, RecordWriter, Sink};
 use crate::unsafe_chars::is_unsafe;
+
+/// Pipe-table formatting style for GFM Markdown projection.
+///
+/// Closed set: pipe tables are either compact single-space rows or padded so
+/// vertical column dividers align deterministically.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum MarkdownTableStyle {
+    /// Compact single-space pipe cells with `---` dividers (the default).
+    #[default]
+    Compact,
+    /// Pad every column to its widest rendered cell so column pipes align
+    /// vertically, using `---:` for right-aligned numeric columns.
+    Aligned,
+}
+
+/// Configuration for GFM Markdown projection via [`Markdown::with_options`] and
+/// [`Document::to_markdown_with`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct MarkdownOptions {
+    /// How pipe tables and [`Fields`] tables are formatted.
+    pub table_style: MarkdownTableStyle,
+}
+
+impl MarkdownOptions {
+    /// Default compact GFM Markdown options.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            table_style: MarkdownTableStyle::Compact,
+        }
+    }
+
+    /// Select the pipe-table formatting style.
+    #[must_use]
+    pub const fn table_style(mut self, style: MarkdownTableStyle) -> Self {
+        self.table_style = style;
+        self
+    }
+
+    /// Pad pipe tables and [`Fields`] tables so column dividers align
+    /// vertically.
+    #[must_use]
+    pub const fn aligned_tables(self) -> Self {
+        self.table_style(MarkdownTableStyle::Aligned)
+    }
+}
 
 /// The `markdown` format: the result's document as GFM Markdown.
 ///
@@ -29,21 +79,72 @@ use crate::unsafe_chars::is_unsafe;
 ///
 /// It is a machine format, so it never writes ANSI styling. Its error form is
 /// the default, `{bin}: {message}`.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Markdown;
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Markdown {
+    options: MarkdownOptions,
+}
+
+impl Markdown {
+    /// Build the default compact `markdown` format.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            options: MarkdownOptions::new(),
+        }
+    }
+
+    /// Build a `markdown` format with column-aligned pipe tables.
+    #[must_use]
+    pub const fn aligned() -> Self {
+        Self::with_options(MarkdownOptions::new().aligned_tables())
+    }
+
+    /// Build a `markdown` format with explicit [`MarkdownOptions`].
+    #[must_use]
+    pub const fn with_options(options: MarkdownOptions) -> Self {
+        Self { options }
+    }
+
+    /// Configured [`MarkdownOptions`].
+    #[must_use]
+    pub const fn options(self) -> MarkdownOptions {
+        self.options
+    }
+}
 
 /// The built-in `markdown` format, ready to register or to give
 /// [`View::new`](crate::view::View::new).
-pub static MARKDOWN: Markdown = Markdown;
+pub static MARKDOWN: Markdown = Markdown::new();
+
+/// Built-in `markdown` format configured with vertically aligned pipe tables.
+pub static MARKDOWN_ALIGNED: Markdown = Markdown::aligned();
+
+/// Built-in compact `markdown` format used by
+/// [`Formats::builtin`](crate::format::Formats::builtin) so binaries that never
+/// enable aligned pipe tables pay zero code size for the alignment pass.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct CompactMarkdown;
+
+pub(crate) static COMPACT_MARKDOWN: CompactMarkdown = CompactMarkdown;
+
+#[derive(Clone, Copy, Debug)]
+struct MarkdownDialect<const ALIGNED: bool>;
 
 /// The fewest backticks a fenced code block has.
 const SHORTEST_FENCE: usize = 3;
 
 /// Render `document` directly into a GFM Markdown `String` without ANSI
-/// escapes.
-pub(crate) fn render_document(document: &Document) -> String {
+/// escapes using `options`.
+pub(crate) fn render_document(document: &Document, options: MarkdownOptions) -> String {
     let mut out = Buffer::new("\n");
-    tabular::blocks(document, 1, &MARKDOWN, &mut out);
+    match options.table_style {
+        MarkdownTableStyle::Compact => {
+            tabular::blocks(document, 1, &MarkdownDialect::<false>, &mut out);
+        }
+        MarkdownTableStyle::Aligned => {
+            tabular::blocks(document, 1, &MarkdownDialect::<true>, &mut out);
+        }
+    }
     out.into_string()
 }
 
@@ -52,8 +153,28 @@ impl Document {
     /// without ANSI escape sequences.
     #[must_use]
     pub fn to_markdown(&self) -> String {
-        render_document(self)
+        let mut out = Buffer::new("\n");
+        tabular::blocks(self, 1, &MarkdownDialect::<false>, &mut out);
+        out.into_string()
     }
+
+    /// Project this semantic document into deterministic GFM Markdown using
+    /// explicit [`MarkdownOptions`] (for example, vertically aligned pipe
+    /// tables).
+    #[must_use]
+    pub fn to_markdown_with(&self, options: MarkdownOptions) -> String {
+        render_document(self, options)
+    }
+}
+
+/// Render a single table cell to its escaped GFM Markdown string.
+pub(super) fn render_table_cell(text: Source<'_>, role: Option<Role>) -> String {
+    let mut out = Buffer::new("\n");
+    match text {
+        Source::Text(rich) => write_rich_text(&mut out, rich, role, CellEscaping::TableCell),
+        Source::Str(plain) => escape_cell_chars(&mut out, safe_chars(plain)),
+    }
+    out.into_string()
 }
 
 /// Write `text` with table-cell escaping. A carriage return and line feed
@@ -281,7 +402,7 @@ fn inline_heading(source: Source<'_>) -> Option<String> {
     Some(collapsed)
 }
 
-impl Dialect for Markdown {
+impl<const ALIGNED: bool> Dialect for MarkdownDialect<ALIGNED> {
     fn eol(&self) -> &'static str {
         "\n"
     }
@@ -450,6 +571,40 @@ impl Dialect for Markdown {
         out.push_str("---");
         out.push('\n');
     }
+
+    fn write_table(&self, table: &Table, out: &mut Buffer) -> bool {
+        if !ALIGNED {
+            return false;
+        }
+        write_aligned_table(table, out);
+        true
+    }
+
+    fn write_fields(&self, fields: &Fields, out: &mut Buffer) -> bool {
+        if !ALIGNED {
+            return false;
+        }
+        write_aligned_fields(fields, out);
+        true
+    }
+}
+
+impl Format for CompactMarkdown {
+    fn name(&self) -> FormatName {
+        FormatName::MARKDOWN
+    }
+
+    fn about(&self) -> &'static str {
+        MARKDOWN_ABOUT
+    }
+
+    fn write(&self, output: &Output<'_>, sink: &mut Sink<'_>) -> io::Result<()> {
+        tabular::write_to(output, &MarkdownDialect::<false>, sink)
+    }
+
+    fn stream<'s>(&'s self, sink: Sink<'s>) -> Box<dyn RecordWriter + 's> {
+        tabular::stream(&MarkdownDialect::<false>, sink)
+    }
 }
 
 impl Format for Markdown {
@@ -462,10 +617,20 @@ impl Format for Markdown {
     }
 
     fn write(&self, output: &Output<'_>, sink: &mut Sink<'_>) -> io::Result<()> {
-        tabular::write_to(output, self, sink)
+        match self.options.table_style {
+            MarkdownTableStyle::Compact => {
+                tabular::write_to(output, &MarkdownDialect::<false>, sink)
+            }
+            MarkdownTableStyle::Aligned => {
+                tabular::write_to(output, &MarkdownDialect::<true>, sink)
+            }
+        }
     }
 
     fn stream<'s>(&'s self, sink: Sink<'s>) -> Box<dyn RecordWriter + 's> {
-        tabular::stream(self, sink)
+        match self.options.table_style {
+            MarkdownTableStyle::Compact => tabular::stream(&MarkdownDialect::<false>, sink),
+            MarkdownTableStyle::Aligned => tabular::stream(&MarkdownDialect::<true>, sink),
+        }
     }
 }

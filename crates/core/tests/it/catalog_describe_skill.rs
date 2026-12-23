@@ -1,6 +1,8 @@
-//! Single-source `CommandCatalog`, built-in `describe`, `skill`, and
-//! `--usage-spec` visibility alignment tests.
+//! Single-source `CommandCatalog`, built-in `describe`, `skill`,
+//! `App::command_metas`, `--help` examples projection, `--usage-spec`
+//! visibility alignment, and composable surface snapshot tests.
 use std::collections::BTreeSet;
+use std::iter;
 
 use clap::{ArgAction, ValueEnum};
 use ctl_core::catalog::{
@@ -9,8 +11,15 @@ use ctl_core::catalog::{
 };
 use ctl_core::format::{JSON, PRETTY};
 use ctl_core::prelude::*;
+use ctl_fixture::{SurfaceRunner, surface_snapshot_tests};
+use rstest::rstest;
 use serde::Serialize;
 use serde_json::json;
+
+use crate::common::child;
+
+const SCOPE: child::Scope =
+    child::Scope::new("CTL_CORE_CATALOG_SKILL_CHILD", "catalog_describe_skill");
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Priority {
@@ -20,7 +29,7 @@ enum Priority {
 }
 
 #[derive(Parser)]
-#[command(version = "1.2.3", about = "Manage tasks")]
+#[command(name = "toy", version = "1.2.3", about = "Manage tasks")]
 struct ToyCli {
     #[command(flatten)]
     output: OutputArgs,
@@ -73,62 +82,176 @@ impl Present for OkPayload {
     }
 }
 
+fn toy_metas() -> Vec<CommandMeta> {
+    vec![
+        CommandMeta::new(["status"])
+            .hints(CommandHints::new().read_only().idempotent())
+            .as_resource(),
+        CommandMeta::new(["queue", "add"])
+            .hints(CommandHints::new())
+            .output_schema(json!({
+                "type": "object",
+                "properties": { "ok": { "type": "boolean" } },
+                "required": ["ok"],
+            }))
+            .error(ErrorKindDoc::new("conflict", 3, "Duplicate task title"))
+            .example(
+                CommandExample::new(
+                    text! { "Add a task via " code("queue add") },
+                    "toy queue add --title ship",
+                )
+                .input_json(json!({ "title": "ship" })),
+            ),
+        CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_usage_spec()),
+    ]
+}
+
+fn toy_skill() -> SkillDoc {
+    skill! {
+        description: "Manage repository tasks deterministically.",
+        section("Triggers") {
+            ul {
+                li { "Use when managing repository tasks." }
+            }
+        }
+        section("Constraints") {
+            ul {
+                li { "Never pass secrets on the command line." }
+            }
+        }
+        section("Workflows") {
+            ul {
+                li { "Run " code("toy status") " before mutating the queue." }
+            }
+        }
+        examples {
+            { "Inspect current " code("toy") " queue status" } => "toy status --json",
+        }
+        topic("queue") {
+            summary: "Queue workflows and priority levels",
+            aliases: ["tasks"],
+            keywords: ["priority"],
+            p { "Use " code("toy queue add --title <TITLE>") " to append tasks." }
+        }
+    }
+}
+
 fn configured_app() -> App<ToyCli> {
     App::<ToyCli>::new("toy")
         .view(|cli| cli.output.view())
-        .command_meta(
-            CommandMeta::new(["status"])
-                .hints(CommandHints::new().read_only().idempotent())
-                .as_resource(),
-        )
-        .command_meta(
-            CommandMeta::new(["queue", "add"])
-                .hints(CommandHints::new())
-                .output_schema(json!({
-                    "type": "object",
-                    "properties": { "ok": { "type": "boolean" } },
-                    "required": ["ok"],
-                }))
-                .error(ErrorKindDoc::new("conflict", 3, "Duplicate task title"))
-                .example(
-                    CommandExample::new("Add a task", "toy queue add --title ship")
-                        .input_json(json!({ "title": "ship" })),
-                ),
-        )
-        .command_meta(CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_usage_spec()))
-        .skill(
-            SkillDoc::new()
-                .description(SkillDescription::from_static(
-                    "Manage repository tasks deterministically.",
-                ))
-                .section(
-                    "Triggers",
-                    Document::new().bullets(["Use when managing repository tasks."]),
-                )
-                .section(
-                    "Constraints",
-                    Document::new().bullets(["Never pass secrets on the command line."]),
-                )
-                .section(
-                    "Workflows",
-                    Document::new().bullets([Text::plain("Run ")
-                        .code("toy status")
-                        .text(" before mutating the queue.")]),
-                )
-                .topic(
-                    SkillTopic::new(
-                        TopicSlug::from_static("queue"),
-                        "Queue workflows and priority levels",
-                        Document::new().paragraph(
-                            Text::plain("Use ")
-                                .code("toy queue add --title <TITLE>")
-                                .text(" to append tasks."),
-                        ),
-                    )
-                    .alias("tasks")
-                    .keyword("priority"),
-                ),
-        )
+        .command_metas(toy_metas())
+        .skill(toy_skill())
+}
+
+fn surface_app() -> App<ToyCli> {
+    let app = configured_app().fallback_width(Some(80));
+    #[cfg(feature = "input-document")]
+    let app = app.without_input();
+    app
+}
+
+fn render_surface_in_process(argv: &[String]) -> String {
+    let app = surface_app();
+    let catalog = app.catalog();
+    let doc = app.skill_doc();
+    let borrowed: Vec<&str> = argv.iter().map(String::as_str).collect();
+    match borrowed.as_slice() {
+        ["skill", "--stub"] => doc.render_stub(&catalog),
+        ["skill"] => doc.render_guide(&catalog),
+        ["skill", "--frontmatter"] => doc.render_guide_with_frontmatter(&catalog),
+        ["skill", "--full"] => doc.render_full(&catalog),
+        ["skill", "--topics"] => doc.render_topics_index(&catalog),
+        ["skill", topic] => {
+            let rendered = doc.render_topic(&catalog, topic);
+            assert!(rendered.is_some(), "unknown topic `{topic}`");
+            rendered.unwrap_or_default()
+        }
+        ["describe", "--format", "json"] => {
+            let captured = View::new(&JSON, ColorMode::Never)
+                .capture(&CatalogReport::Catalog(catalog.for_describe()));
+            assert!(captured.is_ok(), "capture describe JSON: {captured:?}");
+            captured.map_or_default(|out| out.text().to_owned())
+        }
+        other => {
+            assert!(
+                other.is_empty(),
+                "unexpected surface argv in test runner: {other:?}"
+            );
+            String::new()
+        }
+    }
+}
+
+surface_snapshot_tests! {
+    app: surface_app(),
+    runner: SurfaceRunner::builder()
+        .in_process(render_surface_in_process)
+        .redact_version("1.2.3")
+        .build(),
+    crawl: SurfaceCrawl::builder()
+        .without_root_help()
+        .without_subcommand_help()
+        .build(),
+    snapshot_dir: "snapshots/surface",
+}
+
+#[test]
+fn surface_crawl_discovers_help_skill_describe_and_honors_exclusions() {
+    let app = surface_app();
+    let full = app.surface_cases(&SurfaceCrawl::all());
+    let names: Vec<&str> = full.iter().map(|case| case.name.as_str()).collect();
+    assert_eq!(
+        names,
+        vec![
+            "help_root_short",
+            "help_root_long",
+            "help_status_long",
+            "help_queue_long",
+            "help_queue_add_long",
+            "help_queue_list_long",
+            "help_completion_long",
+            "help_internal_long",
+            "skill_stub",
+            "skill_guide",
+            "skill_frontmatter",
+            "skill_full",
+            "skill_topics",
+            "skill_topic_queue",
+            "describe_root",
+        ]
+    );
+
+    let custom = app.surface_cases(
+        &SurfaceCrawl::builder()
+            .without_root_help()
+            .without_skill()
+            .with_subcommand_describe()
+            .with_completions()
+            .exclude_paths(["internal", "queue list"])
+            .exclude_names(["describe_completion"])
+            .name_prefix("toy")
+            .extra([SurfaceCase::new("custom_status", ["status", "--help"])])
+            .build(),
+    );
+    let custom_names: Vec<&str> = custom.iter().map(|case| case.name.as_str()).collect();
+    assert_eq!(
+        custom_names,
+        vec![
+            "toy_help_status_long",
+            "toy_help_queue_long",
+            "toy_help_queue_add_long",
+            "toy_help_completion_long",
+            "toy_describe_root",
+            "toy_describe_status",
+            "toy_describe_queue_add",
+            "toy_completion_bash",
+            "toy_completion_zsh",
+            "toy_completion_fish",
+            "toy_completion_powershell",
+            "toy_completion_elvish",
+            "toy_custom_status",
+        ]
+    );
 }
 
 #[test]
@@ -178,6 +301,11 @@ fn catalog_matches_clap_metadata_and_input_schema() {
     );
     assert_eq!(add.errors.len(), 1, "registered error kind is retained");
     assert_eq!(add.examples.len(), 1, "registered example is retained");
+    assert_eq!(
+        serde_json::to_value(&add.examples[0]).expect("example JSON")["summary"],
+        json!("Add a task via queue add"),
+        "rich Text example summary serializes as plain text in JSON"
+    );
 
     #[cfg(feature = "input-document")]
     {
@@ -213,35 +341,9 @@ fn catalog_matches_clap_metadata_and_input_schema() {
 }
 
 #[test]
-fn describe_report_renders_json_and_pretty_deterministically() {
-    let app = configured_app();
+fn describe_single_command_pretty_output_snapshots_cleanly() {
+    let app = surface_app();
     let catalog = app.catalog();
-    let report = CatalogReport::Catalog(catalog.for_describe());
-
-    let json_out = View::new(&JSON, ColorMode::Never)
-        .capture(&report)
-        .expect("capture catalog JSON");
-    let parsed: serde_json::Value =
-        serde_json::from_str(json_out.text()).expect("describe JSON parses");
-    assert_eq!(parsed["name"], "toy", "JSON report carries binary name");
-    let paths: Vec<&str> = parsed["commands"]
-        .as_array()
-        .expect("commands array")
-        .iter()
-        .map(|entry| entry["mcp_name"].as_str().expect("mcp_name string"))
-        .collect();
-    assert_eq!(
-        paths,
-        vec![
-            "status",
-            "queue_add",
-            "queue_list",
-            "completion",
-            "internal"
-        ],
-        "describe catalog lists visible leaf commands and excludes hidden commands"
-    );
-
     let entry = catalog.command(&["queue", "add"]).expect("queue add entry");
     let single = CatalogReport::Command {
         bin: "toy".to_owned(),
@@ -251,112 +353,126 @@ fn describe_report_renders_json_and_pretty_deterministically() {
         .width(80)
         .capture(&single)
         .expect("capture single command pretty");
-    let missing: Vec<_> = ["toy queue add", "conflict"]
-        .into_iter()
-        .filter(|needle| !pretty.text().contains(needle))
-        .collect();
-    assert!(
-        missing.is_empty(),
-        "pretty command report missing {missing:?} in {}",
-        pretty.text()
-    );
+    insta::assert_snapshot!("describe_queue_add_pretty", pretty.text());
 }
 
-#[test]
-fn skill_markdown_is_deterministic_and_reflects_catalog() {
-    let app = configured_app();
-    let catalog = app.catalog();
-    let doc = app.skill_doc();
-
-    let first = doc.render_guide(&catalog);
-    let second = doc.render_guide(&catalog);
-    assert_eq!(first, second, "render_guide output is deterministic");
-    let stub = doc.render_stub(&catalog);
-    let header_lines: Vec<&str> = stub.lines().take(2).collect();
-    assert_eq!(
-        header_lines,
-        vec!["---", "name: toy"],
-        "skill stub begins with YAML frontmatter"
-    );
-    app.verify_skill_stub(&stub)
-        .expect("configured app skill passes contract and stub check");
-
-    let lines: Vec<&str> = first.lines().collect();
-    let has_triggers = lines.contains(&"## Triggers");
-    assert!(has_triggers, "skill output includes Triggers section");
-    let listed_commands: Vec<&str> = lines
-        .iter()
-        .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
-        .filter(|cell| cell.starts_with("toy "))
-        .collect();
-    assert_eq!(
-        listed_commands,
-        vec![
-            "toy status",
-            "toy queue add",
-            "toy queue list",
-            "toy completion",
-            "toy internal",
-        ],
-        "skill output lists visible commands and omits hidden commands"
-    );
-    let has_conflict_row = lines.contains(&"| `conflict` | 3 | Duplicate task title |");
-    assert!(has_conflict_row, "skill output includes error kinds table");
-    assert_eq!(
-        lines.last().copied(),
-        Some("[toy:skill] end of guide v1.2.3"),
-        "live skill guide ends with versioned sentinel"
-    );
-}
-
-#[test]
-fn built_in_describe_and_skill_verbs_can_run_and_be_disabled() {
-    let exit_catalog = configured_app().run_from(["toy", "describe", "--format", "json"], |_| {
+fn run_toy(app: App<ToyCli>, args: &[&str]) -> ExitCode {
+    app.run_from(iter::once("toy").chain(args.iter().copied()), |_| {
         Ok(OkPayload { ok: true })
-    });
-    assert_eq!(
-        exit_catalog,
-        ExitCode::SUCCESS,
-        "built-in describe succeeds"
-    );
+    })
+}
 
-    let exit_single = configured_app().run_from(
-        ["toy", "describe", "queue", "add", "--format", "json"],
-        |_| Ok(OkPayload { ok: true }),
-    );
-    assert_eq!(
-        exit_single,
-        ExitCode::SUCCESS,
-        "built-in describe <path> succeeds"
-    );
+#[test]
+fn long_help_projects_single_line_examples_table_and_subcommand_examples() {
+    let test = "long_help_projects_single_line_examples_table_and_subcommand_examples";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        assert_eq!(
+            child::case(|| run_toy(surface_app(), &["--help"])),
+            ExitCode::SUCCESS
+        );
+        return;
+    };
+    insta::assert_snapshot!("help_projected_root_long", child::case_stdout(&output));
+}
 
-    let exit_missing = configured_app()
-        .run_from(["toy", "describe", "nope", "--format", "json"], |_| {
-            Ok(OkPayload { ok: true })
+#[test]
+fn short_help_skips_projected_examples_to_stay_brief() {
+    let test = "short_help_skips_projected_examples_to_stay_brief";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        assert_eq!(
+            child::case(|| run_toy(surface_app(), &["-h"])),
+            ExitCode::SUCCESS
+        );
+        return;
+    };
+    insta::assert_snapshot!("help_projected_root_short", child::case_stdout(&output));
+}
+
+#[test]
+fn subcommand_long_help_projects_command_meta_examples() {
+    let test = "subcommand_long_help_projects_command_meta_examples";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        assert_eq!(
+            child::case(|| run_toy(surface_app(), &["queue", "add", "--help"])),
+            ExitCode::SUCCESS
+        );
+        return;
+    };
+    insta::assert_snapshot!("help_projected_queue_add_long", child::case_stdout(&output));
+}
+
+#[test]
+fn long_help_projects_multiline_examples_as_ordered_sections() {
+    let test = "long_help_projects_multiline_examples_as_ordered_sections";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        let app = surface_app().skill(skill! {
+            description: "Manage repository tasks deterministically.",
+            examples {
+                { "Inspect current " code("toy") " queue status" } => "toy status --json",
+                { "Pipe " code("status") " into " code("jq") } => code_block("sh") {
+                    "
+                    toy status --json \\
+                      | jq '.ok'
+                    "
+                },
+            }
         });
-    assert_eq!(
-        exit_missing,
-        ExitCode::from(2),
-        "built-in describe exits 2 for unknown command path"
+        assert_eq!(child::case(|| run_toy(app, &["--help"])), ExitCode::SUCCESS);
+        return;
+    };
+    insta::assert_snapshot!(
+        "help_projected_multiline_sections",
+        child::case_stdout(&output)
     );
+}
 
-    let exit_disabled_describe = configured_app()
-        .without_describe()
-        .run_from(["toy", "describe"], |_| Ok(OkPayload { ok: true }));
+#[test]
+fn without_help_examples_suppresses_projected_examples_on_long_help() {
+    let test = "without_help_examples_suppresses_projected_examples_on_long_help";
+    let Some(output) = child::in_child(SCOPE, test, &[]) else {
+        assert_eq!(
+            child::case(|| run_toy(surface_app().without_help_examples(), &["--help"])),
+            ExitCode::SUCCESS
+        );
+        return;
+    };
+    let stdout = child::case_stdout(&output);
+    assert!(
+        !stdout.lines().any(|line| line == "Examples"),
+        "without_help_examples omits projected Examples section; stdout={stdout:?}"
+    );
+}
+
+#[rstest]
+#[case::describe_catalog(&["describe", "--format", "json"], ExitCode::SUCCESS)]
+#[case::describe_single(&["describe", "queue", "add", "--format", "json"], ExitCode::SUCCESS)]
+#[case::describe_missing(&["describe", "nope", "--format", "json"], ExitCode::from(2))]
+#[case::skill_help(&["skill", "--help"], ExitCode::SUCCESS)]
+#[case::skill_default(&["skill"], ExitCode::SUCCESS)]
+#[case::skill_stub(&["skill", "--stub"], ExitCode::SUCCESS)]
+#[case::skill_frontmatter(&["skill", "--frontmatter"], ExitCode::SUCCESS)]
+#[case::skill_pretty(&["skill", "--format", "pretty"], ExitCode::SUCCESS)]
+#[case::skill_topics_pretty(&["skill", "--topics", "--format", "pretty"], ExitCode::SUCCESS)]
+#[case::skill_full_pretty(&["skill", "--full", "--format", "pretty"], ExitCode::SUCCESS)]
+#[case::skill_full_frontmatter(&["skill", "--full", "--frontmatter"], ExitCode::SUCCESS)]
+#[case::skill_missing_topic(&["skill", "missing-topic"], ExitCode::from(2))]
+#[case::skill_bad_format(&["skill", "--format", "xml"], ExitCode::from(2))]
+fn builtin_describe_and_skill_modes_dispatch_with_expected_exit_codes(
+    #[case] args: &[&str],
+    #[case] expected: ExitCode,
+) {
+    assert_eq!(run_toy(configured_app(), args), expected, "args: {args:?}");
+}
+
+#[test]
+fn disabling_builtin_describe_and_skill_returns_usage_exit() {
     assert_eq!(
-        exit_disabled_describe,
+        run_toy(configured_app().without_describe(), &["describe"]),
         ExitCode::from(2),
         "without_describe disables built-in describe verb"
     );
-
-    let exit_skill = configured_app().run_from(["toy", "skill"], |_| Ok(OkPayload { ok: true }));
-    assert_eq!(exit_skill, ExitCode::SUCCESS, "built-in skill succeeds");
-
-    let exit_disabled_skill = configured_app()
-        .without_skill()
-        .run_from(["toy", "skill"], |_| Ok(OkPayload { ok: true }));
     assert_eq!(
-        exit_disabled_skill,
+        run_toy(configured_app().without_skill(), &["skill"]),
         ExitCode::from(2),
         "without_skill disables built-in skill verb"
     );
@@ -609,32 +725,4 @@ fn catalog_require_shorts_reports_missing_long_only_flags_once() {
     CommandCatalog::for_cli::<DefaultOutput>("x")
         .require_shorts(["--json", "--stream", "--no-color"])
         .expect("OutputArgs leaves only json, stream, and no-color without shorts");
-}
-
-#[test]
-fn skill_pretty_format_and_modes_dispatch_cleanly() {
-    let run = |argv: &[&str]| {
-        configured_app().run_from(argv.iter().copied(), |_| Ok(OkPayload { ok: true }))
-    };
-    assert_eq!(run(&["toy", "skill", "--help"]), ExitCode::SUCCESS);
-    assert_eq!(run(&["toy", "skill", "--stub"]), ExitCode::SUCCESS);
-    assert_eq!(run(&["toy", "skill", "--frontmatter"]), ExitCode::SUCCESS);
-    assert_eq!(
-        run(&["toy", "skill", "--format", "pretty"]),
-        ExitCode::SUCCESS
-    );
-    assert_eq!(
-        run(&["toy", "skill", "--topics", "--format", "pretty"]),
-        ExitCode::SUCCESS
-    );
-    assert_eq!(
-        run(&["toy", "skill", "--full", "--format", "pretty"]),
-        ExitCode::SUCCESS
-    );
-    assert_eq!(
-        run(&["toy", "skill", "--full", "--frontmatter"]),
-        ExitCode::SUCCESS
-    );
-    assert_eq!(run(&["toy", "skill", "missing-topic"]), ExitCode::from(2));
-    assert_eq!(run(&["toy", "skill", "--format", "xml"]), ExitCode::from(2));
 }

@@ -318,7 +318,7 @@ pub use cli::flags;
 pub use cli::help;
 #[cfg(feature = "help")]
 #[doc(hidden)]
-pub use cli::help::{AgentHelp, AgentHelpPlacement};
+pub use cli::help::{AgentHelp, AgentHelpPlacement, HelpExamples};
 #[cfg(feature = "man")]
 pub use cli::man;
 #[cfg(feature = "cli")]
@@ -387,7 +387,7 @@ pub use flags::{
 pub use format::FormatName;
 #[cfg(feature = "view")]
 #[doc(hidden)]
-pub use format::{Format, Formats};
+pub use format::{Format, Formats, MarkdownOptions, MarkdownTableStyle};
 #[doc(hidden)]
 pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 pub use integrations::github_actions;

@@ -1,0 +1,13 @@
+---
+source: crates/core/tests/it/tabular.rs
+expression: via_doc
+---
+| Kind       | Exit code | Description                |
+| ---------- | --------: | -------------------------- |
+| `conflict` |         3 | Duplicate key in `pm.lock` |
+| `io`       |         1 | Read 日本語 manifest       |
+
+| field          | value           |
+| -------------- | --------------- |
+| mode           | `fast`          |
+| workspace_root | /var/lib/runner |

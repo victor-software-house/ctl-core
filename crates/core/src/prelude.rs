@@ -63,14 +63,17 @@ pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 pub use crate::app::InputConflicts;
 #[cfg(feature = "app")]
 pub use crate::app::{App, BrokenPipe, CommandError, MissingArgContext};
-#[cfg(feature = "app")]
-pub use crate::catalog::CommandCatalog;
 #[cfg(feature = "skill")]
 pub use crate::catalog::skill::{
     BudgetFormula, DescriptionSource, ExampleRequirement, FrontmatterError, SkillBudget,
     SkillCheckError, SkillCheckPolicy, SkillDescription, SkillDoc, SkillDocBuilder,
     SkillFrontmatter, SkillName, SkillPart, SkillReference, SkillSentinel, SkillTopic,
     SkillTopicBuilder, SkillViolation, StubConfig, TopicSlug,
+};
+#[cfg(feature = "app")]
+pub use crate::catalog::{
+    CommandCatalog, ExamplesLayout, SurfaceCase, SurfaceCrawl, SurfaceCrawlBuilder, SurfaceGroup,
+    SurfaceToggle,
 };
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
@@ -86,9 +89,9 @@ pub use crate::flags::{
 };
 pub use crate::format::FormatName;
 #[cfg(feature = "view")]
-pub use crate::format::{Format, Formats};
+pub use crate::format::{Format, Formats, MarkdownOptions, MarkdownTableStyle};
 #[cfg(feature = "help")]
-pub use crate::help::{AgentHelp, AgentHelpPlacement};
+pub use crate::help::{AgentHelp, AgentHelpPlacement, HelpExamples};
 pub use crate::model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion};
 #[cfg(feature = "cli")]
 pub use crate::parser::verify;

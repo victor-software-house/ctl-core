@@ -306,6 +306,16 @@ impl Text {
     pub fn is_empty(&self) -> bool {
         self.spans.iter().all(|span| span.text.is_empty())
     }
+
+    /// Concatenate every span's text with semantic roles and links dropped.
+    #[must_use]
+    pub fn plain_text(&self) -> String {
+        let mut out = String::new();
+        for span in &self.spans {
+            out.push_str(&span.text);
+        }
+        out
+    }
 }
 
 impl From<&str> for Text {
