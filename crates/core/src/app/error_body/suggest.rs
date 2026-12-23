@@ -83,7 +83,7 @@ impl<'a> MissingArgContext<'a> {
     /// single-quoted.
     #[must_use]
     pub fn command_line(&self, value: &str) -> String {
-        let mut parts = Vec::with_capacity(self.command_path.len().saturating_add(3));
+        let mut parts = Vec::with_capacity(self.command_path.len() + 3);
         parts.push(self.bin.to_owned());
         parts.extend(self.command_path.iter().cloned());
         if !self.arg.is_positional() {
@@ -316,7 +316,7 @@ fn completion_shell_suggestions(ctx: &MissingArgContext<'_>) -> Vec<Suggestion> 
 }
 
 fn append_try_block(base: &str, suggestions: &[Suggestion]) -> String {
-    let mut lines = Vec::with_capacity(suggestions.len().saturating_mul(2).saturating_add(1));
+    let mut lines = Vec::with_capacity(suggestions.len() * 2 + 1);
     lines.push("try:".to_owned());
     for suggestion in suggestions {
         let mut entry = format!("  {}", suggestion.command);

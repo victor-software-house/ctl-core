@@ -402,12 +402,11 @@ impl Input {
         let mut offset: usize = 0;
         for line in rest.split_inclusive('\n') {
             if line.trim_end() == "---" {
-                let body_start = offset.saturating_add(line.len());
-                let (matter_text, body) = (rest.get(..offset)?, rest.get(body_start..)?);
+                let (matter_text, body) = (rest.get(..offset)?, rest.get(offset + line.len()..)?);
                 let matter = Self {
                     name: self.name.clone(),
                     text: matter_text.to_owned(),
-                    lines_before: self.lines_before.saturating_add(1),
+                    lines_before: self.lines_before + 1,
                     limits: self.limits.clone(),
                     format: &YAML,
                     #[cfg(feature = "validate")]
@@ -416,7 +415,7 @@ impl Input {
                 };
                 return Some((matter, body));
             }
-            offset = offset.saturating_add(line.len());
+            offset += line.len();
         }
         None
     }
@@ -513,7 +512,7 @@ impl Input {
         let mut message = worded(&fault);
         if let Some(defined) = refusal.defined_at() {
             let (line, column) = tree::position(&self.text, defined.start);
-            let line = line.saturating_add(self.lines_before);
+            let line = line + self.lines_before;
             message = format!("{message} (defined at line {line}, column {column})");
         }
         let place = refusal
@@ -522,7 +521,7 @@ impl Input {
         InputError::one(
             self.name.clone(),
             Problem {
-                line: place.map(|(line, _)| line.saturating_add(self.lines_before)),
+                line: place.map(|(line, _)| line + self.lines_before),
                 column: place.map(|(_, column)| column),
                 field: String::new(),
                 message,

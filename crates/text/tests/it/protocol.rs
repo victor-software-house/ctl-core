@@ -119,8 +119,11 @@ fn a_container_holds_widgets_as_trait_objects() {
         Box::new(Text::plain("one two")),
         Box::new(Text::plain("日本語").overflow(Overflow::Fold)),
     ];
-    let rendered: Vec<Vec<String>> = widgets.iter().map(|widget| lines(widget, 3)).collect();
-    assert_eq!(rendered, [vec!["one", "two"], vec!["日", "本", "語"]]);
+    let [first, second] = widgets.as_slice() else {
+        panic!("expected 2 boxed widgets, got {}", widgets.len());
+    };
+    assert_eq!(lines(first, 3), vec!["one", "two"]);
+    assert_eq!(lines(second, 3), vec!["日", "本", "語"]);
 }
 
 fn measured_width(widget: impl Renderable) -> u16 {

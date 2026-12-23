@@ -96,7 +96,7 @@ impl Line {
             if trailing == last.text.len() {
                 self.spans.pop();
             } else {
-                let kept = last.text.len().saturating_sub(trailing);
+                let kept = last.text.len() - trailing;
                 last.text.truncate(kept);
                 break;
             }
@@ -175,7 +175,7 @@ impl Line {
 /// join, so no joined copy of the text is built.
 fn continuation_len(before: &str, after: &str) -> usize {
     let junction = before.len();
-    let mut cursor = GraphemeCursor::new(junction, junction.saturating_add(after.len()), true);
+    let mut cursor = GraphemeCursor::new(junction, junction + after.len(), true);
     loop {
         match cursor.is_boundary(after, junction) {
             Ok(true)

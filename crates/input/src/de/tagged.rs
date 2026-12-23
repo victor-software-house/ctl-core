@@ -100,7 +100,7 @@ impl<'de> SeqAccess<'de> for Elements<'de> {
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(usize::from(self.body.is_some()).saturating_add(usize::from(self.tag_unread)))
+        Some(usize::from(self.body.is_some()) + usize::from(self.tag_unread))
     }
 }
 

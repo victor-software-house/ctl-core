@@ -253,7 +253,7 @@ impl Input {
             .map(|path| {
                 let (line, column) =
                     tree::position(&self.text, tree.nearest(path.steps(), at).start);
-                Some(Place::new(line.saturating_add(self.lines_before), column))
+                Some(Place::new(line + self.lines_before, column))
             })
             .collect()
     }

@@ -254,7 +254,7 @@ impl Hook {
     }
 
     fn bash_zsh_condition(&self, bin_check: &str) -> String {
-        let mut parts = Vec::with_capacity(self.guards.len().saturating_add(1));
+        let mut parts = Vec::with_capacity(self.guards.len() + 1);
         for guard in &self.guards {
             match guard {
                 EnvGuard::Set(var) => parts.push(format!("[[ -n ${{{var}-}} ]]")),
@@ -269,7 +269,7 @@ impl Hook {
     }
 
     fn fish_condition(&self) -> String {
-        let mut parts = Vec::with_capacity(self.guards.len().saturating_add(1));
+        let mut parts = Vec::with_capacity(self.guards.len() + 1);
         for guard in &self.guards {
             match guard {
                 EnvGuard::Set(var) => parts.push(format!(r#"test -n "${var}""#)),

@@ -84,12 +84,12 @@ pub(crate) fn expand_tabs(text: &str, column: usize, tab_width: NonZeroU16) -> S
     let mut column = column;
     for (index, chunk) in text.split('\t').enumerate() {
         if index > 0 {
-            let padding = tab.get().saturating_sub(column % tab);
+            let padding = tab.get() - column % tab;
             expanded.extend(iter::repeat_n(' ', padding));
-            column = column.saturating_add(padding);
+            column += padding;
         }
         expanded.push_str(chunk);
-        column = column.saturating_add(usize::from(text_width(chunk)));
+        column += usize::from(text_width(chunk));
     }
     expanded
 }

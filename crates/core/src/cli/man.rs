@@ -271,7 +271,7 @@ struct ChildSummary<'a> {
 }
 
 fn direct_children<'a>(catalog: &'a CommandCatalog, prefix: &[String]) -> Vec<ChildSummary<'a>> {
-    let depth = prefix.len().saturating_add(1);
+    let depth = prefix.len() + 1;
     let group_entries = catalog
         .groups
         .iter()
@@ -579,7 +579,7 @@ fn escape_inline(text: &str) -> String {
 /// Escape one roff body line, guarding leading `.` or `'` against macro
 /// interpretation in addition to inline escaping.
 fn escape_body_line(line: &str) -> String {
-    let mut out = String::with_capacity(line.len().saturating_add(4));
+    let mut out = String::with_capacity(line.len() + 4);
     let mut chars = line.chars();
     if let Some(first) = chars.next() {
         match first {

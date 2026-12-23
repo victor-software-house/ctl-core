@@ -202,26 +202,25 @@ fn shrink_unweighted(widths: &mut [u16], limits: &[u16], available: u16) {
             .filter_map(|index| limits.get(*index).copied())
             .fold(next, u16::max);
         let members = u64::try_from(group.len()).unwrap_or(u64::MAX);
-        let cells = u64::from(widest.saturating_sub(stop)).saturating_mul(members);
+        let cells = u64::from(widest - stop).saturating_mul(members);
         if missing >= cells {
             for &index in &group {
                 if let Some(slot) = widths.get_mut(index) {
                     *slot = stop;
                 }
             }
-            missing = missing.saturating_sub(cells);
+            missing -= cells;
         } else {
-            let each = u16::try_from(missing.checked_div(members).unwrap_or(0)).unwrap_or(u16::MAX);
-            let extra =
-                usize::try_from(missing.checked_rem(members).unwrap_or(0)).unwrap_or(usize::MAX);
+            let each = u16::try_from(missing / members).unwrap_or(u16::MAX);
+            let extra = usize::try_from(missing % members).unwrap_or(usize::MAX);
             for &index in &group {
                 if let Some(slot) = widths.get_mut(index) {
-                    *slot = slot.saturating_sub(each);
+                    *slot -= each;
                 }
             }
             for &index in group.iter().rev().take(extra) {
                 if let Some(slot) = widths.get_mut(index) {
-                    *slot = slot.saturating_sub(1);
+                    *slot -= 1;
                 }
             }
             return;
@@ -365,11 +364,10 @@ fn shrink_weighted_water_fill(
                 continue;
             }
             let scaled = remaining.saturating_mul(NonZeroU64::from(share).get());
-            let floor_val =
-                u16::try_from(scaled.checked_div(total_share).unwrap_or(0)).unwrap_or(u16::MAX);
+            let floor_val = u16::try_from(scaled / total_share).unwrap_or(u16::MAX);
             *slot = Some(floor_val);
             distributed = distributed.saturating_add(u64::from(floor_val));
-            remainders.push((index, scaled.checked_rem(total_share).unwrap_or(0)));
+            remainders.push((index, scaled % total_share));
         }
         distribute_remainders(
             &mut fixed,
@@ -400,7 +398,7 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
             .zip(widths.iter().zip(limits).zip(shares))
             .filter(|(slot, _)| slot.is_none())
             .map(|(_, ((&width, &limit), &share))| {
-                u64::from(width.saturating_sub(limit)).saturating_mul(NonZeroU64::from(share).get())
+                u64::from(width - limit).saturating_mul(NonZeroU64::from(share).get())
             })
             .sum();
         if total_weight == 0 {
@@ -414,7 +412,7 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
             if slot.is_some() {
                 continue;
             }
-            let cap = u64::from(width.saturating_sub(limit));
+            let cap = u64::from(width - limit);
             let weight = cap.saturating_mul(NonZeroU64::from(share).get());
             if remaining_slack.saturating_mul(weight) >= cap.saturating_mul(total_weight) {
                 *slot = Some(width);
@@ -436,14 +434,13 @@ fn shrink_proportional(widths: &mut [u16], limits: &[u16], shares: &[NonZeroU16]
             if slot.is_some() {
                 continue;
             }
-            let cap = u64::from(width.saturating_sub(limit));
+            let cap = u64::from(width - limit);
             let weight = cap.saturating_mul(NonZeroU64::from(share).get());
             let scaled = remaining_slack.saturating_mul(weight);
-            let gain =
-                u16::try_from(scaled.checked_div(total_weight).unwrap_or(0)).unwrap_or(u16::MAX);
+            let gain = u16::try_from(scaled / total_weight).unwrap_or(u16::MAX);
             *slot = Some(limit.saturating_add(gain));
             distributed = distributed.saturating_add(u64::from(gain));
-            remainders.push((index, scaled.checked_rem(total_weight).unwrap_or(0)));
+            remainders.push((index, scaled % total_weight));
         }
         distribute_remainders(
             &mut fixed,
@@ -483,10 +480,10 @@ fn distribute_remainders(
             break;
         };
         if let Some(Some(slot)) = fixed.get_mut(index) {
-            *slot = slot.saturating_add(1);
+            *slot += 1;
         }
         remainders.swap_remove(pos);
-        leftover = leftover.saturating_sub(1);
+        leftover -= 1;
     }
 }
 

@@ -43,7 +43,7 @@ impl LineBuffer {
         match key {
             Key::Char(ch) => {
                 self.chars.insert(self.cursor, ch);
-                self.cursor = self.cursor.saturating_add(1);
+                self.cursor += 1;
                 true
             }
             Key::Paste(text) => {
@@ -53,12 +53,12 @@ impl LineBuffer {
                 }
                 let count = pasted.len();
                 self.chars.splice(self.cursor..self.cursor, pasted);
-                self.cursor = self.cursor.saturating_add(count);
+                self.cursor += count;
                 true
             }
             Key::Space => {
                 self.chars.insert(self.cursor, ' ');
-                self.cursor = self.cursor.saturating_add(1);
+                self.cursor += 1;
                 true
             }
             Key::Backspace => {
@@ -88,7 +88,7 @@ impl LineBuffer {
             }
             Key::Right | Key::Ctrl('f') => {
                 if self.cursor < self.chars.len() {
-                    self.cursor = self.cursor.saturating_add(1);
+                    self.cursor += 1;
                     true
                 } else {
                     false
@@ -157,14 +157,14 @@ impl LineBuffer {
             .get(self.cursor)
             .is_some_and(|ch| ch.is_whitespace())
         {
-            self.cursor = self.cursor.saturating_add(1);
+            self.cursor += 1;
         }
         while self
             .chars
             .get(self.cursor)
             .is_some_and(|ch| !ch.is_whitespace())
         {
-            self.cursor = self.cursor.saturating_add(1);
+            self.cursor += 1;
         }
         self.cursor != before
     }
@@ -300,47 +300,38 @@ impl LineBuffer {
             .fold(0u16, u16::saturating_add);
         let right_reserve = if self.cursor < widths.len() {
             let desired = (avail / 3).max(2);
-            right_total.min(desired).saturating_add(1)
+            right_total.min(desired) + 1
         } else {
             1
         };
-        let left_budget = avail.saturating_sub(right_reserve.saturating_add(1));
+        let left_budget = avail.saturating_sub(right_reserve + 1);
         let mut start = self.cursor;
         let mut left_width = 0u16;
-        while let Some(prev) = start.checked_sub(1) {
-            let Some(&next_width) = widths.get(prev) else {
-                break;
-            };
-            if left_width.saturating_add(next_width) > left_budget {
+        for &next_width in widths.iter().take(self.cursor).rev() {
+            if left_width + next_width > left_budget {
                 break;
             }
-            start = prev;
-            left_width = left_width.saturating_add(next_width);
+            start -= 1;
+            left_width += next_width;
         }
 
         let left_indicator = u16::from(start > 0);
-        let mut used = left_indicator.saturating_add(left_width);
+        let mut used = left_indicator + left_width;
         let max_line = if self.cursor == widths.len() { avail.saturating_sub(1) } else { avail };
         let mut end = self.cursor;
-        while let Some(&next_width) = widths.get(end) {
-            let right_indicator = u16::from(end.saturating_add(1) < widths.len());
-            if used
-                .saturating_add(next_width)
-                .saturating_add(right_indicator)
-                > max_line
-            {
+        for &next_width in widths.iter().skip(self.cursor) {
+            let right_indicator = u16::from(end + 1 < widths.len());
+            if used + next_width + right_indicator > max_line {
                 break;
             }
-            used = used.saturating_add(next_width);
-            end = end.saturating_add(1);
+            used += next_width;
+            end += 1;
         }
 
         FieldWindow {
             start,
             end,
-            cursor_column: prefix_width
-                .saturating_add(left_indicator)
-                .saturating_add(left_width),
+            cursor_column: prefix_width + left_indicator + left_width,
         }
     }
 }

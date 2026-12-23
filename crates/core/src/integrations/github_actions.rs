@@ -121,7 +121,7 @@ fn pick_delimiter(value: &str) -> String {
         if !value.contains(&candidate) {
             return candidate;
         }
-        index = index.saturating_add(1);
+        index += 1;
     }
 }
 

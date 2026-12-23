@@ -112,8 +112,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
 
         let label_column = hint_column_width(&self.choices);
         let pointer = ctx.glyphs().pointer_glyph();
-        let pointer_pad =
-            " ".repeat(usize::from(Span::new(pointer, Style::new()).width()).saturating_add(1));
+        let pointer_pad = " ".repeat(usize::from(Span::new(pointer, Style::new()).width()) + 1);
         let pointer_style = match tone {
             RailTone::Active => ctx.theme().accent_style(),
             RailTone::Warning => ctx.theme().warning_style(),
@@ -154,7 +153,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
         }
 
         if end < self.choices.len() {
-            let remaining = self.choices.len().saturating_sub(end);
+            let remaining = self.choices.len() - end;
             let arrow = if is_ascii { "v" } else { "↓" };
             let mut down = ctx.active_rail_prefix(tone);
             down.push(Span::new(
@@ -200,7 +199,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
         let Some(len) = NonZeroUsize::new(self.choices.len()) else {
             return WidgetStep::Cancel;
         };
-        let last = len.get().saturating_sub(1);
+        let last = len.get() - 1;
         #[expect(
             clippy::wildcard_enum_match_arm,
             reason = "ctl_term::Key is non-exhaustive"
@@ -211,7 +210,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
                 WidgetStep::Continue
             }
             Key::Down | Key::Char('j') | Key::Ctrl('n') => {
-                self.cursor = self.cursor.saturating_add(1) % len;
+                self.cursor = (self.cursor + 1) % len;
                 WidgetStep::Continue
             }
             Key::Home => {
@@ -227,7 +226,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
                 WidgetStep::Continue
             }
             Key::PageDown => {
-                self.cursor = self.cursor.saturating_add(5).min(last);
+                self.cursor = (self.cursor + 5).min(last);
                 WidgetStep::Continue
             }
             Key::Space => {
