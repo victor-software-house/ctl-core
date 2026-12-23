@@ -94,6 +94,10 @@ fn parse_slug_rejects_malformed_slugs(#[case] raw: &str) {
     "https://user:p/ss?x#y@git.example.test/acme/app.git",
     "https://git.example.test/acme/app.git"
 )]
+#[case::slash_query_fragment_in_token_without_colon(
+    "https://tok/en?x#y@git.example.test/acme/app.git",
+    "https://git.example.test/acme/app.git"
+)]
 #[case::scp_untouched("git@github.com:acme/app.git", "git@github.com:acme/app.git")]
 fn redact_userinfo_strips_credentials_without_corrupting_urls(
     #[case] raw: &str,

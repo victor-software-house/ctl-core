@@ -1,10 +1,11 @@
 //! Compile-time checked GitHub GraphQL support powered by `cynic` against
 //! `graphql/schema.docs.graphql`.
 
+use bon::Builder;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::{GitHubClient, GitHubError};
+use super::{GitHubClient, GitHubError, parse_rate_limit_remaining};
 
 /// Generated `cynic` schema module bound to `graphql/schema.docs.graphql`.
 ///
@@ -44,6 +45,262 @@ pub mod schema {}
 #[cfg(doc)]
 pub mod schema {}
 
+/// One base64-encoded file addition or update for
+/// [`GitHubClient::create_commit_on_branch`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraphQlFileAddition {
+    /// Repository-relative POSIX file path.
+    pub path: String,
+    /// Base64-encoded file contents.
+    pub contents_base64: String,
+}
+
+/// Inputs for GitHub's `createCommitOnBranch` GraphQL mutation.
+#[derive(Debug, Clone, Builder)]
+#[builder(derive(Debug))]
+pub struct CreateCommitOnBranchRequest<'a> {
+    /// Repository slug (`owner/name`).
+    pub repository_name_with_owner: &'a str,
+    /// Target branch name without `refs/heads/`.
+    pub branch_name: &'a str,
+    /// Expected current branch head commit OID.
+    pub expected_head_oid: &'a str,
+    /// Commit headline (first line).
+    pub headline: &'a str,
+    /// Optional commit body (remaining lines).
+    pub body: Option<&'a str>,
+    /// Files added or modified in the commit.
+    #[builder(default)]
+    pub additions: &'a [GraphQlFileAddition],
+    /// Repository-relative paths deleted in the commit.
+    #[builder(default)]
+    pub deletions: &'a [String],
+}
+
+/// Merge method selected when enabling GitHub pull request auto-merge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoMergeMethod {
+    /// Standard merge commit (`MERGE`).
+    Merge,
+    /// Squash merge (`SQUASH`).
+    Squash,
+    /// Rebase merge (`REBASE`).
+    Rebase,
+}
+
+/// Inputs for GitHub's `enablePullRequestAutoMerge` GraphQL mutation.
+#[derive(Debug, Clone, Builder)]
+#[builder(derive(Debug))]
+pub struct EnablePullRequestAutoMergeRequest<'a> {
+    /// GraphQL node ID of the pull request.
+    pub pull_request_id: &'a str,
+    /// Optional merge method (omit to let a merge queue choose its configured
+    /// method).
+    pub merge_method: Option<AutoMergeMethod>,
+    /// Optional commit headline override (for squash/merge).
+    pub commit_headline: Option<&'a str>,
+    /// Optional commit body override.
+    pub commit_body: Option<&'a str>,
+}
+
+#[cfg(not(doc))]
+mod ops {
+    use cynic::impl_scalar;
+    use serde::{Deserialize, Serialize};
+
+    use super::{AutoMergeMethod, schema};
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    #[serde(transparent)]
+    pub(super) struct GitObjectID(pub(super) String);
+    impl_scalar!(GitObjectID, schema::GitObjectID);
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    #[serde(transparent)]
+    pub(super) struct Base64String(pub(super) String);
+    impl_scalar!(Base64String, schema::Base64String);
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    #[serde(transparent)]
+    pub(super) struct DateTime(pub(super) String);
+    impl_scalar!(DateTime, schema::DateTime);
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct CommitMessage {
+        pub headline: String,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub body: Option<String>,
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct CommittableBranch {
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub branch_name: Option<String>,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub repository_name_with_owner: Option<String>,
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct FileAddition {
+        pub path: String,
+        pub contents: Base64String,
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct FileDeletion {
+        pub path: String,
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct FileChanges {
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub additions: Option<Vec<FileAddition>>,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub deletions: Option<Vec<FileDeletion>>,
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct CreateCommitOnBranchInput {
+        pub branch: CommittableBranch,
+        pub expected_head_oid: GitObjectID,
+        pub message: CommitMessage,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub file_changes: Option<FileChanges>,
+    }
+
+    #[derive(Debug, cynic::QueryVariables)]
+    pub(super) struct CreateCommitOnBranchVars {
+        pub input: CreateCommitOnBranchInput,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "Commit")]
+    pub(super) struct CommitOid {
+        pub oid: GitObjectID,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "CreateCommitOnBranchPayload")]
+    pub(super) struct CreateCommitOnBranchPayload {
+        pub commit: Option<CommitOid>,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(
+        schema = "github",
+        graphql_type = "Mutation",
+        variables = "CreateCommitOnBranchVars"
+    )]
+    pub(super) struct CreateCommitOnBranchMutation {
+        #[arguments(input: $input)]
+        pub create_commit_on_branch: Option<CreateCommitOnBranchPayload>,
+    }
+
+    #[derive(Debug, Clone, Copy, cynic::Enum)]
+    #[cynic(schema = "github", graphql_type = "PullRequestMergeMethod")]
+    pub(super) enum PullRequestMergeMethod {
+        Merge,
+        Rebase,
+        Squash,
+    }
+
+    impl From<AutoMergeMethod> for PullRequestMergeMethod {
+        fn from(value: AutoMergeMethod) -> Self {
+            match value {
+                AutoMergeMethod::Merge => Self::Merge,
+                AutoMergeMethod::Rebase => Self::Rebase,
+                AutoMergeMethod::Squash => Self::Squash,
+            }
+        }
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct EnablePullRequestAutoMergeInput {
+        pub pull_request_id: cynic::Id,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub merge_method: Option<PullRequestMergeMethod>,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub commit_headline: Option<String>,
+        #[cynic(skip_serializing_if = "Option::is_none")]
+        pub commit_body: Option<String>,
+    }
+
+    #[derive(Debug, cynic::QueryVariables)]
+    pub(super) struct EnablePullRequestAutoMergeVars {
+        pub input: EnablePullRequestAutoMergeInput,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "AutoMergeRequest")]
+    pub(super) struct AutoMergeEnabledAt {
+        pub enabled_at: Option<DateTime>,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "PullRequest")]
+    pub(super) struct PullRequestAutoMergeNode {
+        pub auto_merge_request: Option<AutoMergeEnabledAt>,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "EnablePullRequestAutoMergePayload")]
+    pub(super) struct EnablePullRequestAutoMergePayload {
+        pub pull_request: Option<PullRequestAutoMergeNode>,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(
+        schema = "github",
+        graphql_type = "Mutation",
+        variables = "EnablePullRequestAutoMergeVars"
+    )]
+    pub(super) struct EnablePullRequestAutoMergeMutation {
+        #[arguments(input: $input)]
+        pub enable_pull_request_auto_merge: Option<EnablePullRequestAutoMergePayload>,
+    }
+
+    #[derive(Debug, cynic::InputObject)]
+    #[cynic(schema = "github")]
+    pub(super) struct DisablePullRequestAutoMergeInput {
+        pub pull_request_id: cynic::Id,
+    }
+
+    #[derive(Debug, cynic::QueryVariables)]
+    pub(super) struct DisablePullRequestAutoMergeVars {
+        pub input: DisablePullRequestAutoMergeInput,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "PullRequest")]
+    pub(super) struct PullRequestIdNode {
+        pub id: cynic::Id,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(schema = "github", graphql_type = "DisablePullRequestAutoMergePayload")]
+    pub(super) struct DisablePullRequestAutoMergePayload {
+        pub pull_request: Option<PullRequestIdNode>,
+    }
+
+    #[derive(Debug, cynic::QueryFragment)]
+    #[cynic(
+        schema = "github",
+        graphql_type = "Mutation",
+        variables = "DisablePullRequestAutoMergeVars"
+    )]
+    pub(super) struct DisablePullRequestAutoMergeMutation {
+        #[arguments(input: $input)]
+        pub disable_pull_request_auto_merge: Option<DisablePullRequestAutoMergePayload>,
+    }
+}
+
 impl GitHubClient {
     /// Executes a `cynic` GraphQL query or mutation against the configured
     /// GitHub GraphQL endpoint using the shared authenticated, redirect-free
@@ -74,6 +331,7 @@ impl GitHubClient {
             })?;
 
         let status = response.status();
+        let rate_limit_remaining = parse_rate_limit_remaining(response.headers());
         let bytes = response
             .bytes()
             .await
@@ -87,6 +345,7 @@ impl GitHubClient {
             return Err(GitHubError::HttpStatus {
                 operation: "graphql",
                 status: status.as_u16(),
+                rate_limit_remaining,
                 body,
             });
         }
@@ -94,6 +353,212 @@ impl GitHubClient {
         serde_json::from_slice(&bytes).map_err(|err| GitHubError::Decode {
             operation: "graphql",
             message: self.redact_str(&err.to_string()),
+        })
+    }
+
+    /// Creates a GitHub-Verified commit on a branch via the `cynic`-checked
+    /// `createCommitOnBranch` GraphQL mutation and returns the new commit OID.
+    ///
+    /// Fails closed when GraphQL returns any `errors` entry or omits the
+    /// created commit OID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on transport, HTTP, GraphQL error, or missing
+    /// payload failure.
+    pub async fn create_commit_on_branch(
+        &self,
+        request: &CreateCommitOnBranchRequest<'_>,
+    ) -> Result<String, GitHubError> {
+        #[cfg(doc)]
+        {
+            let _ = (self, request);
+            Err(GitHubError::Decode {
+                operation: "createCommitOnBranch",
+                message: String::new(),
+            })
+        }
+        #[cfg(not(doc))]
+        {
+            use cynic::MutationBuilder as _;
+
+            let additions = (!request.additions.is_empty()).then(|| {
+                request
+                    .additions
+                    .iter()
+                    .map(|entry| ops::FileAddition {
+                        path: entry.path.clone(),
+                        contents: ops::Base64String(entry.contents_base64.clone()),
+                    })
+                    .collect()
+            });
+            let deletions = (!request.deletions.is_empty()).then(|| {
+                request
+                    .deletions
+                    .iter()
+                    .map(|path| ops::FileDeletion { path: path.clone() })
+                    .collect()
+            });
+            let file_changes =
+                (additions.is_some() || deletions.is_some()).then_some(ops::FileChanges {
+                    additions,
+                    deletions,
+                });
+
+            let vars = ops::CreateCommitOnBranchVars {
+                input: ops::CreateCommitOnBranchInput {
+                    branch: ops::CommittableBranch {
+                        branch_name: Some(request.branch_name.to_owned()),
+                        repository_name_with_owner: Some(
+                            request.repository_name_with_owner.to_owned(),
+                        ),
+                    },
+                    expected_head_oid: ops::GitObjectID(request.expected_head_oid.to_owned()),
+                    message: ops::CommitMessage {
+                        headline: request.headline.to_owned(),
+                        body: request.body.map(ToOwned::to_owned),
+                    },
+                    file_changes,
+                },
+            };
+            let op = ops::CreateCommitOnBranchMutation::build(vars);
+            let response = self.graphql(op).await?;
+            let data = self.require_graphql_data("createCommitOnBranch", response)?;
+            data.create_commit_on_branch
+                .and_then(|payload| payload.commit)
+                .map(|commit| commit.oid.0)
+                .filter(|oid| !oid.is_empty())
+                .ok_or_else(|| GitHubError::Decode {
+                    operation: "createCommitOnBranch",
+                    message: "GraphQL response missing `createCommitOnBranch.commit.oid`"
+                        .to_owned(),
+                })
+        }
+    }
+
+    /// Enables GitHub auto-merge on a pull request via the `cynic`-checked
+    /// `enablePullRequestAutoMerge` GraphQL mutation and returns the
+    /// `enabledAt` timestamp string.
+    ///
+    /// Fails closed when GraphQL returns any `errors` entry or omits
+    /// `autoMergeRequest.enabledAt`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on transport, HTTP, GraphQL error, or missing
+    /// payload failure.
+    pub async fn enable_pull_request_auto_merge(
+        &self,
+        request: &EnablePullRequestAutoMergeRequest<'_>,
+    ) -> Result<String, GitHubError> {
+        #[cfg(doc)]
+        {
+            let _ = (self, request);
+            Err(GitHubError::Decode {
+                operation: "enablePullRequestAutoMerge",
+                message: String::new(),
+            })
+        }
+        #[cfg(not(doc))]
+        {
+            use cynic::MutationBuilder as _;
+
+            let vars = ops::EnablePullRequestAutoMergeVars {
+                input: ops::EnablePullRequestAutoMergeInput {
+                    pull_request_id: cynic::Id::new(request.pull_request_id),
+                    merge_method: request.merge_method.map(Into::into),
+                    commit_headline: request.commit_headline.map(ToOwned::to_owned),
+                    commit_body: request.commit_body.map(ToOwned::to_owned),
+                },
+            };
+            let op = ops::EnablePullRequestAutoMergeMutation::build(vars);
+            let response = self.graphql(op).await?;
+            let data = self.require_graphql_data("enablePullRequestAutoMerge", response)?;
+            data.enable_pull_request_auto_merge
+                .and_then(|payload| payload.pull_request)
+                .and_then(|pr| pr.auto_merge_request)
+                .and_then(|auto| auto.enabled_at)
+                .map(|ts| ts.0)
+                .filter(|ts| !ts.is_empty())
+                .ok_or_else(|| GitHubError::Decode {
+                    operation: "enablePullRequestAutoMerge",
+                    message:
+                        "GraphQL response missing `enablePullRequestAutoMerge.pullRequest.autoMergeRequest.enabledAt`"
+                            .to_owned(),
+                })
+        }
+    }
+
+    /// Disables GitHub auto-merge on a pull request via the `cynic`-checked
+    /// `disablePullRequestAutoMerge` GraphQL mutation and returns the pull
+    /// request's GraphQL node ID.
+    ///
+    /// Fails closed when GraphQL returns any `errors` entry or omits
+    /// `pullRequest.id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on transport, HTTP, GraphQL error, or missing
+    /// payload failure.
+    pub async fn disable_pull_request_auto_merge(
+        &self,
+        pull_request_id: &str,
+    ) -> Result<String, GitHubError> {
+        #[cfg(doc)]
+        {
+            let _ = (self, pull_request_id);
+            Err(GitHubError::Decode {
+                operation: "disablePullRequestAutoMerge",
+                message: String::new(),
+            })
+        }
+        #[cfg(not(doc))]
+        {
+            use cynic::MutationBuilder as _;
+
+            let vars = ops::DisablePullRequestAutoMergeVars {
+                input: ops::DisablePullRequestAutoMergeInput {
+                    pull_request_id: cynic::Id::new(pull_request_id),
+                },
+            };
+            let op = ops::DisablePullRequestAutoMergeMutation::build(vars);
+            let response = self.graphql(op).await?;
+            let data = self.require_graphql_data("disablePullRequestAutoMerge", response)?;
+            data.disable_pull_request_auto_merge
+                .and_then(|payload| payload.pull_request)
+                .map(|pr| pr.id.into_inner())
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| GitHubError::Decode {
+                    operation: "disablePullRequestAutoMerge",
+                    message:
+                        "GraphQL response missing `disablePullRequestAutoMerge.pullRequest.id`"
+                            .to_owned(),
+                })
+        }
+    }
+
+    #[cfg(not(doc))]
+    fn require_graphql_data<T>(
+        &self,
+        operation: &'static str,
+        response: cynic::GraphQlResponse<T>,
+    ) -> Result<T, GitHubError> {
+        if let Some(errors) = response.errors
+            && !errors.is_empty()
+        {
+            let joined = errors
+                .into_iter()
+                .map(|err| err.message)
+                .collect::<Vec<_>>()
+                .join("; ");
+            return Err(GitHubError::Decode {
+                operation,
+                message: self.redact_str(&joined),
+            });
+        }
+        response.data.ok_or_else(|| GitHubError::Decode {
+            operation,
+            message: format!("GraphQL `{operation}` returned null data"),
         })
     }
 }

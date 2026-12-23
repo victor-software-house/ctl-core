@@ -1,0 +1,412 @@
+//! High-level feature-gated GitHub REST helpers layered over the generated
+//! `2026-03-10` client.
+
+#[cfg(feature = "github-pulls")]
+use bon::Builder;
+
+#[cfg(any(
+    feature = "github-git",
+    feature = "github-repos",
+    feature = "github-pulls"
+))]
+use super::{GitHubClient, GitHubError, generated};
+
+#[cfg(feature = "github-git")]
+impl GitHubClient {
+    /// Checks whether commit `sha` exists in `owner/repo` via
+    /// `GET /repos/{owner}/{repo}/git/commits/{commit_sha}`.
+    ///
+    /// Returns `Ok(false)` on HTTP 404 or 409 (empty repository).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on non-404/409 HTTP or transport failures.
+    pub async fn commit_exists(
+        &self,
+        owner: &str,
+        repo: &str,
+        sha: &str,
+    ) -> Result<bool, GitHubError> {
+        let params = generated::client::GitGetCommitParams {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            commit_sha: sha.to_owned(),
+        };
+        match self.rest.git_get_commit(params).send().await {
+            Ok(_) => Ok(true),
+            Err(generated::client::Error::Declared(resp))
+                if matches!(
+                    resp.value(),
+                    generated::client::GitGetCommitError::NotFound(_)
+                        | generated::client::GitGetCommitError::Conflict(_)
+                ) =>
+            {
+                Ok(false)
+            }
+            Err(err) => Err(self.map_rest_error("git_get_commit", err).await),
+        }
+    }
+
+    /// Creates a Git reference (`refs/heads/...`) at `sha` via
+    /// `POST /repos/{owner}/{repo}/git/refs`, returning the created ref name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] when GitHub rejects the ref creation or
+    /// transport fails.
+    pub async fn create_ref(
+        &self,
+        owner: &str,
+        repo: &str,
+        ref_name: &str,
+        sha: &str,
+    ) -> Result<String, GitHubError> {
+        let params = generated::client::GitCreateRefParams {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            body: generated::types::PullRequestStackBase {
+                ref_: ref_name.to_owned(),
+                sha: sha.to_owned(),
+            },
+        };
+        match self.rest.git_create_ref(params).send().await {
+            Ok(ok) => Ok(ok
+                .into_value()
+                .body
+                .ref_
+                .unwrap_or_else(|| ref_name.to_owned())),
+            Err(err) => Err(self.map_rest_error("git_create_ref", err).await),
+        }
+    }
+}
+
+#[cfg(feature = "github-repos")]
+impl GitHubClient {
+    /// Reads the repository's configured default branch via
+    /// `GET /repos/{owner}/{repo}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on API or transport failure.
+    pub async fn get_default_branch(
+        &self,
+        owner: &str,
+        repo: &str,
+    ) -> Result<Option<String>, GitHubError> {
+        let params = generated::client::ReposGetParams {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+        };
+        match self.rest.repos_get(params).send().await {
+            Ok(resp) => Ok(resp.into_value().default_branch),
+            Err(err) => Err(self.map_rest_error("repos_get", err).await),
+        }
+    }
+
+    /// Updates the repository's default branch via `PATCH
+    /// /repos/{owner}/{repo}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] when GitHub rejects the update or transport
+    /// fails.
+    pub async fn set_default_branch(
+        &self,
+        owner: &str,
+        repo: &str,
+        default_branch: &str,
+    ) -> Result<(), GitHubError> {
+        let body = generated::types::ReposUpdateBody {
+            default_branch: Some(default_branch.to_owned()),
+            ..Default::default()
+        };
+        let params = generated::client::ReposUpdateParams {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            body: Some(body),
+        };
+        match self.rest.repos_update(params).send().await {
+            Ok(_) => Ok(()),
+            Err(err) => Err(self.map_rest_error("repos_update", err).await),
+        }
+    }
+}
+
+/// Compact summary of a GitHub pull request returned by high-level helpers.
+#[cfg(feature = "github-pulls")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRequestSummary {
+    /// Pull request number.
+    pub number: u64,
+    /// Web URL (`html_url`).
+    pub html_url: String,
+    /// Head branch name (`head.ref`).
+    pub head_ref: String,
+    /// Head commit SHA (`head.sha`).
+    pub head_sha: String,
+    /// Base branch name (`base.ref`).
+    pub base_ref: String,
+}
+
+/// Head branch metadata for a single pull request.
+#[cfg(feature = "github-pulls")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRequestHead {
+    /// Pull request number.
+    pub number: u64,
+    /// Web URL (`html_url`).
+    pub html_url: String,
+    /// Head branch name (`head.ref`).
+    pub head_ref: String,
+    /// Head commit SHA (`head.sha`).
+    pub head_sha: String,
+    /// Head repository `owner/name` slug when present.
+    pub head_repo_full_name: Option<String>,
+}
+
+/// Whether a newly opened pull request starts ready for review or as a draft.
+#[cfg(feature = "github-pulls")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum PullRequestDraft {
+    /// Open the pull request ready for review.
+    #[default]
+    Ready,
+    /// Open the pull request as a draft.
+    Draft,
+}
+
+/// Input parameters for [`GitHubClient::create_pr`].
+#[cfg(feature = "github-pulls")]
+#[derive(Debug, Clone, Builder)]
+#[builder(derive(Debug))]
+pub struct CreatePullRequest<'a> {
+    /// Repository owner.
+    pub owner: &'a str,
+    /// Repository name.
+    pub repo: &'a str,
+    /// Pull request title.
+    pub title: &'a str,
+    /// Head branch name.
+    pub head: &'a str,
+    /// Base branch name.
+    pub base: &'a str,
+    /// Optional pull request body markdown.
+    pub body: Option<&'a str>,
+    /// Whether to open as a draft pull request.
+    #[builder(default)]
+    pub draft: PullRequestDraft,
+}
+
+/// Input parameters for [`GitHubClient::update_pr`].
+#[cfg(feature = "github-pulls")]
+#[derive(Debug, Clone, Builder)]
+#[builder(derive(Debug))]
+pub struct UpdatePullRequest<'a> {
+    /// Repository owner.
+    pub owner: &'a str,
+    /// Repository name.
+    pub repo: &'a str,
+    /// Pull request number.
+    pub number: u64,
+    /// Optional updated title.
+    pub title: Option<&'a str>,
+    /// Optional updated body markdown.
+    pub body: Option<&'a str>,
+    /// Optional updated base branch.
+    pub base: Option<&'a str>,
+}
+
+#[cfg(feature = "github-pulls")]
+impl GitHubClient {
+    /// Finds an open pull request in `owner/repo` whose head branch equals
+    /// `head_branch` and whose head repository is the target repository itself
+    /// (filtering out cross-repository fork PRs).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on API or transport failure.
+    pub async fn find_open_pr(
+        &self,
+        owner: &str,
+        repo: &str,
+        head_branch: &str,
+        base_branch: Option<&str>,
+    ) -> Result<Option<PullRequestSummary>, GitHubError> {
+        let target_full_name = format!("{owner}/{repo}");
+        let params = generated::client::PullsListParams {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            state: Some(generated::types::IssuesListState::Open),
+            head: Some(format!("{owner}:{head_branch}")),
+            base: base_branch.map(ToOwned::to_owned),
+            sort: None,
+            direction: None,
+            per_page: Some(100),
+            page: Some(1),
+        };
+        let list = match self.rest.pulls_list(params).send().await {
+            Ok(resp) => resp.into_value().body,
+            Err(err) => return Err(self.map_rest_error("pulls_list", err).await),
+        };
+
+        for pr in list {
+            let Some(head) = pr.head.as_ref() else {
+                continue;
+            };
+            let head_repo_matches = head
+                .repo
+                .as_ref()
+                .and_then(|r| r.full_name.as_deref())
+                .is_some_and(|full_name| full_name.eq_ignore_ascii_case(&target_full_name));
+            if !head_repo_matches {
+                continue;
+            }
+            if head.ref_.as_deref() != Some(head_branch) {
+                continue;
+            }
+            let Some(number) = pr.number.and_then(|n| u64::try_from(n).ok()) else {
+                continue;
+            };
+            return Ok(Some(PullRequestSummary {
+                number,
+                html_url: pr.html_url.unwrap_or_default(),
+                head_ref: head.ref_.clone().unwrap_or_default(),
+                head_sha: head.sha.clone().unwrap_or_default(),
+                base_ref: pr.base.and_then(|b| b.ref_).unwrap_or_default(),
+            }));
+        }
+
+        Ok(None)
+    }
+
+    /// Creates a pull request via `POST /repos/{owner}/{repo}/pulls`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on API or transport failure.
+    pub async fn create_pr(
+        &self,
+        request: &CreatePullRequest<'_>,
+    ) -> Result<PullRequestSummary, GitHubError> {
+        let params = generated::client::PullsCreateParams {
+            owner: request.owner.to_owned(),
+            repo: request.repo.to_owned(),
+            body: generated::types::PullsCreateBody {
+                title: Some(request.title.to_owned()),
+                head: request.head.to_owned(),
+                base: request.base.to_owned(),
+                body: request.body.map(ToOwned::to_owned),
+                draft: Some(matches!(request.draft, PullRequestDraft::Draft)),
+                head_repo: None,
+                issue: None,
+                maintainer_can_modify: None,
+            },
+        };
+        let created = match self.rest.pulls_create(params).send().await {
+            Ok(resp) => resp.into_value().body,
+            Err(err) => return Err(self.map_rest_error("pulls_create", err).await),
+        };
+        pr_summary_from_full("pulls_create", created)
+    }
+
+    /// Updates a pull request via `PATCH
+    /// /repos/{owner}/{repo}/pulls/{pull_number}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on API or transport failure.
+    pub async fn update_pr(
+        &self,
+        request: &UpdatePullRequest<'_>,
+    ) -> Result<PullRequestSummary, GitHubError> {
+        let pull_number = i64::try_from(request.number).map_err(|err| GitHubError::Decode {
+            operation: "pulls_update",
+            message: format!(
+                "pull request number {} exceeds i64::MAX: {err}",
+                request.number
+            ),
+        })?;
+        let params = generated::client::PullsUpdateParams {
+            owner: request.owner.to_owned(),
+            repo: request.repo.to_owned(),
+            pull_number,
+            body: Some(generated::types::PullsUpdateBody {
+                title: request.title.map(ToOwned::to_owned),
+                body: request.body.map(ToOwned::to_owned),
+                base: request.base.map(ToOwned::to_owned),
+                state: None,
+                maintainer_can_modify: None,
+            }),
+        };
+        let updated = match self.rest.pulls_update(params).send().await {
+            Ok(resp) => resp.into_value(),
+            Err(err) => return Err(self.map_rest_error("pulls_update", err).await),
+        };
+        pr_summary_from_full("pulls_update", updated)
+    }
+
+    /// Fetches head ref metadata for a pull request via
+    /// `GET /repos/{owner}/{repo}/pulls/{pull_number}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] on API or transport failure.
+    pub async fn get_pr_head(
+        &self,
+        owner: &str,
+        repo: &str,
+        number: u64,
+    ) -> Result<PullRequestHead, GitHubError> {
+        let pull_number = i64::try_from(number).map_err(|err| GitHubError::Decode {
+            operation: "pulls_get",
+            message: format!("pull request number {number} exceeds i64::MAX: {err}"),
+        })?;
+        let params = generated::client::PullsGetParams {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            pull_number,
+        };
+        let pr = match self.rest.pulls_get(params).send().await {
+            Ok(resp) => resp.into_value(),
+            Err(err) => return Err(self.map_rest_error("pulls_get", err).await),
+        };
+        let head = pr.head.ok_or_else(|| GitHubError::Decode {
+            operation: "pulls_get",
+            message: "pull request response missing `head` object".to_owned(),
+        })?;
+        let parsed_number = pr
+            .number
+            .and_then(|n| u64::try_from(n).ok())
+            .unwrap_or(number);
+        Ok(PullRequestHead {
+            number: parsed_number,
+            html_url: pr.html_url.unwrap_or_default(),
+            head_ref: head.ref_.unwrap_or_default(),
+            head_sha: head.sha.unwrap_or_default(),
+            head_repo_full_name: head.repo.and_then(|r| r.full_name),
+        })
+    }
+}
+
+#[cfg(feature = "github-pulls")]
+fn pr_summary_from_full(
+    operation: &'static str,
+    pr: generated::types::read::PullRequest,
+) -> Result<PullRequestSummary, GitHubError> {
+    let number = pr
+        .number
+        .and_then(|n| u64::try_from(n).ok())
+        .ok_or_else(|| GitHubError::Decode {
+            operation,
+            message: "pull request response missing valid `number`".to_owned(),
+        })?;
+    let head = pr.head.unwrap_or_default();
+    let base = pr.base.unwrap_or_default();
+    Ok(PullRequestSummary {
+        number,
+        html_url: pr.html_url.unwrap_or_default(),
+        head_ref: head.ref_.unwrap_or_default(),
+        head_sha: head.sha.unwrap_or_default(),
+        base_ref: base.ref_.unwrap_or_default(),
+    })
+}

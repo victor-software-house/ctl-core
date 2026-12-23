@@ -40,9 +40,24 @@ if cargo test --locked -p ctl-forge --all-features; then
     git add "${SPEC_DEST}" "${GQL_DEST}" crates/forge/src/github/generated.rs crates/forge/src/github/generated/
     git commit -m "chore(forge): refresh GitHub 2026-03-10 OpenAPI and GraphQL schemas"
     git push --force-with-lease origin "${branch}"
+    pr_body="$(
+      cat <<'EOF'
+## Motivation
+
+Weekly freshness check found additive updates in GitHub's pinned `2026-03-10` OpenAPI or GraphQL schema.
+
+## Change
+
+Refreshed vendored schemas and regenerated `ctl-forge` bindings with `ctl-forge-codegen`.
+
+## Verification
+
+`ctl-forge-codegen --check` and `cargo test --locked -p ctl-forge --all-features` passed.
+EOF
+    )"
     gh pr create \
       --title "chore(forge): refresh GitHub 2026-03-10 OpenAPI and GraphQL schemas" \
-      --body "## Motivation\n\nWeekly freshness check found additive updates in GitHub's pinned \`2026-03-10\` OpenAPI or GraphQL schema.\n\n## Change\n\nRefreshed vendored schemas and regenerated \`ctl-forge\` bindings via \`mise run codegen\`.\n\n## Verification\n\n\`mise run codegen:check\` and \`cargo test --locked -p ctl-forge --all-features\` passed." \
+      --body "${pr_body}" \
       --head "${branch}" || true
   fi
 else

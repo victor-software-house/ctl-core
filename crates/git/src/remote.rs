@@ -178,20 +178,16 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
 
 /// Removes `userinfo@` credentials from `scheme://` URLs while preserving the
 /// scheme, host, port, and path.
+///
+/// Drops everything up to the last `@` because an unencoded password or token
+/// may contain `/`, `?`, `#`, or `@`.
 #[must_use]
 pub fn redact_userinfo(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
-    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (authority, suffix) = rest.split_at(authority_end);
-    if let Some((_, host_port)) = authority.rsplit_once('@') {
-        return format!("{scheme}://{host_port}{suffix}");
-    }
-    if let Some((before_at, after_at)) = rest.rsplit_once('@')
-        && before_at.contains(':')
-    {
-        return format!("{scheme}://{after_at}");
-    }
-    url.to_owned()
+    rest.rsplit_once('@').map_or_else(
+        || url.to_owned(),
+        |(_, after)| format!("{scheme}://{after}"),
+    )
 }

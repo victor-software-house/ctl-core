@@ -106,16 +106,14 @@ pub enum AuthError {
     },
     /// The configured token command exited with a non-zero status.
     ///
-    /// Raw stderr is omitted from [`fmt::Display`] so secret-manager output
-    /// never leaks into user-facing logs.
+    /// Raw stderr is neither stored nor formatted so secret-manager output
+    /// never leaks into user-facing logs or debug formatting.
     #[error("token command `{program}` failed with status {status}")]
     CommandFailed {
         /// Executable name (`argv[0]`).
         program: String,
         /// Exit code, or `-1` if terminated by signal.
         status: i32,
-        /// Truncated trimmed stderr output (not included in [`fmt::Display`]).
-        stderr: String,
     },
     /// The configured token command succeeded but produced empty stdout.
     #[error("token command `{program}` returned empty output")]
@@ -317,15 +315,9 @@ fn run_token_command(command: &str) -> Result<Token, AuthError> {
             source,
         })?;
     if !output.status.success() {
-        let stderr: String = String::from_utf8_lossy(&output.stderr)
-            .trim()
-            .chars()
-            .take(200)
-            .collect();
         return Err(AuthError::CommandFailed {
             program: program.clone(),
             status: output.status.code().unwrap_or(-1),
-            stderr,
         });
     }
     let stdout = String::from_utf8_lossy(&output.stdout);

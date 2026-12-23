@@ -13,6 +13,7 @@ pub mod repo;
 #[cfg(feature = "push")]
 pub mod push;
 
+pub use gix;
 #[cfg(feature = "push")]
 pub use push::{AllowedHosts, HttpAuth, Lease, PushError, PushOutcome, PushRequest, push_ref};
 pub use remote::{

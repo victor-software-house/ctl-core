@@ -65,13 +65,14 @@ fn token_command_failures_report_safe_messages(#[case] cmd: &str, #[case] expect
         .resolve_with_env(|_| None)
         .expect_err("command must fail");
     let rendered = err.to_string();
+    let debug = format!("{err:?}");
     assert!(
         rendered.starts_with(expected_prefix),
         "unexpected error: {rendered}"
     );
     assert!(
-        !rendered.contains("secret_boom"),
-        "raw stderr must not appear in Display: {rendered}"
+        !rendered.contains("secret_boom") && !debug.contains("secret_boom"),
+        "raw stderr must not appear in Display or Debug: {rendered} / {debug}"
     );
 }
 
@@ -370,9 +371,11 @@ mod rest_error_paths {
             GitHubError::HttpStatus {
                 operation: _,
                 status: 422,
+                rate_limit_remaining: None,
                 body: _,
             }
         ));
+        assert!(!err_422.is_rate_limited());
         assert!(!err_422.to_string().contains(secret));
 
         let err_403 = client
@@ -384,9 +387,48 @@ mod rest_error_paths {
             GitHubError::HttpStatus {
                 operation: _,
                 status: 403,
+                rate_limit_remaining: None,
                 body: _,
             }
         ));
+        assert!(!err_403.is_rate_limited());
+    }
+
+    #[tokio::test]
+    async fn rest_get_default_branch_and_rate_limit_detection() {
+        let server = MockServer::start().await;
+        let client = mock_client(&server.uri(), "ghp_default_branch_secret");
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/app"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({ "default_branch": "downstream" })),
+            )
+            .mount(&server)
+            .await;
+        assert_eq!(
+            client
+                .get_default_branch("acme", "app")
+                .await
+                .expect("get_default_branch")
+                .as_deref(),
+            Some("downstream")
+        );
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/rate-limited"))
+            .respond_with(
+                ResponseTemplate::new(403)
+                    .insert_header("x-ratelimit-remaining", "0")
+                    .set_body_json(json!({ "message": "API rate limit exceeded" })),
+            )
+            .mount(&server)
+            .await;
+        let rl_err = client
+            .get_default_branch("acme", "rate-limited")
+            .await
+            .expect_err("rate limited");
+        assert!(rl_err.is_rate_limited());
     }
 
     #[tokio::test]
@@ -543,5 +585,117 @@ mod graphql_error_paths {
             }
         ));
         assert!(!err.to_string().contains(secret));
+    }
+
+    #[tokio::test]
+    async fn graphql_typed_mutations_and_partial_error_refusal() {
+        use ctl_forge::github::graphql::{
+            AutoMergeMethod, CreateCommitOnBranchRequest, EnablePullRequestAutoMergeRequest,
+            GraphQlFileAddition,
+        };
+        use serde_json::json;
+
+        let server = MockServer::start().await;
+        let secret = "ghp_gql_typed_secret";
+
+        let cfg = GitHubConfig::builder()
+            .api_base_url(server.uri())
+            .allowed_hosts(
+                AllowedHosts::github_default()
+                    .with_extra("127.0.0.1")
+                    .allow_insecure_loopback_http(),
+            )
+            .token_resolver(TokenResolver::fixed(secret))
+            .build();
+        let client = GitHubClient::new_with_env_api_url(&cfg, None).expect("client");
+
+        // 1. createCommitOnBranch success
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "createCommitOnBranch": { "commit": { "oid": "1111111111111111111111111111111111111111" } } }
+            })))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+
+        let additions = [GraphQlFileAddition {
+            path: "README.md".to_owned(),
+            contents_base64: "aGkK".to_owned(),
+        }];
+        let deletions = ["OLD.md".to_owned()];
+        let commit_req = CreateCommitOnBranchRequest::builder()
+            .repository_name_with_owner("acme/app")
+            .branch_name("verctl/release/main")
+            .expected_head_oid("0000000000000000000000000000000000000000")
+            .headline("chore(release): version packages")
+            .body("details")
+            .additions(&additions)
+            .deletions(&deletions)
+            .build();
+        let oid = client
+            .create_commit_on_branch(&commit_req)
+            .await
+            .expect("create_commit_on_branch");
+        assert_eq!(oid, "1111111111111111111111111111111111111111");
+
+        // 2. enablePullRequestAutoMerge success
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": {
+                    "enablePullRequestAutoMerge": {
+                        "pullRequest": { "autoMergeRequest": { "enabledAt": "2026-12-23T12:00:00Z" } }
+                    }
+                }
+            })))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+
+        let enable_req = EnablePullRequestAutoMergeRequest::builder()
+            .pull_request_id("PR_kwDO123")
+            .merge_method(AutoMergeMethod::Squash)
+            .commit_headline("chore: release (#1)")
+            .commit_body("notes")
+            .build();
+        let enabled_at = client
+            .enable_pull_request_auto_merge(&enable_req)
+            .await
+            .expect("enable_pull_request_auto_merge");
+        assert_eq!(enabled_at, "2026-12-23T12:00:00Z");
+
+        // 3. disablePullRequestAutoMerge success
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "disablePullRequestAutoMerge": { "pullRequest": { "id": "PR_kwDO123" } } }
+            })))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+
+        let disabled_id = client
+            .disable_pull_request_auto_merge("PR_kwDO123")
+            .await
+            .expect("disable_pull_request_auto_merge");
+        assert_eq!(disabled_id, "PR_kwDO123");
+
+        // 4. Partial GraphQL errors must fail closed and redact secrets
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "disablePullRequestAutoMerge": { "pullRequest": { "id": "PR_kwDO123" } } },
+                "errors": [{ "message": format!("boom {secret}") }]
+            })))
+            .mount(&server)
+            .await;
+
+        let partial_err = client
+            .disable_pull_request_auto_merge("PR_kwDO123")
+            .await
+            .expect_err("partial GraphQL errors must fail closed");
+        assert!(!partial_err.to_string().contains(secret));
+        assert!(partial_err.to_string().contains("boom <redacted>"));
     }
 }
