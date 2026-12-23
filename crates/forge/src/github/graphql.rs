@@ -5,7 +5,7 @@ use bon::Builder;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::{GitHubClient, GitHubError, parse_rate_limit_remaining};
+use super::{GitHubClient, GitHubError, parse_rate_limit_remaining, parse_retry_after};
 
 /// Generated `cynic` schema module bound to `graphql/schema.docs.graphql`.
 ///
@@ -319,41 +319,60 @@ impl GitHubClient {
         ResponseData: DeserializeOwned + 'static,
         Vars: Serialize,
     {
+        let payload = serde_json::to_vec(&operation).map_err(|err| GitHubError::Decode {
+            operation: "graphql",
+            message: self.redact_str(&err.to_string()),
+        })?;
+        drop(operation);
+        let bytes = self.post_graphql_body("graphql", payload).await?;
+        serde_json::from_slice(&bytes).map_err(|err| GitHubError::Decode {
+            operation: "graphql",
+            message: self.redact_str(&err.to_string()),
+        })
+    }
+
+    async fn post_graphql_body(
+        &self,
+        operation_name: &'static str,
+        payload: Vec<u8>,
+    ) -> Result<Vec<u8>, GitHubError> {
+        use reqwest::header::CONTENT_TYPE;
+
         let response = self
             .http_client()
             .post(self.graphql_url())
-            .json(&operation)
+            .header(CONTENT_TYPE, "application/json")
+            .body(payload)
             .send()
             .await
             .map_err(|err| GitHubError::Transport {
-                operation: "graphql",
+                operation: operation_name,
                 source: err.without_url(),
             })?;
 
         let status = response.status();
         let rate_limit_remaining = parse_rate_limit_remaining(response.headers());
+        let retry_after = parse_retry_after(response.headers());
         let bytes = response
             .bytes()
             .await
             .map_err(|err| GitHubError::Transport {
-                operation: "graphql",
+                operation: operation_name,
                 source: err.without_url(),
             })?;
 
         if !status.is_success() {
             let body = self.redact_bytes(&bytes);
             return Err(GitHubError::HttpStatus {
-                operation: "graphql",
+                operation: operation_name,
                 status: status.as_u16(),
                 rate_limit_remaining,
+                retry_after,
                 body,
             });
         }
 
-        serde_json::from_slice(&bytes).map_err(|err| GitHubError::Decode {
-            operation: "graphql",
-            message: self.redact_str(&err.to_string()),
-        })
+        Ok(bytes.to_vec())
     }
 
     /// Creates a GitHub-Verified commit on a branch via the `cynic`-checked
@@ -422,9 +441,11 @@ impl GitHubClient {
                 },
             };
             let op = ops::CreateCommitOnBranchMutation::build(vars);
-            let response = self.graphql(op).await?;
-            let data = self.require_graphql_data("createCommitOnBranch", response)?;
-            data.create_commit_on_branch
+            let payload = self
+                .execute_graphql_checked("createCommitOnBranch", op)
+                .await?;
+            payload
+                .create_commit_on_branch
                 .and_then(|payload| payload.commit)
                 .map(|commit| commit.oid.0)
                 .filter(|oid| !oid.is_empty())
@@ -472,9 +493,11 @@ impl GitHubClient {
                 },
             };
             let op = ops::EnablePullRequestAutoMergeMutation::build(vars);
-            let response = self.graphql(op).await?;
-            let data = self.require_graphql_data("enablePullRequestAutoMerge", response)?;
-            data.enable_pull_request_auto_merge
+            let payload = self
+                .execute_graphql_checked("enablePullRequestAutoMerge", op)
+                .await?;
+            payload
+                .enable_pull_request_auto_merge
                 .and_then(|payload| payload.pull_request)
                 .and_then(|pr| pr.auto_merge_request)
                 .and_then(|auto| auto.enabled_at)
@@ -522,9 +545,11 @@ impl GitHubClient {
                 },
             };
             let op = ops::DisablePullRequestAutoMergeMutation::build(vars);
-            let response = self.graphql(op).await?;
-            let data = self.require_graphql_data("disablePullRequestAutoMerge", response)?;
-            data.disable_pull_request_auto_merge
+            let payload = self
+                .execute_graphql_checked("disablePullRequestAutoMerge", op)
+                .await?;
+            payload
+                .disable_pull_request_auto_merge
                 .and_then(|payload| payload.pull_request)
                 .map(|pr| pr.id.into_inner())
                 .filter(|id| !id.is_empty())
@@ -538,27 +563,69 @@ impl GitHubClient {
     }
 
     #[cfg(not(doc))]
-    fn require_graphql_data<T>(
+    async fn execute_graphql_checked<ResponseData, Vars>(
         &self,
-        operation: &'static str,
-        response: cynic::GraphQlResponse<T>,
-    ) -> Result<T, GitHubError> {
-        if let Some(errors) = response.errors
-            && !errors.is_empty()
-        {
-            let joined = errors
+        operation_name: &'static str,
+        operation: cynic::Operation<ResponseData, Vars>,
+    ) -> Result<ResponseData, GitHubError>
+    where
+        ResponseData: DeserializeOwned + 'static,
+        Vars: Serialize,
+    {
+        #[derive(serde::Deserialize)]
+        struct RawGraphQlExtensions {
+            code: Option<String>,
+        }
+
+        #[derive(serde::Deserialize)]
+        struct RawGraphQlError {
+            #[serde(rename = "type")]
+            category: Option<String>,
+            message: Option<String>,
+            extensions: Option<RawGraphQlExtensions>,
+        }
+
+        #[derive(serde::Deserialize)]
+        struct RawGraphQlEnvelope {
+            errors: Option<Vec<RawGraphQlError>>,
+        }
+
+        let payload = serde_json::to_vec(&operation).map_err(|err| GitHubError::Decode {
+            operation: operation_name,
+            message: self.redact_str(&err.to_string()),
+        })?;
+        drop(operation);
+        let bytes = self.post_graphql_body(operation_name, payload).await?;
+        let raw_errors = serde_json::from_slice::<RawGraphQlEnvelope>(&bytes)
+            .ok()
+            .and_then(|envelope| envelope.errors)
+            .unwrap_or_default();
+        if !raw_errors.is_empty() {
+            let rate_limited = raw_errors.iter().any(|err| {
+                err.category.as_deref() == Some("RATE_LIMITED")
+                    || err.extensions.as_ref().and_then(|ext| ext.code.as_deref())
+                        == Some("RATE_LIMITED")
+            });
+            let joined = raw_errors
                 .into_iter()
-                .map(|err| err.message)
+                .filter_map(|err| err.message)
                 .collect::<Vec<_>>()
                 .join("; ");
-            return Err(GitHubError::Decode {
-                operation,
+            return Err(GitHubError::GraphQl {
+                operation: operation_name,
+                rate_limited,
                 message: self.redact_str(&joined),
             });
         }
+
+        let response: cynic::GraphQlResponse<ResponseData> = serde_json::from_slice(&bytes)
+            .map_err(|err| GitHubError::Decode {
+                operation: operation_name,
+                message: self.redact_str(&err.to_string()),
+            })?;
         response.data.ok_or_else(|| GitHubError::Decode {
-            operation,
-            message: format!("GraphQL `{operation}` returned null data"),
+            operation: operation_name,
+            message: format!("GraphQL `{operation_name}` returned null data"),
         })
     }
 }

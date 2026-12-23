@@ -2,6 +2,7 @@
 //! generated GitHub REST helpers, blocking bridge, and `cynic` GraphQL client.
 
 mod edge_cases;
+mod graphql_ops;
 
 use ctl_forge::github::{DEFAULT_API_VERSION, GitHubClient, GitHubConfig, GitHubError};
 use ctl_forge::{AllowedHosts, AuthError, HostError, Token, TokenResolver};

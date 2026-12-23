@@ -59,7 +59,15 @@ fn parse_remote_accepts_supported_url_forms(
 )]
 #[case::missing_repo_segment(
     "https://git.example.test/only-owner",
-    "repository slug must be `owner/name`, got `only-owner`"
+    "repository slug must be `owner/name`, got `https://git.example.test/only-owner`"
+)]
+#[case::slash_in_password_redacted_on_invalid_slug(
+    "https://u:p/ss@git.example.test/acme/app",
+    "repository slug must be `owner/name`, got `https://git.example.test/acme/app`"
+)]
+#[case::scp_secret_redacted_on_invalid_slug(
+    "user:secret@git.example.test:only-owner",
+    "repository slug must be `owner/name`, got `git.example.test:only-owner`"
 )]
 #[case::missing_host("https:///acme/app", "Git remote URL `https:///acme/app` has no host")]
 #[case::missing_path(
@@ -94,9 +102,17 @@ fn parse_slug_rejects_malformed_slugs(#[case] raw: &str) {
     "https://user:p/ss?x#y@git.example.test/acme/app.git",
     "https://git.example.test/acme/app.git"
 )]
-#[case::slash_query_fragment_in_token_without_colon(
-    "https://tok/en?x#y@git.example.test/acme/app.git",
+#[case::token_only_authority(
+    "https://ghp_secret_tok@git.example.test/acme/app.git",
     "https://git.example.test/acme/app.git"
+)]
+#[case::at_in_query_preserved(
+    "https://git.example.test/acme/app/issues?q=author@me",
+    "https://git.example.test/acme/app/issues?q=author@me"
+)]
+#[case::at_in_path_preserved(
+    "https://git.example.test/pkg@1.0",
+    "https://git.example.test/pkg@1.0"
 )]
 #[case::scp_untouched("git@github.com:acme/app.git", "git@github.com:acme/app.git")]
 fn redact_userinfo_strips_credentials_without_corrupting_urls(

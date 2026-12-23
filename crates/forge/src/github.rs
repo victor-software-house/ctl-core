@@ -82,9 +82,10 @@ pub struct GitHubConfig {
     /// `https://<host>/api/v3` for enterprise hosts.
     #[builder(into)]
     pub api_base_url: Option<String>,
-    /// Optional explicit GraphQL endpoint URL. When unset, derives
-    /// `https://api.github.com/graphql` for `github.com`,
-    /// `<api_base_url>/graphql` when `api_base_url` is set, or
+    /// Optional explicit GraphQL endpoint URL. When unset, falls back to
+    /// `GITHUB_GRAPHQL_URL`, then derives `https://api.github.com/graphql` for
+    /// `github.com`, replaces a trailing `/api/v3` with `/api/graphql` (or
+    /// appends `/graphql`) when `api_base_url` is set, or uses
     /// `https://<host>/api/graphql` for enterprise hosts.
     #[builder(into)]
     pub graphql_url: Option<String>,
@@ -144,8 +145,21 @@ pub enum GitHubError {
         status: u16,
         /// Parsed `x-ratelimit-remaining` response header when present.
         rate_limit_remaining: Option<u64>,
+        /// Parsed `retry-after` response header when present and non-empty.
+        retry_after: Option<String>,
         /// Secret-redacted response detail.
         body: String,
+    },
+    /// GraphQL endpoint returned one or more `errors` entries (redacted).
+    #[error("GitHub GraphQL `{operation}` error: {message}")]
+    GraphQl {
+        /// Operation label.
+        operation: &'static str,
+        /// `true` when any GraphQL error reported `type: "RATE_LIMITED"` or
+        /// `extensions.code: "RATE_LIMITED"`.
+        rate_limited: bool,
+        /// Secret-redacted joined GraphQL error message.
+        message: String,
     },
     /// Response decoding or missing required field error (redacted).
     #[error("GitHub API `{operation}` response error: {message}")]
@@ -158,24 +172,70 @@ pub enum GitHubError {
 }
 
 impl GitHubError {
-    /// Returns `true` when this error represents a GitHub rate-limit refusal
-    /// (HTTP 429, or HTTP 403 with `x-ratelimit-remaining: 0`).
+    /// Returns `true` when this error represents a GitHub rate-limit refusal:
+    /// HTTP 429, HTTP 403 with `x-ratelimit-remaining: 0`, a `retry-after`
+    /// header, or a secondary rate-limit message, or a GraphQL `RATE_LIMITED`
+    /// error.
     #[must_use]
-    pub const fn is_rate_limited(&self) -> bool {
-        matches!(
-            self,
+    pub fn is_rate_limited(&self) -> bool {
+        match self {
             Self::HttpStatus {
                 operation: _,
                 status: 429,
                 rate_limit_remaining: _,
+                retry_after: _,
                 body: _,
-            } | Self::HttpStatus {
+            }
+            | Self::HttpStatus {
                 operation: _,
                 status: 403,
                 rate_limit_remaining: Some(0),
+                retry_after: _,
                 body: _,
             }
-        )
+            | Self::HttpStatus {
+                operation: _,
+                status: 403,
+                rate_limit_remaining: _,
+                retry_after: Some(_),
+                body: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: true,
+                message: _,
+            } => true,
+            Self::HttpStatus {
+                operation: _,
+                status: 403,
+                rate_limit_remaining: _,
+                retry_after: None,
+                body,
+            } => body.to_ascii_lowercase().contains("secondary rate limit"),
+            Self::Host(_)
+            | Self::Auth(_)
+            | Self::Http(_)
+            | Self::Transport {
+                operation: _,
+                source: _,
+            }
+            | Self::HttpStatus {
+                operation: _,
+                status: _,
+                rate_limit_remaining: _,
+                retry_after: _,
+                body: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: false,
+                message: _,
+            }
+            | Self::Decode {
+                operation: _,
+                message: _,
+            } => false,
+        }
     }
 }
 
@@ -390,11 +450,13 @@ impl GitHubClient {
                 operation,
                 status: resp.status().as_u16(),
                 rate_limit_remaining: parse_rate_limit_remaining(resp.headers()),
+                retry_after: parse_retry_after(resp.headers()),
                 body: self.redact_str(&format!("{:?}", resp.into_value())),
             },
             generated::client::Error::UnexpectedStatus(resp) => {
                 let status = resp.status().as_u16();
                 let rate_limit_remaining = parse_rate_limit_remaining(resp.headers());
+                let retry_after = parse_retry_after(resp.headers());
                 let body = match resp.bytes().await {
                     Ok(bytes) => self.redact_bytes(&bytes),
                     Err(read_err) => self.redact_str(&read_err.without_url().to_string()),
@@ -403,6 +465,7 @@ impl GitHubClient {
                     operation,
                     status,
                     rate_limit_remaining,
+                    retry_after,
                     body,
                 }
             }
@@ -435,6 +498,23 @@ pub(crate) fn parse_rate_limit_remaining(headers: &HeaderMap) -> Option<u64> {
         .and_then(|value| value.trim().parse().ok())
 }
 
+#[cfg(any(
+    feature = "github-git",
+    feature = "github-repos",
+    feature = "github-pulls",
+    feature = "github-graphql"
+))]
+pub(crate) fn parse_retry_after(headers: &HeaderMap) -> Option<String> {
+    use reqwest::header::RETRY_AFTER;
+
+    headers
+        .get(RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
 fn default_api_base_for_host(host: &str) -> String {
     if normalize_github_host(host) == DEFAULT_HOST {
         DEFAULT_API_BASE_URL.to_owned()
@@ -454,8 +534,10 @@ fn default_graphql_url_for(host: &str, custom_api_base: Option<&str>) -> String 
         },
         |api_base_url| {
             let trimmed = api_base_url.trim_end_matches('/');
-            let base = trimmed.strip_suffix("/v3").unwrap_or(trimmed);
-            format!("{base}/graphql")
+            trimmed.strip_suffix("/api/v3").map_or_else(
+                || format!("{trimmed}/graphql"),
+                |root| format!("{root}/api/graphql"),
+            )
         },
     )
 }

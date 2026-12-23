@@ -145,7 +145,13 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
         if host.is_empty() {
             return Err(RemoteError::MissingHost { url: redacted });
         }
-        let slug = parse_slug(path)?;
+        #[expect(
+            clippy::map_err_ignore,
+            reason = "report the redacted full URL rather than an unredacted path slice"
+        )]
+        let slug = parse_slug(path).map_err(|_| RemoteError::InvalidSlug {
+            input: redacted.clone(),
+        })?;
         return Ok(RemoteRepo {
             host,
             owner: slug.owner,
@@ -157,18 +163,27 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
         return Err(RemoteError::UnsupportedUrl { url: redacted });
     }
 
-    // Scp-style `[user@]host:owner/repo[.git]`
-    let Some((host_part, path)) = trimmed.split_once(':') else {
-        return Err(RemoteError::UnsupportedUrl { url: redacted });
+    // Scp-style `[user@]host:owner/repo[.git]`. Strip optional userinfo before
+    // splitting on `:` so `user:secret@host:bad` never leaks `secret`.
+    let scp_redacted = trimmed.rsplit_once('@').map_or(trimmed, |(_, after)| after);
+    let Some((host_part, path)) = scp_redacted.split_once(':') else {
+        return Err(RemoteError::UnsupportedUrl {
+            url: scp_redacted.to_owned(),
+        });
     };
-    let host_only = host_part
-        .rsplit_once('@')
-        .map_or(host_part, |(_, host)| host);
-    let host = normalize_host(host_only);
+    let host = normalize_host(host_part);
     if host.is_empty() {
-        return Err(RemoteError::MissingHost { url: redacted });
+        return Err(RemoteError::MissingHost {
+            url: scp_redacted.to_owned(),
+        });
     }
-    let slug = parse_slug(path)?;
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "report the redacted scp URL rather than an unredacted path slice"
+    )]
+    let slug = parse_slug(path).map_err(|_| RemoteError::InvalidSlug {
+        input: scp_redacted.to_owned(),
+    })?;
     Ok(RemoteRepo {
         host,
         owner: slug.owner,
@@ -179,15 +194,23 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
 /// Removes `userinfo@` credentials from `scheme://` URLs while preserving the
 /// scheme, host, port, and path.
 ///
-/// Drops everything up to the last `@` because an unencoded password or token
-/// may contain `/`, `?`, `#`, or `@`.
+/// Strips any `@` inside the authority segment, and also strips up to the last
+/// `@` when the preceding segment contains `:` (covering unencoded `/`, `?`, or
+/// `#` inside `user:password@host`), while leaving `@` in credential-free
+/// paths, queries, or fragments untouched.
 #[must_use]
 pub fn redact_userinfo(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
-    rest.rsplit_once('@').map_or_else(
-        || url.to_owned(),
-        |(_, after)| format!("{scheme}://{after}"),
-    )
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    if let Some((authority, suffix)) = rest.split_at_checked(authority_end)
+        && let Some((_, host_port)) = authority.rsplit_once('@')
+    {
+        return format!("{scheme}://{host_port}{suffix}");
+    }
+    match rest.rsplit_once('@') {
+        Some((before, after)) if before.contains(':') => format!("{scheme}://{after}"),
+        _ => url.to_owned(),
+    }
 }
