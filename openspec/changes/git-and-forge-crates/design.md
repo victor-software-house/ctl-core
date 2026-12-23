@@ -105,7 +105,7 @@ Follow the workspace Rust API rules established for `ctl-core 0.9.0-rc.10`:
 
 - **First `progeny` spike on GitHub `2026-03-10`:** Task 1.1 validates `progeny` generation, per-tag `#[cfg]` slicing, `cargo package` tarball size (<10 MB), and Clippy cleanliness before implementing higher layers. If `progeny` hits an unexpected blocker on a specific GitHub schema, `openapi-to-rust` is the documented fallback.
 - **Smart HTTP packfile compression:** PACK v2 without delta compression is fast and minimal for single-commit proposal, Version PR, and base-commit pushes, though suboptimal for multi-thousand-commit histories.
-- **Workspace coordination and `cynic` transitive versions:** Layer `crates/git` and `crates/forge` cleanly on top of the `0.9.0-rc.10` `ctl-macros` workspace layout. `cynic-codegen` (`3.14.0`) depends on `syn 2` (already skipped in [deny.toml][deny-toml] for `garde_derive`) and `thiserror 1.x` (while `ctl-core` uses `thiserror 2.x`); Task 1.2 records a scoped `thiserror@1` skip in `deny.toml` gated behind `forge-github-graphql`.
+- **Workspace layout and `cynic` transitive versions:** Build `crates/git` and `crates/forge` on the current `0.9.0-rc.10` workspace layout alongside `crates/macros` (`ctl-macros`). `cynic-codegen` (`3.14.0`) depends on `syn 2` (already skipped in [deny.toml][deny-toml] for `garde_derive`) and `thiserror 1.x` (while `ctl-core` uses `thiserror 2.x`); Task 1.2 records a scoped `thiserror@1` skip in `deny.toml` gated behind `forge-github-graphql`.
 
 [research]: research.md
 [agents]: ../../../AGENTS.md
