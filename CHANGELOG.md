@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.12](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.11...v0.9.0-rc.12) - 2026-12-23
+
+- Add opt-in `ctl-git` (`git`, `git-push`) and `ctl-forge` (`forge`, `forge-blocking`, `forge-github-*`, `forge-github-graphql`) leaf crates with pure-Rust Smart HTTP v1 push, host allowlists, HTTPS enforcement, `TokenResolver`, `progeny`-generated GitHub REST (`2026-03-10`) bindings, and `cynic`-checked GitHub GraphQL support ([#463](https://github.com/victor-software-house/ctl-core/pull/463)).
+
 ## ctl-core [0.9.0-rc.11](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.10...v0.9.0-rc.11) - 2026-12-23
 
 - Replace duplicated dedenting, string decoding, and static validators across `ctl-macros`, `ctl-core`, and `ctl-text` with single-source `unindent`, `litrs`, and span-anchored `const` checks, add `else` support to `@if` inside `skill!`, and make `check:features` auto-discover every workspace package and feature from `cargo metadata` ([#458](https://github.com/victor-software-house/ctl-core/pull/458)).
