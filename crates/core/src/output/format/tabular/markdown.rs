@@ -110,7 +110,18 @@ fn write_inline_code(out: &mut Buffer, raw: &str, escaping: CellEscaping) {
         out.push(' ');
     }
     match escaping {
-        CellEscaping::TableCell => escape_cell_chars(out, cleaned.chars()),
+        CellEscaping::TableCell => {
+            let mut after_return = false;
+            for character in cleaned.chars() {
+                let was_return = mem::replace(&mut after_return, character == '\r');
+                match character {
+                    '|' => out.push_str("\\|"),
+                    '\n' if was_return => {}
+                    '\n' | '\r' => out.push(' '),
+                    other => out.push(other),
+                }
+            }
+        }
         CellEscaping::Plain => out.push_str(&cleaned),
     }
     if needs_pad {
@@ -165,11 +176,22 @@ fn write_span(out: &mut Buffer, span: &Span, default_role: Option<Role>, escapin
     }
     let rendered = inner.into_string();
     if let Some(link) = span.link() {
+        let dest = link.as_str();
+        let angle = dest
+            .chars()
+            .any(|ch| ch.is_whitespace() || matches!(ch, '(' | ')' | '<' | '>'));
         out.push('[');
         out.push_str(&rendered);
-        out.push_str("](");
-        out.push_str(link.as_str());
-        out.push(')');
+        out.push_str(if angle { "](<" } else { "](" });
+        for character in dest.chars() {
+            match character {
+                '|' if escaping == CellEscaping::TableCell => out.push_str("\\|"),
+                '<' if angle => out.push_str("%3C"),
+                '>' if angle => out.push_str("%3E"),
+                other => out.push(other),
+            }
+        }
+        out.push_str(if angle { ">)" } else { ")" });
     } else {
         out.push_str(&rendered);
     }

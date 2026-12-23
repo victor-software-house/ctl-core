@@ -610,3 +610,31 @@ fn catalog_require_shorts_reports_missing_long_only_flags_once() {
         .require_shorts(["--json", "--stream", "--no-color"])
         .expect("OutputArgs leaves only json, stream, and no-color without shorts");
 }
+
+#[test]
+fn skill_pretty_format_and_modes_dispatch_cleanly() {
+    let run = |argv: &[&str]| {
+        configured_app().run_from(argv.iter().copied(), |_| Ok(OkPayload { ok: true }))
+    };
+    assert_eq!(run(&["toy", "skill", "--help"]), ExitCode::SUCCESS);
+    assert_eq!(run(&["toy", "skill", "--stub"]), ExitCode::SUCCESS);
+    assert_eq!(run(&["toy", "skill", "--frontmatter"]), ExitCode::SUCCESS);
+    assert_eq!(
+        run(&["toy", "skill", "--format", "pretty"]),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        run(&["toy", "skill", "--topics", "--format", "pretty"]),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        run(&["toy", "skill", "--full", "--format", "pretty"]),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        run(&["toy", "skill", "--full", "--frontmatter"]),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(run(&["toy", "skill", "missing-topic"]), ExitCode::from(2));
+    assert_eq!(run(&["toy", "skill", "--format", "xml"]), ExitCode::from(2));
+}

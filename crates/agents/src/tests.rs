@@ -2,7 +2,8 @@ use rstest::rstest;
 
 use crate::{
     AGENT_ENV_VARS, Agent, AgentDetection, AgentMode, DEFAULT_DISABLE_AGENT_MODE_ENV,
-    TerminalAttachment, detect_in_env, is_agent_in_env, is_scrubbed_env_key, resolved_is_agent,
+    TerminalAttachment, detect_in_env, is_agent_in_env, is_scrubbed_env, is_scrubbed_env_key,
+    resolved_is_agent,
 };
 
 #[rstest]
@@ -35,6 +36,11 @@ use crate::{
 )]
 #[case::amazon_q(&[("AWS_EXECUTION_ENV", "AmazonQ-For-CLI")], Some((Agent::AmazonQ, "AWS_EXECUTION_ENV")))]
 #[case::openhands(&[("PS1", "###PS1JSON###")], Some((Agent::OpenHands, "PS1")))]
+#[case::openhands_prompt_command(
+    &[("PROMPT_COMMAND", "echo ###PS1JSON###")],
+    Some((Agent::OpenHands, "PROMPT_COMMAND"))
+)]
+#[case::devin_editor(&[("EDITOR", "devin-edit")], Some((Agent::Devin, "EDITOR")))]
 #[case::warp(&[("OZ_RUN_ID", "run-1")], Some((Agent::Warp, "OZ_RUN_ID")))]
 #[case::ai_agent_named(&[("AI_AGENT", "claude-code")], Some((Agent::ClaudeCode, "AI_AGENT")))]
 #[case::ai_agent_custom(&[("AI_AGENT", "my-custom-bot")], Some((Agent::Custom("my-custom-bot".to_owned()), "AI_AGENT")))]
@@ -114,4 +120,59 @@ fn scrubbed_keys_cover_signals_and_opt_outs() {
     assert!(!is_scrubbed_env_key("CODEX_HOME"));
     assert!(!is_scrubbed_env_key("AGENT"));
     assert!(AGENT_ENV_VARS.contains(&"CLAUDECODE"));
+    assert!(is_scrubbed_env("TERM_PROGRAM", "kiro"));
+    assert!(!is_scrubbed_env("TERM_PROGRAM", "iTerm.app"));
+    assert!(is_scrubbed_env("PS1", "###PS1JSON###"));
+    assert!(!is_scrubbed_env("PS1", "$ "));
+    assert!(is_scrubbed_env("PROMPT_COMMAND", "###PS1JSON###"));
+    assert!(is_scrubbed_env("EDITOR", "devin"));
+    assert!(!is_scrubbed_env("EDITOR", "vim"));
+    assert!(is_scrubbed_env("AWS_EXECUTION_ENV", "AmazonQ-For-CLI"));
+}
+
+#[rstest]
+#[case::amazon_q("amazon-q", Agent::AmazonQ, "amazon-q")]
+#[case::amp("amp", Agent::Amp, "amp")]
+#[case::antigravity("antigravity", Agent::Antigravity, "antigravity")]
+#[case::augment("augment", Agent::Augment, "augment")]
+#[case::claude_code("claude", Agent::ClaudeCode, "claude-code")]
+#[case::claude_cowork("claude_cowork", Agent::ClaudeCowork, "claude-cowork")]
+#[case::cline("cline", Agent::Cline, "cline")]
+#[case::codebuddy("codebuddy", Agent::CodeBuddy, "codebuddy")]
+#[case::codex("codex", Agent::Codex, "codex")]
+#[case::copilot("github-copilot", Agent::Copilot, "copilot")]
+#[case::crush("crush", Agent::Crush, "crush")]
+#[case::cursor("cursor", Agent::Cursor, "cursor")]
+#[case::devin("devin", Agent::Devin, "devin")]
+#[case::firebender("firebender", Agent::Firebender, "firebender")]
+#[case::gemini("gemini-cli", Agent::Gemini, "gemini")]
+#[case::goose("goose", Agent::Goose, "goose")]
+#[case::grok("grok", Agent::Grok, "grok")]
+#[case::iflow("iflow", Agent::IFlow, "iflow")]
+#[case::junie("junie", Agent::Junie, "junie")]
+#[case::kiro("kiro", Agent::Kiro, "kiro")]
+#[case::opencode("opencode", Agent::OpenCode, "opencode")]
+#[case::openhands("openhands", Agent::OpenHands, "openhands")]
+#[case::pi("pi", Agent::Pi, "pi")]
+#[case::qwen("qwen-code", Agent::Qwen, "qwen")]
+#[case::replit("replit", Agent::Replit, "replit")]
+#[case::roo_code("roo", Agent::RooCode, "roo-code")]
+#[case::trae("trae", Agent::Trae, "trae")]
+#[case::vecli("vecli", Agent::VeCli, "vecli")]
+#[case::warp("oz", Agent::Warp, "warp")]
+#[case::custom("custom_bot", Agent::Custom("custom-bot".to_owned()), "custom-bot")]
+fn ai_agent_names_parse_and_display_canonically(
+    #[case] raw: &str,
+    #[case] expected: Agent,
+    #[case] canonical: &str,
+) {
+    let hit = detect_in_env(
+        &[("AI_AGENT", raw)],
+        None,
+        TerminalAttachment::NonInteractive,
+    )
+    .expect("AI_AGENT resolves");
+    assert_eq!(hit.agent(), &expected);
+    assert_eq!(hit.agent().name(), canonical);
+    assert_eq!(hit.agent().to_string(), canonical);
 }

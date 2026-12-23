@@ -597,3 +597,19 @@ fn code_block_highlights_known_languages_with_nishiki_only_when_coloured() {
     );
     assert_eq!(disabled, expected_plain);
 }
+
+#[test]
+fn unbounded_rule_inside_list_entry_keeps_natural_width() {
+    let doc = Document::new()
+        .list(List::bullets().entry(ListEntry::new("lead").nested(Document::new().rule(None))));
+    let rendered = doc.render(RenderOptions::new(ColorMode::Never).fallback_width(None));
+    let max_len = rendered
+        .lines()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
+    assert_eq!(
+        max_len, 42,
+        "unbounded indented rule stays at indent + NATURAL_RULE_WIDTH: {rendered:?}"
+    );
+}

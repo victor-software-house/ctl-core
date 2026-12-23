@@ -486,8 +486,11 @@ impl Renderable for Divider {
     }
 
     fn render(&self, context: &Context) -> Vec<Line> {
-        let width = context.width();
-        let target = if width == u16::MAX { self.measure(context).maximum() } else { width };
+        let target = if context.is_unbounded() {
+            self.measure(context).maximum().min(context.width())
+        } else {
+            context.width()
+        };
         self.0.render(&context.at_width(target))
     }
 }

@@ -389,4 +389,43 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
         .max_lines(200);
     let computed = SkillBudget::Scaled(formula).limit_for(&catalog, 2);
     assert!(computed.is_some_and(|n| (60..=200).contains(&n)));
+
+    let custom_stub = StubConfig::default()
+        .guidance_heading("Start here")
+        .without_guidance()
+        .discovery_heading("More help")
+        .discovery_entries(["Run `toy --help`."])
+        .max_lines(Some(30));
+    assert_eq!(custom_stub.line_limit(), Some(30));
+    let rendered_custom = SkillDoc::new()
+        .metadata("trailing", "Usage:")
+        .metadata("sci", "1e3")
+        .metadata("hex", "0x1F")
+        .metadata("inf", ".inf")
+        .metadata("signed", "+1")
+        .stub(custom_stub)
+        .render_stub(&catalog);
+    assert_eq!(
+        rendered_custom,
+        indoc::indoc! {r#"
+            ---
+            name: toy
+            description: Manage toy tasks
+            metadata:
+              hex: "0x1F"
+              inf: ".inf"
+              sci: "1e3"
+              signed: "+1"
+              trailing: "Usage:"
+            ---
+
+            # toy
+
+            Manage toy tasks
+
+            ## More help
+
+            - Run `toy --help`.
+        "#}
+    );
 }

@@ -195,4 +195,106 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
               ```
         "}
     );
+
+    let edge_url = super::Link::new("https://example.test/a(b)|c").expect("valid link");
+    let table_edges = doc! {
+        table {
+            head { code("Command"), "Docs" }
+            row {
+                "pm path --projection <name> & a|b",
+                { link(&edge_url) { "ref" } },
+            }
+        }
+    };
+    assert_eq!(
+        table_edges.to_markdown(),
+        indoc! {r"
+            | Command | Docs |
+            | --- | --- |
+            | `pm path --projection <name> & a\|b` | [ref](<https://example.test/a(b)\|c>) |
+        "}
+    );
+}
+
+#[test]
+fn document_ast_constructors_and_conversions_work() {
+    use super::{Link, Section, doc, text};
+
+    let url = Link::new("https://example.com").expect("valid link");
+    let spans = [
+        Span::plain("a"),
+        Span::code("b"),
+        Span::id("c"),
+        Span::metavar("d"),
+        Span::muted("e"),
+        Span::strong("f"),
+        Span::emphasis("g"),
+        Span::linked(Role::Plain, "h", url.clone()),
+        Span::from("i"),
+        Span::from("j".to_owned()),
+    ];
+    let collected: Text = spans.into_iter().collect();
+    assert_eq!(collected.spans().len(), 10);
+    assert!(!collected.is_empty());
+    assert!(Text::new().is_empty());
+
+    let fluent = Text::new()
+        .text("p")
+        .code("c")
+        .id("i")
+        .metavar("m")
+        .muted("u")
+        .success("s")
+        .warning("w")
+        .error("e")
+        .strong("b")
+        .emphasis("em")
+        .append(Span::plain("x"))
+        .append_role(Role::Code, Text::plain("y"))
+        .append_link(&url, Text::plain("z"))
+        .file_link(Role::Plain, "root", "/tmp")
+        .expect("absolute path links");
+    assert_eq!(fluent.spans().len(), 14);
+
+    let linked = text! {
+        link(&url) { "docs" } " "
+        id { "A-1" } " " metavar { "<FILE>" } " "
+        strong { "bold" } " " b { "b" } " " em { "em" } " " i { "i" } " "
+        warning { "w" } " " error { "e" } " " heading { "h" }
+    };
+    assert_eq!(linked.spans().first().and_then(Span::link), Some(&url));
+
+    let entry = ListEntry::new("lead")
+        .paragraph("follow up")
+        .code_block("sh", "echo hi")
+        .table(Table::plain::<2>().row(("a", "b")))
+        .notice(Notice::new(NoticeLevel::Success, "ok"))
+        .numbered(["step one"]);
+    assert_eq!(entry.body().blocks().len(), 5);
+    assert!(!List::from_bullets([entry]).is_empty());
+    assert!(!List::from_numbered(["one", "two"]).is_empty());
+    assert!(List::bullets().is_empty());
+    assert_eq!(CodeBlock::plain("plain").language(), None);
+    assert_eq!(CodeBlock::new("  ", "plain").language(), None);
+
+    let combined = doc! {
+        (CodeBlock::plain("raw"))
+        (List::from_bullets(["x"]))
+        (Fields::new().row("k", "v"))
+        (Table::new([Column::text("a")]).row(("1",)))
+        (Table::new([Column::text("b")]).row(("2",)).build())
+        (Section::new("s", CodeBlock::plain("body")))
+        (Notice::new(NoticeLevel::Warning, "note"))
+        (Document::new().rule(None))
+        verbatim { "keep" }
+        rule { "split" }
+        section { code { "cmd" } } {
+            p { "body" }
+        }
+    };
+    assert_eq!(combined.blocks().len(), 11);
+    if let Block::Rule(rule) = combined.blocks()[7].clone() {
+        let from_rule: Document = rule.into();
+        assert_eq!(from_rule.blocks().len(), 1);
+    }
 }

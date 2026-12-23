@@ -491,7 +491,9 @@ fn needs_yaml_quoting(raw: &str) -> bool {
     };
     if matches!(
         first,
-        '-' | '?'
+        '-' | '+'
+            | '.'
+            | '?'
             | ':'
             | ','
             | '['
@@ -509,10 +511,17 @@ fn needs_yaml_quoting(raw: &str) -> bool {
             | '%'
             | '@'
             | '`'
-    ) {
+    ) || first.is_ascii_digit()
+    {
         return true;
     }
-    raw.contains(": ") || raw.contains(" #") || raw.contains('\n') || raw.contains('\r')
+    raw.contains(": ")
+        || raw.contains(":\t")
+        || raw.ends_with(':')
+        || raw.contains(" #")
+        || raw.contains('\t')
+        || raw.contains('\n')
+        || raw.contains('\r')
 }
 
 fn yaml_quoted(raw: &str) -> String {
