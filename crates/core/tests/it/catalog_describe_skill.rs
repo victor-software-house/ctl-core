@@ -207,8 +207,8 @@ fn surface_crawl_discovers_help_skill_describe_and_honors_exclusions() {
             "help_root_long",
             "help_status_long",
             "help_queue_long",
-            "help_queue_add_long",
-            "help_queue_list_long",
+            "help_queue__add_long",
+            "help_queue__list_long",
             "help_completion_long",
             "help_internal_long",
             "skill_stub",
@@ -239,17 +239,40 @@ fn surface_crawl_discovers_help_skill_describe_and_honors_exclusions() {
         vec![
             "toy_help_status_long",
             "toy_help_queue_long",
-            "toy_help_queue_add_long",
+            "toy_help_queue__add_long",
             "toy_help_completion_long",
             "toy_describe_root",
             "toy_describe_status",
-            "toy_describe_queue_add",
+            "toy_describe_queue__add",
             "toy_completion_bash",
             "toy_completion_zsh",
             "toy_completion_fish",
             "toy_completion_powershell",
             "toy_completion_elvish",
             "toy_custom_status",
+        ]
+    );
+
+    let exclude_subtree = app.surface_cases(
+        &SurfaceCrawl::builder()
+            .without_root_help()
+            .without_subcommand_help()
+            .without_skill()
+            .with_subcommand_describe()
+            .exclude_paths(["queue"])
+            .build(),
+    );
+    let subtree_names: Vec<&str> = exclude_subtree
+        .iter()
+        .map(|case| case.name.as_str())
+        .collect();
+    assert_eq!(
+        subtree_names,
+        vec![
+            "describe_root",
+            "describe_status",
+            "describe_completion",
+            "describe_internal",
         ]
     );
 }

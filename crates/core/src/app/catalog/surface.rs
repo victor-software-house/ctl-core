@@ -412,8 +412,12 @@ where
                     if !entry.expose.describe || entry.path.is_empty() {
                         continue;
                     }
-                    let joined = entry.path.join(" ");
-                    if excluded_paths.contains(joined.as_str()) {
+                    let excluded = (1..=entry.path.len()).any(|len| {
+                        entry.path.get(..len).is_some_and(|prefix| {
+                            excluded_paths.contains(prefix.join(" ").as_str())
+                        })
+                    });
+                    if excluded {
                         continue;
                     }
                     let mut argv = Vec::with_capacity(entry.path.len().saturating_add(3));
@@ -525,11 +529,35 @@ fn collect_completion_cases(visible: &Command, crawl: &SurfaceCrawl, cases: &mut
 }
 
 fn sanitize_path(path: &[String]) -> String {
-    sanitize_name(&path.join("_"))
+    path.iter()
+        .map(|segment| sanitize_name(segment))
+        .collect::<Vec<_>>()
+        .join("__")
 }
 
 fn sanitize_name(raw: &str) -> String {
     raw.chars()
-        .map(|ch| if ch.is_ascii_alphanumeric() { ch.to_ascii_lowercase() } else { '_' })
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' {
+                ch.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_path;
+
+    #[test]
+    fn sanitize_path_distinguishes_segments_hyphens_and_underscores() {
+        let nested = sanitize_path(&["foo".to_owned(), "bar".to_owned()]);
+        let hyphen = sanitize_path(&["foo-bar".to_owned()]);
+        let underscore = sanitize_path(&["foo_bar".to_owned()]);
+        assert_eq!(nested, "foo__bar");
+        assert_eq!(hyphen, "foo-bar");
+        assert_eq!(underscore, "foo_bar");
+    }
 }
