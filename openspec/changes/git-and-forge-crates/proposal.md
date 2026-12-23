@@ -7,7 +7,7 @@ Research record: [research.md][research].
 
 Multiple ctl CLIs need pure-Rust Git transport and typed forge API access without shelling out to `git push` or `gh`, and without hand-maintaining provider REST structs:
 
-1. [verctl][verctl-repo] currently carries a 612-line pure-Rust Smart HTTP v1 `git-receive-pack` + PACK v2 client ([`verctl-git/src/push.rs`][verctl-push]), its own remote URL parser ([`verctl-core/src/repo.rs`][verctl-repo-rs]), token lookup ([`verctl-core/src/runtime/env.rs`][verctl-env]), and an `octocrab`-based GitHub layer where 21 of 32 call sites already bypass `octocrab`'s typed builders.
+1. [verctl][verctl-repo] currently carries a 612-line pure-Rust Smart HTTP v1 `git-receive-pack` + PACK v2 client ([`verctl-git/src/push.rs`][verctl-push]), its own remote URL parser ([`verctl-core/src/runtime/repo.rs`][verctl-repo-rs]), token lookup ([`verctl-core/src/runtime/env.rs`][verctl-env]), and an `octocrab`-based GitHub layer where 21 of 32 call sites already bypass `octocrab`'s typed builders.
 2. [forkctl][forkctl-repo] currently shells out to `git push` when bootstrapping missing downstream branches or pushing proposal branches (tripping local pre-push branch-name hooks) and shells out to `gh` in four places.
 3. Smart HTTP `git-receive-pack` is standard Git protocol, not GitHub-specific, while GitHub is one forge provider among future peers (GitLab, Gitea/Forgejo).
 
@@ -45,6 +45,6 @@ None. Existing `ctl-core` feature tiers stay byte-identical when `git*` and `for
 [deny-toml]: ../../../deny.toml
 [verctl-repo]: https://github.com/victor-software-house/verctl/tree/3962f0d5
 [verctl-push]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/git/src/push.rs
-[verctl-repo-rs]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/core/src/repo.rs
+[verctl-repo-rs]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/core/src/runtime/repo.rs
 [verctl-env]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/core/src/runtime/env.rs
 [forkctl-repo]: https://github.com/victor-software-house/forkctl/tree/9876fbc48ec6c9ac724b3b826fdd0958b579e25f
