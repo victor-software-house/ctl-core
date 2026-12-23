@@ -46,6 +46,7 @@ queue:
     notes:
       - Moved from the release prerequisites of openspec/changes/archive/2026-11-10-terminal-render-engine/tasks.md when the change was archived. ctl-core 0.7.0 shipped without it.
       - 2026-11-10, no workflow on main 56ec3d0 runs lint:prose.
+      - '2026-12-23: tested template:on lint_prose on templates v0.0.247; deferred to this task because 5,173 pre-existing prose alerts across 729 files (openspec/ and Rust doc comments) require a dedicated cleanup PR.'
 
   - id: CTC-048
     title: rawr takes ctl-core 0.7.0 with clap's default features off
