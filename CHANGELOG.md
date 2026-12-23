@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.10](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.9...v0.9.0-rc.10) - 2026-12-23
+
+### Breaking
+
+- Add the zero-`syn` error-recovering `ctl-macros` proc-macro crate (`skill!`, `topic!`, `doc!`, `text!`) with `rust-analyzer` completion probes, `IntoSpans` single-or-collection trait dispatch, hard line breaks (`Role::LineBreak` / `br;`), compile-time auto-dedenting `code_block`, `bon` typestate builders on `SkillDoc` and `SkillTopic`, and `const fn` static validators ([#456](https://github.com/victor-software-house/ctl-core/pull/456)).
+
 ## ctl-core [0.9.0-rc.9](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.8...v0.9.0-rc.9) - 2026-12-23
 
 ### Breaking
