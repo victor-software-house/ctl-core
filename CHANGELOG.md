@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.11](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.10...v0.9.0-rc.11) - 2026-12-23
+
+- Replace duplicated dedenting, string decoding, and static validators across `ctl-macros`, `ctl-core`, and `ctl-text` with single-source `unindent`, `litrs`, and span-anchored `const` checks, add `else` support to `@if` inside `skill!`, and make `check:features` auto-discover every workspace package and feature from `cargo metadata` ([#458](https://github.com/victor-software-house/ctl-core/pull/458)).
+
 ## ctl-core [0.9.0-rc.10](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.9...v0.9.0-rc.10) - 2026-12-23
 
 ### Breaking
