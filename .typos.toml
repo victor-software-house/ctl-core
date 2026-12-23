@@ -17,6 +17,10 @@ ratatui = "ratatui"
 # arbitre lints the workflows.
 arbitre = "arbitre"
 
+[default.extend-identifiers]
+# The Rust DEFLATE crate used for Git PACK v2 encoding.
+flate2 = "flate2"
+
 [files]
 # Folded narrow tables split words mid-word on purpose, and coloured parity
 # fixtures hold raw ANSI escape sequences.
