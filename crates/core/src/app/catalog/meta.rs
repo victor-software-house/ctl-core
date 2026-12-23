@@ -234,6 +234,12 @@ impl CommandExample {
     }
 }
 
+impl<S1: Into<String>, S2: Into<String>> From<(S1, S2)> for CommandExample {
+    fn from((summary, invocation): (S1, S2)) -> Self {
+        Self::new(summary, invocation)
+    }
+}
+
 /// Optional metadata registered on
 /// [`App::command_meta`](crate::App::command_meta) for one command path.
 #[derive(Clone, Debug, Eq, PartialEq)]

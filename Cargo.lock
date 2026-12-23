@@ -204,6 +204,7 @@ dependencies = [
  "ctl-fixture",
  "ctl-input",
  "ctl-layout",
+ "ctl-macros",
  "ctl-term",
  "ctl-text",
  "document-features",
@@ -255,6 +256,17 @@ dependencies = [
  "ctl-text",
  "insta",
  "proptest",
+ "rstest",
+]
+
+[[package]]
+name = "ctl-macros"
+version = "0.9.0-rc.9"
+dependencies = [
+ "indoc",
+ "insta",
+ "proc-macro2",
+ "quote",
  "rstest",
 ]
 

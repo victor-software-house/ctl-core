@@ -86,16 +86,16 @@ pub(crate) fn stub_document(catalog: &CommandCatalog, doc: &SkillDoc) -> Documen
 fn default_stub_guidance(bin: &str, sentinel: &SkillSentinel) -> Document {
     let marker = stub_sentinel_prefix(bin, sentinel);
     doc! {
-        p { "Run " code { (format!("{bin} skill")) } " directly without piping to load the current CLI guide." }
+        p { "Run " code(format!("{bin} skill")) " directly without piping to load the current CLI guide." }
         @if (marker.is_some()) {
             p {
                 "Confirm that output ends with "
-                code { (marker.unwrap_or_default()) }
+                code(marker.unwrap_or_default())
                 " so you know nothing was truncated."
             }
         }
         p { "If tool output is truncated, write it to a temporary file and read it in chunks:" }
-        code("sh") { format!(r#"{bin} skill > "${{TMPDIR:-/tmp}}/{bin}-skill.md""#) }
+        code_block("sh") { format!(r#"{bin} skill > "${{TMPDIR:-/tmp}}/{bin}-skill.md""#) }
     }
 }
 
@@ -103,13 +103,13 @@ fn default_stub_discovery(bin: &str, topics: &[SkillTopic]) -> Vec<ListEntry> {
     let mut entries = Vec::new();
     if !topics.is_empty() {
         entries.push(ListEntry::new(text! {
-            "Run " code { (format!("{bin} skill <topic>")) } " (or "
-            code { (format!("{bin} skill --topics")) } ") for deep-dive reference guides."
+            "Run " code(format!("{bin} skill <topic>")) " (or "
+            code(format!("{bin} skill --topics")) ") for deep-dive reference guides."
         }));
     }
     entries.push(ListEntry::new(text! {
-        "Run " code { (format!("{bin} describe <command> --json")) } " or "
-        code { (format!("{bin} <command> --help")) } " for exact flags, defaults, and input schemas."
+        "Run " code(format!("{bin} describe <command> --json")) " or "
+        code(format!("{bin} <command> --help")) " for exact flags, defaults, and input schemas."
     }));
     entries
 }
@@ -369,8 +369,8 @@ fn append_commands_section(
     let mut section_body = doc! {
         (table)
         p {
-            "Run " code { (format!("{} describe <command> --json", catalog.name)) }
-            " or " code { (format!("{} <command> --help", catalog.name)) }
+            "Run " code(format!("{} describe <command> --json", catalog.name))
+            " or " code(format!("{} <command> --help", catalog.name))
             " for exact flags, defaults, and input schemas."
         }
     };
@@ -496,34 +496,28 @@ fn append_environment_section(doc: Document, catalog: &CommandCatalog) -> Docume
     let mut entries = List::bullets();
     if has_format {
         entries = entries.entry(text! {
-            "Pass " code { "--json" } " (or " code { "--format json" }
+            "Pass " code("--json") " (or " code("--format json")
             ") for machine-readable output; JSON never contains ANSI escape codes."
         });
     }
     if has_input_doc {
         entries = entries.entry(text! {
-            "Pass " code { "--input <FILE>" } " (or " code { "--input -" }
-            " with " code { "--input-format <FORMAT>" }
+            "Pass " code("--input <FILE>") " (or " code("--input -")
+            " with " code("--input-format <FORMAT>")
             ") to populate flags from structured input."
         });
     }
     if !env_vars.is_empty() {
         let sample: Vec<&str> = env_vars.iter().take(8).copied().collect();
         let extra = env_vars.len().saturating_sub(sample.len());
-        let mut line = Text::plain("Environment bindings: ");
-        for (index, name) in sample.iter().enumerate() {
-            if index > 0 {
-                line = line.text(", ");
+        let line = text! {
+            "Environment bindings: " code(sample)
+            @if (extra > 0) {
+                (format!(", plus {extra} more (command-line flags always win)."))
+            } else {
+                " (command-line flags always win)."
             }
-            line = line.code(*name);
-        }
-        if extra > 0 {
-            line = line.text(format!(
-                ", plus {extra} more (command-line flags always win)."
-            ));
-        } else {
-            line = line.text(" (command-line flags always win).");
-        }
+        };
         entries = entries.entry(line);
     }
     doc.section(Section::new(

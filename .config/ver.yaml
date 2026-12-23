@@ -37,6 +37,10 @@ patterns:
     match: 'ctl-layout = { path = "crates/layout", version = "={version}" }'
     occurrences: once
     whole_line: true
+  ctl-macros-requirement:
+    match: 'ctl-macros = { path = "crates/macros", version = "={version}" }'
+    occurrences: once
+    whole_line: true
   ctl-term-requirement:
     match: 'ctl-term = { path = "crates/term", version = "={version}", default-features = false }'
     occurrences: once
@@ -49,7 +53,7 @@ patterns:
 pins:
   - file: Cargo.toml
     package: ctl-core
-    patterns: [ctl-agents-requirement, ctl-fixture-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-term-requirement, ctl-text-requirement]
+    patterns: [ctl-agents-requirement, ctl-fixture-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-macros-requirement, ctl-term-requirement, ctl-text-requirement]
 
 # Maintainers and Apps a changelog never credits (verctl 0.4.0).
 changelog:

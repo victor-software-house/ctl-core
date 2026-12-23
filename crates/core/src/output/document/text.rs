@@ -1,10 +1,106 @@
 //! Inline rich text ([`Text`]), styled spans ([`Span`]), and semantic roles
 //! ([`Role`]) for [`Document`](super::Document).
 
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::path::Path;
 
 use ctl_text::{Link, LinkError};
+
+/// Default separator inserted between elements when formatting a collection of
+/// inline spans through [`IntoSpans`].
+pub const DEFAULT_SPAN_SEPARATOR: &str = ", ";
+
+/// Values that convert into one or more [`Span`]s of a given [`Role`].
+///
+/// Single strings (`&str`, `String`, `Cow<'_, str>`) append one span. Fixed
+/// arrays, slices, and vectors of string-like items append one span per item
+/// joined by `separator` (default `", "` via [`Text::append_spans`]).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be formatted as inline document spans",
+    label = "expected a string (`&str`, `String`) or string collection (`[&str; N]`, `&[&str]`, `Vec<String>`)",
+    note = "pass a single string for one span, or an array/slice/Vec to emit spans joined by `, ` (or pass a custom separator)"
+)]
+pub trait IntoSpans {
+    /// Push spans into `target` with `role`, separating multiple items with
+    /// `separator` in [`Role::Plain`].
+    fn push_spans(self, target: &mut Text, role: Role, separator: &str);
+}
+
+impl IntoSpans for &str {
+    fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
+        target.spans.push(Span::new(role, self));
+    }
+}
+
+impl IntoSpans for String {
+    fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
+        target.spans.push(Span::new(role, self));
+    }
+}
+
+impl IntoSpans for &String {
+    fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
+        target.spans.push(Span::new(role, self.as_str()));
+    }
+}
+
+impl IntoSpans for Cow<'_, str> {
+    fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
+        target.spans.push(Span::new(role, self.into_owned()));
+    }
+}
+
+impl IntoSpans for &Cow<'_, str> {
+    fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
+        target.spans.push(Span::new(role, self.as_ref()));
+    }
+}
+
+fn push_joined_iter<S: AsRef<str>>(
+    iter: impl IntoIterator<Item = S>,
+    target: &mut Text,
+    role: Role,
+    separator: &str,
+) {
+    let mut first = true;
+    for item in iter {
+        if !first && !separator.is_empty() {
+            target.spans.push(Span::plain(separator));
+        }
+        first = false;
+        target.spans.push(Span::new(role, item.as_ref()));
+    }
+}
+
+impl<const N: usize, S: AsRef<str>> IntoSpans for [S; N] {
+    fn push_spans(self, target: &mut Text, role: Role, separator: &str) {
+        push_joined_iter(self, target, role, separator);
+    }
+}
+
+impl<const N: usize, S: AsRef<str>> IntoSpans for &[S; N] {
+    fn push_spans(self, target: &mut Text, role: Role, separator: &str) {
+        push_joined_iter(self.iter(), target, role, separator);
+    }
+}
+
+impl<S: AsRef<str>> IntoSpans for &[S] {
+    fn push_spans(self, target: &mut Text, role: Role, separator: &str) {
+        push_joined_iter(self.iter(), target, role, separator);
+    }
+}
+
+impl<S: AsRef<str>> IntoSpans for Vec<S> {
+    fn push_spans(self, target: &mut Text, role: Role, separator: &str) {
+        push_joined_iter(self, target, role, separator);
+    }
+}
+
+impl<S: AsRef<str>> IntoSpans for &Vec<S> {
+    fn push_spans(self, target: &mut Text, role: Role, separator: &str) {
+        push_joined_iter(self.iter(), target, role, separator);
+    }
+}
 
 /// Text made of [`Span`]s, each carrying a [`Role`].
 ///
@@ -139,6 +235,29 @@ impl Text {
     #[must_use]
     pub fn emphasis(self, value: impl Into<String>) -> Self {
         self.span(Role::Emphasis, value)
+    }
+
+    /// Append a hard line break (`\\\n` in Markdown, tight newline in terminal
+    /// output without starting a new paragraph).
+    #[must_use]
+    pub fn hard_break(mut self) -> Self {
+        self.spans.push(Span::hard_break());
+        self
+    }
+
+    /// Append one or more spans in `role` via [`IntoSpans`], joining
+    /// collections with [`DEFAULT_SPAN_SEPARATOR`] (`", "`).
+    #[must_use]
+    pub fn append_spans(self, role: Role, spans: impl IntoSpans) -> Self {
+        self.append_spans_with(role, spans, DEFAULT_SPAN_SEPARATOR)
+    }
+
+    /// Append one or more spans in `role` via [`IntoSpans`], joining
+    /// collections with `separator`.
+    #[must_use]
+    pub fn append_spans_with(mut self, role: Role, spans: impl IntoSpans, separator: &str) -> Self {
+        spans.push_spans(&mut self, role, separator);
+        self
     }
 
     /// Append every span of `part` in order.
@@ -285,6 +404,12 @@ impl Span {
         Self::new(Role::Emphasis, text)
     }
 
+    /// Build a hard line break span ([`Role::LineBreak`]).
+    #[must_use]
+    pub fn hard_break() -> Self {
+        Self::new(Role::LineBreak, "\n")
+    }
+
     /// Build a linked span with `role`, `text`, and `link`.
     #[must_use]
     pub fn linked(role: Role, text: impl Into<String>, link: Link) -> Self {
@@ -356,4 +481,8 @@ pub enum Role {
     Strong,
     /// Mild emphasis in prose (italic in terminal, `*...*` in Markdown).
     Emphasis,
+    /// Explicit hard line break inside a paragraph, list item, or notice
+    /// (`\\\n` in Markdown, `<br>` inside pipe-table cells, tight newline in
+    /// terminal output).
+    LineBreak,
 }

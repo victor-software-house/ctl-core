@@ -5,10 +5,11 @@ use rstest::rstest;
 
 use super::{
     BudgetFormula, ExampleRequirement, SkillBudget, SkillCheckPolicy, SkillDescription, SkillDoc,
-    SkillName, SkillTopic, StubConfig, TopicSlug,
+    SkillName, SkillTopic, StubConfig, TopicSlug, assert_unique_topic_names,
+    assert_valid_compatibility,
 };
 use crate::catalog::{CommandCatalog, CommandExample, ErrorKindDoc};
-use crate::document::{Document, doc};
+use crate::document::{Block, Document, Text, doc};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {
@@ -110,7 +111,7 @@ fn stub_config_allows_overriding_and_clearing_defaults() {
     use indoc::indoc;
 
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
-    let custom = SkillDoc::new().metadata("owner", "ops").stub(
+    let custom = SkillDoc::from_catalog().metadata("owner", "ops").stub(
         StubConfig::new()
             .intro("Custom stub intro.")
             .guidance(doc! { p { "Custom guidance only." } })
@@ -142,26 +143,19 @@ fn stub_config_allows_overriding_and_clearing_defaults() {
 #[test]
 fn guide_uses_compact_commands_and_versioned_sentinel_and_passes_check() {
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
-    let doc = SkillDoc::new()
-        .description(SkillDescription::from_static(
-            "Manage toy tasks from the terminal.",
-        ))
-        .section(
-            "Quick start",
-            Document::new().code_block("sh", "toy status --mode fast"),
-        )
-        .commands_slot()
-        .topic(
-            SkillTopic::new(
-                TopicSlug::from_static("modes"),
-                "Execution modes",
-                doc! {
-                    p { "Choose " code { "fast" } " or " code { "full" } "." }
-                },
-            )
-            .alias("run-modes")
-            .keyword("performance"),
-        );
+    let doc = crate::skill! {
+        description: "Manage toy tasks from the terminal.",
+        section("Quick start") {
+            code_block("sh") { "toy status --mode fast" }
+        }
+        commands_slot;
+        topic("modes") {
+            summary: "Execution modes",
+            aliases: ["run-modes"],
+            keywords: ["performance"],
+            p { "Choose " code("fast") " or " code("full") "." }
+        }
+    };
 
     doc.check(&catalog).expect("valid skill doc passes check");
     let stub = doc.render_stub(&catalog);
@@ -428,4 +422,85 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
             - Run `toy --help`.
         "#}
     );
+}
+
+#[test]
+fn skill_and_topic_macros_and_typestate_builders_cover_full_dsl() {
+    let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
+
+    let external_topic = crate::topic! {
+        slug: "projections",
+        summary: "Built-in projection presets",
+        aliases: ["presets"],
+        keywords: ["env", "paths"],
+        table(code) {
+            head { "Preset", "Env" }
+            row { "nu", "NU_LIB_DIRS" }
+        }
+    };
+
+    let workflows = [
+        ("Inspect status", "toy status --mode fast"),
+        ("Check full status", "toy status --mode full"),
+    ];
+
+    let doc = crate::skill! {
+        name: "toy",
+        description: from_catalog,
+        license: "MIT",
+        compatibility: "Requires toy on PATH",
+        allowed_tools: ["Bash(toy:*)"],
+        metadata {
+            "owner" => "vsh",
+        }
+        stub_intro: "Toy CLI guide.",
+        references {
+            "references/setup.md" => "Setup notes",
+        }
+        section("Workflows") {
+            ul {
+                @for ((label, cmd) in workflows) {
+                    li { (label) ": " code(cmd) }
+                }
+            }
+        }
+        commands_slot;
+        examples_slot;
+        topics_slot;
+        examples {
+            @for ((label, cmd) in workflows) {
+                label => cmd,
+            }
+        }
+        topic("modes") {
+            summary: "Execution modes",
+            p { "Choose " code(["fast", "full"]) "." }
+        }
+        topics [external_topic]
+    };
+
+    doc.check(&catalog).expect("macro-built skill passes check");
+    assert_eq!(doc.topics().len(), 2);
+    assert!(doc.find_topic("presets").is_some());
+
+    let built = SkillDoc::builder()
+        .description_from_catalog()
+        .license("MIT")
+        .build()
+        .allowed_tools(["Bash(toy:*)"])
+        .block(Block::Paragraph(Text::plain("Extra block.")))
+        .examples([("Run status", "toy status")])
+        .extend_topics([crate::topic! {
+            slug: "extra",
+            summary: "Extra topic",
+            p { "Extra body." }
+        }]);
+    built
+        .check(&catalog)
+        .expect("typestate builder doc passes check");
+
+    const {
+        assert_valid_compatibility("Requires Unix");
+        assert_unique_topic_names(&["modes", "projections"]);
+    }
 }
