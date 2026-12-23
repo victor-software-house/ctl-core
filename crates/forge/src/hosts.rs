@@ -198,15 +198,23 @@ fn redact_url_userinfo(url: &str) -> String {
         return url.to_owned();
     };
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    if let Some((authority, suffix)) = rest.split_at_checked(authority_end)
-        && let Some((_, host_port)) = authority.rsplit_once('@')
-    {
-        return format!("{scheme}://{host_port}{suffix}");
+    if let Some((authority, suffix)) = rest.split_at_checked(authority_end) {
+        if let Some((_, host_port)) = authority.rsplit_once('@') {
+            return format!("{scheme}://{host_port}{suffix}");
+        }
+        let has_non_port_colon_in_authority = !authority.starts_with('[')
+            && authority
+                .split_once(':')
+                .is_some_and(|(user, pass_prefix)| {
+                    !user.is_empty()
+                        && (pass_prefix.is_empty()
+                            || !pass_prefix.bytes().all(|b| b.is_ascii_digit()))
+                });
+        if has_non_port_colon_in_authority && let Some((_, after)) = rest.rsplit_once('@') {
+            return format!("{scheme}://{after}");
+        }
     }
-    match rest.rsplit_once('@') {
-        Some((before, after)) if before.contains(':') => format!("{scheme}://{after}"),
-        _ => url.to_owned(),
-    }
+    url.to_owned()
 }
 
 #[cfg(test)]

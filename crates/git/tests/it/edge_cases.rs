@@ -33,6 +33,12 @@ fn normalize_host_handles_ipv6_ports_and_trailing_dots(#[case] raw: &str, #[case
     "acme/app",
     "https://git.example.test/acme/app.git"
 )]
+#[case::scp_with_at_in_repo_name(
+    "git@git.example.test:acme/app@v2.git",
+    "git.example.test",
+    "acme/app@v2",
+    "https://git.example.test/acme/app@v2.git"
+)]
 #[case::ssh_with_port(
     "ssh://git@git.example.test:2222/acme/app.git",
     "git.example.test",
@@ -113,6 +119,18 @@ fn parse_slug_rejects_malformed_slugs(#[case] raw: &str) {
 #[case::at_in_path_preserved(
     "https://git.example.test/pkg@1.0",
     "https://git.example.test/pkg@1.0"
+)]
+#[case::port_and_at_in_path_preserved(
+    "https://git.example.test:8443/pkg@1.0",
+    "https://git.example.test:8443/pkg@1.0"
+)]
+#[case::colon_and_at_in_query_preserved(
+    "https://git.example.test/x?q=a:b@c",
+    "https://git.example.test/x?q=a:b@c"
+)]
+#[case::ipv6_port_and_at_in_path_preserved(
+    "http://[::1]:8080/pkg@1.0",
+    "http://[::1]:8080/pkg@1.0"
 )]
 #[case::scp_untouched("git@github.com:acme/app.git", "git@github.com:acme/app.git")]
 fn redact_userinfo_strips_credentials_without_corrupting_urls(

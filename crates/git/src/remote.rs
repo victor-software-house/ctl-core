@@ -163,9 +163,15 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
         return Err(RemoteError::UnsupportedUrl { url: redacted });
     }
 
-    // Scp-style `[user@]host:owner/repo[.git]`. Strip optional userinfo before
-    // splitting on `:` so `user:secret@host:bad` never leaks `secret`.
-    let scp_redacted = trimmed.rsplit_once('@').map_or(trimmed, |(_, after)| after);
+    // Scp-style `[user@]host:owner/repo[.git]`. Restrict the `@` strip to the
+    // portion before the first `/` so `user:secret@host:bad` never leaks
+    // `secret`, while `git@host:acme/app@v2.git` keeps its repository name.
+    let head_end = trimmed.find('/').unwrap_or(trimmed.len());
+    let scp_redacted = trimmed
+        .split_at_checked(head_end)
+        .and_then(|(head, _)| head.rfind('@'))
+        .and_then(|idx| trimmed.get(idx + 1..))
+        .unwrap_or(trimmed);
     let Some((host_part, path)) = scp_redacted.split_once(':') else {
         return Err(RemoteError::UnsupportedUrl {
             url: scp_redacted.to_owned(),
@@ -195,22 +201,31 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
 /// scheme, host, port, and path.
 ///
 /// Strips any `@` inside the authority segment, and also strips up to the last
-/// `@` when the preceding segment contains `:` (covering unencoded `/`, `?`, or
-/// `#` inside `user:password@host`), while leaving `@` in credential-free
-/// paths, queries, or fragments untouched.
+/// `@` when the authority contains a non-port `user:` prefix (covering
+/// unencoded `/`, `?`, or `#` inside `user:password@host`), while leaving `@`
+/// in credential-free paths, queries, fragments, and `host:port/path@tag` URLs
+/// untouched.
 #[must_use]
 pub fn redact_userinfo(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    if let Some((authority, suffix)) = rest.split_at_checked(authority_end)
-        && let Some((_, host_port)) = authority.rsplit_once('@')
-    {
-        return format!("{scheme}://{host_port}{suffix}");
+    if let Some((authority, suffix)) = rest.split_at_checked(authority_end) {
+        if let Some((_, host_port)) = authority.rsplit_once('@') {
+            return format!("{scheme}://{host_port}{suffix}");
+        }
+        let has_non_port_colon_in_authority = !authority.starts_with('[')
+            && authority
+                .split_once(':')
+                .is_some_and(|(user, pass_prefix)| {
+                    !user.is_empty()
+                        && (pass_prefix.is_empty()
+                            || !pass_prefix.bytes().all(|b| b.is_ascii_digit()))
+                });
+        if has_non_port_colon_in_authority && let Some((_, after)) = rest.rsplit_once('@') {
+            return format!("{scheme}://{after}");
+        }
     }
-    match rest.rsplit_once('@') {
-        Some((before, after)) if before.contains(':') => format!("{scheme}://{after}"),
-        _ => url.to_owned(),
-    }
+    url.to_owned()
 }

@@ -164,11 +164,11 @@ fn allowed_hosts_ipv6_redaction_and_invalid_urls() {
     );
 
     let path_at_err = hosts
-        .validate_url("http://api.github.com/repos/o/r/contents/a@b")
-        .expect_err("cleartext HTTP preserves @ in path");
+        .validate_url("http://api.github.com:8080/repos/o/r/contents/a@b")
+        .expect_err("cleartext HTTP preserves port and @ in path");
     assert_snapshot!(
         path_at_err.to_string(),
-        @"refusing insecure or unsupported forge URL `http://api.github.com/repos/o/r/contents/a@b` (HTTPS required)"
+        @"refusing insecure or unsupported forge URL `http://api.github.com:8080/repos/o/r/contents/a@b` (HTTPS required)"
     );
 
     assert!(matches!(
