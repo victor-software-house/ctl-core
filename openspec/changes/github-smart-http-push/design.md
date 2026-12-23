@@ -54,7 +54,7 @@ Mark every `Authorization` header as sensitive (`HeaderValue::set_sensitive(true
 ## Risks and Trade-offs
 
 - **Smart HTTP packfile size:** `push.rs` encodes a v2 packfile without delta compression, which is ideal for single-commit proposal and base-commit pushes but slower for multi-thousand-commit histories. That matches both `verctl` and `forkctl` workloads.
-- **Enterprise hosts:** Both REST (`api_base_url`) and Smart HTTP URL construction must map `github.com` to `https://api.github.com` and custom hosts `ghe.example.com` to `https://ghe.example.com/api/v3` unless `GITHUB_API_URL` overrides the base URL.
+- **Enterprise hosts:** REST (`api_base_url`) must map `github.com` to `https://api.github.com` and custom hosts `ghe.example.com` to `https://ghe.example.com/api/v3` unless `GITHUB_API_URL` overrides the base URL. Smart HTTP push URLs are always built on the web host as `https://<host>/<owner>/<name>.git` and never use the API base URL.
 
 [agents]: ../../../AGENTS.md
 [verctl-push]: https://github.com/victor-software-house/verctl/blob/a30614bd4f9f638ffec9fb9257be40290a3b6139/crates/git/src/push.rs
