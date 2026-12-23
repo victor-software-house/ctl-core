@@ -52,7 +52,7 @@ jobs:
       coverage-generated-paths: >-
         ["crates/forge/openapi/**", "crates/forge/graphql/**",
         "crates/forge/src/github/generated.rs", "crates/forge/src/github/generated/**"]
-      timeout-minutes: 8
+      timeout-minutes: 15
       test-profiles: "test"
       verify-tasks: '["verify:lint", "verify:test", "verify:doc", "verify:features"]'
       build-runner: '["ubuntu-26.04"]'
