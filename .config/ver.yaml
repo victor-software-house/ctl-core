@@ -29,6 +29,14 @@ patterns:
     match: 'ctl-fixture = { path = "crates/fixture", version = "={version}" }'
     occurrences: once
     whole_line: true
+  ctl-forge-requirement:
+    match: 'ctl-forge = { path = "crates/forge", version = "={version}", default-features = false }'
+    occurrences: once
+    whole_line: true
+  ctl-git-requirement:
+    match: 'ctl-git = { path = "crates/git", version = "={version}", default-features = false }'
+    occurrences: once
+    whole_line: true
   ctl-input-requirement:
     match: 'ctl-input = { path = "crates/input", version = "={version}" }'
     occurrences: once
@@ -53,7 +61,7 @@ patterns:
 pins:
   - file: Cargo.toml
     package: ctl-core
-    patterns: [ctl-agents-requirement, ctl-fixture-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-macros-requirement, ctl-term-requirement, ctl-text-requirement]
+    patterns: [ctl-agents-requirement, ctl-fixture-requirement, ctl-forge-requirement, ctl-git-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-macros-requirement, ctl-term-requirement, ctl-text-requirement]
 
 # Maintainers and Apps a changelog never credits (verctl 0.4.0).
 changelog:

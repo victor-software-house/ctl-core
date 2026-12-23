@@ -10,6 +10,10 @@ note: >-
   rstest #[files(...)]. Only OUT_DIR codegen and ReadmeDoctests README.md may
   use concat!(env!(...), ...).
 ignores:
+  - "crates/forge/openapi/**"
+  - "crates/forge/graphql/**"
+  - "crates/forge/src/github/generated.rs"
+  - "crates/forge/src/github/generated/**"
   - "tests/fixtures/**"
   - "crates/*/tests/fixtures/**"
 rule:

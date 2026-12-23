@@ -15,6 +15,10 @@ shebang="^#!${ws}*(/usr/bin/env${ws}+(-S${ws}+)?|/(usr/)?(local/)?bin/)(ba)?sh($
 generated_globs=(
   'target/*'
   'CHANGELOG.md'
+  'crates/forge/openapi/*'
+  'crates/forge/graphql/*'
+  'crates/forge/src/github/generated.rs'
+  'crates/forge/src/github/generated/*'
   'tests/fixtures/*'
   'crates/*/tests/fixtures/*'
 )
@@ -61,6 +65,10 @@ else
   git ls-files -z -- \
     ':(exclude,glob)target/**' \
     ':(exclude,glob)CHANGELOG.md' \
+    ':(exclude,glob)crates/forge/openapi/**' \
+    ':(exclude,glob)crates/forge/graphql/**' \
+    ':(exclude,glob)crates/forge/src/github/generated.rs' \
+    ':(exclude,glob)crates/forge/src/github/generated/**' \
     ':(exclude,glob)tests/fixtures/**' \
     ':(exclude,glob)crates/*/tests/fixtures/**' >"$list"
   while IFS= read -r -d '' file; do

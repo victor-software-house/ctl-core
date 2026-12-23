@@ -1,0 +1,12 @@
+# Forge API schema sources and domain slices consumed by `codegen/`.
+
+[github]
+api_version = "2026-03-10"
+upstream_repo = "github/rest-api-description"
+upstream_ref = "969698b2f8d0d511d3ed208a3868d0772d4f5df6"
+upstream_path = "descriptions-next/api.github.com/api.github.com.2026-03-10.json"
+spec = "crates/forge/openapi/api.github.com.2026-03-10.json"
+graphql_url = "https://docs.github.com/public/fpt/schema.docs.graphql"
+graphql_schema = "crates/forge/graphql/schema.docs.graphql"
+out_dir = "crates/forge/src/github/generated"
+tags = ["git", "repos", "pulls", "issues", "actions", "checks", "orgs", "users"]

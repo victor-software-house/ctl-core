@@ -1,0 +1,543 @@
+//! GitHub REST (`2026-03-10`) and GraphQL client built over `ctl-forge`'s
+//! host allowlist, HTTPS enforcement, `TokenResolver`, and redirect-free HTTP
+//! client.
+
+#[cfg(feature = "github-rest")]
+pub mod generated;
+
+#[cfg(feature = "github-graphql")]
+pub mod graphql;
+
+#[cfg(any(
+    feature = "github-git",
+    feature = "github-repos",
+    feature = "github-pulls"
+))]
+mod rest;
+
+use std::time::Duration;
+use std::{env, fmt};
+
+use bon::Builder;
+use reqwest::Client as HttpClient;
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName};
+#[cfg(feature = "github-pulls")]
+pub use rest::{
+    CreatePullRequest, PullRequestDraft, PullRequestHead, PullRequestSummary, UpdatePullRequest,
+};
+use thiserror::Error;
+
+use crate::auth::{AuthError, SensitiveHeader, Token, TokenResolver};
+use crate::hosts::{AllowedHosts, HostError, normalize_github_host};
+use crate::http::{DEFAULT_HTTP_TIMEOUT, HttpError, build_redirect_free_client, insert_header};
+
+/// Default pinned GitHub REST API version header (`X-GitHub-Api-Version`).
+pub const DEFAULT_API_VERSION: &str = "2026-03-10";
+
+/// Default public GitHub web host.
+pub const DEFAULT_HOST: &str = "github.com";
+
+/// Default public GitHub REST API base URL.
+pub const DEFAULT_API_BASE_URL: &str = "https://api.github.com";
+
+/// Default public GitHub GraphQL endpoint.
+pub const DEFAULT_GRAPHQL_URL: &str = "https://api.github.com/graphql";
+
+/// GitHub Smart HTTP username paired with a personal/installation access token.
+pub const GIT_HTTP_USERNAME: &str = "x-access-token";
+
+/// Returns the `(username, secret)` pair GitHub expects for Smart HTTP Basic
+/// authentication (`x-access-token:<token>`).
+#[must_use]
+pub fn git_http_credentials(token: &Token) -> (&'static str, &str) {
+    (GIT_HTTP_USERNAME, token.expose())
+}
+
+fn default_host() -> String {
+    DEFAULT_HOST.to_owned()
+}
+
+fn default_api_version() -> String {
+    DEFAULT_API_VERSION.to_owned()
+}
+
+fn default_user_agent() -> String {
+    format!("ctl-forge/{}", env!("CARGO_PKG_VERSION"))
+}
+
+fn default_token_resolver() -> TokenResolver {
+    TokenResolver::github_defaults(DEFAULT_HOST, ["repo"], "ctl-forge")
+}
+
+/// Configuration for [`GitHubClient`].
+#[derive(Debug, Clone, Builder)]
+#[builder(derive(Debug))]
+pub struct GitHubConfig {
+    /// Target GitHub host (defaults to `github.com`; `ssh.github.com`
+    /// normalizes to `github.com`).
+    #[builder(default = default_host(), into)]
+    pub host: String,
+    /// Optional explicit REST API base URL. When unset, falls back to
+    /// `GITHUB_API_URL`, then `https://api.github.com` for `github.com` or
+    /// `https://<host>/api/v3` for enterprise hosts.
+    #[builder(into)]
+    pub api_base_url: Option<String>,
+    /// Optional explicit GraphQL endpoint URL. When unset, falls back to
+    /// `GITHUB_GRAPHQL_URL`, then derives `https://api.github.com/graphql` for
+    /// `github.com`, replaces a trailing `/api/v3` with `/api/graphql` (or
+    /// appends `/graphql`) when `api_base_url` is set, or uses
+    /// `https://<host>/api/graphql` for enterprise hosts.
+    #[builder(into)]
+    pub graphql_url: Option<String>,
+    /// Value sent in the `X-GitHub-Api-Version` header (defaults to
+    /// [`DEFAULT_API_VERSION`]).
+    #[builder(default = default_api_version(), into)]
+    pub api_version: String,
+    /// Host allowlist and HTTPS policy checked before token resolution or HTTP
+    /// traffic.
+    #[builder(default = AllowedHosts::github_default())]
+    pub allowed_hosts: AllowedHosts,
+    /// Credential resolver checked only after host and URL validation succeed.
+    #[builder(default = default_token_resolver())]
+    pub token_resolver: TokenResolver,
+    /// HTTP `User-Agent` header value.
+    #[builder(default = default_user_agent(), into)]
+    pub user_agent: String,
+    /// Per-request HTTP timeout.
+    #[builder(default = DEFAULT_HTTP_TIMEOUT)]
+    pub timeout: Duration,
+}
+
+impl Default for GitHubConfig {
+    fn default() -> Self {
+        Self::builder().build()
+    }
+}
+
+/// Failures returned by [`GitHubClient`] construction and operations.
+#[derive(Debug, Error)]
+pub enum GitHubError {
+    /// Target host or effective API/GraphQL base URL violated the allowlist or
+    /// HTTPS policy (raised before token resolution).
+    #[error(transparent)]
+    Host(#[from] HostError),
+    /// Resolving or formatting the GitHub token failed.
+    #[error(transparent)]
+    Auth(#[from] AuthError),
+    /// Building the underlying HTTP client failed.
+    #[error(transparent)]
+    Http(#[from] HttpError),
+    /// Network transport error (URL stripped).
+    #[error("GitHub API transport error during `{operation}`: {source}")]
+    Transport {
+        /// Operation label.
+        operation: &'static str,
+        /// URL-stripped `reqwest` error.
+        #[source]
+        source: reqwest::Error,
+    },
+    /// Non-success HTTP response (body redacted).
+    #[error("GitHub API `{operation}` failed with HTTP {status}: {body}")]
+    HttpStatus {
+        /// Operation label.
+        operation: &'static str,
+        /// HTTP status code.
+        status: u16,
+        /// Parsed `x-ratelimit-remaining` response header when present.
+        rate_limit_remaining: Option<u64>,
+        /// Parsed `retry-after` response header when present and non-empty.
+        retry_after: Option<String>,
+        /// Secret-redacted response detail.
+        body: String,
+    },
+    /// GraphQL endpoint returned one or more `errors` entries (redacted).
+    #[error("GitHub GraphQL `{operation}` error: {message}")]
+    GraphQl {
+        /// Operation label.
+        operation: &'static str,
+        /// `true` when any GraphQL error reported `type: "RATE_LIMITED"` or
+        /// `extensions.code: "RATE_LIMITED"`.
+        rate_limited: bool,
+        /// Secret-redacted joined GraphQL error message.
+        message: String,
+    },
+    /// Response decoding or missing required field error (redacted).
+    #[error("GitHub API `{operation}` response error: {message}")]
+    Decode {
+        /// Operation label.
+        operation: &'static str,
+        /// Secret-redacted diagnostic message.
+        message: String,
+    },
+}
+
+impl GitHubError {
+    /// Returns `true` when this error represents a GitHub rate-limit refusal:
+    /// HTTP 429, HTTP 403 with `x-ratelimit-remaining: 0`, a `retry-after`
+    /// header, or a secondary rate-limit message, or a GraphQL `RATE_LIMITED`
+    /// error.
+    #[must_use]
+    pub fn is_rate_limited(&self) -> bool {
+        match self {
+            Self::HttpStatus {
+                operation: _,
+                status: 429,
+                rate_limit_remaining: _,
+                retry_after: _,
+                body: _,
+            }
+            | Self::HttpStatus {
+                operation: _,
+                status: 403,
+                rate_limit_remaining: Some(0),
+                retry_after: _,
+                body: _,
+            }
+            | Self::HttpStatus {
+                operation: _,
+                status: 403,
+                rate_limit_remaining: _,
+                retry_after: Some(_),
+                body: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: true,
+                message: _,
+            } => true,
+            Self::HttpStatus {
+                operation: _,
+                status: 403,
+                rate_limit_remaining: _,
+                retry_after: None,
+                body,
+            } => body.to_ascii_lowercase().contains("secondary rate limit"),
+            Self::Host(_)
+            | Self::Auth(_)
+            | Self::Http(_)
+            | Self::Transport {
+                operation: _,
+                source: _,
+            }
+            | Self::HttpStatus {
+                operation: _,
+                status: _,
+                rate_limit_remaining: _,
+                retry_after: _,
+                body: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: false,
+                message: _,
+            }
+            | Self::Decode {
+                operation: _,
+                message: _,
+            } => false,
+        }
+    }
+}
+
+/// Authenticated GitHub API client sharing one redirect-free `reqwest::Client`.
+#[derive(Clone)]
+pub struct GitHubClient {
+    host: String,
+    api_base_url: String,
+    graphql_url: String,
+    token: Token,
+    http: HttpClient,
+    #[cfg(feature = "github-rest")]
+    rest: generated::client::Client,
+}
+
+impl fmt::Debug for GitHubClient {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GitHubClient")
+            .field("host", &self.host)
+            .field("api_base_url", &self.api_base_url)
+            .field("graphql_url", &self.graphql_url)
+            .field("token", &self.token)
+            .finish_non_exhaustive()
+    }
+}
+
+impl GitHubClient {
+    /// Validates the host and effective API/GraphQL URLs, resolves credentials,
+    /// and constructs a redirect-free GitHub client.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError::Host`] before token lookup if the host or
+    /// effective base URL is unlisted or cleartext HTTP (without explicit
+    /// loopback opt-in), [`GitHubError::Auth`] if no token resolves, or
+    /// [`GitHubError::Http`] if client construction fails.
+    pub fn new(config: &GitHubConfig) -> Result<Self, GitHubError> {
+        let env_api_url = env::var("GITHUB_API_URL")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        let env_graphql_url = env::var("GITHUB_GRAPHQL_URL")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        Self::new_with_env_urls(config, env_api_url.as_deref(), env_graphql_url.as_deref())
+    }
+
+    /// Same as [`Self::new`], taking an explicit `GITHUB_API_URL` override
+    /// value instead of reading the process environment.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Self::new`].
+    pub fn new_with_env_api_url(
+        config: &GitHubConfig,
+        env_api_url: Option<&str>,
+    ) -> Result<Self, GitHubError> {
+        Self::new_with_env_urls(config, env_api_url, None)
+    }
+
+    /// Same as [`Self::new`], taking explicit `GITHUB_API_URL` and
+    /// `GITHUB_GRAPHQL_URL` overrides instead of reading the process
+    /// environment.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Self::new`].
+    pub fn new_with_env_urls(
+        config: &GitHubConfig,
+        env_api_url: Option<&str>,
+        env_graphql_url: Option<&str>,
+    ) -> Result<Self, GitHubError> {
+        // 1. Validate target host BEFORE resolving tokens or sending HTTP
+        //    traffic.
+        let host = config.allowed_hosts.validate_host(&config.host)?;
+
+        // 2. Resolve and validate effective REST and GraphQL base URLs BEFORE
+        //    token resolution.
+        let custom_api_base = config
+            .api_base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .or_else(|| env_api_url.map(str::trim).filter(|value| !value.is_empty()));
+        let effective_api_base = custom_api_base.map_or_else(
+            || default_api_base_for_host(&host),
+            |raw| raw.trim_end_matches('/').to_owned(),
+        );
+        let validated_api = config.allowed_hosts.validate_url(&effective_api_base)?;
+        let api_base_url = validated_api.as_str().trim_end_matches('/').to_owned();
+
+        let effective_graphql = config
+            .graphql_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                env_graphql_url
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+            })
+            .map_or_else(
+                || default_graphql_url_for(&host, custom_api_base.map(|_| api_base_url.as_str())),
+                |raw| raw.trim_end_matches('/').to_owned(),
+            );
+        let validated_graphql = config.allowed_hosts.validate_url(&effective_graphql)?;
+        let graphql_url = validated_graphql.as_str().trim_end_matches('/').to_owned();
+
+        // 3. Resolve token only after all URL and host checks pass.
+        let token = config.token_resolver.resolve()?;
+
+        let mut default_headers = HeaderMap::new();
+        let _ = default_headers.insert(AUTHORIZATION, SensitiveHeader::bearer(&token)?);
+        insert_header(&mut default_headers, ACCEPT, "application/vnd.github+json")?;
+        insert_header(
+            &mut default_headers,
+            HeaderName::from_static("x-github-api-version"),
+            &config.api_version,
+        )?;
+
+        let http = build_redirect_free_client(&config.user_agent, config.timeout, default_headers)?;
+
+        #[cfg(feature = "github-rest")]
+        let rest = generated::client::Client::with_client(&api_base_url, http.clone());
+
+        Ok(Self {
+            host,
+            api_base_url,
+            graphql_url,
+            token,
+            http,
+            #[cfg(feature = "github-rest")]
+            rest,
+        })
+    }
+
+    /// Normalized target GitHub hostname.
+    #[must_use]
+    pub fn host(&self) -> &str {
+        &self.host
+    }
+
+    /// Validated REST API base URL.
+    #[must_use]
+    pub fn api_base_url(&self) -> &str {
+        &self.api_base_url
+    }
+
+    /// Validated GraphQL endpoint URL.
+    #[must_use]
+    pub fn graphql_url(&self) -> &str {
+        &self.graphql_url
+    }
+
+    /// Resolved token (with redacted [`Debug`]).
+    #[must_use]
+    pub const fn token(&self) -> &Token {
+        &self.token
+    }
+
+    /// Underlying authenticated, redirect-free `reqwest::Client`.
+    #[must_use]
+    pub const fn http_client(&self) -> &HttpClient {
+        &self.http
+    }
+
+    /// Underlying `progeny`-generated typed GitHub REST client.
+    #[cfg(feature = "github-rest")]
+    #[must_use]
+    pub const fn rest(&self) -> &generated::client::Client {
+        &self.rest
+    }
+
+    #[cfg(any(
+        feature = "github-git",
+        feature = "github-repos",
+        feature = "github-pulls",
+        feature = "github-graphql"
+    ))]
+    pub(crate) fn redact_bytes(&self, bytes: &[u8]) -> String {
+        let raw = String::from_utf8_lossy(bytes);
+        self.token.redact(raw.trim())
+    }
+
+    #[cfg(any(
+        feature = "github-git",
+        feature = "github-repos",
+        feature = "github-pulls",
+        feature = "github-graphql"
+    ))]
+    pub(crate) fn redact_str(&self, text: &str) -> String {
+        self.token.redact(text.trim())
+    }
+
+    #[cfg(any(
+        feature = "github-git",
+        feature = "github-repos",
+        feature = "github-pulls"
+    ))]
+    pub(crate) async fn map_rest_error<E: fmt::Debug>(
+        &self,
+        operation: &'static str,
+        err: generated::client::Error<E>,
+    ) -> GitHubError {
+        match err {
+            generated::client::Error::Request(source) => GitHubError::Transport {
+                operation,
+                source: source.without_url(),
+            },
+            generated::client::Error::Declared(resp) => GitHubError::HttpStatus {
+                operation,
+                status: resp.status().as_u16(),
+                rate_limit_remaining: parse_rate_limit_remaining(resp.headers()),
+                retry_after: parse_retry_after(resp.headers()),
+                body: self.redact_str(&format!("{:?}", resp.into_value())),
+            },
+            generated::client::Error::UnexpectedStatus(resp) => {
+                let status = resp.status().as_u16();
+                let rate_limit_remaining = parse_rate_limit_remaining(resp.headers());
+                let retry_after = parse_retry_after(resp.headers());
+                let body = match resp.bytes().await {
+                    Ok(bytes) => self.redact_bytes(&bytes),
+                    Err(read_err) => self.redact_str(&read_err.without_url().to_string()),
+                };
+                GitHubError::HttpStatus {
+                    operation,
+                    status,
+                    rate_limit_remaining,
+                    retry_after,
+                    body,
+                }
+            }
+            other @ (generated::client::Error::BodyRead(_)
+            | generated::client::Error::Decode(_)
+            | generated::client::Error::HeaderDecode(_)
+            | generated::client::Error::BodyTooLarge(_)
+            | generated::client::Error::DegradedPage(_)
+            | generated::client::Error::UnsendablePath {
+                parameter: _,
+                rendered: _,
+            }) => GitHubError::Decode {
+                operation,
+                message: self.redact_str(&other.to_string()),
+            },
+        }
+    }
+}
+
+#[cfg(any(
+    feature = "github-git",
+    feature = "github-repos",
+    feature = "github-pulls",
+    feature = "github-graphql"
+))]
+pub(crate) fn parse_rate_limit_remaining(headers: &HeaderMap) -> Option<u64> {
+    headers
+        .get("x-ratelimit-remaining")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse().ok())
+}
+
+#[cfg(any(
+    feature = "github-git",
+    feature = "github-repos",
+    feature = "github-pulls",
+    feature = "github-graphql"
+))]
+pub(crate) fn parse_retry_after(headers: &HeaderMap) -> Option<String> {
+    use reqwest::header::RETRY_AFTER;
+
+    headers
+        .get(RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn default_api_base_for_host(host: &str) -> String {
+    if normalize_github_host(host) == DEFAULT_HOST {
+        DEFAULT_API_BASE_URL.to_owned()
+    } else {
+        format!("https://{host}/api/v3")
+    }
+}
+
+fn default_graphql_url_for(host: &str, custom_api_base: Option<&str>) -> String {
+    custom_api_base.map_or_else(
+        || {
+            if normalize_github_host(host) == DEFAULT_HOST {
+                DEFAULT_GRAPHQL_URL.to_owned()
+            } else {
+                format!("https://{host}/api/graphql")
+            }
+        },
+        |api_base_url| {
+            let trimmed = api_base_url.trim_end_matches('/');
+            trimmed.strip_suffix("/api/v3").map_or_else(
+                || format!("{trimmed}/graphql"),
+                |root| format!("{root}/api/graphql"),
+            )
+        },
+    )
+}

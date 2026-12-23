@@ -336,6 +336,10 @@ pub use color::ColorMode;
 pub use ctl_agents::{Agent, AgentDetection, AgentMode, TerminalAttachment};
 #[cfg(feature = "fixture")]
 pub use ctl_fixture as fixture;
+#[cfg(feature = "forge")]
+pub use ctl_forge as forge;
+#[cfg(feature = "git")]
+pub use ctl_git as git;
 #[cfg(any(
     feature = "input-yaml",
     feature = "input-json",
