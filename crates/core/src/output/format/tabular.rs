@@ -13,6 +13,7 @@ use crate::unsafe_chars::is_unsafe;
 
 pub(super) mod csv;
 pub(super) mod markdown;
+mod markdown_align;
 pub(super) mod tsv;
 
 /// The deepest heading level Markdown has.
@@ -83,6 +84,18 @@ pub(super) trait Dialect {
 
     /// A rule, with its title when it has one.
     fn rule(&self, _out: &mut Buffer, _title: Option<Source<'_>>) {}
+
+    /// Write a whole non-streaming [`Table`] directly, returning `true` when
+    /// handled so the walk skips row-by-row emission.
+    fn write_table(&self, _table: &Table, _out: &mut Buffer) -> bool {
+        false
+    }
+
+    /// Write a whole non-streaming [`Fields`] block directly, returning `true`
+    /// when handled.
+    fn write_fields(&self, _fields: &Fields, _out: &mut Buffer) -> bool {
+        false
+    }
 }
 
 /// The header row and width of the table last written.
@@ -422,6 +435,9 @@ fn pair(dialect: &dyn Dialect, out: &mut Buffer, left: Source<'_>, right: Source
 }
 
 fn write_fields(fields: &Fields, dialect: &dyn Dialect, out: &mut Buffer) {
+    if !out.stream && dialect.write_fields(fields, out) {
+        return;
+    }
     if dialect.fields_header() {
         let [label, value] = FIELDS_HEADER;
         pair(dialect, out, Source::Str(label), Source::Str(value));
@@ -439,6 +455,9 @@ fn write_fields(fields: &Fields, dialect: &dyn Dialect, out: &mut Buffer) {
 fn write_table(table: &Table, dialect: &dyn Dialect, out: &mut Buffer) {
     let width = table.width();
     if width == 0 {
+        return;
+    }
+    if !out.stream && dialect.write_table(table, out) {
         return;
     }
     if out.continues(table, width) {

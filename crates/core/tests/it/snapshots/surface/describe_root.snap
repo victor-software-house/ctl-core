@@ -1,0 +1,1001 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: __ctl_rendered
+---
+{
+  "name": "toy",
+  "version": "<VERSION>",
+  "about": "Manage tasks",
+  "arguments": [
+    {
+      "id": "format",
+      "short": "f",
+      "long": "format",
+      "value_names": [
+        "FORMAT"
+      ],
+      "help": "Output representation",
+      "possible_values": [
+        "pretty",
+        "json",
+        "tsv",
+        "csv",
+        "markdown"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    },
+    {
+      "id": "color",
+      "short": "c",
+      "long": "color",
+      "value_names": [
+        "COLOR"
+      ],
+      "help": "Pretty-output colour policy. JSON never contains ANSI",
+      "default_values": [
+        "auto"
+      ],
+      "possible_values": [
+        "auto",
+        "always",
+        "never"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    },
+    {
+      "id": "no_color",
+      "long": "no-color",
+      "value_names": [
+        "NO_COLOR"
+      ],
+      "help": "Force colourless pretty output. Wins over `--color`",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "quiet",
+      "short": "q",
+      "long": "quiet",
+      "value_names": [
+        "QUIET"
+      ],
+      "help": "Suppress successful pretty output",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "stream",
+      "long": "stream",
+      "value_names": [
+        "STREAM"
+      ],
+      "help": "Write each record when the command produces it",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "json",
+      "long": "json",
+      "help": "Shorthand for `--format json`",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    }
+  ],
+  "groups": [
+    {
+      "path": [
+        "queue"
+      ],
+      "about": "Manage queue entries",
+      "hidden": false,
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "path": [
+        "status"
+      ],
+      "about": "Show queue summary",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "status",
+      "as_resource": true
+    },
+    {
+      "path": [
+        "queue",
+        "add"
+      ],
+      "about": "Add a task to the queue",
+      "hidden": false,
+      "aliases": [
+        "new"
+      ],
+      "visible_aliases": [
+        "new"
+      ],
+      "arguments": [
+        {
+          "id": "title",
+          "long": "title",
+          "value_names": [
+            "TITLE"
+          ],
+          "help": "Task title",
+          "requirement": "required",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "priority",
+          "long": "priority",
+          "value_names": [
+            "PRIORITY"
+          ],
+          "help": "Priority level",
+          "default_values": [
+            "normal"
+          ],
+          "possible_values": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "priority": {
+            "default": "normal",
+            "description": "Priority level",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "type": "string",
+            "x-ctl-flag": "--priority"
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          },
+          "title": {
+            "description": "Task title",
+            "type": "string",
+            "x-ctl-flag": "--title"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "conflict",
+          "exit_code": 3,
+          "description": "Duplicate task title"
+        }
+      ],
+      "examples": [
+        {
+          "summary": "Add a task via queue add",
+          "invocation": "toy queue add --title ship",
+          "input_json": {
+            "title": "ship"
+          }
+        }
+      ],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "queue_add",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "queue",
+        "list"
+      ],
+      "about": "List queued tasks",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "queue_list",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "completion"
+      ],
+      "about": "Generate shell completion script",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": false
+      },
+      "mcp_name": "completion",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "internal"
+      ],
+      "about": "Internal sync command hidden from usage-spec via `CommandMeta`",
+      "hidden": false,
+      "aliases": [],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "short": "f",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "color",
+          "short": "c",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      },
+      "errors": [],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": false,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "internal",
+      "as_resource": false
+    }
+  ]
+}

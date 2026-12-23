@@ -118,6 +118,34 @@ fn skill_and_topic_macros_expand_cleanly_and_catch_duplicates() {
 }
 
 #[test]
+fn skill_macro_expands_rich_examples_layout_and_align_tables() {
+    let multiline = indoc! {r"
+
+            lookup map https://docs.rs/clap --json \
+              | jq -r '.urls[]'
+    "};
+    let block_src = indoc! {"
+
+            lookup fetch https://docs.rs/clap
+            lookup auth status --json
+    "};
+    let expanded = expand_skill(quote! {
+        description: "Look up web documentation.",
+        examples_layout: ::ctl_core::catalog::ExamplesLayout::Auto,
+        align_tables;
+        examples {
+            { "Discover site URLs via " code("llms.txt") " and sitemap" } => "lookup map https://docs.rs/clap --json",
+            { "Pipe mapped URLs through " code("jq") } => #multiline,
+            "Explicit code block" => code_block("sh") { #block_src },
+        }
+    });
+    assert_snapshot!(
+        "skill_rich_examples_and_align_tables",
+        format_tokens(&expanded)
+    );
+}
+
+#[test]
 fn skill_if_else_allows_same_topic_in_mutually_exclusive_branches() {
     let exclusive = expand_skill(quote! {
         description: "Manage tasks.",

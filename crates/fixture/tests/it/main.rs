@@ -3,13 +3,14 @@
 
 use std::any::Any;
 use std::env;
-use std::panic::catch_unwind;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::Command;
 
 use ctl_fixture::{
-    FORCED_COLOR_ENV, SCRUBBED_ENV_VARS, Suite, assert_no_ansi_bytes, cli_command, fixture,
-    fixtures, run_json_under_forced_color, suite,
+    AnsiPolicy, FORCED_COLOR_ENV, SCRUBBED_ENV_VARS, Suite, SurfaceRunner, assert_no_ansi_bytes,
+    cli_command, fixture, fixtures, normalize_version, run_json_under_forced_color, suite,
 };
+use rstest::rstest;
 
 fn panic_message(payload: &dyn Any) -> String {
     payload
@@ -297,6 +298,106 @@ fn run_json_under_forced_color_enforces_plain_output() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[rstest]
+#[case::guide_sentinel(
+    "[toy:skill] end of guide v1.2.3-rc.1\n",
+    "1.2.3-rc.1",
+    "[toy:skill] end of guide v<VERSION>\n"
+)]
+#[case::topic_sentinel(
+    "[toy:skill:auth] end of topic v1.2.3-rc.1\n",
+    "1.2.3-rc.1",
+    "[toy:skill:auth] end of topic v<VERSION>\n"
+)]
+#[case::json_pretty(
+    r#"{"name": "toy", "version": "1.2.3-rc.1"}"#,
+    "1.2.3-rc.1",
+    r#"{"name": "toy", "version": "<VERSION>"}"#
+)]
+#[case::json_compact(
+    r#"{"name":"toy","version":"1.2.3-rc.1"}"#,
+    "1.2.3-rc.1",
+    r#"{"name":"toy","version":"<VERSION>"}"#
+)]
+#[case::empty_version(
+    "[toy:skill] end of guide v1.2.3",
+    "",
+    "[toy:skill] end of guide v1.2.3"
+)]
+fn normalize_version_replaces_sentinels_and_json_fields(
+    #[case] input: &str,
+    #[case] version: &str,
+    #[case] expected: &str,
+) {
+    assert_eq!(normalize_version(input.to_owned(), version), expected);
+}
+
+#[test]
+fn surface_runner_builder_runs_in_process_applies_redactors_and_enforces_ansi_policy() {
+    let runner = SurfaceRunner::builder()
+        .in_process(|argv| {
+            format!(
+                "args={} [toy:skill] end of guide v2.0.0 /tmp/x",
+                argv.join(" ")
+            )
+        })
+        .redact_version("2.0.0")
+        .redact(|out| out.replace("/tmp/x", "<TMP>"))
+        .build();
+    assert_eq!(
+        runner.run(["skill", "--full"]),
+        "args=skill --full [toy:skill] end of guide v<VERSION> <TMP>"
+    );
+    assert!(format!("{runner:?}").starts_with("SurfaceRunner {"));
+
+    let ansi_forbidden = SurfaceRunner::builder()
+        .in_process(|_| "\u{1b}[31mred\u{1b}[0m".to_owned())
+        .build();
+    let msg = panic_message(
+        &*catch_unwind(AssertUnwindSafe(|| ansi_forbidden.run(["skill"])))
+            .expect_err("forbid ANSI escapes"),
+    );
+    assert_eq!(
+        msg,
+        r#"stdout contained an ANSI escape byte (0x1b) at offset 0: "\u{1b}[31mred\u{1b}[0m""#,
+    );
+
+    let ansi_allowed = SurfaceRunner::builder()
+        .in_process(|_| "\u{1b}[31mred\u{1b}[0m".to_owned())
+        .ansi(AnsiPolicy::Allow)
+        .build();
+    assert_eq!(ansi_allowed.run(["skill"]), "\u{1b}[31mred\u{1b}[0m");
+}
+
+#[test]
+fn surface_runner_builder_spawns_binary_with_env_and_columns() {
+    const STAGE_VAR: &str = "CTL_FIXTURE_SURFACE_BIN_STAGE";
+    if env::var(STAGE_VAR).ok().as_deref() == Some("child") {
+        assert_eq!(env::var("COLUMNS").as_deref(), Ok("72"));
+        assert_eq!(env::var("SURFACE_FLAG").as_deref(), Ok("on"));
+        assert_eq!(env::var("SURFACE_EXTRA").as_deref(), Ok("yes"));
+        return;
+    }
+
+    let suite = suite!();
+    let runner = SurfaceRunner::builder()
+        .binary(env::current_exe().expect("test binary"))
+        .cwd(suite.root().path())
+        .columns(72)
+        .env(STAGE_VAR, "child")
+        .env("SURFACE_FLAG", "on")
+        .envs([("SURFACE_EXTRA", "yes")])
+        .build();
+    let stdout = runner.run([
+        "--exact",
+        "surface_runner_builder_spawns_binary_with_env_and_columns",
+        "--nocapture",
+        "--test-threads=1",
+        "--color=never",
+    ]);
+    assert!(stdout.contains("1 passed"), "{stdout}");
 }
 
 #[cfg(feature = "git")]

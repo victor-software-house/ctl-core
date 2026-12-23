@@ -463,9 +463,10 @@ fn write_examples_section(out: &mut String, entry: &CommandEntry) {
     }
     let _ = writeln!(out, ".SH EXAMPLES");
     for example in &entry.examples {
-        if !example.summary.trim().is_empty() {
+        let summary = example.summary.plain_text();
+        if !summary.trim().is_empty() {
             let _ = writeln!(out, ".PP");
-            write_body_paragraph(out, &example.summary);
+            write_body_paragraph(out, &summary);
         }
         let _ = writeln!(out, ".RS 4");
         let _ = writeln!(out, ".nf");

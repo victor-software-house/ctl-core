@@ -36,6 +36,44 @@ mod agent;
 
 pub use agent::{AgentHelp, AgentHelpPlacement};
 
+/// Whether `--help` projects structured examples from `SkillDoc` and
+/// `CommandMeta` when Clap declares no explicit `after_help` or
+/// `after_long_help`.
+///
+/// Closed set: structured examples either render on `--help` (`LongOnly`) or
+/// are disabled (`Disabled`). Brief `-h` help always stays compact.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum HelpExamples {
+    /// Project structured examples onto `--help` and `help <command>` while
+    /// keeping `-h` brief (the default).
+    #[default]
+    LongOnly,
+    /// Do not auto-project structured examples onto `--help`.
+    Disabled,
+}
+
+/// Callback resolving projected `Examples` sections for a selected command
+/// path.
+pub(crate) type ExamplesLookup<'a> = &'a dyn Fn(&[String]) -> Option<Section>;
+
+/// Optional root command groups, per-path examples lookup, and agent footer
+/// passed from [`App`](crate::App) into help rendering.
+pub(crate) struct HelpExtras<'a> {
+    pub(crate) groups: &'a [CommandGroup],
+    pub(crate) examples: Option<ExamplesLookup<'a>>,
+    pub(crate) agent_help: Option<&'a AgentHelp>,
+}
+
+impl HelpExtras<'_> {
+    pub(crate) const fn empty() -> Self {
+        Self {
+            groups: &[],
+            examples: None,
+            agent_help: None,
+        }
+    }
+}
+
 const NARROW_HELP_WIDTH: u16 = 64;
 
 /// Print styled help to stdout when the process argv asks for it, and return
@@ -110,7 +148,7 @@ pub fn try_emit_from_with_options<C: CommandFactory>(
     args: &[String],
     options: RenderOptions,
 ) -> io::Result<bool> {
-    try_emit_grouped(&C::command(), args, &options, &[], None)
+    try_emit_grouped(&C::command(), args, &options, &HelpExtras::empty())
 }
 
 /// Print the root command's help to stderr, as shown for a bare invocation of
@@ -128,38 +166,43 @@ pub fn try_emit_from_with_options<C: CommandFactory>(
     reason = "public signature that takes the options by value, as every RenderOptions builder does; a reference would break every caller"
 )]
 pub fn emit_bare_with_options<C: CommandFactory>(options: RenderOptions) -> io::Result<()> {
-    emit_bare_grouped(C::command(), &options, &[], None)
+    emit_bare_grouped(C::command(), &options, &HelpExtras::empty())
 }
 
 /// [`emit_bare_with_options`] for `command`, with the root's commands under
-/// `groups` and optional `agent_help`. `App` passes the command it augmented
-/// with the CLI's formats.
+/// `extras.groups` and optional `extras.agent_help`. `App` passes the command
+/// it augmented with the CLI's formats.
 pub(crate) fn emit_bare_grouped(
     command: Command,
     options: &RenderOptions,
-    groups: &[CommandGroup],
-    agent_help: Option<&AgentHelp>,
+    extras: &HelpExtras<'_>,
 ) -> io::Result<()> {
     options.print_for(
         Stream::Stderr,
-        &render(command, Detail::Short, groups, agent_help),
+        &render(
+            command,
+            Detail::Short,
+            extras.groups,
+            None,
+            extras.agent_help,
+        ),
     )
 }
 
 /// [`try_emit_from_with_options`] for `command`, with the root's commands
-/// under `groups` and optional `agent_help`.
+/// under `extras.groups`, optional structured examples, and optional
+/// `extras.agent_help`.
 pub(crate) fn try_emit_grouped(
     command: &Command,
     args: &[String],
     options: &RenderOptions,
-    groups: &[CommandGroup],
-    agent_help: Option<&AgentHelp>,
+    extras: &HelpExtras<'_>,
 ) -> io::Result<bool> {
     let raw = args.iter().map(OsString::from).collect::<Vec<_>>();
     if !parser::wants_help(command, &raw) {
         return Ok(false);
     }
-    emit_selected(command, args, options, groups, agent_help)?;
+    emit_selected(command, args, options, extras)?;
     Ok(true)
 }
 
@@ -170,15 +213,19 @@ pub(crate) fn emit_selected(
     declared: &Command,
     args: &[String],
     options: &RenderOptions,
-    groups: &[CommandGroup],
-    agent_help: Option<&AgentHelp>,
+    extras: &HelpExtras<'_>,
 ) -> io::Result<()> {
-    let (command, is_root) = help_command(declared, args);
-    let groups = if is_root { groups } else { &[] };
-    let footer = if is_root { agent_help } else { None };
+    let (command, path) = help_command(declared, args);
+    let is_root = path.is_empty();
+    let groups = if is_root { extras.groups } else { &[] };
+    let footer = if is_root { extras.agent_help } else { None };
+    let level = detail(declared, args);
+    let extra_examples = (level == Detail::Long)
+        .then(|| extras.examples.and_then(|lookup| lookup(&path)))
+        .flatten();
     options.print_for(
         Stream::Stdout,
-        &render(command, detail(declared, args), groups, footer),
+        &render(command, level, groups, extra_examples, footer),
     )
 }
 
@@ -190,15 +237,15 @@ pub(crate) fn emit_selected_to_stderr(
     declared: &Command,
     args: &[String],
     options: &RenderOptions,
-    groups: &[CommandGroup],
-    agent_help: Option<&AgentHelp>,
+    extras: &HelpExtras<'_>,
 ) -> io::Result<()> {
-    let (command, is_root) = help_command(declared, args);
-    let groups = if is_root { groups } else { &[] };
-    let footer = if is_root { agent_help } else { None };
+    let (command, path) = help_command(declared, args);
+    let is_root = path.is_empty();
+    let groups = if is_root { extras.groups } else { &[] };
+    let footer = if is_root { extras.agent_help } else { None };
     options.print_for(
         Stream::Stderr,
-        &render(command, Detail::Short, groups, footer),
+        &render(command, Detail::Short, groups, None, footer),
     )
 }
 
@@ -255,15 +302,20 @@ fn detail(declared: &Command, args: &[String]) -> Detail {
     }
 }
 
-/// The command `args` select, and whether it is the root.
-fn help_command(declared: &Command, args: &[String]) -> (Command, bool) {
+/// The command `args` select, and its subcommand path segments (empty for the
+/// root command).
+fn help_command(declared: &Command, args: &[String]) -> (Command, Vec<String>) {
     let mut root = parser::with_help(declared.clone());
     root.build();
     select_command(root, declared.clone(), args.get(1..).unwrap_or(&[]))
 }
 
-fn select_command(mut command: Command, mut declared: Command, args: &[String]) -> (Command, bool) {
-    let mut is_root = true;
+fn select_command(
+    mut command: Command,
+    mut declared: Command,
+    args: &[String],
+) -> (Command, Vec<String>) {
+    let mut path = Vec::new();
     for value in args {
         if value == "-h" || value == "--help" {
             break;
@@ -285,13 +337,13 @@ fn select_command(mut command: Command, mut declared: Command, args: &[String]) 
         else {
             continue;
         };
+        path.push(next.get_name().to_owned());
         command = next;
-        is_root = false;
         if let Some(next) = declared_next {
             declared = next;
         }
     }
-    (command, is_root)
+    (command, path)
 }
 
 /// Build the help document of a Clap command, as `-h` shows it.
@@ -313,15 +365,17 @@ fn select_command(mut command: Command, mut declared: Command, args: &[String]) 
 /// command definition, as [`parser::verify`] does.
 #[must_use]
 pub fn document(command: Command) -> Document {
-    render(command, Detail::Short, &[], None)
+    render(command, Detail::Short, &[], None, None)
 }
 
-/// The help document at `detail`, with the commands under `groups` first and
+/// The help document at `detail`, with the commands under `groups` first,
+/// optional projected `extra_examples` when Clap declares no `after_help`, and
 /// an optional dedicated `agent_help` footer after `Examples`.
 fn render(
     command: Command,
     detail: Detail,
     groups: &[CommandGroup],
+    extra_examples: Option<Section>,
     agent_help: Option<&AgentHelp>,
 ) -> Document {
     let mut command = parser::with_help(command);
@@ -350,6 +404,10 @@ fn render(
             "Examples",
             Document::new().verbatim(text.trim_start_matches('\n')),
         ));
+    } else if detail == Detail::Long
+        && let Some(section) = extra_examples
+    {
+        output = output.section(section);
     }
     if let Some(footer) = agent_help
         && footer.should_render(detail)

@@ -1,0 +1,9 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: __ctl_rendered
+---
+# toy skill topics
+
+| Topic | Command | Summary |
+| --- | --- | --- |
+| `queue` | `toy skill queue` | Queue workflows and priority levels |

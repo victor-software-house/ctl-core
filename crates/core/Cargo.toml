@@ -24,7 +24,7 @@ default = ["app"]
 agent = ["dep:ctl-agents"]
 
 ## Complete typed CLI lifecycle over the shared help and view layers.
-app = ["cli", "view", "help", "agent", "dep:anyhow"]
+app = ["cli", "view", "help", "agent", "dep:anyhow", "dep:bon"]
 
 ## Clap derive helpers (`OutputArgs`, `DryRunArgs`) and parser defaults.
 ## Turns on only the Clap features ctl-core calls: `std`, `derive`, `env`,

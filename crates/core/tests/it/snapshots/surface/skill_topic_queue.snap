@@ -1,0 +1,11 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: __ctl_rendered
+---
+# toy skill: queue
+
+Queue workflows and priority levels
+
+Use `toy queue add --title <TITLE>` to append tasks.
+
+[toy:skill:queue] end of topic v<VERSION>

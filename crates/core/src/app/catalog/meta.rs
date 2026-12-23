@@ -2,8 +2,12 @@
 //! `ErrorKindDoc`, `CommandExample`) registered on
 //! [`App::command_meta`](crate::App::command_meta).
 
-use serde::Serialize;
+use std::fmt::Write as _;
+
+use serde::{Serialize, Serializer};
 use serde_json::Value;
+
+use crate::document::{CodeBlock, Column, Document, Section, Table, Text};
 
 /// Behavioral annotations carried on a command and mapped to MCP tool hints.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize)]
@@ -202,13 +206,45 @@ impl ErrorKindDoc {
     }
 }
 
+/// How structured [`CommandExample`] entries project into a [`Document`]
+/// `Examples` section for `<cli> skill` and `--help`.
+///
+/// Closed set: examples render either as a two-column `Task` | `Command` table,
+/// as nested per-example sections wrapping `sh` code blocks, as one commented
+/// `sh` script block, or automatically choosing table vs nested sections based
+/// on whether any invocation spans multiple lines.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum ExamplesLayout {
+    /// Render one two-column `Task` | `Command` table when every example is
+    /// single-line; otherwise render every example in declaration order as a
+    /// nested section wrapping a `sh` [`CodeBlock`].
+    #[default]
+    Auto,
+    /// Always render examples as a two-column `Task` | `Command` table.
+    Table,
+    /// Always render every example in declaration order as a nested section
+    /// wrapping a `sh` [`CodeBlock`].
+    Sections,
+    /// Render all examples in one commented `sh` [`CodeBlock`]
+    /// (`# <summary>\n<invocation>`).
+    Script,
+}
+
+fn serialize_plain_text<S: Serializer>(text: &Text, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&text.plain_text())
+}
+
 /// Example invocation for a command, optionally paired with an input JSON
 /// object.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct CommandExample {
-    /// Short description of what the example demonstrates.
-    pub summary: String,
-    /// Command line showing how to invoke the example.
+    /// Short description of what the example demonstrates, supporting inline
+    /// semantic spans (such as `code("llms.txt")`). Serializes as plain text
+    /// in JSON `describe` output.
+    #[serde(serialize_with = "serialize_plain_text")]
+    pub summary: Text,
+    /// Command line (or multi-line shell snippet) showing how to invoke the
+    /// example.
     pub invocation: String,
     /// Optional JSON object matching the command's input schema.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,9 +252,10 @@ pub struct CommandExample {
 }
 
 impl CommandExample {
-    /// Create an example with a summary and command-line invocation.
+    /// Create an example with a summary (plain string or rich [`Text`]) and
+    /// command-line invocation.
     #[must_use]
-    pub fn new(summary: impl Into<String>, invocation: impl Into<String>) -> Self {
+    pub fn new(summary: impl Into<Text>, invocation: impl Into<String>) -> Self {
         Self {
             summary: summary.into(),
             invocation: invocation.into(),
@@ -232,12 +269,73 @@ impl CommandExample {
         self.input_json = Some(input);
         self
     }
+
+    /// Whether `self.invocation` spans multiple lines after trimming outer
+    /// whitespace.
+    #[must_use]
+    pub fn is_multiline(&self) -> bool {
+        self.invocation.trim().contains('\n')
+    }
 }
 
-impl<S1: Into<String>, S2: Into<String>> From<(S1, S2)> for CommandExample {
+impl<S1: Into<Text>, S2: Into<String>> From<(S1, S2)> for CommandExample {
     fn from((summary, invocation): (S1, S2)) -> Self {
         Self::new(summary, invocation)
     }
+}
+
+/// Project `examples` into a semantic `Examples` [`Section`] using `layout`,
+/// preserving declaration order across both `<cli> skill` and `--help`.
+#[must_use]
+pub(crate) fn examples_section(
+    examples: &[&CommandExample],
+    layout: ExamplesLayout,
+) -> Option<Section> {
+    if examples.is_empty() {
+        return None;
+    }
+    let effective = match layout {
+        ExamplesLayout::Auto if examples.iter().any(|example| example.is_multiline()) => {
+            ExamplesLayout::Sections
+        }
+        ExamplesLayout::Auto | ExamplesLayout::Table => ExamplesLayout::Table,
+        ExamplesLayout::Sections => ExamplesLayout::Sections,
+        ExamplesLayout::Script => ExamplesLayout::Script,
+    };
+    let body = match effective {
+        ExamplesLayout::Auto | ExamplesLayout::Table => {
+            let mut table = Table::new([Column::text("Task"), Column::code("Command")]);
+            for example in examples {
+                table = table.row((example.summary.clone(), example.invocation.trim()));
+            }
+            Document::new().table(table)
+        }
+        ExamplesLayout::Sections => {
+            let mut body = Document::new();
+            for example in examples {
+                let code = CodeBlock::new("sh", example.invocation.trim());
+                if example.summary.plain_text().trim().is_empty() {
+                    body = body.code(code);
+                } else {
+                    body = body.section(Section::new(example.summary.clone(), code));
+                }
+            }
+            body
+        }
+        ExamplesLayout::Script => {
+            let mut script = String::new();
+            for example in examples {
+                let plain = example.summary.plain_text();
+                let trimmed = plain.trim();
+                if !trimmed.is_empty() {
+                    let _ = writeln!(script, "# {trimmed}");
+                }
+                let _ = writeln!(script, "{}", example.invocation.trim());
+            }
+            Document::new().code(CodeBlock::new("sh", script))
+        }
+    };
+    Some(Section::new("Examples", body))
 }
 
 /// Optional metadata registered on
@@ -339,5 +437,11 @@ impl CommandMeta {
     #[must_use]
     pub const fn exposure(&self) -> Option<Exposure> {
         self.expose
+    }
+
+    /// Configured example invocations registered on this command metadata.
+    #[must_use]
+    pub fn examples(&self) -> &[CommandExample] {
+        &self.examples
     }
 }

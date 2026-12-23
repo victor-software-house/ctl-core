@@ -52,7 +52,8 @@ use serde::Serialize;
 use crate::color::ColorMode;
 use crate::document::Document;
 use crate::format::{
-    CSV, Format, FormatName, Formats, JSON, MARKDOWN, Output, PRETTY, Sink, TSV, unregistered,
+    COMPACT_MARKDOWN, CSV, Format, FormatName, Formats, JSON, Output, PRETTY, Sink, TSV,
+    unregistered,
 };
 use crate::model::ErrorBody;
 #[cfg(feature = "app")]
@@ -238,7 +239,7 @@ pub struct View {
 
 /// The formats ctl-core itself offers, which a view that was never resolved
 /// against a registry is looked up in.
-static BUILTIN: [&dyn Format; 5] = [&PRETTY, &JSON, &TSV, &CSV, &MARKDOWN];
+static BUILTIN: [&dyn Format; 5] = [&PRETTY, &JSON, &TSV, &CSV, &COMPACT_MARKDOWN];
 
 impl View {
     /// Build a view that writes in the registered `format`, in `color`, and

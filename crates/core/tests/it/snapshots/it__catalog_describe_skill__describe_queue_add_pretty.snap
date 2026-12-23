@@ -1,0 +1,26 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: pretty.text()
+---
+toy queue add
+
+Add a task to the queue
+
+  mcp  queue_add
+hints  none
+
+Inputs
+┌──────────┬─────────┬──────────┬───────────────────────────────────┐
+│ key      ┆ type    ┆ required ┆ description                       │
+╞══════════╪═════════╪══════════╪═══════════════════════════════════╡
+│ priority ┆ string  ┆ no       ┆ Priority level                    │
+│ quiet    ┆ boolean ┆ no       ┆ Suppress successful pretty output │
+│ title    ┆ string  ┆ yes      ┆ Task title                        │
+└──────────┴─────────┴──────────┴───────────────────────────────────┘
+
+Errors
+┌──────────┬──────┬──────────────────────┐
+│ kind     ┆ exit ┆ description          │
+╞══════════╪══════╪══════════════════════╡
+│ conflict ┆    3 ┆ Duplicate task title │
+└──────────┴──────┴──────────────────────┘

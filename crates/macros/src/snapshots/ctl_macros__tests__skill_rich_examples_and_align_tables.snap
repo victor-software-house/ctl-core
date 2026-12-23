@@ -1,0 +1,71 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&expanded)
+---
+fn __expanded() {
+    {
+        let mut __ctl_parts: ::std::vec::Vec<::ctl_core::catalog::skill::SkillPart> = ::std::vec::Vec::new();
+        let mut __ctl_examples: ::std::vec::Vec<::ctl_core::catalog::CommandExample> = ::std::vec::Vec::new();
+        __ctl_examples
+            .push(
+                ::ctl_core::catalog::CommandExample::new(
+                    {
+                        let mut __ctl_example_summary = ::ctl_core::document::Text::new();
+                        __ctl_example_summary = __ctl_example_summary
+                            .text("Discover site URLs via ");
+                        let _: fn() = || {
+                            let _ = ::ctl_core::__dsl::inline::code;
+                        };
+                        __ctl_example_summary = __ctl_example_summary
+                            .append_spans(::ctl_core::document::Role::Code, "llms.txt");
+                        __ctl_example_summary = __ctl_example_summary
+                            .text(" and sitemap");
+                        __ctl_example_summary
+                    },
+                    "lookup map https://docs.rs/clap --json",
+                ),
+            );
+        __ctl_examples
+            .push(
+                ::ctl_core::catalog::CommandExample::new(
+                    {
+                        let mut __ctl_example_summary = ::ctl_core::document::Text::new();
+                        __ctl_example_summary = __ctl_example_summary
+                            .text("Pipe mapped URLs through ");
+                        let _: fn() = || {
+                            let _ = ::ctl_core::__dsl::inline::code;
+                        };
+                        __ctl_example_summary = __ctl_example_summary
+                            .append_spans(::ctl_core::document::Role::Code, "jq");
+                        __ctl_example_summary
+                    },
+                    "lookup map https://docs.rs/clap --json \\\n  | jq -r '.urls[]'\n",
+                ),
+            );
+        __ctl_examples
+            .push(
+                ::ctl_core::catalog::CommandExample::new(
+                    "Explicit code block",
+                    "lookup fetch https://docs.rs/clap\nlookup auth status --json\n",
+                ),
+            );
+        let mut __ctl_topics: ::std::vec::Vec<::ctl_core::catalog::skill::SkillTopic> = ::std::vec::Vec::new();
+        let mut __ctl_meta: ::std::collections::BTreeMap<
+            ::std::string::String,
+            ::std::string::String,
+        > = ::std::collections::BTreeMap::new();
+        ::ctl_core::catalog::skill::SkillDoc::builder()
+            .description(const {
+                ::ctl_core::catalog::skill::SkillDescription::from_static(
+                    "Look up web documentation.",
+                )
+            })
+            .examples_layout(::ctl_core::catalog::ExamplesLayout::Auto)
+            .metadata(__ctl_meta)
+            .parts(__ctl_parts)
+            .examples(__ctl_examples)
+            .topics(__ctl_topics)
+            .build()
+            .align_tables()
+    }
+}

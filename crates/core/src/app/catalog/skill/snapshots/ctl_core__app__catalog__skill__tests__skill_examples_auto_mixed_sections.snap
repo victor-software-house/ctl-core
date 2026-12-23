@@ -1,0 +1,30 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: auto_mixed.render_guide(&catalog)
+---
+# toy
+
+Manage toy tasks.
+
+## Examples
+
+### Check `toy` status in fast mode
+
+```sh
+toy status --mode fast
+```
+
+### Pipe `status` through `jq`
+
+```sh
+toy status --mode full --json \
+  | jq '.status'
+```
+
+### Add one task after checking
+
+```sh
+toy add --title "ship"
+```
+
+[toy:skill] end of guide v1.2.3

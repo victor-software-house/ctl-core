@@ -10,7 +10,9 @@ use anyhow::Result;
 use clap::error::ErrorKind;
 use clap::{ArgMatches, Command, CommandFactory, Parser};
 
-use super::catalog::support as catalog_support;
+#[cfg(not(feature = "skill"))]
+use super::catalog::ExamplesLayout;
+use super::catalog::{CommandExample, examples_section, support as catalog_support};
 #[cfg(feature = "input-document")]
 use super::document;
 use super::error_body::command_error::CommandError;
@@ -20,8 +22,9 @@ use super::format_select::{self, exit_code, is_clap_display, requested_format};
 use super::schema;
 use super::{AgentHelpSetting, App, AutoSuggestions};
 use crate::color::ColorMode;
+use crate::document::Section;
 use crate::format::{FormatName, PRETTY, format_prefix, unknown_stream_default};
-use crate::help::AgentHelp;
+use crate::help::{AgentHelp, HelpExamples, HelpExtras};
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
 use crate::model::ErrorBody;
@@ -168,24 +171,19 @@ where
             let _ = writeln!(io::stderr().lock(), "{}: warning: {warning}", self.bin);
         }
         let agent_help = self.resolved_agent_help(&command);
+        let examples_lookup = |path: &[String]| self.help_examples_for(path);
+        let help_extras = HelpExtras {
+            groups: &self.command_groups,
+            examples: Some(&examples_lookup),
+            agent_help: agent_help.as_ref(),
+        };
         if words.len() == 1 && parser::requires_input(&command) {
             return self.written(
-                help::emit_bare_grouped(
-                    command,
-                    &raw_view.render_options(),
-                    &self.command_groups,
-                    agent_help.as_ref(),
-                ),
+                help::emit_bare_grouped(command, &raw_view.render_options(), &help_extras),
                 ExitCode::from(2),
             );
         }
-        match help::try_emit_grouped(
-            &command,
-            &words,
-            &raw_view.render_options(),
-            &self.command_groups,
-            agent_help.as_ref(),
-        ) {
+        match help::try_emit_grouped(&command, &words, &raw_view.render_options(), &help_extras) {
             Ok(true) => return ExitCode::SUCCESS,
             Ok(false) => {}
             Err(error) => return self.written(Err(error), ExitCode::SUCCESS),
@@ -413,6 +411,12 @@ where
         let code = exit_code(error.exit_code());
         let kind = error.kind();
         let agent_help = self.resolved_agent_help(command);
+        let examples_lookup = |path: &[String]| self.help_examples_for(path);
+        let help_extras = HelpExtras {
+            groups: &self.command_groups,
+            examples: Some(&examples_lookup),
+            agent_help: agent_help.as_ref(),
+        };
         if !is_clap_display(kind) {
             let mut body = error_body::parse_error(&self.bin, error, command, selected);
             if self.auto_suggestions == AutoSuggestions::Enabled {
@@ -439,12 +443,16 @@ where
                     .resolved_active(format_prefix(command).as_deref())
             {
                 let _ = writeln!(io::stderr().lock());
+                let stderr_extras = HelpExtras {
+                    groups: &self.command_groups,
+                    examples: None,
+                    agent_help: None,
+                };
                 let _ = help::emit_selected_to_stderr(
                     command,
                     args,
                     &view.render_options(),
-                    &self.command_groups,
-                    None,
+                    &stderr_extras,
                 );
             }
             return status;
@@ -456,22 +464,40 @@ where
         )]
         let written = match kind {
             ErrorKind::DisplayVersion => view::write_stdout(error.to_string().as_bytes()),
-            ErrorKind::DisplayHelp => help::emit_selected(
-                command,
-                args,
-                &options,
-                &self.command_groups,
-                agent_help.as_ref(),
-            ),
-            _ => help::emit_selected_to_stderr(
-                command,
-                args,
-                &options,
-                &self.command_groups,
-                agent_help.as_ref(),
-            ),
+            ErrorKind::DisplayHelp => help::emit_selected(command, args, &options, &help_extras),
+            _ => help::emit_selected_to_stderr(command, args, &options, &help_extras),
         };
         self.written(written, code)
+    }
+
+    /// Build the projected `Examples` section for `--help` on `path` (empty for
+    /// the root command), or `None` when disabled or no examples are declared.
+    fn help_examples_for(&self, path: &[String]) -> Option<Section> {
+        if self.help_examples == HelpExamples::Disabled {
+            return None;
+        }
+        #[cfg(feature = "skill")]
+        let layout = self.skill_doc.configured_examples_layout();
+        #[cfg(not(feature = "skill"))]
+        let layout = ExamplesLayout::Auto;
+
+        let mut collected: Vec<&CommandExample> = Vec::new();
+        if path.is_empty() {
+            #[cfg(feature = "skill")]
+            collected.extend(self.skill_doc.configured_examples());
+            for meta in &self.command_meta {
+                if meta.path().is_empty() {
+                    collected.extend(meta.examples());
+                }
+            }
+        } else {
+            for meta in &self.command_meta {
+                if meta.path() == path {
+                    collected.extend(meta.examples());
+                }
+            }
+        }
+        examples_section(&collected, layout)
     }
 
     /// Resolve the dedicated [`AgentHelp`] footer for root help, honouring

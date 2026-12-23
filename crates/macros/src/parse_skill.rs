@@ -2,13 +2,14 @@
 
 use proc_macro2::{Delimiter, Ident, Span, TokenStream};
 use quote::{quote, quote_spanned};
+use unindent::unindent;
 
 use crate::cursor::{
     Cursor, Diagnostics, as_single_string_lit, emit_const_static_setter, probe_glob, probe_symbol,
 };
 use crate::parse_doc::{is_ident, parse_known_block};
 use crate::parse_inline::{
-    eat_optional_else, parse_control, parse_control_header, parse_for_header,
+    eat_optional_else, parse_control, parse_control_header, parse_for_header, parse_inline_block,
 };
 use crate::parse_topic::{expect_colon, parse_string_map, parse_topic_body};
 use crate::validate::{validate_non_empty, validate_unique_topic_names};
@@ -201,7 +202,8 @@ fn parse_skill_ident(
         "environment_slot" => push_slot(ident, "Environment", cursor, state),
         "errors_slot" => push_slot(ident, "Errors", cursor, state),
         "topics_slot" => push_slot(ident, "Topics", cursor, state),
-        "omit_commands" | "omit_examples" | "omit_environment" | "omit_errors" | "omit_topics" => {
+        "omit_commands" | "omit_examples" | "omit_environment" | "omit_errors" | "omit_topics"
+        | "align_tables" => {
             let _ = cursor.eat_punct(';');
             state.non_conditional.push((span, name));
             state.post_chain.extend(quote!(.#ident()));
@@ -251,7 +253,7 @@ fn parse_skill_frontmatter(
             return true;
         }
         "description" | "name" | "license" | "compatibility" | "allowed_tools" | "stub"
-        | "budget" | "sentinel" | "stub_intro" => {}
+        | "budget" | "sentinel" | "stub_intro" | "examples_layout" | "markdown" => {}
         _ => return false,
     }
 
@@ -435,7 +437,7 @@ fn parse_examples_entries(cursor: &mut Cursor, diag: &mut Diagnostics) -> TokenS
             parse_control(cursor, diag, &mut out, parse_examples_entries);
             continue;
         }
-        let Some(summary) = cursor.collect_until_fat_arrow() else {
+        let Some(raw_summary) = cursor.collect_until_fat_arrow() else {
             diag.error(
                 cursor.current_span(),
                 r#"expected `"summary" => "invocation"` inside `examples`"#,
@@ -443,18 +445,74 @@ fn parse_examples_entries(cursor: &mut Cursor, diag: &mut Diagnostics) -> TokenS
             let _ = cursor.rest();
             break;
         };
-        let invocation = cursor.collect_until_sep();
-        if let Some(lit) = as_single_string_lit(&summary) {
-            let _ = validate_non_empty(lit.span, &lit.decoded, "example summary", diag);
-        }
-        if let Some(lit) = as_single_string_lit(&invocation) {
-            let _ = validate_non_empty(lit.span, &lit.decoded, "example invocation", diag);
-        }
+        let summary = parse_example_summary(&raw_summary, diag);
+        let invocation = parse_example_invocation(cursor, diag);
         out.extend(quote! {
             #examples_ident.push(::ctl_core::catalog::CommandExample::new(#summary, #invocation));
         });
     }
     out
+}
+
+fn parse_example_summary(raw_summary: &TokenStream, diag: &mut Diagnostics) -> TokenStream {
+    let mut c = Cursor::new(raw_summary.clone());
+    if let Some(braces) = c.eat_group(Delimiter::Brace)
+        && c.is_empty()
+    {
+        return parse_inline_block(braces.stream(), "__ctl_example_summary", diag);
+    }
+    if let Some(lit) = as_single_string_lit(raw_summary) {
+        let _ = validate_non_empty(lit.span, &lit.decoded, "example summary", diag);
+    }
+    raw_summary.clone()
+}
+
+fn parse_example_invocation(cursor: &mut Cursor, diag: &mut Diagnostics) -> TokenStream {
+    if cursor.peek_ident_str().as_deref() == Some("code_block") {
+        let span = cursor
+            .eat_ident()
+            .map_or_else(Span::call_site, |id| id.span());
+        let mut verbatim = false;
+        if let Some(parens) = cursor.eat_group(Delimiter::Parenthesis) {
+            let mut p = Cursor::new(parens.stream());
+            if p.peek_ident_str().as_deref() == Some("verbatim") {
+                let _ = p.eat_ident();
+                verbatim = true;
+            }
+        }
+        let Some(body_group) = cursor.eat_group(Delimiter::Brace) else {
+            diag.error(
+                span,
+                r#"expected `code_block { "..." }` or `code_block("sh") { "..." }`"#,
+            );
+            return quote!("");
+        };
+        let _ = cursor.eat_punct(',');
+        let src_expr = body_group.stream();
+        if let Some(lit) = as_single_string_lit(&src_expr) {
+            let _ = validate_non_empty(lit.span, &lit.decoded, "example invocation", diag);
+            return if verbatim {
+                src_expr
+            } else {
+                let dedented = unindent(&lit.decoded);
+                quote!(#dedented)
+            };
+        }
+        return if verbatim {
+            src_expr
+        } else {
+            quote!(::ctl_core::document::CodeBlock::dedent_plain(#src_expr).source().to_owned())
+        };
+    }
+    let invocation = cursor.collect_until_sep();
+    if let Some(lit) = as_single_string_lit(&invocation) {
+        let _ = validate_non_empty(lit.span, &lit.decoded, "example invocation", diag);
+        if lit.decoded.starts_with('\n') || lit.decoded.starts_with("\r\n") {
+            let dedented = unindent(&lit.decoded);
+            return quote!(#dedented);
+        }
+    }
+    invocation
 }
 
 fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut Diagnostics) {

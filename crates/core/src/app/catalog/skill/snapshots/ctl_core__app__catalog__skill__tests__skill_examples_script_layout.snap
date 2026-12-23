@@ -1,0 +1,16 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: script_layout.render_guide(&catalog)
+---
+# toy
+
+Manage toy tasks.
+
+## Examples
+
+```sh
+# Check toy status in fast mode
+toy status --mode fast
+# Add one task
+toy add --title "ship"
+```

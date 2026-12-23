@@ -1,0 +1,61 @@
+---
+source: crates/core/tests/it/catalog_describe_skill.rs
+expression: __ctl_rendered
+---
+---
+name: toy
+description: Manage repository tasks deterministically.
+---
+
+# toy
+
+Manage repository tasks deterministically.
+
+## Triggers
+
+- Use when managing repository tasks.
+
+## Constraints
+
+- Never pass secrets on the command line.
+
+## Workflows
+
+- Run `toy status` before mutating the queue.
+
+## Commands
+
+| Command | Aliases | Summary | Hints |
+| --- | --- | --- | --- |
+| `toy status` | - | Show queue summary | read-only, idempotent |
+| `toy queue add` | `new` | Add a task to the queue | none |
+| `toy queue list` | - | List queued tasks | none |
+| `toy completion` | - | Generate shell completion script | none |
+| `toy internal` | - | Internal sync command hidden from usage-spec via `CommandMeta` | none |
+
+Run `toy describe <command> --json` or `toy <command> --help` for exact flags, defaults, and input schemas.
+
+## Examples
+
+| Task | Command |
+| --- | --- |
+| Inspect current `toy` queue status | `toy status --json` |
+| Add a task via `queue add` | `toy queue add --title ship` |
+
+## Output, input, and environment
+
+- Pass `--json` (or `--format json`) for machine-readable output; JSON never contains ANSI escape codes.
+
+## Error kinds
+
+| Kind | Exit code | Description |
+| --- | --- | --- |
+| `conflict` | 3 | Duplicate task title |
+
+## Topics
+
+| Topic | Command | Summary |
+| --- | --- | --- |
+| `queue` | `toy skill queue` | Queue workflows and priority levels |
+
+[toy:skill] end of guide v<VERSION>

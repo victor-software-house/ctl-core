@@ -120,12 +120,12 @@ fn help_subcommand_selects_the_requested_command() {
 
 #[test]
 fn subcommand_help_keeps_parent_usage_and_globals() {
-    let (command, is_root) = help_command(
+    let (command, path) = help_command(
         &Toy::command(),
         &["toy", "status", "--help"].map(String::from),
     );
     assert_eq!(command.get_bin_name(), Some("ctl-core status"));
-    assert!(!is_root);
+    assert_eq!(path, vec!["status"]);
     assert!(command.get_arguments().any(|arg| arg.get_id() == "format"));
 }
 

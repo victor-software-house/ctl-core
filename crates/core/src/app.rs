@@ -54,7 +54,7 @@ use crate::color::ColorMode;
 #[cfg(feature = "completion")]
 use crate::completion;
 use crate::format::Formats;
-use crate::help::{AgentHelp, CommandGroup};
+use crate::help::{AgentHelp, CommandGroup, HelpExamples};
 use crate::render::RenderOptions;
 use crate::theme::Theme;
 #[cfg(feature = "usage")]
@@ -172,6 +172,7 @@ pub struct App<C> {
     command_meta: Vec<CommandMeta>,
     agent_mode: AgentMode,
     agent_help: AgentHelpSetting,
+    help_examples: HelpExamples,
     auto_suggestions: AutoSuggestions,
     #[cfg(feature = "describe")]
     describe_enabled: BuiltinVerb,
@@ -232,6 +233,7 @@ impl<C> App<C> {
             command_meta: Vec::new(),
             agent_mode: AgentMode::Auto,
             agent_help: AgentHelpSetting::Auto,
+            help_examples: HelpExamples::LongOnly,
             auto_suggestions: AutoSuggestions::Enabled,
             #[cfg(feature = "describe")]
             describe_enabled: BuiltinVerb::Enabled,
@@ -428,6 +430,22 @@ impl<C> App<C> {
     #[must_use]
     pub fn without_agent_help(mut self) -> Self {
         self.agent_help = AgentHelpSetting::Disabled;
+        self
+    }
+
+    /// Control whether `--help` projects structured examples from `SkillDoc`
+    /// and `CommandMeta` when Clap declares no `after_help`. Defaults to
+    /// [`HelpExamples::LongOnly`].
+    #[must_use]
+    pub const fn help_examples(mut self, policy: HelpExamples) -> Self {
+        self.help_examples = policy;
+        self
+    }
+
+    /// Disable automatic projection of structured examples onto `--help`.
+    #[must_use]
+    pub const fn without_help_examples(mut self) -> Self {
+        self.help_examples = HelpExamples::Disabled;
         self
     }
 

@@ -76,6 +76,15 @@ pub mod completions {
         /// Trailing end-of-guide sentinel override (`sentinel:
         /// SkillSentinel::Disabled`).
         sentinel,
+        /// Examples rendering layout (`examples_layout:
+        /// ExamplesLayout::Sections`).
+        examples_layout,
+        /// Markdown projection options (`markdown:
+        /// MarkdownOptions::new().aligned_tables()`).
+        markdown,
+        /// Align GFM pipe tables vertically across every rendered Markdown
+        /// tier (`align_tables;`).
+        align_tables,
         /// Named section block (`section("Title") { ... }`).
         section {},
         /// Live `## Commands` slot (`commands_slot;`).
