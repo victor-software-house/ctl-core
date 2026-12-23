@@ -99,7 +99,7 @@ impl Dialect for Tsv {
         for item in list.entries() {
             tabular::lines(out, Source::Text(item.text()));
             if !item.body().is_empty() {
-                tabular::blocks(item.body(), level + 1, self, out);
+                tabular::blocks(item.body(), level.saturating_add(1), self, out);
             }
         }
     }

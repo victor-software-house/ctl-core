@@ -3,7 +3,7 @@
 //! understands, then expand tabs.
 
 use std::iter;
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroUsize};
 
 use crate::cells::{TAB_WIDTH, text_width};
 use crate::unsafe_chars::{LINE_SEPARATOR, PARAGRAPH_SEPARATOR, is_unsafe};
@@ -79,17 +79,17 @@ pub(crate) fn span_text(text: &str) -> String {
 /// `text` holds no newline. A tab ends a cluster on both sides, so the width
 /// of each piece between tabs adds up exactly.
 pub(crate) fn expand_tabs(text: &str, column: usize, tab_width: NonZeroU16) -> String {
-    let tab = usize::from(tab_width.get());
+    let tab = NonZeroUsize::from(tab_width);
     let mut expanded = String::with_capacity(text.len());
     let mut column = column;
     for (index, chunk) in text.split('\t').enumerate() {
         if index > 0 {
-            let padding = tab - column % tab;
+            let padding = tab.get().saturating_sub(column % tab);
             expanded.extend(iter::repeat_n(' ', padding));
-            column += padding;
+            column = column.saturating_add(padding);
         }
         expanded.push_str(chunk);
-        column += usize::from(text_width(chunk));
+        column = column.saturating_add(usize::from(text_width(chunk)));
     }
     expanded
 }

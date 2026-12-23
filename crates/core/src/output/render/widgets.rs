@@ -132,7 +132,7 @@ impl Renderer {
             ListMarker::Bullets => 2,
             ListMarker::Numbered => {
                 let digits = count.max(1).to_string().len();
-                u16::try_from(digits + 2).unwrap_or(u16::MAX)
+                u16::try_from(digits.saturating_add(2)).unwrap_or(u16::MAX)
             }
         };
         let marker_style = self.options.theme.role_style(Role::Muted);
@@ -142,7 +142,7 @@ impl Renderer {
                 ListMarker::Bullets => "· ".to_owned(),
                 ListMarker::Numbered => {
                     let num_width = usize::from(marker_width).saturating_sub(2);
-                    format!("{:>num_width$}. ", index + 1)
+                    format!("{:>num_width$}. ", index.saturating_add(1))
                 }
             };
             let lead = HangingEntry {

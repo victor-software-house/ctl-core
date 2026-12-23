@@ -30,4 +30,5 @@ unindent.workspace = true
 indoc.workspace = true
 insta.workspace = true
 prettyplease.workspace = true
+rstest.workspace = true
 syn.workspace = true

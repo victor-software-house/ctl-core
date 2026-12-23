@@ -121,7 +121,7 @@ fn pick_delimiter(value: &str) -> String {
         if !value.contains(&candidate) {
             return candidate;
         }
-        index += 1;
+        index = index.saturating_add(1);
     }
 }
 
@@ -258,9 +258,9 @@ impl OutputWriter {
             .append(true)
             .open(path)?;
         let len = file.metadata()?.len();
-        if len > 0 {
+        if let Some(last_pos) = len.checked_sub(1) {
             let mut last = [0u8];
-            file.seek(SeekFrom::Start(len - 1))?;
+            file.seek(SeekFrom::Start(last_pos))?;
             file.read_exact(&mut last)?;
             if last[0] != b'\n' {
                 file.write_all(b"\n")?;

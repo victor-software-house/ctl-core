@@ -135,7 +135,7 @@ pub fn project_root_of(config_path: &Path) -> PathBuf {
         return PathBuf::from(".");
     };
     let root = if parent.file_name().is_some_and(|name| name == CONFIG_DIR) {
-        parent.parent().unwrap_or(Path::new("."))
+        parent.parent().unwrap_or_else(|| Path::new("."))
     } else {
         parent
     };

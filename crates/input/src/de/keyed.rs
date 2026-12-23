@@ -163,7 +163,12 @@ impl<'de> EnumAccess<'de> for KeyedEnumAccess<'de> {
         self,
         seed: V,
     ) -> Result<(V::Value, Self::Variant), Error> {
-        let (key_node, value_node) = &self.entries[self.key_index];
+        let Some((key_node, value_node)) = self.entries.get(self.key_index) else {
+            return Err(Error::expected_shape(
+                "a mapping with the variant key",
+                "missing variant key".to_owned(),
+            ));
+        };
         let variant = NodeDe::new(value_node, self.format, Parent::Key(key_node)).seeded(seed)?;
         Ok((
             variant,
@@ -263,12 +268,12 @@ impl<'de> MapAccess<'de> for RestEntries<'de> {
         seed: K,
     ) -> Result<Option<K::Value>, Error> {
         if self.index == self.skip {
-            self.index += 1;
+            self.index = self.index.saturating_add(1);
         }
         let Some((key, value)) = self.entries.get(self.index) else {
             return Ok(None);
         };
-        self.index += 1;
+        self.index = self.index.saturating_add(1);
         self.key = Some(key);
         self.node = Some(value);
         NodeDe::new(key, self.format, Parent::Element)
@@ -363,7 +368,9 @@ impl<S: Serializer> KeyedSerializer<S> {
         variant: &'static str,
         len: Option<usize>,
     ) -> Result<KeyedMap<S::SerializeMap>, S::Error> {
-        let mut map = self.inner.serialize_map(len.map(|count| count + 1))?;
+        let mut map = self
+            .inner
+            .serialize_map(len.map(|count| count.saturating_add(1)))?;
         map.serialize_entry(key, variant)?;
         Ok(KeyedMap(map))
     }

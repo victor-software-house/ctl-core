@@ -7,7 +7,7 @@ pub(crate) mod glyphs;
 pub(crate) mod lines;
 pub(crate) mod widths;
 
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroUsize};
 
 use ctl_text::{Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text};
 
@@ -465,7 +465,7 @@ fn narrowed(cells: &[Vec<Vec<Line>>], widths: &[u16], extents: &[Extent]) -> Vec
 }
 
 fn cap_cell_lines(mut lines: Vec<Line>, limit: NonZeroU16, width: u16) -> Vec<Line> {
-    let keep = usize::from(limit.get());
+    let keep = NonZeroUsize::from(limit).get();
     if lines.len() <= keep {
         return lines;
     }

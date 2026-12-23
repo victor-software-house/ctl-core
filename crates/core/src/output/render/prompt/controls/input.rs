@@ -43,7 +43,7 @@ impl LineBuffer {
         match key {
             Key::Char(ch) => {
                 self.chars.insert(self.cursor, ch);
-                self.cursor += 1;
+                self.cursor = self.cursor.saturating_add(1);
                 true
             }
             Key::Paste(text) => {
@@ -53,17 +53,17 @@ impl LineBuffer {
                 }
                 let count = pasted.len();
                 self.chars.splice(self.cursor..self.cursor, pasted);
-                self.cursor += count;
+                self.cursor = self.cursor.saturating_add(count);
                 true
             }
             Key::Space => {
                 self.chars.insert(self.cursor, ' ');
-                self.cursor += 1;
+                self.cursor = self.cursor.saturating_add(1);
                 true
             }
             Key::Backspace => {
-                if self.cursor > 0 {
-                    self.cursor -= 1;
+                if let Some(prev) = self.cursor.checked_sub(1) {
+                    self.cursor = prev;
                     self.chars.remove(self.cursor);
                     true
                 } else {
@@ -79,8 +79,8 @@ impl LineBuffer {
                 }
             }
             Key::Left | Key::Ctrl('b') => {
-                if self.cursor > 0 {
-                    self.cursor -= 1;
+                if let Some(prev) = self.cursor.checked_sub(1) {
+                    self.cursor = prev;
                     true
                 } else {
                     false
@@ -88,7 +88,7 @@ impl LineBuffer {
             }
             Key::Right | Key::Ctrl('f') => {
                 if self.cursor < self.chars.len() {
-                    self.cursor += 1;
+                    self.cursor = self.cursor.saturating_add(1);
                     true
                 } else {
                     false
@@ -137,34 +137,50 @@ impl LineBuffer {
 
     fn move_word_left(&mut self) -> bool {
         let before = self.cursor;
-        while self.cursor > 0 && self.chars[self.cursor - 1].is_whitespace() {
-            self.cursor -= 1;
+        while let Some(prev) = self.cursor.checked_sub(1)
+            && self.chars.get(prev).is_some_and(|ch| ch.is_whitespace())
+        {
+            self.cursor = prev;
         }
-        while self.cursor > 0 && !self.chars[self.cursor - 1].is_whitespace() {
-            self.cursor -= 1;
+        while let Some(prev) = self.cursor.checked_sub(1)
+            && self.chars.get(prev).is_some_and(|ch| !ch.is_whitespace())
+        {
+            self.cursor = prev;
         }
         self.cursor != before
     }
 
     fn move_word_right(&mut self) -> bool {
         let before = self.cursor;
-        while self.cursor < self.chars.len() && self.chars[self.cursor].is_whitespace() {
-            self.cursor += 1;
+        while self
+            .chars
+            .get(self.cursor)
+            .is_some_and(|ch| ch.is_whitespace())
+        {
+            self.cursor = self.cursor.saturating_add(1);
         }
-        while self.cursor < self.chars.len() && !self.chars[self.cursor].is_whitespace() {
-            self.cursor += 1;
+        while self
+            .chars
+            .get(self.cursor)
+            .is_some_and(|ch| !ch.is_whitespace())
+        {
+            self.cursor = self.cursor.saturating_add(1);
         }
         self.cursor != before
     }
 
     fn delete_word_left(&mut self) -> bool {
         let before = self.cursor;
-        while self.cursor > 0 && self.chars[self.cursor - 1].is_whitespace() {
-            self.cursor -= 1;
+        while let Some(prev) = self.cursor.checked_sub(1)
+            && self.chars.get(prev).is_some_and(|ch| ch.is_whitespace())
+        {
+            self.cursor = prev;
             self.chars.remove(self.cursor);
         }
-        while self.cursor > 0 && !self.chars[self.cursor - 1].is_whitespace() {
-            self.cursor -= 1;
+        while let Some(prev) = self.cursor.checked_sub(1)
+            && self.chars.get(prev).is_some_and(|ch| !ch.is_whitespace())
+        {
+            self.cursor = prev;
             self.chars.remove(self.cursor);
         }
         self.cursor != before
@@ -172,10 +188,18 @@ impl LineBuffer {
 
     fn delete_word_right(&mut self) -> bool {
         let before = self.chars.len();
-        while self.cursor < self.chars.len() && self.chars[self.cursor].is_whitespace() {
+        while self
+            .chars
+            .get(self.cursor)
+            .is_some_and(|ch| ch.is_whitespace())
+        {
             self.chars.remove(self.cursor);
         }
-        while self.cursor < self.chars.len() && !self.chars[self.cursor].is_whitespace() {
+        while self
+            .chars
+            .get(self.cursor)
+            .is_some_and(|ch| !ch.is_whitespace())
+        {
             self.chars.remove(self.cursor);
         }
         self.chars.len() != before
@@ -206,7 +230,10 @@ impl LineBuffer {
         if window.start > 0 {
             line.push(Span::new(left_mark, ctx.theme().muted_style()));
         }
-        let visible: String = self.chars[window.start..window.end]
+        let visible: String = self
+            .chars
+            .get(window.start..window.end)
+            .unwrap_or_default()
             .iter()
             .map(|&ch| mask.unwrap_or(ch))
             .collect();
@@ -254,8 +281,9 @@ impl LineBuffer {
         let avail = frame_width.saturating_sub(prefix_width).max(4);
 
         if total < avail {
-            let before = widths[..self.cursor]
+            let before = widths
                 .iter()
+                .take(self.cursor)
                 .copied()
                 .fold(0u16, u16::saturating_add);
             return FieldWindow {
@@ -265,8 +293,9 @@ impl LineBuffer {
             };
         }
 
-        let right_total: u16 = widths[self.cursor..]
+        let right_total: u16 = widths
             .iter()
+            .skip(self.cursor)
             .copied()
             .fold(0u16, u16::saturating_add);
         let right_reserve = if self.cursor < widths.len() {
@@ -278,12 +307,14 @@ impl LineBuffer {
         let left_budget = avail.saturating_sub(right_reserve.saturating_add(1));
         let mut start = self.cursor;
         let mut left_width = 0u16;
-        while start > 0 {
-            let next_width = widths[start - 1];
+        while let Some(prev) = start.checked_sub(1) {
+            let Some(&next_width) = widths.get(prev) else {
+                break;
+            };
             if left_width.saturating_add(next_width) > left_budget {
                 break;
             }
-            start -= 1;
+            start = prev;
             left_width = left_width.saturating_add(next_width);
         }
 
@@ -291,9 +322,8 @@ impl LineBuffer {
         let mut used = left_indicator.saturating_add(left_width);
         let max_line = if self.cursor == widths.len() { avail.saturating_sub(1) } else { avail };
         let mut end = self.cursor;
-        while end < widths.len() {
-            let next_width = widths[end];
-            let right_indicator = u16::from(end + 1 < widths.len());
+        while let Some(&next_width) = widths.get(end) {
+            let right_indicator = u16::from(end.saturating_add(1) < widths.len());
             if used
                 .saturating_add(next_width)
                 .saturating_add(right_indicator)
@@ -302,7 +332,7 @@ impl LineBuffer {
                 break;
             }
             used = used.saturating_add(next_width);
-            end += 1;
+            end = end.saturating_add(1);
         }
 
         FieldWindow {

@@ -4,6 +4,7 @@
 
 use proc_macro2::{Delimiter, Ident, Span, TokenStream, TokenTree};
 use quote::quote;
+use unindent::unindent;
 
 use crate::cursor::{
     Cursor, Diagnostics, as_single_string_lit, probe_glob, probe_struct_variant, probe_symbol,
@@ -319,7 +320,7 @@ fn parse_code_block(
     let code_expr = match (lang, mode) {
         (Some(lang_expr), CodeDedent::Dedent) => {
             if let Some(lit) = as_single_string_lit(&src_expr) {
-                let dedented = unindent::unindent(&lit.decoded);
+                let dedented = unindent(&lit.decoded);
                 quote!(::ctl_core::document::CodeBlock::new(#lang_expr, #dedented))
             } else {
                 quote!(::ctl_core::document::CodeBlock::dedent(#lang_expr, #src_expr))
@@ -330,7 +331,7 @@ fn parse_code_block(
         }
         (None, CodeDedent::Dedent) => {
             if let Some(lit) = as_single_string_lit(&src_expr) {
-                let dedented = unindent::unindent(&lit.decoded);
+                let dedented = unindent(&lit.decoded);
                 quote!(::ctl_core::document::CodeBlock::plain(#dedented))
             } else {
                 quote!(::ctl_core::document::CodeBlock::dedent_plain(#src_expr))

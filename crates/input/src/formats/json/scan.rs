@@ -95,12 +95,12 @@ impl<'a> Scanner<'a> {
             b'-' | b'0'..=b'9' => return self.number(),
             b'a'..=b'z' | b'A'..=b'Z' => return Ok(self.word()),
             _ => {
-                self.at += self.width_at(start);
+                self.at = self.at.saturating_add(self.width_at(start));
                 Lexeme::Other
             }
         };
         if !matches!(lexeme, Lexeme::Other) {
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
         }
         Ok(Token {
             lexeme,
@@ -114,27 +114,27 @@ impl<'a> Scanner<'a> {
         self.skip_whitespace()?;
         Ok(self
             .byte(self.at)
-            .map(|_| self.at..self.at + self.width_at(self.at)))
+            .map(|_| self.at..self.at.saturating_add(self.width_at(self.at))))
     }
 
     fn skip_whitespace(&mut self) -> Result<(), Failure> {
         loop {
             while matches!(self.byte(self.at), Some(b' ' | b'\t' | b'\n' | b'\r')) {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
             }
             if !self.dialect.allows_comments() || self.byte(self.at) != Some(b'/') {
                 return Ok(());
             }
-            match self.byte(self.at + 1) {
+            match self.byte(self.at.saturating_add(1)) {
                 Some(b'/') => {
-                    self.at += 2;
+                    self.at = self.at.saturating_add(2);
                     while !matches!(self.byte(self.at), None | Some(b'\n' | b'\r')) {
-                        self.at += 1;
+                        self.at = self.at.saturating_add(1);
                     }
                 }
                 Some(b'*') => {
                     let start = self.at;
-                    self.at += 2;
+                    self.at = self.at.saturating_add(2);
                     loop {
                         match self.byte(self.at) {
                             None => {
@@ -143,11 +143,11 @@ impl<'a> Scanner<'a> {
                                     detail: "a block comment is not closed".to_owned(),
                                 });
                             }
-                            Some(b'*') if self.byte(self.at + 1) == Some(b'/') => {
-                                self.at += 2;
+                            Some(b'*') if self.byte(self.at.saturating_add(1)) == Some(b'/') => {
+                                self.at = self.at.saturating_add(2);
                                 break;
                             }
-                            Some(_) => self.at += 1,
+                            Some(_) => self.at = self.at.saturating_add(1),
                         }
                     }
                 }
@@ -180,7 +180,7 @@ impl<'a> Scanner<'a> {
             self.byte(self.at),
             Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_')
         ) {
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
         }
         let span = start..self.at;
         let literal = match self.source(span.clone()) {
@@ -204,7 +204,7 @@ impl<'a> Scanner<'a> {
             self.byte(self.at),
             Some(b'0'..=b'9' | b'+' | b'-' | b'.' | b'e' | b'E')
         ) {
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
         }
         let span = start..self.at;
         let written = self.source(span.clone());
@@ -226,14 +226,14 @@ impl<'a> Scanner<'a> {
     fn string(&mut self) -> Result<Token, Failure> {
         let start = self.at;
         let mut value = String::new();
-        let mut at = start + 1;
+        let mut at = start.saturating_add(1);
         let mut run = at;
         loop {
             match self.byte(at) {
                 None => return Err(self.unclosed(start)),
                 Some(b'"') => {
                     value.push_str(self.source(run..at));
-                    self.at = at + 1;
+                    self.at = at.saturating_add(1);
                     let scalar = Scalar::new(value, ScalarStyle::DoubleQuoted)
                         .with_syntax(ScalarSyntax::Text);
                     return Ok(Token {
@@ -248,11 +248,11 @@ impl<'a> Scanner<'a> {
                 }
                 Some(control @ 0x00..=0x1f) => {
                     return Err(Failure {
-                        span: at..at + 1,
+                        span: at..at.saturating_add(1),
                         detail: format!("control character U+{control:04X} must be escaped"),
                     });
                 }
-                Some(_) => at += 1,
+                Some(_) => at = at.saturating_add(1),
             }
         }
     }
@@ -267,10 +267,14 @@ impl<'a> Scanner<'a> {
     /// Decodes the escape that starts at the backslash at `at` into `value`,
     /// and returns where the string goes on. `start` is the opening quote.
     fn escape(&self, start: usize, at: usize, value: &mut String) -> Result<usize, Failure> {
-        let Some(letter) = self.text.get(at + 1..).and_then(|rest| rest.chars().next()) else {
+        let Some(letter) = self
+            .text
+            .get(at.saturating_add(1)..)
+            .and_then(|rest| rest.chars().next())
+        else {
             return Err(self.unclosed(start));
         };
-        let end = at + 1 + letter.len_utf8();
+        let end = at.saturating_add(1).saturating_add(letter.len_utf8());
         let decoded = match letter {
             '"' | '\\' | '/' => letter,
             'b' => '\u{8}',
@@ -295,18 +299,20 @@ impl<'a> Scanner<'a> {
     /// a Rust string cannot hold one.
     fn unicode(&self, start: usize, at: usize, value: &mut String) -> Result<usize, Failure> {
         let first = self.hex4(start, at)?;
-        let after = at + 6;
+        let after = at.saturating_add(6);
         let decoded = match first {
             0xd800..=0xdbff => {
-                let low = (self.byte(after) == Some(b'\\') && self.byte(after + 1) == Some(b'u'))
-                    .then(|| self.hex4(start, after))
-                    .transpose()?
-                    .filter(|low| (0xdc00..=0xdfff).contains(low));
+                let low = (self.byte(after) == Some(b'\\')
+                    && self.byte(after.saturating_add(1)) == Some(b'u'))
+                .then(|| self.hex4(start, after))
+                .transpose()?
+                .filter(|low| (0xdc00..=0xdfff).contains(low));
                 low.map(|low| {
-                    let high = u32::from(first) - 0xd800;
+                    let high = u32::from(first).saturating_sub(0xd800);
+                    let tail = u32::from(low).saturating_sub(0xdc00);
                     (
-                        0x1_0000 + (high << 10) + (u32::from(low) - 0xdc00),
-                        after + 6,
+                        0x1_0000_u32.saturating_add(high << 10).saturating_add(tail),
+                        after.saturating_add(6),
                     )
                 })
             }
@@ -329,17 +335,15 @@ impl<'a> Scanner<'a> {
     /// The four hex digits after the `\u` at `at`.
     fn hex4(&self, start: usize, at: usize) -> Result<u16, Failure> {
         let mut code = 0_u16;
-        for place in at + 2..at + 6 {
+        for place in at.saturating_add(2)..at.saturating_add(6) {
             let Some(byte) = self.byte(place) else {
                 return Err(self.unclosed(start));
             };
             let Some(digit) = char::from(byte).to_digit(16) else {
+                let bad_end = place.saturating_add(self.width_at(place));
                 return Err(Failure {
-                    span: at..place + self.width_at(place),
-                    detail: format!(
-                        "unknown escape `{}`",
-                        self.source(at..place + self.width_at(place))
-                    ),
+                    span: at..bad_end,
+                    detail: format!("unknown escape `{}`", self.source(at..bad_end)),
                 });
             };
             code = (code << 4) | u16::try_from(digit).unwrap_or_default();
@@ -358,30 +362,30 @@ fn number_shape(written: &[u8]) -> Option<bool> {
     };
     let mut at = usize::from(written.first() == Some(&b'-'));
     match written.get(at) {
-        Some(b'0') => at += 1,
-        Some(b'1'..=b'9') => at += digits(at),
+        Some(b'0') => at = at.saturating_add(1),
+        Some(b'1'..=b'9') => at = at.saturating_add(digits(at)),
         _ => return None,
     }
     let mut float = false;
     if written.get(at) == Some(&b'.') {
         float = true;
-        let fraction = digits(at + 1);
+        let fraction = digits(at.saturating_add(1));
         if fraction == 0 {
             return None;
         }
-        at += 1 + fraction;
+        at = at.saturating_add(1).saturating_add(fraction);
     }
     if matches!(written.get(at), Some(b'e' | b'E')) {
         float = true;
-        at += 1;
+        at = at.saturating_add(1);
         if matches!(written.get(at), Some(b'+' | b'-')) {
-            at += 1;
+            at = at.saturating_add(1);
         }
         let exponent = digits(at);
         if exponent == 0 {
             return None;
         }
-        at += exponent;
+        at = at.saturating_add(exponent);
     }
     (at == written.len()).then_some(float)
 }

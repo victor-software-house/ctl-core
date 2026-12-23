@@ -76,7 +76,10 @@ impl Line {
                 used = used.saturating_add(span_width);
             } else {
                 let room = budget.saturating_sub(used);
-                let kept = &span.text()[..prefix_len(span.text(), room)];
+                let kept = span
+                    .text()
+                    .get(..prefix_len(span.text(), room))
+                    .unwrap_or("");
                 let gap = usize::from(room.saturating_sub(text_width(kept)));
                 cut.append(kept, style, link);
                 cut.append(&" ".repeat(gap), style, link);

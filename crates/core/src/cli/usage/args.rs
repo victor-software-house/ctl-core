@@ -141,7 +141,7 @@ impl Spellings {
     fn take_negation(&mut self, action: Action) -> Option<String> {
         let single = self.shorts.is_empty()
             && self.hidden_shorts.is_empty()
-            && self.longs.len() + self.hidden_longs.len() == 1;
+            && self.longs.len().saturating_add(self.hidden_longs.len()) == 1;
         if action != (Action::Switch { negates: true }) || !single {
             return None;
         }

@@ -134,7 +134,7 @@ where
         entry: &CommandEntry,
         arguments: &Value,
     ) -> Result<C, Box<ErrorBody>> {
-        let mut raw = Vec::with_capacity(1 + entry.path.len());
+        let mut raw = Vec::with_capacity(entry.path.len().saturating_add(1));
         raw.push(OsString::from(&self.bin));
         for segment in &entry.path {
             raw.push(OsString::from(segment));

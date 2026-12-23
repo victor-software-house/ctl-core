@@ -58,7 +58,7 @@ fn replace_usage_line(text: &str, usage: &str) -> String {
     if usage.is_empty() || !text.lines().any(|line| line.starts_with("Usage: ")) {
         return text.to_owned();
     }
-    let mut out = String::with_capacity(text.len() + usage.len());
+    let mut out = String::with_capacity(text.len().saturating_add(usage.len()));
     let mut in_usage = false;
     let mut wrote_any = false;
     for line in text.lines() {

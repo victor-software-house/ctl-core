@@ -378,7 +378,7 @@ mod git_scenarios {
     }
 
     #[test]
-    fn test_repo_supports_direct_file_commit_and_checkout() {
+    fn repo_supports_direct_file_commit_and_checkout() {
         let suite = suite!();
         let repo = TestRepo::init(suite.scenario("direct"));
         let first = repo.file("a.txt", "one").commit("first");

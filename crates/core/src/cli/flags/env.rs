@@ -303,7 +303,11 @@ fn unbind(command: Command, path: &[&str], depth: usize, unset: &[(usize, Id)]) 
     });
     match path.split_first() {
         Some((name, rest)) => command.mut_subcommands(|sub| {
-            if sub.get_name() == *name { unbind(sub, rest, depth + 1, unset) } else { sub }
+            if sub.get_name() == *name {
+                unbind(sub, rest, depth.saturating_add(1), unset)
+            } else {
+                sub
+            }
         }),
         None => command,
     }

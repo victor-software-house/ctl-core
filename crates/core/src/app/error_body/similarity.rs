@@ -318,7 +318,7 @@ fn resolve_active_command<'a>(
         };
         cmd = sub;
         matches = Some(below);
-        depth += 1;
+        depth = depth.saturating_add(1);
     }
     (depth, cmd)
 }
@@ -345,7 +345,7 @@ fn find_unknown_subcommand_token(
             continue;
         }
         if seen_subcommands < depth {
-            seen_subcommands += 1;
+            seen_subcommands = seen_subcommands.saturating_add(1);
             continue;
         }
         return Some(token.clone());
@@ -388,7 +388,7 @@ fn extract_rejected_choice(
     {
         return (Some(rejected.clone()), failure.allowed.clone());
     }
-    let mut iter = args.iter().skip(1).peekable();
+    let mut iter = args.iter().skip(1);
     while let Some(token) = iter.next() {
         if token == "--" {
             break;
@@ -473,7 +473,7 @@ fn score_term(needle: &str, candidate: &str) -> Option<(MatchTier, usize)> {
         _ => 3,
     };
     let longest = needle_len.max(hay_len);
-    (distance > 0 && distance <= max_distance && distance * 2 <= longest)
+    (distance > 0 && distance <= max_distance && distance.saturating_mul(2) <= longest)
         .then_some((MatchTier::EditDistance, distance))
 }
 
@@ -491,29 +491,57 @@ pub(crate) fn damerau_levenshtein(left: &str, right: &str) -> usize {
         return rows;
     }
 
-    let stride = cols + 1;
-    let mut table = vec![0usize; (rows + 1) * stride];
-    for row in 0..=rows {
-        table[row * stride] = row;
-    }
-    for (col, slot) in table.iter_mut().take(cols + 1).enumerate() {
-        *slot = col;
-    }
-    for row in 1..=rows {
-        for col in 1..=cols {
-            let cost = usize::from(a[row - 1] != b[col - 1]);
-            let deletion = table[(row - 1) * stride + col] + 1;
-            let insertion = table[row * stride + (col - 1)] + 1;
-            let substitution = table[(row - 1) * stride + (col - 1)] + cost;
+    let stride = cols.saturating_add(1);
+    let mut prev_prev = vec![0usize; stride];
+    let mut prev: Vec<usize> = (0..=cols).collect();
+    let mut curr = vec![0usize; stride];
+
+    for (row_idx, &a_ch) in a.iter().enumerate() {
+        let row = row_idx.saturating_add(1);
+        if let Some(first) = curr.first_mut() {
+            *first = row;
+        }
+        let prev_a = row_idx.checked_sub(1).and_then(|idx| a.get(idx)).copied();
+        for (col_idx, &b_ch) in b.iter().enumerate() {
+            let col = col_idx.saturating_add(1);
+            let cost = usize::from(a_ch != b_ch);
+            let deletion = prev
+                .get(col)
+                .copied()
+                .unwrap_or(usize::MAX)
+                .saturating_add(1);
+            let insertion = curr
+                .get(col_idx)
+                .copied()
+                .unwrap_or(usize::MAX)
+                .saturating_add(1);
+            let substitution = prev
+                .get(col_idx)
+                .copied()
+                .unwrap_or(usize::MAX)
+                .saturating_add(cost);
             let mut best = deletion.min(insertion).min(substitution);
-            if row > 1 && col > 1 && a[row - 1] == b[col - 2] && a[row - 2] == b[col - 1] {
-                let transposition = table[(row - 2) * stride + (col - 2)] + 1;
+            if let (Some(prev_a_ch), Some(prev_col)) = (prev_a, col_idx.checked_sub(1))
+                && b.get(prev_col).copied() == Some(a_ch)
+                && prev_a_ch == b_ch
+            {
+                let transposition = prev_prev
+                    .get(prev_col)
+                    .copied()
+                    .unwrap_or(usize::MAX)
+                    .saturating_add(1);
                 best = best.min(transposition);
             }
-            table[row * stride + col] = best;
+            if let Some(slot) = curr.get_mut(col) {
+                *slot = best;
+            }
         }
+        let recycled = prev_prev;
+        prev_prev = prev;
+        prev = curr;
+        curr = recycled;
     }
-    table[rows * stride + cols]
+    prev.last().copied().unwrap_or(0)
 }
 
 #[cfg(test)]

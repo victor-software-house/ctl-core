@@ -160,11 +160,10 @@ pub fn render_command(catalog: &CommandCatalog, entry: &CommandEntry) -> ManPage
     write_exit_status_section(&mut out, &entry.errors);
 
     let mut refs = vec![catalog.name.clone()];
-    if entry.path.len() > 1 {
-        refs.push(page_stem(
-            &catalog.name,
-            &entry.path[..entry.path.len() - 1],
-        ));
+    if let [parent @ .., _] = entry.path.as_slice()
+        && !parent.is_empty()
+    {
+        refs.push(page_stem(&catalog.name, parent));
     }
     write_see_also_section(&mut out, &refs);
 
@@ -272,7 +271,7 @@ struct ChildSummary<'a> {
 }
 
 fn direct_children<'a>(catalog: &'a CommandCatalog, prefix: &[String]) -> Vec<ChildSummary<'a>> {
-    let depth = prefix.len() + 1;
+    let depth = prefix.len().saturating_add(1);
     let group_entries = catalog
         .groups
         .iter()
@@ -283,10 +282,12 @@ fn direct_children<'a>(catalog: &'a CommandCatalog, prefix: &[String]) -> Vec<Ch
         .map(|entry| (entry.hidden, entry.path.as_slice(), entry.about.as_deref()));
     group_entries
         .chain(command_entries)
-        .filter(|(hidden, path, _)| !hidden && path.len() == depth && path.starts_with(prefix))
-        .map(|(_, path, about)| ChildSummary {
-            name: path[prefix.len()].as_str(),
-            about,
+        .filter_map(|(hidden, path, about)| {
+            if hidden || path.len() != depth || !path.starts_with(prefix) {
+                return None;
+            }
+            let name = path.get(prefix.len())?.as_str();
+            Some(ChildSummary { name, about })
         })
         .collect()
 }
@@ -578,7 +579,7 @@ fn escape_inline(text: &str) -> String {
 /// Escape one roff body line, guarding leading `.` or `'` against macro
 /// interpretation in addition to inline escaping.
 fn escape_body_line(line: &str) -> String {
-    let mut out = String::with_capacity(line.len() + 4);
+    let mut out = String::with_capacity(line.len().saturating_add(4));
     let mut chars = line.chars();
     if let Some(first) = chars.next() {
         match first {

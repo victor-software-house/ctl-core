@@ -10,6 +10,8 @@ use std::env;
 use std::ffi::OsStr;
 use std::process::{Command, Output};
 
+use ctl_agents::{AGENT_ENV_VARS, DEFAULT_DISABLE_AGENT_MODE_ENV, is_scrubbed_env};
+
 /// Environment variables always removed by [`scrub_env`] and [`cli_command`].
 ///
 /// Any additional inherited variable whose name starts with `CTL_CORE_` or
@@ -30,7 +32,7 @@ pub const SCRUBBED_ENV_VARS: &[&str] = &[
     "CTL_CORE_TABLE_FIT",
     "CTL_CORE_SYNTAX_THEME",
     "CTL_CORE_JSON_LAYOUT",
-    ctl_agents::DEFAULT_DISABLE_AGENT_MODE_ENV,
+    DEFAULT_DISABLE_AGENT_MODE_ENV,
 ];
 
 /// Environment variables set by [`run_json_under_forced_color`] to simulate an
@@ -51,13 +53,13 @@ pub fn scrub_env(command: &mut Command) -> &mut Command {
     for variable in SCRUBBED_ENV_VARS {
         command.env_remove(variable);
     }
-    for variable in ctl_agents::AGENT_ENV_VARS {
+    for variable in AGENT_ENV_VARS {
         command.env_remove(variable);
     }
     for (key, value) in env::vars_os() {
         if let Some(name) = key.to_str() {
             let value = value.to_string_lossy();
-            if name.starts_with("CTL_CORE_") || ctl_agents::is_scrubbed_env(name, value.as_ref()) {
+            if name.starts_with("CTL_CORE_") || is_scrubbed_env(name, value.as_ref()) {
                 command.env_remove(&key);
             }
         }

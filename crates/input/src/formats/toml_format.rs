@@ -83,7 +83,7 @@ impl Format for Toml {
             (ScalarSyntax::Float, Wanted::Any | Wanted::Float) => float(text),
             _ => None,
         };
-        resolved.ok_or(Mismatch::new(wanted))
+        resolved.ok_or_else(|| Mismatch::new(wanted))
     }
 }
 
@@ -227,11 +227,13 @@ impl Measure {
                 self.container(&span, depth)?;
                 entries
                     .iter()
-                    .try_for_each(|(_, value)| self.node(value, depth + 1))
+                    .try_for_each(|(_, value)| self.node(value, depth.saturating_add(1)))
             }
             NodeBody::Sequence(items) => {
                 self.container(&span, depth)?;
-                items.iter().try_for_each(|item| self.node(item, depth + 1))
+                items
+                    .iter()
+                    .try_for_each(|item| self.node(item, depth.saturating_add(1)))
             }
             NodeBody::Scalar(_) => self.count(&span),
         }
@@ -246,7 +248,7 @@ impl Measure {
     }
 
     fn count(&mut self, span: &Range<usize>) -> Result<(), Refused> {
-        self.nodes += 1;
+        self.nodes = self.nodes.saturating_add(1);
         if self.nodes > self.max_nodes {
             return Err(self.refuse("max_nodes", self.max_nodes, span));
         }

@@ -1,6 +1,8 @@
 //! Multi-choice [`MultiSelect`] prompt with live selection counts, toggle-all,
 //! and min/max validation bounds.
 
+use std::num::NonZeroUsize;
+
 use ctl_term::Key;
 use ctl_text::{BoxChars, Line, Span, Style};
 
@@ -110,14 +112,15 @@ impl<T: Clone> Widget for MultiSelect<T> {
 
         let label_column = hint_column_width(&self.choices);
         let pointer = ctx.glyphs().pointer_glyph();
-        let pointer_pad = " ".repeat(usize::from(Span::new(pointer, Style::new()).width()) + 1);
+        let pointer_pad =
+            " ".repeat(usize::from(Span::new(pointer, Style::new()).width()).saturating_add(1));
         let pointer_style = match tone {
             RailTone::Active => ctx.theme().accent_style(),
             RailTone::Warning => ctx.theme().warning_style(),
         };
         for (index, choice) in self.choices.iter().enumerate().take(end).skip(start) {
             let focused = index == self.cursor;
-            let checked = self.selected[index];
+            let checked = self.selected.get(index).copied().unwrap_or(false);
             let (glyph, glyph_style) = if checked {
                 (ctx.glyphs().check_on_glyph(), ctx.theme().done_style())
             } else {
@@ -151,7 +154,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
         }
 
         if end < self.choices.len() {
-            let remaining = self.choices.len() - end;
+            let remaining = self.choices.len().saturating_sub(end);
             let arrow = if is_ascii { "v" } else { "↓" };
             let mut down = ctx.active_rail_prefix(tone);
             down.push(Span::new(
@@ -194,21 +197,21 @@ impl<T: Clone> Widget for MultiSelect<T> {
     }
 
     fn handle_key(&mut self, key: Key, navigation: NavigationMode) -> WidgetStep<Self::Output> {
-        let len = self.choices.len();
-        if len == 0 {
+        let Some(len) = NonZeroUsize::new(self.choices.len()) else {
             return WidgetStep::Cancel;
-        }
+        };
+        let last = len.get().saturating_sub(1);
         #[expect(
             clippy::wildcard_enum_match_arm,
             reason = "ctl_term::Key is non-exhaustive"
         )]
         match key {
             Key::Up | Key::Char('k') | Key::Ctrl('p') => {
-                self.cursor = if self.cursor == 0 { len - 1 } else { self.cursor - 1 };
+                self.cursor = self.cursor.checked_sub(1).unwrap_or(last);
                 WidgetStep::Continue
             }
             Key::Down | Key::Char('j') | Key::Ctrl('n') => {
-                self.cursor = (self.cursor + 1) % len;
+                self.cursor = self.cursor.saturating_add(1) % len;
                 WidgetStep::Continue
             }
             Key::Home => {
@@ -216,7 +219,7 @@ impl<T: Clone> Widget for MultiSelect<T> {
                 WidgetStep::Continue
             }
             Key::End => {
-                self.cursor = len - 1;
+                self.cursor = last;
                 WidgetStep::Continue
             }
             Key::PageUp => {
@@ -224,11 +227,13 @@ impl<T: Clone> Widget for MultiSelect<T> {
                 WidgetStep::Continue
             }
             Key::PageDown => {
-                self.cursor = (self.cursor + 5).min(len - 1);
+                self.cursor = self.cursor.saturating_add(5).min(last);
                 WidgetStep::Continue
             }
             Key::Space => {
-                self.selected[self.cursor] = !self.selected[self.cursor];
+                if let Some(slot) = self.selected.get_mut(self.cursor) {
+                    *slot = !*slot;
+                }
                 self.warning = None;
                 WidgetStep::Continue
             }
