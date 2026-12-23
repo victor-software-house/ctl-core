@@ -32,10 +32,15 @@ Building `ctl-core` without `git` or `git-push` SHALL add neither `gix` nor `req
 - **WHEN** `redact_userinfo("https://user:secret@git.example.test/acme/app.git")` is called
 - **THEN** it returns `"https://git.example.test/acme/app.git"`
 
-### Requirement: Smart HTTP push enforces host allowlist, exact leases, and secret redaction
+### Requirement: Smart HTTP push enforces HTTPS, host allowlist, exact leases, and secret redaction
 
 `ctl_git::push_ref` SHALL run Smart HTTP v1 `git-receive-pack` over `reqwest::blocking` with `redirect::Policy::none()`, generic `HttpAuth`, and exact `Lease` modes (`Unconditional`, `ExpectAbsent`, `ExpectOid`).
-It SHALL validate the remote host against a caller-supplied allowlist before ref discovery, abort with `PushError::RemoteAdvanced` on lease mismatch before packing, and redact secrets in all errors.
+It SHALL require `https` and a caller-allowlisted host before ref discovery or sending credentials (plain `http` only via an explicit loopback-only opt-in), abort with `PushError::RemoteAdvanced` on lease mismatch, and redact secrets in all errors.
+
+#### Scenario: Cleartext HTTP remote rejected before ref discovery
+
+- **WHEN** `push_ref` is called for `http://github.com/acme/app.git` with allowed hosts `["github.com"]`
+- **THEN** `push_ref` returns an insecure-scheme error without sending `GET /info/refs` or attaching credentials
 
 #### Scenario: Unlisted push host rejected before ref discovery
 

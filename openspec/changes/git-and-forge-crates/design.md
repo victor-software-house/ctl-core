@@ -34,7 +34,7 @@ Generalize [verctl-git/src/push.rs][verctl-push] so `ctl_git::push_ref` accepts 
 - `Lease::ExpectAbsent`: require the remote ref to be absent; send null OID as `old_oid`.
 - `Lease::ExpectOid(ObjectId)`: require the advertised remote OID to match exactly; send it as `old_oid`.
 
-`push_ref` validates the remote URL host against the caller's allowlist and fails closed before ref discovery or sending credentials to an unlisted host.
+`push_ref` validates that the remote URL uses `https` and that its host is in the caller's allowlist before ref discovery or sending credentials (plain `http` is permitted only via an explicit loopback-only opt-in for local tests).
 
 A mismatch returns `PushError::RemoteAdvanced { ref_name, expected, actual }` before packing or uploading objects; server-side `old_oid` validation closes races atomically with no force fallback.
 The Smart HTTP remote URL is always built from the web host (`https://<host>/<owner>/<name>.git`), never a REST API base URL.
@@ -57,7 +57,7 @@ Generate GitHub REST bindings from GitHub's latest stable OpenAPI 3.1 descriptio
 - **Alternative considered:** Using `ploidy` for built-in feature gates. `ploidy-util` hard-depends on `chrono` and `base64 0.22` (violating `deny.toml` `multiple-versions = "deny"`), lacks header parameter support, and drops non-lowest 2xx responses.
 - **Alternative considered:** Hand-writing 6-10 REST endpoints. That forces a `ctl-core` release every time a CLI needs one more endpoint and provides no compile-time schema guarantee against upstream changes.
 - **Alternative considered:** Putting `codegen` inside root `[workspace.members]`. That unifies generator dependencies (`libyaml-safer`, `matchit`, `askama`, `prettyplease`) into root builds and `check:size`.
-- **Override and disable paths:** All generated domains are disabled by default; callers opt in per domain via `github-<tag>` (or `forge-github-<tag>` on `ctl-core`). Callers can override the GitHub API version header via `GitHubConfig::api_version`, and override the base URL via `GITHUB_API_URL` or `GitHubConfig::api_base_url`; the host of the effective API base URL and GraphQL endpoint MUST also pass `AllowedHosts` validation before any token is resolved or attached (with `api.github.com` allowed whenever `github.com` is allowed).
+- **Override and disable paths:** All generated domains are disabled by default; callers opt in per domain via `github-<tag>` (or `forge-github-<tag>` on `ctl-core`). Callers can override the GitHub API version header via `GitHubConfig::api_version`, and override the base URL via `GITHUB_API_URL` or `GitHubConfig::api_base_url`; the effective API base URL and GraphQL endpoint MUST use `https` (plain `http` only via an explicit loopback-only opt-in) and pass `AllowedHosts` validation before any token is resolved or attached (with `api.github.com` allowed whenever `github.com` is allowed).
 
 ### 4. `cynic` for GitHub GraphQL (`schema.docs.graphql`)
 

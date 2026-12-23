@@ -41,10 +41,15 @@ When no token resolves for GitHub, `TokenResolver::resolve` SHALL return `AuthEr
 - **WHEN** no token source is set for host `github.com`, scopes `["repo", "workflow"]`, and description `"forkctl"`
 - **THEN** the error contains `https://github.com/settings/tokens/new?scopes=repo,workflow&description=forkctl`
 
-### Requirement: Host allowlist prevents sending tokens to arbitrary hosts
+### Requirement: Host allowlist and HTTPS prevent sending tokens to arbitrary or cleartext hosts
 
-`ctl-forge` SHALL allowlist every remote host, effective API base URL (`GITHUB_API_URL`, `GitHubConfig::api_base_url`), and GraphQL endpoint host before token resolution or HTTP traffic, using `redirect::Policy::none()`.
-GitHub defaults SHALL allow `github.com` (normalizing `ssh.github.com`) and `api.github.com`, plus caller-configured enterprise hosts; unlisted hosts SHALL fail closed.
+`ctl-forge` SHALL require `https` (plain `http` only via an explicit loopback-only opt-in) and an allowlisted host for every remote, effective API base URL (`GITHUB_API_URL`, `GitHubConfig::api_base_url`), and GraphQL endpoint before token resolution or HTTP traffic, using `redirect::Policy::none()`.
+GitHub defaults SHALL allow `github.com` (normalizing `ssh.github.com`) and `api.github.com`, plus caller-configured enterprise hosts; unlisted or cleartext URLs SHALL fail closed.
+
+#### Scenario: Cleartext HTTP `GITHUB_API_URL` rejected before token resolution
+
+- **WHEN** `GITHUB_API_URL` is `http://api.github.com` without the loopback-only opt-in
+- **THEN** constructing the REST or GraphQL client fails with an insecure-scheme error without resolving tokens or issuing any HTTP request
 
 #### Scenario: Unlisted host rejected before token resolution
 
