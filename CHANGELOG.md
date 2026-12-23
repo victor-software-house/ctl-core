@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.9](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.8...v0.9.0-rc.9) - 2026-12-23
+
+### Breaking
+
+- Extract zero-dependency `ctl-agents` leaf crate with audited coding-agent signals, extend `Document` with `List`, `CodeBlock`, typed compile-time arity-checked `Table`/`Column`, `Role::Code`, declarative `doc!`/`text!` tree macros, opt-in `nishiki` syntax highlighting, and rebuild `SkillDoc`/`StubConfig` strictly on `Document` ([#453](https://github.com/victor-software-house/ctl-core/pull/453)).
+
 ## ctl-core [0.9.0-rc.8](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.7...v0.9.0-rc.8) - 2026-12-22
 
 ### Breaking
