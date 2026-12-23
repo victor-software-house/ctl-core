@@ -32,10 +32,15 @@ Building `ctl-core` without `git` or `git-push` SHALL add neither `gix` nor `req
 - **WHEN** `redact_userinfo("https://user:secret@git.example.test/acme/app.git")` is called
 - **THEN** it returns `"https://git.example.test/acme/app.git"`
 
-### Requirement: Provider-agnostic Smart HTTP push enforces exact leases and redacts secrets
+### Requirement: Smart HTTP push enforces host allowlist, exact leases, and secret redaction
 
-`ctl_git::push_ref` SHALL perform Smart HTTP v1 `git-receive-pack` over `reqwest::blocking` with `redirect::Policy::none()`, accepting generic `HttpAuth::Basic { username, secret }` or `HttpAuth::Bearer(secret)` and enforcing `Lease::Unconditional`, `Lease::ExpectAbsent`, and `Lease::ExpectOid`.
-A lease mismatch SHALL return `PushError::RemoteAdvanced` before packing or posting objects, and every error message SHALL redact the secret.
+`ctl_git::push_ref` SHALL run Smart HTTP v1 `git-receive-pack` over `reqwest::blocking` with `redirect::Policy::none()`, generic `HttpAuth`, and exact `Lease` modes (`Unconditional`, `ExpectAbsent`, `ExpectOid`).
+It SHALL validate the remote host against a caller-supplied allowlist before ref discovery, abort with `PushError::RemoteAdvanced` on lease mismatch before packing, and redact secrets in all errors.
+
+#### Scenario: Unlisted push host rejected before ref discovery
+
+- **WHEN** `push_ref` is called for `https://attacker.example.test/acme/app.git` with allowed hosts `["github.com"]`
+- **THEN** `push_ref` returns an invalid-host error without sending `GET /info/refs` or attaching credentials
 
 #### Scenario: Exact lease mismatch aborts before upload
 

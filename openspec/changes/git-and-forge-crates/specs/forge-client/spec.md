@@ -43,13 +43,18 @@ When no token resolves for GitHub, `TokenResolver::resolve` SHALL return `AuthEr
 
 ### Requirement: Host allowlist prevents sending tokens to arbitrary hosts
 
-`ctl-forge` SHALL send credentials only to explicitly allowed hosts (GitHub default: `github.com`, normalizing `ssh.github.com` to `github.com`, plus any caller-configured enterprise hosts).
-Any unlisted host SHALL fail closed before token resolution or any HTTP request, and HTTP clients SHALL use `redirect::Policy::none()`.
+`ctl-forge` SHALL allowlist every remote host, effective API base URL (`GITHUB_API_URL`, `GitHubConfig::api_base_url`), and GraphQL endpoint host before token resolution or HTTP traffic, using `redirect::Policy::none()`.
+GitHub defaults SHALL allow `github.com` (normalizing `ssh.github.com`) and `api.github.com`, plus caller-configured enterprise hosts; unlisted hosts SHALL fail closed.
 
 #### Scenario: Unlisted host rejected before token resolution
 
 - **WHEN** a GitHub client is constructed for host `attacker.example.test` with default allowed hosts (`["github.com"]`)
 - **THEN** construction returns an invalid-host error without resolving tokens or sending any HTTP request
+
+#### Scenario: Unlisted `GITHUB_API_URL` host rejected before token resolution
+
+- **WHEN** `GITHUB_API_URL` is `https://attacker.example.test/api/v3` while allowed hosts contain only `["github.com"]`
+- **THEN** constructing the REST or GraphQL client fails with an invalid-host error without resolving tokens or issuing any HTTP request
 
 ### Requirement: Generated GitHub REST client pins stable API version `2026-03-10`
 
