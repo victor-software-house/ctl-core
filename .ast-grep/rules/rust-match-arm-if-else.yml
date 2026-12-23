@@ -9,6 +9,10 @@ note: >-
   line. Guarded match arms lower to identical MIR and LLVM IR with flatter control
   flow.
 ignores:
+  - "crates/forge/openapi/**"
+  - "crates/forge/graphql/**"
+  - "crates/forge/src/github/generated.rs"
+  - "crates/forge/src/github/generated/**"
   - "tests/fixtures/**"
   - "crates/*/tests/fixtures/**"
 rule:

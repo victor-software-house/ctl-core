@@ -10,7 +10,8 @@
 "verify:test" = { description = "Workspace unit and integration test shard for CI", depends = [
   "test",
 ] }
-"verify:doc" = { description = "Rustdoc and doc-test shard for CI", depends = [
+"verify:doc" = { description = "Rustdoc, codegen drift, and doc-test shard for CI", depends = [
+  "codegen:check",
   "doc",
   "doc:default-features",
   "doc:no-default-features",

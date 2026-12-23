@@ -11,7 +11,6 @@
 # COMPOUND_CHECKS. Both tables are checked against `cargo metadata`.
 set -euo pipefail
 export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-D warnings"
-
 # Features that cannot compile standalone by design (covered in COMPOUND_CHECKS).
 NON_STANDALONE_FEATURES=(
   "ctl-core:input-document"
@@ -30,6 +29,7 @@ COMPOUND_CHECKS=(
   "ctl-input:toml,validate"
   "ctl-input:yaml,toml"
   "ctl-input:yaml,toml,validate"
+  "ctl-forge:github-git,github-repos,github-pulls"
   "ctl-core:prompt-select,prompt-input"
   "ctl-core:app,prompt"
   "ctl-core:input-json,validate"
@@ -57,6 +57,8 @@ COMPOUND_CHECKS=(
   "ctl-core:mcp-unixd,skill"
   "ctl-core:mcp-unixd,describe,skill"
   "ctl-core:app,usage,describe"
+  "ctl-core:forge-github-git,forge-github-repos,forge-github-pulls"
+  "ctl-core:git-push,forge-github-git,forge-github-repos,forge-github-pulls"
 )
 
 metadata="$(cargo metadata --locked --no-deps --format-version 1)"
@@ -114,7 +116,6 @@ for entry in "${COMPOUND_CHECKS[@]}"; do
     fi
   done
 done
-
 # 1. Check every workspace member with --no-default-features and each standalone feature.
 while IFS= read -r pkg; do
   cargo check --locked --package "${pkg}" --no-default-features

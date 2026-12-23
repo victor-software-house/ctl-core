@@ -23,9 +23,26 @@ deny_bans:
     wrappers:
     - kdl
 deny_ignore: []
-deny_licenses: []
+deny_licenses:
+-   license: BSD-3-Clause
+    reason: subtle and aws-lc-sys (TLS via reqwest/rustls)
+-   license: ISC
+    reason: aws-lc-rs, rustls-webpki, and untrusted (TLS via reqwest/rustls)
+-   license: MIT-0
+    reason: aws-lc-sys 0.48 (TLS via reqwest/rustls)
+-   license: Zlib
+    reason: zlib-rs (flate2/gix-zlib) and foldhash (gix)
+-   license: CDLA-Permissive-2.0
+    reason: webpki-root-certs (CA roots via reqwest/rustls)
+-   license: MPL-2.0
+    reason: cynic 3.14 (optional github-graphql feature); file-level weak copyleft
+        leaves ctl-core MIT
 feature_sets: []
-generated_paths: []
+generated_paths:
+- crates/forge/openapi/**
+- crates/forge/graphql/**
+- crates/forge/src/github/generated.rs
+- crates/forge/src/github/generated/**
 github_owner: victor-software-house
 layer: whole
 layout: workspace

@@ -1,0 +1,43 @@
+[package]
+name = "ctl-forge-codegen"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100.1"
+description = "Generates ctl-forge REST API bindings from vendored OpenAPI specifications"
+license = "MIT"
+repository = "https://github.com/victor-software-house/ctl-core"
+publish = false
+
+# Standalone workspace outside the root workspace so generator dependencies
+# never unify into root builds or check:size.
+[workspace]
+
+[dependencies]
+askama = { version = "0.16.1", default-features = false, features = [
+  "alloc",
+  "config",
+  "derive",
+] }
+camino = { version = "1.2.6", default-features = false }
+prettyplease = { version = "0.3.0", default-features = false }
+progeny = { version = "0.3.0", default-features = false }
+quote = { version = "1.0.47", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = [
+  "std",
+  "derive",
+] }
+serde_json = { version = "1.0.157", default-features = false, features = [
+  "std",
+] }
+syn = { version = "3.0.10", default-features = false, features = [
+  "full",
+  "parsing",
+  "visit",
+  "visit-mut",
+] }
+thiserror = { version = "2.0.21", default-features = false }
+toml = { version = "1.1.8", default-features = false, features = [
+  "std",
+  "parse",
+  "serde",
+] }

@@ -8,6 +8,10 @@ note: >-
   background task in a test handle with an async stop method, or name both
   failure layers with `.expect("outer").expect("inner")`.
 ignores:
+  - "crates/forge/openapi/**"
+  - "crates/forge/graphql/**"
+  - "crates/forge/src/github/generated.rs"
+  - "crates/forge/src/github/generated/**"
   - "tests/fixtures/**"
   - "crates/*/tests/fixtures/**"
 rule:

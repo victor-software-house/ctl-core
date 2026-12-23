@@ -29,6 +29,10 @@ use std::io::{self, Write as _};
 ))]
 use std::path::Path;
 
+#[cfg(feature = "forge-github")]
+use ctl_core::forge::github::{GitHubClient, GitHubConfig};
+#[cfg(feature = "git-push")]
+use ctl_core::git::{AllowedHosts as GitAllowedHosts, parse_remote};
 #[cfg(all(feature = "help", not(feature = "view")))]
 use ctl_core::help;
 #[cfg(all(
@@ -140,6 +144,13 @@ fn main() -> ExitCode {
             feature = "input-toml"
         )))]
         let pending = 1;
+        #[cfg(feature = "git-push")]
+        let _ = (
+            parse_remote("https://github.com/acme/app.git"),
+            GitAllowedHosts::new(["github.com"]),
+        );
+        #[cfg(feature = "forge-github")]
+        let _ = GitHubClient::new(&GitHubConfig::default());
         Ok(Status {
             name: name.unwrap_or_default(),
             pending,

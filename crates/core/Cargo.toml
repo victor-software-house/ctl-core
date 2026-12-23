@@ -192,6 +192,50 @@ prompt-form = ["prompt-core"]
 ## Complete interactive prompt and multi-step form engine.
 prompt = ["prompt-core", "prompt-select", "prompt-input", "prompt-form"]
 
+## Pure-Rust `gix` local repository helpers and remote URL parsing (`ctl-git`).
+git = ["dep:ctl-git"]
+
+## Provider-agnostic Git Smart HTTP v1 (`git-receive-pack`) + PACK v2 push
+## with exact ref leases (`ctl-git/push`).
+git-push = ["git", "ctl-git/push"]
+
+## Provider-agnostic forge host allowlist, `TokenResolver`, and redirect-free
+## HTTP client builder (`ctl-forge`).
+forge = ["dep:ctl-forge"]
+
+## Thin single-threaded tokio `block_on` bridge for synchronous CLIs (`ctl-forge/blocking`).
+forge-blocking = ["forge", "ctl-forge/blocking"]
+
+## Generated GitHub REST `git` domain (`ctl-forge/github-git`).
+forge-github-git = ["forge", "ctl-forge/github-git"]
+
+## Generated GitHub REST `repos` domain (`ctl-forge/github-repos`).
+forge-github-repos = ["forge", "ctl-forge/github-repos"]
+
+## Generated GitHub REST `pulls` domain (`ctl-forge/github-pulls`).
+forge-github-pulls = ["forge", "ctl-forge/github-pulls"]
+
+## Generated GitHub REST `issues` domain (`ctl-forge/github-issues`).
+forge-github-issues = ["forge", "ctl-forge/github-issues"]
+
+## Generated GitHub REST `actions` domain (`ctl-forge/github-actions`).
+forge-github-actions = ["forge", "ctl-forge/github-actions"]
+
+## Generated GitHub REST `checks` domain (`ctl-forge/github-checks`).
+forge-github-checks = ["forge", "ctl-forge/github-checks"]
+
+## Generated GitHub REST `orgs` domain (`ctl-forge/github-orgs`).
+forge-github-orgs = ["forge", "ctl-forge/github-orgs"]
+
+## Generated GitHub REST `users` domain (`ctl-forge/github-users`).
+forge-github-users = ["forge", "ctl-forge/github-users"]
+
+## All curated GitHub REST domains (`ctl-forge/github`, excludes GraphQL).
+forge-github = ["forge", "ctl-forge/github"]
+
+## Compile-time checked GitHub GraphQL client via `cynic` (`ctl-forge/github-graphql`).
+forge-github-graphql = ["forge", "ctl-forge/github-graphql"]
+
 [dependencies]
 anyhow = { workspace = true, optional = true }
 bon = { workspace = true, optional = true }
@@ -210,6 +254,8 @@ unindent = { workspace = true, optional = true }
 unixd = { workspace = true, optional = true }
 ctl-agents = { workspace = true, optional = true }
 ctl-fixture = { workspace = true, optional = true }
+ctl-forge = { workspace = true, optional = true }
+ctl-git = { workspace = true, optional = true }
 ctl-input = { workspace = true, optional = true }
 ctl-layout = { workspace = true, optional = true }
 ctl-macros = { workspace = true, optional = true }

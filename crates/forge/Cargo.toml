@@ -1,0 +1,102 @@
+[package]
+name = "ctl-forge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Generated forge API clients, credential resolution, and host allowlists for ctl CLIs"
+license.workspace = true
+repository.workspace = true
+keywords = ["github", "forge", "api", "cli"]
+categories = ["api-bindings", "development-tools"]
+exclude = ["openapi/"]
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cap-lints", "warn"]
+
+[package.metadata.cargo-machete]
+# Used in build.rs behind #[cfg(feature = "github-graphql")] to register schema.docs.graphql.
+ignored = ["cynic-codegen"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+## Thin single-threaded tokio `block_on` bridge for synchronous CLIs.
+blocking = ["dep:tokio"]
+
+## Internal base for any generated GitHub REST domain module.
+github-rest = ["dep:indoc", "dep:jiff", "dep:serde", "dep:serde_json"]
+
+## Generated GitHub REST `git` domain (`/repos/{owner}/{repo}/git/*`).
+github-git = ["github-rest"]
+
+## Generated GitHub REST `repos` domain (`/repos/*`).
+github-repos = ["github-rest"]
+
+## Generated GitHub REST `pulls` domain (`/repos/{owner}/{repo}/pulls/*`).
+github-pulls = ["github-rest"]
+
+## Generated GitHub REST `issues` domain (`/repos/{owner}/{repo}/issues/*`).
+github-issues = ["github-rest"]
+
+## Generated GitHub REST `actions` domain (`/repos/{owner}/{repo}/actions/*`).
+github-actions = ["github-rest"]
+
+## Generated GitHub REST `checks` domain (`/repos/{owner}/{repo}/check-*`).
+github-checks = ["github-rest"]
+
+## Generated GitHub REST `orgs` domain (`/orgs/*`).
+github-orgs = ["github-rest"]
+
+## Generated GitHub REST `users` domain (`/users/*`).
+github-users = ["github-rest"]
+
+## All curated GitHub REST domains (excludes GraphQL).
+github = [
+  "github-git",
+  "github-repos",
+  "github-pulls",
+  "github-issues",
+  "github-actions",
+  "github-checks",
+  "github-orgs",
+  "github-users",
+]
+
+## Compile-time checked GitHub GraphQL client via `cynic` against
+## `graphql/schema.docs.graphql`.
+github-graphql = [
+  "dep:cynic",
+  "dep:cynic-codegen",
+  "dep:serde",
+  "dep:serde_json",
+]
+
+[dependencies]
+bon.workspace = true
+cynic = { workspace = true, optional = true }
+indoc = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+reqwest = { workspace = true, features = ["json", "query", "rustls"] }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+shell-words.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, optional = true, features = ["rt"] }
+
+[build-dependencies]
+cynic-codegen = { workspace = true, optional = true }
+
+[dev-dependencies]
+insta.workspace = true
+rstest.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

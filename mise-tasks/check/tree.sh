@@ -21,7 +21,7 @@
 set -euo pipefail
 status=0
 app="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features app --target all --prefix none --format '{p}')"
-for crate in comfy-table crossterm anstream anstyle-parse console; do
+for crate in comfy-table crossterm anstream anstyle-parse console ctl-git ctl-forge gix reqwest jiff cynic; do
   if grep -q "^${crate} v" <<<"${app}"; then
     echo "ctl-core with app depends on ${crate}" >&2
     status=1

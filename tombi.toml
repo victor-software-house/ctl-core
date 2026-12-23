@@ -2,7 +2,15 @@
 toml-version = "v1.0.0"
 
 [files]
-exclude = ["target/**", "tests/fixtures/**", "crates/*/tests/fixtures/**"]
+exclude = [
+  "target/**",
+  "crates/forge/openapi/**",
+  "crates/forge/graphql/**",
+  "crates/forge/src/github/generated.rs",
+  "crates/forge/src/github/generated/**",
+  "tests/fixtures/**",
+  "crates/*/tests/fixtures/**",
+]
 
 [format.rules]
 indent-width = 2

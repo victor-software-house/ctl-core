@@ -14,6 +14,10 @@ ignores:
   - "**/tests/it/common/**"
   - "**/fixture.rs"
   - "**/ctl-fixture/**"
+  - "crates/forge/openapi/**"
+  - "crates/forge/graphql/**"
+  - "crates/forge/src/github/generated.rs"
+  - "crates/forge/src/github/generated/**"
   - "tests/fixtures/**"
   - "crates/*/tests/fixtures/**"
 utils:

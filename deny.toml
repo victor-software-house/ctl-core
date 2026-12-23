@@ -13,6 +13,18 @@ allow = [
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
     "Unicode-3.0",
+    # subtle and aws-lc-sys (TLS via reqwest/rustls)
+    "BSD-3-Clause",
+    # aws-lc-rs, rustls-webpki, and untrusted (TLS via reqwest/rustls)
+    "ISC",
+    # aws-lc-sys 0.48 (TLS via reqwest/rustls)
+    "MIT-0",
+    # zlib-rs (flate2/gix-zlib) and foldhash (gix)
+    "Zlib",
+    # webpki-root-certs (CA roots via reqwest/rustls)
+    "CDLA-Permissive-2.0",
+    # cynic 3.14 (optional github-graphql feature); file-level weak copyleft leaves ctl-core MIT
+    "MPL-2.0",
 ]
 confidence-threshold = 0.93
 
@@ -35,7 +47,20 @@ deny = [
     { crate = "winnow:<1.0", wrappers = ["kdl"], reason = "winnow 0.7 reaches the graph only through the test-only kdl" },
 ]
 skip = [
-    { crate = "syn@2", reason = "garde_derive 0.23.0, the latest release, requires syn 2" },
+    { crate = "darling@0.20", reason = "cynic-codegen 3.14.0 requires darling 0.20 while bon-macros 3.10.3 requires 0.24" },
+    { crate = "darling_core@0.20", reason = "cynic-codegen 3.14.0 requires darling_core 0.20 while bon-macros 3.10.3 requires 0.24" },
+    { crate = "darling_macro@0.20", reason = "cynic-codegen 3.14.0 requires darling_macro 0.20 while bon-macros 3.10.3 requires 0.24" },
+    { crate = "hashbrown@0.16", reason = "clru 0.6.3 (via gix 0.91.0) requires hashbrown 0.16 while indexmap requires 0.17" },
+    { crate = "heck@0.4", reason = "cynic-codegen 3.14.0 requires heck 0.4 while clap_derive requires 0.5" },
+    { crate = "lock_api@0.4", reason = "parking_lot 0.12 (via prodash/gix 0.91.0) requires lock_api 0.4 while parking_lot 0.13 requires 0.5" },
+    { crate = "parking_lot@0.12", reason = "prodash 31.0.1 (via gix 0.91.0) requires parking_lot 0.12 while gix 0.91.0 requires 0.13" },
+    { crate = "parking_lot_core@0.9", reason = "parking_lot 0.12 (via prodash/gix 0.91.0) requires parking_lot_core 0.9 while parking_lot 0.13 requires 0.10" },
+    { crate = "redox_syscall@0.5", reason = "parking_lot_core 0.9 requires redox_syscall 0.5 while parking_lot_core 0.10 requires 0.9" },
+    { crate = "strsim@0.10", reason = "darling_core 0.20 (via cynic-codegen 3.14.0) requires strsim 0.10 while darling_core 0.24 requires 0.11" },
+    { crate = "syn@2", reason = "garde_derive 0.23.0 and cynic-codegen 3.14.0 require syn 2" },
+    { crate = "thiserror@1", reason = "cynic-codegen 3.14.0 (optional github-graphql) requires thiserror 1 while ctl-core uses thiserror 2" },
+    { crate = "thiserror-impl@1", reason = "cynic-codegen 3.14.0 (optional github-graphql) requires thiserror-impl 1 while ctl-core uses thiserror-impl 2" },
+    { crate = "windows-link@0.2", reason = "windows-sys requires windows-link 0.2 while jni 0.22.5 (via rustls-platform-verifier) requires 0.100" },
 ]
 
 # Declarations repeated outside [workspace.dependencies], and unused entries.

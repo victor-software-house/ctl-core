@@ -15,14 +15,16 @@ Read the guide for every crate your change touches before editing:
 | `ctl-term` | [`crates/term/AGENTS.md`](crates/term/AGENTS.md) | Per-stream colour policy, depth, width detection, and escape encoding |
 | `ctl-input` | [`crates/input/AGENTS.md`](crates/input/AGENTS.md) | Strict YAML, JSON, JSONC, and TOML parsing, garde validation, `.config/<stem>.<ext>` discovery, and line-accurate diagnostics |
 | `ctl-fixture` | [`crates/fixture/README.md`](crates/fixture/README.md) | Declarative temporary filesystem and repository fixtures for tests |
+| `ctl-git` | [`crates/git/README.md`](crates/git/README.md) | Pure-Rust `gix` helpers, remote URL normalization, and opt-in Smart HTTP v1 push |
+| `ctl-forge` | [`crates/forge/README.md`](crates/forge/README.md) | Provider-agnostic host allowlists, `TokenResolver`, redirect-free HTTP, generated GitHub REST (`2026-03-10`), and `cynic` GraphQL |
 | `ctl-core` | [`crates/core/AGENTS.md`](crates/core/AGENTS.md) | CLI chassis: shared flags, `App`, help, `Document`, `View`, output formats, and JSON envelopes |
 
 ## Workspace layout and invariants
 
 This is a virtual Cargo workspace whose root `Cargo.toml` defines `[workspace.package]`, `[workspace.dependencies]`, `[workspace.lints]`, and profiles.
-Members live under `crates/` without the `ctl-` prefix (`agents`, `core`, `fixture`, `input`, `layout`, `macros`, `term`, `text`) and inherit shared tables with `workspace = true`.
+Members live under `crates/` without the `ctl-` prefix (`agents`, `core`, `fixture`, `forge`, `git`, `input`, `layout`, `macros`, `term`, `text`) and inherit shared tables with `workspace = true`.
 
-Dependencies flow strictly downward: `ctl-agents`, `ctl-macros`, `ctl-text`, and `ctl-input` depend on no sibling crates, `ctl-fixture` depends only on `ctl-agents`, `ctl-layout` and `ctl-term` depend on `ctl-text` (never on each other), and `ctl-core` depends on all of them at exact workspace pins (`version = "=x.y.z"`).
+Dependencies flow strictly downward: `ctl-agents`, `ctl-macros`, `ctl-text`, `ctl-input`, `ctl-git`, and `ctl-forge` depend on no sibling crates, `ctl-fixture` depends only on `ctl-agents`, `ctl-layout` and `ctl-term` depend on `ctl-text` (never on each other), and `ctl-core` depends on all of them at exact workspace pins (`version = "=x.y.z"`).
 Fix any behaviour in the crate that owns it rather than working around it in a higher crate.
 Keep `.config/ver.yaml` pins aligned with `[workspace.dependencies]` whenever a member is added or renamed so `ver bump` moves every internal requirement together.
 
@@ -57,6 +59,6 @@ All dependency-resolving Cargo commands pass `--locked`; `deny:advisories`, `sem
 ## Releases, Git, and changes
 
 Add a `.changeset/*.md` fragment on the same PR that ships user-visible behaviour, and never hand-edit versions or `CHANGELOG.md`.
-`.github/workflows/release.yml` calls `verctl`'s reusable release workflow on pushes to `main`, publishing workspace members in dependency order (`ctl-agents`, `ctl-macros`, `ctl-text`, `ctl-input`, `ctl-fixture`, `ctl-layout`, `ctl-term`, `ctl-core`) and opening or updating the Version PR for manual merge.
+`.github/workflows/release.yml` calls `verctl`'s reusable release workflow on pushes to `main`, publishing workspace members in dependency order (`ctl-agents`, `ctl-macros`, `ctl-text`, `ctl-input`, `ctl-git`, `ctl-forge`, `ctl-fixture`, `ctl-layout`, `ctl-term`, `ctl-core`) and opening or updating the Version PR for manual merge.
 
 Follow Conventional Commits on `type/number-desc` branches, always merge via PR with lefthook active (never `--no-verify`), and plan behaviour or contract changes in `openspec/changes/<name>/` (validated with `openspec validate <name>`) mapped one-to-one to `tasks.yaml`.

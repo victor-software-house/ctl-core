@@ -9,6 +9,10 @@ note: >-
   misplaces errors, and defeats deny_unknown_fields. Use an externally tagged
   enum or a nested struct instead.
 ignores:
+  - "crates/forge/openapi/**"
+  - "crates/forge/graphql/**"
+  - "crates/forge/src/github/generated.rs"
+  - "crates/forge/src/github/generated/**"
   - "tests/fixtures/**"
   - "crates/*/tests/fixtures/**"
 utils:

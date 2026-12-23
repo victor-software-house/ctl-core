@@ -1,0 +1,433 @@
+//! Integration tests for `ctl-forge` host allowlist, token resolution,
+//! generated GitHub REST helpers, blocking bridge, and `cynic` GraphQL client.
+
+mod edge_cases;
+
+use ctl_forge::github::{DEFAULT_API_VERSION, GitHubClient, GitHubConfig, GitHubError};
+use ctl_forge::{AllowedHosts, AuthError, HostError, Token, TokenResolver};
+
+#[test]
+fn token_resolver_precedence_url_and_redaction() {
+    let resolver = TokenResolver::builder()
+        .env_vars(vec!["GITHUB_TOKEN".to_owned(), "GH_TOKEN".to_owned()])
+        .command("printf %s tok-cmd")
+        .build();
+
+    let tok = resolver
+        .resolve_with_env(|key| match key {
+            "GITHUB_TOKEN" => Some(String::new()),
+            "GH_TOKEN" => Some("tok-2".to_owned()),
+            _ => None,
+        })
+        .expect("env fallback");
+    assert_eq!(tok.expose(), "tok-2");
+
+    let tok_cmd = resolver
+        .resolve_with_env(|_| None)
+        .expect("command fallback");
+    assert_eq!(tok_cmd.expose(), "tok-cmd");
+
+    let missing_resolver =
+        TokenResolver::github_defaults("github.com", ["repo", "workflow"], "forkctl");
+    let err = missing_resolver
+        .resolve_with_env(|_| None)
+        .expect_err("missing token");
+    assert!(matches!(
+        err,
+        AuthError::MissingToken {
+            message: _,
+            creation_url: Some(ref url),
+        } if url == "https://github.com/settings/tokens/new?scopes=repo,workflow&description=forkctl"
+    ));
+
+    let secret = Token::new("ghp_super_secret_123");
+    assert_eq!(format!("{secret:?}"), "Token(<redacted>)");
+    assert_eq!(
+        secret.redact("failed with ghp_super_secret_123 in body"),
+        "failed with <redacted> in body"
+    );
+}
+
+#[test]
+fn rejects_cleartext_and_unlisted_hosts_before_token_resolution() {
+    // Deliberately configure a failing command so we prove token resolution
+    // NEVER ran.
+    let failing_resolver = TokenResolver::builder().command("false").build();
+
+    // 1. Cleartext HTTP GITHUB_API_URL without loopback opt-in
+    let cfg = GitHubConfig::builder()
+        .token_resolver(failing_resolver.clone())
+        .build();
+    let err = GitHubClient::new_with_env_api_url(&cfg, Some("http://api.github.com"))
+        .expect_err("cleartext GITHUB_API_URL must fail");
+    assert!(matches!(
+        err,
+        GitHubError::Host(HostError::InsecureScheme { url: _ })
+    ));
+
+    // 2. Unlisted target host
+    let cfg_unlisted = GitHubConfig::builder()
+        .host("attacker.example.test")
+        .token_resolver(failing_resolver.clone())
+        .build();
+    let err_unlisted = GitHubClient::new_with_env_api_url(&cfg_unlisted, None)
+        .expect_err("unlisted host must fail");
+    assert!(matches!(
+        err_unlisted,
+        GitHubError::Host(HostError::HostNotAllowed { host: _ })
+    ));
+
+    // 3. Unlisted GITHUB_API_URL host while target host is github.com
+    let cfg_api = GitHubConfig::builder()
+        .token_resolver(failing_resolver)
+        .build();
+    let err_api =
+        GitHubClient::new_with_env_api_url(&cfg_api, Some("https://attacker.example.test/api/v3"))
+            .expect_err("unlisted GITHUB_API_URL must fail");
+    assert!(matches!(
+        err_api,
+        GitHubError::Host(HostError::HostNotAllowed { host: _ })
+    ));
+}
+
+#[test]
+fn derives_enterprise_api_v3_and_graphql_urls() {
+    let cfg = GitHubConfig::builder()
+        .host("git.corp.example")
+        .allowed_hosts(AllowedHosts::github_default().with_extra("git.corp.example"))
+        .token_resolver(TokenResolver::fixed("ghp_enterprise_tok"))
+        .build();
+    let client = GitHubClient::new_with_env_api_url(&cfg, None).expect("enterprise client");
+    assert_eq!(client.host(), "git.corp.example");
+    assert_eq!(client.api_base_url(), "https://git.corp.example/api/v3");
+    assert_eq!(client.graphql_url(), "https://git.corp.example/api/graphql");
+    assert!(!format!("{client:?}").contains("ghp_enterprise_tok"));
+}
+
+#[cfg(all(
+    feature = "github-git",
+    feature = "github-repos",
+    feature = "github-pulls"
+))]
+mod rest_endpoints {
+    use ctl_forge::github::{CreatePullRequest, UpdatePullRequest};
+    use serde_json::json;
+    use wiremock::matchers::{header, method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    #[expect(
+        clippy::expect_used,
+        reason = "integration test helper unwraps loopback mock client setup"
+    )]
+    fn mock_client(uri: &str, token: &str) -> GitHubClient {
+        let cfg = GitHubConfig::builder()
+            .api_base_url(uri)
+            .allowed_hosts(
+                AllowedHosts::github_default()
+                    .with_extra("127.0.0.1")
+                    .allow_insecure_loopback_http(),
+            )
+            .token_resolver(TokenResolver::fixed(token))
+            .build();
+        GitHubClient::new_with_env_api_url(&cfg, None).expect("mock GitHub client")
+    }
+
+    #[tokio::test]
+    async fn commit_exists_create_ref_and_set_default_branch() {
+        let server = MockServer::start().await;
+        let token = "ghp_rest_test_secret";
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/app/git/commits/aaa111"))
+            .and(header("authorization", format!("Bearer {token}")))
+            .and(header("x-github-api-version", DEFAULT_API_VERSION))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "sha": "aaa111",
+                "node_id": "C_1",
+                "url": "https://api.github.com/repos/acme/app/git/commits/aaa111",
+                "html_url": "https://github.com/acme/app/commit/aaa111",
+                "message": "init"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/app/git/commits/missing"))
+            .respond_with(ResponseTemplate::new(404).set_body_json(json!({
+                "message": "Not Found"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        Mock::given(method("POST"))
+            .and(path("/repos/acme/app/git/refs"))
+            .and(header("authorization", format!("Bearer {token}")))
+            .and(header("x-github-api-version", DEFAULT_API_VERSION))
+            .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+                "ref": "refs/heads/downstream",
+                "node_id": "REF_1",
+                "url": "https://api.github.com/repos/acme/app/git/refs/heads/downstream",
+                "object": { "type": "commit", "sha": "aaa111", "url": "https://api.github.com/..." }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        Mock::given(method("PATCH"))
+            .and(path("/repos/acme/app"))
+            .and(header("authorization", format!("Bearer {token}")))
+            .and(header("x-github-api-version", DEFAULT_API_VERSION))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": 1,
+                "name": "app",
+                "full_name": "acme/app",
+                "default_branch": "downstream"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = mock_client(&server.uri(), token);
+        assert!(
+            client
+                .commit_exists("acme", "app", "aaa111")
+                .await
+                .expect("exists")
+        );
+        assert!(
+            !client
+                .commit_exists("acme", "app", "missing")
+                .await
+                .expect("missing")
+        );
+        let created = client
+            .create_ref("acme", "app", "refs/heads/downstream", "aaa111")
+            .await
+            .expect("create_ref");
+        assert_eq!(created, "refs/heads/downstream");
+        client
+            .set_default_branch("acme", "app", "downstream")
+            .await
+            .expect("set_default_branch");
+    }
+
+    #[tokio::test]
+    async fn find_open_pr_filters_to_same_repository() {
+        let server = MockServer::start().await;
+        let token = "ghp_pr_test_secret";
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/app/pulls"))
+            .and(query_param("state", "open"))
+            .and(query_param("head", "acme:forkctl/proposal/main"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                {
+                    "number": 10,
+                    "html_url": "https://github.com/acme/app/pull/10",
+                    "head": {
+                        "ref": "forkctl/proposal/main",
+                        "sha": "forksha",
+                        "repo": { "full_name": "external-user/app" }
+                    },
+                    "base": { "ref": "main", "sha": "basesha" }
+                },
+                {
+                    "number": 42,
+                    "html_url": "https://github.com/acme/app/pull/42",
+                    "head": {
+                        "ref": "forkctl/proposal/main",
+                        "sha": "ownsha",
+                        "repo": { "full_name": "acme/app" }
+                    },
+                    "base": { "ref": "main", "sha": "basesha" }
+                }
+            ])))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = mock_client(&server.uri(), token);
+        let found = client
+            .find_open_pr("acme", "app", "forkctl/proposal/main", Some("main"))
+            .await
+            .expect("find_open_pr")
+            .expect("same-repo PR must match");
+        assert_eq!(found.number, 42);
+        assert_eq!(found.head_sha, "ownsha");
+    }
+
+    #[tokio::test]
+    async fn create_update_and_get_pr_head_roundtrip() {
+        let server = MockServer::start().await;
+        let token = "ghp_pr_test_secret";
+
+        Mock::given(method("POST"))
+            .and(path("/repos/acme/app/pulls"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+                "number": 43,
+                "html_url": "https://github.com/acme/app/pull/43",
+                "head": { "ref": "feat/x", "sha": "sha43", "repo": { "full_name": "acme/app" } },
+                "base": { "ref": "main", "sha": "basesha" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        Mock::given(method("PATCH"))
+            .and(path("/repos/acme/app/pulls/43"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "number": 43,
+                "html_url": "https://github.com/acme/app/pull/43",
+                "head": { "ref": "feat/x", "sha": "sha43b", "repo": { "full_name": "acme/app" } },
+                "base": { "ref": "main", "sha": "basesha" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/app/pulls/43"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "number": 43,
+                "html_url": "https://github.com/acme/app/pull/43",
+                "head": { "ref": "feat/x", "sha": "sha43b", "repo": { "full_name": "acme/app" } },
+                "base": { "ref": "main", "sha": "basesha" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = mock_client(&server.uri(), token);
+        let created = client
+            .create_pr(
+                &CreatePullRequest::builder()
+                    .owner("acme")
+                    .repo("app")
+                    .title("Proposal")
+                    .head("feat/x")
+                    .base("main")
+                    .build(),
+            )
+            .await
+            .expect("create_pr");
+        assert_eq!(created.number, 43);
+
+        let updated = client
+            .update_pr(
+                &UpdatePullRequest::builder()
+                    .owner("acme")
+                    .repo("app")
+                    .number(43)
+                    .title("Updated proposal")
+                    .build(),
+            )
+            .await
+            .expect("update_pr");
+        assert_eq!(updated.head_sha, "sha43b");
+
+        let head = client
+            .get_pr_head("acme", "app", 43)
+            .await
+            .expect("get_pr_head");
+        assert_eq!(head.head_ref, "feat/x");
+        assert_eq!(head.head_repo_full_name.as_deref(), Some("acme/app"));
+    }
+
+    #[cfg(feature = "blocking")]
+    #[test]
+    fn blocking_runner_executes_async_client() {
+        let runner = ctl_forge::BlockingRunner::new().expect("runner");
+        let ok = runner.block_on(async { 2 + 2 });
+        assert_eq!(ok, 4);
+    }
+}
+
+#[cfg(feature = "github-graphql")]
+mod graphql_tests {
+    use ctl_forge::github::graphql::schema;
+    use cynic::QueryBuilder as _;
+    use serde_json::json;
+    use wiremock::matchers::{header, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    #[derive(cynic::QueryFragment, Debug)]
+    #[cynic(schema = "github", graphql_type = "Query")]
+    struct ViewerQuery {
+        viewer: Viewer,
+    }
+
+    #[derive(cynic::QueryFragment, Debug)]
+    #[cynic(schema = "github", graphql_type = "User")]
+    struct Viewer {
+        login: String,
+    }
+
+    #[tokio::test]
+    async fn executes_cynic_query_and_redacts_401_error() {
+        let server = MockServer::start().await;
+        let token = "ghp_graphql_secret_tok";
+
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(header("authorization", format!("Bearer {token}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "viewer": { "login": "octocat" } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let cfg = GitHubConfig::builder()
+            .api_base_url(server.uri())
+            .allowed_hosts(
+                AllowedHosts::github_default()
+                    .with_extra("127.0.0.1")
+                    .allow_insecure_loopback_http(),
+            )
+            .token_resolver(TokenResolver::fixed(token))
+            .build();
+        let client = GitHubClient::new_with_env_api_url(&cfg, None).expect("client");
+
+        let resp = client
+            .graphql(ViewerQuery::build(()))
+            .await
+            .expect("graphql query");
+        assert_eq!(resp.data.expect("data").viewer.login, "octocat");
+
+        // 401 echoing token must redact token
+        let err_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(
+                ResponseTemplate::new(401).set_body_string(format!("bad credentials: {token}")),
+            )
+            .expect(1)
+            .mount(&err_server)
+            .await;
+
+        let err_cfg = GitHubConfig::builder()
+            .api_base_url(err_server.uri())
+            .allowed_hosts(
+                AllowedHosts::github_default()
+                    .with_extra("127.0.0.1")
+                    .allow_insecure_loopback_http(),
+            )
+            .token_resolver(TokenResolver::fixed(token))
+            .build();
+        let err_client = GitHubClient::new_with_env_api_url(&err_cfg, None).expect("err client");
+        let err = err_client
+            .graphql(ViewerQuery::build(()))
+            .await
+            .expect_err("401 must fail");
+        assert_eq!(
+            err.to_string(),
+            "GitHub API `graphql` failed with HTTP 401: bad credentials: <redacted>"
+        );
+    }
+}

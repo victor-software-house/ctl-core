@@ -1,0 +1,2 @@
+codegen = { description = "Regenerate ctl-forge API bindings from vendored OpenAPI specs", run = "cargo run --locked --manifest-path codegen/Cargo.toml", env = { CARGO_TARGET_DIR = "target/codegen" } }
+"codegen:check" = { description = "Fail when generated ctl-forge bindings differ from vendored OpenAPI specs", run = "cargo run --locked --manifest-path codegen/Cargo.toml -- --check", env = { CARGO_TARGET_DIR = "target/codegen" } }

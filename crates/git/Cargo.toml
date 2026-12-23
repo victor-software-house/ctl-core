@@ -1,0 +1,50 @@
+[package]
+name = "ctl-git"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Pure-Rust Git repository helpers, remote URL parsing, and Smart HTTP push for ctl CLIs"
+license.workspace = true
+repository.workspace = true
+keywords = ["git", "gix", "http", "cli"]
+categories = ["development-tools"]
+autotests = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cap-lints", "warn"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+## Provider-agnostic Git Smart HTTP v1 (`git-receive-pack`) + PACK v2 push
+## with exact ref leases, HTTPS and host allowlist enforcement, and secret
+## redaction.
+push = [
+  "dep:base64",
+  "dep:bon",
+  "dep:flate2",
+  "dep:reqwest",
+]
+
+[dependencies]
+base64 = { workspace = true, optional = true }
+bon = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
+gix.workspace = true
+reqwest = { workspace = true, optional = true, features = ["blocking", "rustls"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+rstest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

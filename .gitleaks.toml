@@ -1,0 +1,8 @@
+# Gitleaks configuration extending the default ruleset.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vendored public GitHub OpenAPI description contains documentation example tokens"
+paths = ['^crates/forge/openapi/api\.github\.com\..*\.json$']
