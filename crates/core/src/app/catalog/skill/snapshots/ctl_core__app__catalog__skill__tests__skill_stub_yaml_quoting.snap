@@ -1,0 +1,22 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: rendered_custom
+---
+---
+name: toy
+description: Manage toy tasks
+metadata:
+  hex: "0x1F"
+  inf: ".inf"
+  sci: "1e3"
+  signed: "+1"
+  trailing: "Usage:"
+---
+
+# toy
+
+Manage toy tasks
+
+## More help
+
+- Run `toy --help`.

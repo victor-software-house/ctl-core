@@ -1,16 +1,17 @@
 //! Error-recovering parser and code generator for `skill!`.
 
 use proc_macro2::{Delimiter, Ident, Span, TokenStream};
-use quote::quote;
+use quote::{quote, quote_spanned};
 
-use crate::cursor::{Cursor, Diagnostics, as_single_string_lit};
-use crate::parse_doc::{is_ident, parse_known_block};
-use crate::parse_inline::{parse_control, parse_control_header, parse_for_header};
-use crate::parse_topic::{expect_colon, parse_string_map, parse_topic_body};
-use crate::validate::{
-    validate_compatibility, validate_description, validate_non_empty, validate_slug,
-    validate_unique_topic_names,
+use crate::cursor::{
+    Cursor, Diagnostics, as_single_string_lit, emit_const_static_setter, probe_glob, probe_symbol,
 };
+use crate::parse_doc::{is_ident, parse_known_block};
+use crate::parse_inline::{
+    eat_optional_else, parse_control, parse_control_header, parse_for_header,
+};
+use crate::parse_topic::{expect_colon, parse_string_map, parse_topic_body};
+use crate::validate::{validate_non_empty, validate_unique_topic_names};
 
 /// Expand `skill! { description: "...", ... }` into a `SkillDoc`.
 pub(crate) fn expand_skill(input: TokenStream) -> TokenStream {
@@ -68,6 +69,81 @@ struct SkillState {
     probes: TokenStream,
     static_topic_names: Vec<(Span, String)>,
     non_conditional: Vec<(Span, String)>,
+}
+
+impl SkillState {
+    fn reject_non_conditional(fields: Vec<(Span, String)>, diag: &mut Diagnostics) {
+        for (span, field) in fields {
+            diag.error(
+                span,
+                format!("`{field}` cannot appear inside `@if` or `@for` in `skill!`"),
+            );
+        }
+    }
+
+    fn merge_wrapped(
+        &mut self,
+        inner: Self,
+        diag: &mut Diagnostics,
+        wrap: impl Fn(TokenStream) -> TokenStream,
+    ) {
+        Self::reject_non_conditional(inner.non_conditional, diag);
+        for (dst, src) in [
+            (&mut self.parts_stmts, inner.parts_stmts),
+            (&mut self.examples_stmts, inner.examples_stmts),
+            (&mut self.topics_stmts, inner.topics_stmts),
+            (&mut self.metadata_stmts, inner.metadata_stmts),
+        ] {
+            if !src.is_empty() {
+                dst.extend(wrap(src));
+            }
+        }
+        self.probes.extend(inner.probes);
+        self.static_topic_names.extend(inner.static_topic_names);
+    }
+
+    fn merge_if_else(
+        &mut self,
+        cond: &TokenStream,
+        then_state: Self,
+        else_state: Self,
+        diag: &mut Diagnostics,
+    ) {
+        Self::reject_non_conditional(then_state.non_conditional, diag);
+        Self::reject_non_conditional(else_state.non_conditional, diag);
+        for (dst, then_src, else_src) in [
+            (
+                &mut self.parts_stmts,
+                then_state.parts_stmts,
+                else_state.parts_stmts,
+            ),
+            (
+                &mut self.examples_stmts,
+                then_state.examples_stmts,
+                else_state.examples_stmts,
+            ),
+            (
+                &mut self.topics_stmts,
+                then_state.topics_stmts,
+                else_state.topics_stmts,
+            ),
+            (
+                &mut self.metadata_stmts,
+                then_state.metadata_stmts,
+                else_state.metadata_stmts,
+            ),
+        ] {
+            if !then_src.is_empty() || !else_src.is_empty() {
+                dst.extend(quote!(if #cond { #then_src } else { #else_src }));
+            }
+        }
+        self.probes.extend(then_state.probes);
+        self.probes.extend(else_state.probes);
+        self.static_topic_names
+            .extend(then_state.static_topic_names);
+        self.static_topic_names
+            .extend(else_state.static_topic_names);
+    }
 }
 
 fn parse_skill_entries(cursor: &mut Cursor, state: &mut SkillState, diag: &mut Diagnostics) {
@@ -129,50 +205,6 @@ fn parse_skill_frontmatter(
 ) -> bool {
     let span = ident.span();
     match name {
-        "description" => {
-            state.non_conditional.push((span, name.to_owned()));
-            parse_description_field(ident, cursor, state, diag);
-            true
-        }
-        "name" => {
-            state.non_conditional.push((span, name.to_owned()));
-            parse_name_field(ident, cursor, state, diag);
-            true
-        }
-        "license" => {
-            state.non_conditional.push((span, name.to_owned()));
-            expect_colon(cursor, span, "license", diag);
-            let expr = cursor.collect_until_sep();
-            if let Some(lit) = as_single_string_lit(&expr) {
-                let _ = validate_non_empty(lit.span, &lit.decoded, "skill license", diag);
-            }
-            state.builder_chain.extend(quote!(.#ident(#expr)));
-            true
-        }
-        "compatibility" => {
-            state.non_conditional.push((span, name.to_owned()));
-            expect_colon(cursor, span, "compatibility", diag);
-            let expr = cursor.collect_until_sep();
-            if let Some(lit) = as_single_string_lit(&expr) {
-                let _ = validate_compatibility(lit.span, &lit.decoded, diag);
-            }
-            state.builder_chain.extend(quote!(.#ident(#expr)));
-            true
-        }
-        "allowed_tools" | "stub" | "budget" | "sentinel" => {
-            state.non_conditional.push((span, name.to_owned()));
-            expect_colon(cursor, span, name, diag);
-            let expr = cursor.collect_until_sep();
-            state.builder_chain.extend(quote!(.#ident(#expr)));
-            true
-        }
-        "stub_intro" => {
-            state.non_conditional.push((span, name.to_owned()));
-            expect_colon(cursor, span, "stub_intro", diag);
-            let expr = cursor.collect_until_sep();
-            state.post_chain.extend(quote!(.stub_intro(#expr)));
-            true
-        }
         "metadata" => {
             let meta_ident = Ident::new("__ctl_meta", Span::mixed_site());
             parse_string_map(
@@ -185,7 +217,7 @@ fn parse_skill_frontmatter(
                     quote! { #meta_ident.insert(::std::string::String::from(#k), ::std::string::String::from(#v)); }
                 },
             );
-            true
+            return true;
         }
         "references" => {
             state.non_conditional.push((span, name.to_owned()));
@@ -196,77 +228,69 @@ fn parse_skill_frontmatter(
                 "references",
                 diag,
                 &mut ref_stmts,
-                |path, title| {
-                    quote! { .reference(#path, #title) }
-                },
+                |path, title| quote! { .reference(#path, #title) },
             );
             state.post_chain.extend(ref_stmts);
-            true
+            return true;
         }
-        _ => false,
+        "description" | "name" | "license" | "compatibility" | "allowed_tools" | "stub"
+        | "budget" | "sentinel" | "stub_intro" => {}
+        _ => return false,
     }
-}
 
-fn parse_description_field(
-    ident: &Ident,
-    cursor: &mut Cursor,
-    state: &mut SkillState,
-    diag: &mut Diagnostics,
-) {
-    let span = ident.span();
-    expect_colon(cursor, span, "description", diag);
+    state.non_conditional.push((span, name.to_owned()));
+    expect_colon(cursor, span, name, diag);
     let expr = cursor.collect_until_sep();
-    let mut check = Cursor::new(expr.clone());
-    if is_ident(check.peek(), "from_catalog") {
-        let _ = check.eat_ident();
-        if check.is_empty() {
-            state
-                .builder_chain
-                .extend(quote!(.description_from_catalog()));
-            return;
+
+    match name {
+        "description" => {
+            let mut check = Cursor::new(expr.clone());
+            if is_ident(check.peek(), "from_catalog") {
+                let _ = check.eat_ident();
+                if check.is_empty() {
+                    state
+                        .builder_chain
+                        .extend(quote!(.description_from_catalog()));
+                    return true;
+                }
+            }
+            let _ = emit_const_static_setter(
+                ident,
+                &expr,
+                &quote!(::ctl_core::catalog::skill::SkillDescription),
+                &mut state.builder_chain,
+            );
         }
+        "name" => {
+            let _ = emit_const_static_setter(
+                ident,
+                &expr,
+                &quote!(::ctl_core::catalog::skill::SkillName),
+                &mut state.builder_chain,
+            );
+        }
+        "license" => {
+            if let Some(lit) = as_single_string_lit(&expr) {
+                let _ = validate_non_empty(lit.span, &lit.decoded, "skill license", diag);
+            }
+            state.builder_chain.extend(quote!(.#ident(#expr)));
+        }
+        "compatibility" => {
+            if let Some(lit) = as_single_string_lit(&expr) {
+                let raw = lit.raw;
+                let checked = quote_spanned!(lit.span => {
+                    const { ::ctl_core::catalog::skill::assert_valid_compatibility(#raw); }
+                    #raw
+                });
+                state.builder_chain.extend(quote!(.#ident(#checked)));
+            } else {
+                state.builder_chain.extend(quote!(.#ident(#expr)));
+            }
+        }
+        "stub_intro" => state.post_chain.extend(quote!(.stub_intro(#expr))),
+        _ => state.builder_chain.extend(quote!(.#ident(#expr))),
     }
-    if let Some(lit) = as_single_string_lit(&expr) {
-        let setter = if validate_description(lit.span, &lit.decoded, diag) {
-            let raw = lit.raw;
-            quote!(
-                .#ident(const { ::ctl_core::catalog::skill::SkillDescription::from_static(#raw) })
-            )
-        } else {
-            quote!(
-                .#ident(const { ::ctl_core::catalog::skill::SkillDescription::from_static("invalid") })
-            )
-        };
-        state.builder_chain.extend(setter);
-    } else {
-        state.builder_chain.extend(quote!(.#ident(#expr)));
-    }
-}
-
-fn parse_name_field(
-    ident: &Ident,
-    cursor: &mut Cursor,
-    state: &mut SkillState,
-    diag: &mut Diagnostics,
-) {
-    let span = ident.span();
-    expect_colon(cursor, span, "name", diag);
-    let expr = cursor.collect_until_sep();
-    if let Some(lit) = as_single_string_lit(&expr) {
-        let setter = if validate_slug(lit.span, &lit.decoded, "name", diag) {
-            let raw = lit.raw;
-            quote!(
-                .#ident(const { ::ctl_core::catalog::skill::SkillName::from_static(#raw) })
-            )
-        } else {
-            quote!(
-                .#ident(const { ::ctl_core::catalog::skill::SkillName::from_static("invalid") })
-            )
-        };
-        state.builder_chain.extend(setter);
-    } else {
-        state.builder_chain.extend(quote!(.#ident(#expr)));
-    }
+    true
 }
 
 fn parse_skill_block_or_probe(
@@ -295,21 +319,19 @@ fn parse_skill_block_or_probe(
         }});
         return;
     }
-    state.probes.extend(quote! {
-        let _: fn() = || {
-            use ::ctl_core::__dsl::completions::SkillDirectives::*;
-            let _ = #ident;
-        };
-    });
+    state.probes.extend(probe_glob(
+        &quote!(::ctl_core::__dsl::completions::SkillDirectives),
+        ident,
+    ));
 }
 
 fn push_slot(ident: &Ident, variant: &str, cursor: &mut Cursor, state: &mut SkillState) {
     let _ = cursor.eat_punct(';');
     let var_ident = Ident::new(variant, Span::call_site());
     let parts_ident = Ident::new("__ctl_parts", Span::mixed_site());
-    state.probes.extend(quote! {
-        let _: fn() = || { let _ = ::ctl_core::__dsl::completions::SkillDirectives::#ident; };
-    });
+    state.probes.extend(probe_symbol(
+        &quote!(::ctl_core::__dsl::completions::SkillDirectives::#ident),
+    ));
     state.parts_stmts.extend(quote! {
         #parts_ident.push(::ctl_core::catalog::skill::SkillPart::#var_ident);
     });
@@ -433,10 +455,17 @@ fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut D
                 diag.error(kw.span(), "expected `{ ... }` after `@if`");
                 return;
             };
-            let mut inner = SkillState::default();
+            let mut then_state = SkillState::default();
             let mut then_c = Cursor::new(then_group.stream());
-            parse_skill_entries(&mut then_c, &mut inner, diag);
-            emit_wrapped_skill(inner, state, diag, |stmts| quote!(if #cond { #stmts }));
+            parse_skill_entries(&mut then_c, &mut then_state, diag);
+            if let Some(else_group) = eat_optional_else(cursor, diag) {
+                let mut else_state = SkillState::default();
+                let mut else_c = Cursor::new(else_group.stream());
+                parse_skill_entries(&mut else_c, &mut else_state, diag);
+                state.merge_if_else(&cond, then_state, else_state, diag);
+            } else {
+                state.merge_wrapped(then_state, diag, |stmts| quote!(if #cond { #stmts }));
+            }
         }
         "for" => {
             let Some((pat, iter)) = parse_for_header(cursor, kw.span(), diag) else {
@@ -449,41 +478,8 @@ fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut D
             let mut inner = SkillState::default();
             let mut body_c = Cursor::new(body_group.stream());
             parse_skill_entries(&mut body_c, &mut inner, diag);
-            emit_wrapped_skill(
-                inner,
-                state,
-                diag,
-                |stmts| quote!(for #pat in #iter { #stmts }),
-            );
+            state.merge_wrapped(inner, diag, |stmts| quote!(for #pat in #iter { #stmts }));
         }
         other => diag.error(kw.span(), format!("unknown directive `@{other}`")),
     }
-}
-
-fn emit_wrapped_skill(
-    inner: SkillState,
-    state: &mut SkillState,
-    diag: &mut Diagnostics,
-    wrap: impl Fn(TokenStream) -> TokenStream,
-) {
-    for (span, field) in inner.non_conditional {
-        diag.error(
-            span,
-            format!("`{field}` cannot appear inside `@if` or `@for` in `skill!`"),
-        );
-    }
-    if !inner.parts_stmts.is_empty() {
-        state.parts_stmts.extend(wrap(inner.parts_stmts));
-    }
-    if !inner.examples_stmts.is_empty() {
-        state.examples_stmts.extend(wrap(inner.examples_stmts));
-    }
-    if !inner.topics_stmts.is_empty() {
-        state.topics_stmts.extend(wrap(inner.topics_stmts));
-    }
-    if !inner.metadata_stmts.is_empty() {
-        state.metadata_stmts.extend(wrap(inner.metadata_stmts));
-    }
-    state.probes.extend(inner.probes);
-    state.static_topic_names.extend(inner.static_topic_names);
 }

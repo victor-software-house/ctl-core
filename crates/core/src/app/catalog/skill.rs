@@ -38,6 +38,23 @@
 //! ```compile_fail
 //! use ctl_core::skill;
 //!
+//! let _bad_name = skill! {
+//!     name: "Invalid_Name",
+//!     description: "Manage tasks.",
+//! };
+//! ```
+//!
+//! ```compile_fail
+//! use ctl_core::skill;
+//!
+//! let _blank_description = skill! {
+//!     description: "   ",
+//! };
+//! ```
+//!
+//! ```compile_fail
+//! use ctl_core::skill;
+//!
 //! let _duplicate_topic = skill! {
 //!     description: "Manage tasks.",
 //!     topic("store") {

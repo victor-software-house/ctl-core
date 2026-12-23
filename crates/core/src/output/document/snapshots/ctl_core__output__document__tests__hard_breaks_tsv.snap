@@ -1,0 +1,12 @@
+---
+source: crates/core/src/output/document/tests.rs
+expression: tsv.text()
+---
+First line.
+Second line.
+
+Lead line.
+Continuation line.
+
+Flag	Description
+--env	Line A.\nLine B.

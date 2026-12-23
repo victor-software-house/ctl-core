@@ -21,10 +21,13 @@ proc-macro = true
 workspace = true
 
 [dependencies]
+litrs.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true
+unindent.workspace = true
 
 [dev-dependencies]
 indoc.workspace = true
 insta.workspace = true
-rstest.workspace = true
+prettyplease.workspace = true
+syn.workspace = true

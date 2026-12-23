@@ -44,7 +44,7 @@ Never edit `.copier-answers.yml` by hand; update tags with `copier update --defa
 Shared mise tasks live under `.config/mise/conf.d/*.toml` with helpers in `.config/mise/scripts/`.
 Repository-specific tasks live in `mise-tasks/`:
 
-- `check:features` (`mise-tasks/check/features.sh`) checks `ctl-core` feature combinations with `--package ctl-core` and warnings denied.
+- `check:features` (`mise-tasks/check/features.sh`) discovers every workspace package and non-default feature from `cargo metadata`, compiles each with `--no-default-features` and warnings denied, and verifies multi-feature combinations.
 - `check:tree` ensures the `app` feature tree stays free of replaced terminal crates (`comfy-table`, `crossterm`, `anstream`, `anstyle-parse`, `console`).
 - `check:size` checks release `.text` budgets in `[workspace.metadata.size]` on Linux x86-64; intentional growth updates the budget in the same PR.
 

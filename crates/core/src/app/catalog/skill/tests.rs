@@ -108,8 +108,6 @@ fn stub_is_invariant_across_binary_versions_and_supports_custom_metadata() {
 
 #[test]
 fn stub_config_allows_overriding_and_clearing_defaults() {
-    use indoc::indoc;
-
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
     let custom = SkillDoc::from_catalog().metadata("owner", "ops").stub(
         StubConfig::new()
@@ -119,25 +117,7 @@ fn stub_config_allows_overriding_and_clearing_defaults() {
             .max_lines(Some(20)),
     );
     let stub = custom.render_stub(&catalog);
-    assert_eq!(
-        stub,
-        indoc! {"
-            ---
-            name: toy
-            description: Manage toy tasks
-            metadata:
-              owner: ops
-            ---
-
-            # toy
-
-            Custom stub intro.
-
-            ## Live guide
-
-            Custom guidance only.
-        "}
-    );
+    insta::assert_snapshot!("skill_stub_custom_overrides", stub);
 }
 
 #[test]
@@ -399,29 +379,7 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
         .metadata("signed", "+1")
         .stub(custom_stub)
         .render_stub(&catalog);
-    assert_eq!(
-        rendered_custom,
-        indoc::indoc! {r#"
-            ---
-            name: toy
-            description: Manage toy tasks
-            metadata:
-              hex: "0x1F"
-              inf: ".inf"
-              sci: "1e3"
-              signed: "+1"
-              trailing: "Usage:"
-            ---
-
-            # toy
-
-            Manage toy tasks
-
-            ## More help
-
-            - Run `toy --help`.
-        "#}
-    );
+    insta::assert_snapshot!("skill_stub_yaml_quoting", rendered_custom);
 }
 
 #[test]

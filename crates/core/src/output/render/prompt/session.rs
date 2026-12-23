@@ -240,50 +240,25 @@ impl<R: Read, W: Write> PromptSession<R, W> {
             let ctx = self.build_context(width, max_visible, navigation, progress);
             let active = widget.render_active(&ctx);
             let cursor = widget.cursor_position(&ctx);
-            if let Err(err) = self
-                .region
-                .redraw_with_cursor(&mut self.writer, &active, cursor)
-            {
-                let _ = self.region.finish(&mut self.writer);
-                return Err(PromptError::from(err));
-            }
-            let key = match self.reader.read_key() {
-                Ok(key) => key,
-                Err(err) => {
-                    let _ = self.region.finish(&mut self.writer);
-                    return Err(PromptError::from(err));
-                }
-            };
+            self.finish_on_err(|s| s.region.redraw_with_cursor(&mut s.writer, &active, cursor))?;
+            let key = self.finish_on_err(|s| s.reader.read_key())?;
             match widget.handle_key(key, navigation) {
                 WidgetStep::Continue => {}
                 WidgetStep::Submit(value) => {
-                    let (final_width, final_visible) = self.live_frame_bounds();
-                    let final_ctx =
-                        self.build_context(final_width, final_visible, navigation, progress);
-                    let committed = widget.render_submitted(&final_ctx, &value);
-                    if let Err(err) = self.region.commit(&mut self.writer, &committed) {
-                        let _ = self.region.finish(&mut self.writer);
-                        return Err(PromptError::from(err));
-                    }
+                    self.commit_step(navigation, progress, |final_ctx| {
+                        widget.render_submitted(final_ctx, &value)
+                    })?;
                     break StepOutcome::Submitted(value);
                 }
                 WidgetStep::Back => {
-                    if let Err(err) = self.region.clear(&mut self.writer) {
-                        let _ = self.region.finish(&mut self.writer);
-                        return Err(PromptError::from(err));
-                    }
+                    self.finish_on_err(|s| s.region.clear(&mut s.writer))?;
                     self.region.finish(&mut self.writer)?;
                     break StepOutcome::Back;
                 }
                 WidgetStep::Cancel => {
-                    let (final_width, final_visible) = self.live_frame_bounds();
-                    let final_ctx =
-                        self.build_context(final_width, final_visible, navigation, progress);
-                    let cancelled = widget.render_cancelled(&final_ctx);
-                    if let Err(err) = self.region.commit(&mut self.writer, &cancelled) {
-                        let _ = self.region.finish(&mut self.writer);
-                        return Err(PromptError::from(err));
-                    }
+                    self.commit_step(navigation, progress, |final_ctx| {
+                        widget.render_cancelled(final_ctx)
+                    })?;
                     break StepOutcome::Cancelled;
                 }
             }
@@ -312,6 +287,31 @@ impl<R: Read, W: Write> PromptSession<R, W> {
             navigation,
             progress,
         )
+    }
+
+    fn finish_on_err<T, E: Into<PromptError>>(
+        &mut self,
+        op: impl FnOnce(&mut Self) -> Result<T, E>,
+    ) -> Result<T, PromptError> {
+        match op(self) {
+            Ok(value) => Ok(value),
+            Err(err) => {
+                let _ = self.region.finish(&mut self.writer);
+                Err(err.into())
+            }
+        }
+    }
+
+    fn commit_step(
+        &mut self,
+        navigation: NavigationMode,
+        progress: Option<(usize, usize)>,
+        render: impl FnOnce(&FrameContext<'_>) -> Vec<Line>,
+    ) -> Result<(), PromptError> {
+        let (final_width, final_visible) = self.live_frame_bounds();
+        let final_ctx = self.build_context(final_width, final_visible, navigation, progress);
+        let lines = render(&final_ctx);
+        self.finish_on_err(|s| s.region.commit(&mut s.writer, &lines))
     }
 
     fn live_frame_bounds(&mut self) -> (u16, usize) {

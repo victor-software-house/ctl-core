@@ -30,7 +30,7 @@ let guide = skill! {
 
 ## Features
 
-This crate has no optional features and depends only on `proc-macro2` and `quote`.
+This crate has no optional features and stays zero-`syn`, depending only on `litrs`, `proc-macro2`, `quote`, and `unindent`.
 
 ## Documentation
 

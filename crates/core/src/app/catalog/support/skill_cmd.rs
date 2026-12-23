@@ -7,14 +7,13 @@ use std::process::ExitCode;
 
 use clap::{Arg, ArgAction, Command, CommandFactory, Parser};
 
-use super::{USAGE_EXIT, builtin_sub_argv, copy_version, try_emit_builtin_help};
+use super::{USAGE_EXIT, copy_version, parse_plain_builtin};
 use crate::app::error_body::similarity;
 use crate::app::{App, CommandError};
 use crate::catalog::skill::SkillDoc;
 use crate::color::ColorMode;
 use crate::document::Document;
 use crate::format::PRETTY;
-use crate::parser;
 use crate::view::{self, View};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -39,18 +38,9 @@ where
         return None;
     }
     let skill_cmd = build_skill_command(&app.bin, command);
-    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "skill", raw);
-    let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-    if let Some(code) = try_emit_builtin_help(app, &skill_cmd, &sub_words, &raw_view) {
-        return Some(code);
-    }
-    let parse_cmd = parser::apply_defaults(skill_cmd.clone());
-    let matches = match parse_cmd.try_get_matches_from(&sub_raw) {
+    let matches = match parse_plain_builtin(app, "skill", &skill_cmd, raw) {
         Ok(matches) => matches,
-        Err(error) => {
-            let view = app.configured_view(View::new(&PRETTY, ColorMode::Never));
-            return Some(app.clap_error(&error, &view, &sub_words, &skill_cmd, None));
-        }
+        Err(code) => return Some(code),
     };
     let catalog = app.catalog();
     let format_choice = matches.get_one::<String>("format").map(String::as_str);

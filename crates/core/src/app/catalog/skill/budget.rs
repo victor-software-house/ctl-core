@@ -74,22 +74,18 @@ impl BudgetFormula {
         let mut properties = 0usize;
         let mut variants = 0usize;
         for entry in catalog.skill_commands() {
-            commands += 1;
+            commands = commands.saturating_add(1);
             if let Some(props) = entry
                 .input_schema
                 .get("properties")
                 .and_then(Value::as_object)
             {
-                properties += props.len();
+                properties = properties.saturating_add(props.len());
                 for schema in props.values() {
-                    if let Some(choices) = schema.get("enum").and_then(Value::as_array) {
-                        variants += choices.len();
-                    }
-                    if let Some(one_of) = schema.get("oneOf").and_then(Value::as_array) {
-                        variants += one_of.len();
-                    }
-                    if let Some(any_of) = schema.get("anyOf").and_then(Value::as_array) {
-                        variants += any_of.len();
+                    for key in ["enum", "oneOf", "anyOf"] {
+                        if let Some(items) = schema.get(key).and_then(Value::as_array) {
+                            variants = variants.saturating_add(items.len());
+                        }
                     }
                 }
             }

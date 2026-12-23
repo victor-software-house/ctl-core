@@ -148,8 +148,6 @@ fn doc_and_text_macros_build_structured_trees() {
 #[cfg(feature = "view")]
 #[test]
 fn doc_macro_projects_to_clean_gfm_markdown() {
-    use indoc::indoc;
-
     use super::doc;
 
     let projections = doc! {
@@ -163,17 +161,7 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
             " to print exports, or " code { "pm path --projection <name>" } "."
         }
     };
-    assert_eq!(
-        projections.to_markdown(),
-        indoc! {"
-            | Preset | Directory | Environment variable |
-            | --- | --- | --- |
-            | `nu` | `nu` | `NU_LIB_DIRS` |
-            | `skills` | `skills` | `PM_SKILLS_DIR` |
-
-            Use `pm env --shell sh|nu|json` to print exports, or `pm path --projection <name>`.
-        "}
-    );
+    insta::assert_snapshot!("doc_macro_gfm_projections", projections.to_markdown());
 
     let store = doc! {
         ul {
@@ -184,17 +172,7 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
             }
         }
     };
-    assert_eq!(
-        store.to_markdown(),
-        indoc! {"
-            - Run `pm verify` against `pm.lock`.
-            - Run `pm store gc --dry-run` first.
-
-              ```sh
-              pm store gc --dry-run
-              ```
-        "}
-    );
+    insta::assert_snapshot!("doc_macro_gfm_store", store.to_markdown());
 
     let edge_url = super::Link::new("https://example.test/a(b)|c").expect("valid link");
     let table_edges = doc! {
@@ -206,14 +184,7 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
             }
         }
     };
-    assert_eq!(
-        table_edges.to_markdown(),
-        indoc! {r"
-            | Command | Docs |
-            | --- | --- |
-            | `pm path --projection <name> & a\|b` | [ref](<https://example.test/a(b)\|c>) |
-        "}
-    );
+    insta::assert_snapshot!("doc_macro_gfm_table_edges", table_edges.to_markdown());
 }
 
 #[test]
@@ -343,27 +314,23 @@ fn into_spans_dispatches_single_values_and_collections_with_custom_separators() 
         code(["a", "b"], "")
     };
 
-    let code_texts: Vec<&str> = joined
-        .spans()
-        .iter()
-        .filter(|span| span.role() == Role::Code)
-        .map(Span::text)
-        .collect();
+    let texts_for_role = |role: Role| -> Vec<&str> {
+        joined
+            .spans()
+            .iter()
+            .filter(|span| span.role() == role)
+            .map(Span::text)
+            .collect()
+    };
     assert_eq!(
-        code_texts,
+        texts_for_role(Role::Code),
         vec![
             "pm.lock", "--json", "--quiet", "-c", "-d", "alpha", "beta", "one", "two", "-p", "-P",
             "a", "b",
         ]
     );
-    let plain_texts: Vec<&str> = joined
-        .spans()
-        .iter()
-        .filter(|span| span.role() == Role::Plain)
-        .map(Span::text)
-        .collect();
     assert_eq!(
-        plain_texts,
+        texts_for_role(Role::Plain),
         vec![
             " | ", " | ", " | ", ", ", " | ", ", ", " | ", ", ", " | ", "/", " | ",
         ]
@@ -383,7 +350,8 @@ fn code_block_dedent_and_verbatim_preserve_expected_indentation() {
     "#};
     let expected = indoc! {r#"
         [projections]
-          default = "nu""#};
+          default = "nu"
+    "#};
     let runtime = CodeBlock::dedent("toml", indented);
     let plain_runtime = CodeBlock::dedent_plain(indented);
     assert_eq!(runtime.source(), expected);
@@ -417,8 +385,6 @@ fn code_block_dedent_and_verbatim_preserve_expected_indentation() {
 #[cfg(feature = "view")]
 #[test]
 fn hard_line_breaks_project_cleanly_across_markdown_pretty_and_tsv() {
-    use indoc::indoc;
-
     use super::doc;
     use crate::color::ColorMode;
     use crate::format::{MARKDOWN, PRETTY, TSV};
@@ -451,62 +417,16 @@ fn hard_line_breaks_project_cleanly_across_markdown_pretty_and_tsv() {
     let md = View::new(&MARKDOWN, ColorMode::Never)
         .capture(&Sample(doc.clone()))
         .expect("capture markdown");
-    assert_eq!(
-        md.text(),
-        indoc! {r"
-            # Title line
-
-            First line.\
-            Second line.
-
-            - Lead line.\
-              Continuation line.
-
-            | Flag | Description |
-            | --- | --- |
-            | `--env` | Line A.<br>Line B. |
-        "}
-    );
+    insta::assert_snapshot!("hard_breaks_markdown", md.text());
 
     let pretty = View::new(&PRETTY, ColorMode::Never)
         .width(80)
         .capture(&Sample(doc.clone()))
         .expect("capture pretty");
-    assert_eq!(
-        pretty.text(),
-        indoc! {"
-            Title
-            line
-
-            First line.
-            Second line.
-
-            · Lead line.
-              Continuation line.
-
-            ┌───────┬─────────────┐
-            │ Flag  ┆ Description │
-            ╞═══════╪═════════════╡
-            │ --env ┆ Line A.     │
-            │       ┆ Line B.     │
-            └───────┴─────────────┘
-        "}
-    );
+    insta::assert_snapshot!("hard_breaks_pretty", pretty.text());
 
     let tsv = View::new(&TSV, ColorMode::Never)
         .capture(&Sample(doc))
         .expect("capture tsv");
-    assert_eq!(
-        tsv.text(),
-        indoc! {r"
-            First line.
-            Second line.
-
-            Lead line.
-            Continuation line.
-
-            Flag	Description
-            --env	Line A.\nLine B.
-        "}
-    );
+    insta::assert_snapshot!("hard_breaks_tsv", tsv.text());
 }

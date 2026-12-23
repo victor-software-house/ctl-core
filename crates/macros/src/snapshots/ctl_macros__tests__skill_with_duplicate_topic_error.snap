@@ -1,0 +1,134 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&expanded)
+---
+fn __expanded() {
+    {
+        ::core::compile_error!(
+            "duplicate topic slug or alias `gc` (conflicts with `gc`)"
+        );
+        let _: fn() = || {
+            let _ = ::ctl_core::__dsl::completions::SkillDirectives::commands_slot;
+        };
+        let mut __ctl_parts: ::std::vec::Vec<::ctl_core::catalog::skill::SkillPart> = ::std::vec::Vec::new();
+        __ctl_parts.push(::ctl_core::catalog::skill::SkillPart::Commands);
+        if flag {
+            {
+                let mut __ctl_part_doc = ::ctl_core::document::Document::new();
+                let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                    if let ::ctl_core::__dsl::completions::DocBlocks::p {} = __v {}
+                };
+                __ctl_part_doc = __ctl_part_doc
+                    .paragraph({
+                        let mut __ctl_text = ::ctl_core::document::Text::new();
+                        __ctl_text = __ctl_text.text("Enabled.");
+                        __ctl_text
+                    });
+                for __ctl_blk in __ctl_part_doc.blocks().iter().cloned() {
+                    match __ctl_blk {
+                        ::ctl_core::document::Block::Section(__sec) => {
+                            __ctl_parts
+                                .push(
+                                    ::ctl_core::catalog::skill::SkillPart::Section(__sec),
+                                );
+                        }
+                        __other => {
+                            __ctl_parts
+                                .push(
+                                    ::ctl_core::catalog::skill::SkillPart::Block(__other),
+                                );
+                        }
+                    }
+                }
+            }
+        } else {
+            {
+                let mut __ctl_part_doc = ::ctl_core::document::Document::new();
+                let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                    if let ::ctl_core::__dsl::completions::DocBlocks::p {} = __v {}
+                };
+                __ctl_part_doc = __ctl_part_doc
+                    .paragraph({
+                        let mut __ctl_text = ::ctl_core::document::Text::new();
+                        __ctl_text = __ctl_text.text("Disabled.");
+                        __ctl_text
+                    });
+                for __ctl_blk in __ctl_part_doc.blocks().iter().cloned() {
+                    match __ctl_blk {
+                        ::ctl_core::document::Block::Section(__sec) => {
+                            __ctl_parts
+                                .push(
+                                    ::ctl_core::catalog::skill::SkillPart::Section(__sec),
+                                );
+                        }
+                        __other => {
+                            __ctl_parts
+                                .push(
+                                    ::ctl_core::catalog::skill::SkillPart::Block(__other),
+                                );
+                        }
+                    }
+                }
+            }
+        }
+        let mut __ctl_examples: ::std::vec::Vec<::ctl_core::catalog::CommandExample> = ::std::vec::Vec::new();
+        let mut __ctl_topics: ::std::vec::Vec<::ctl_core::catalog::skill::SkillTopic> = ::std::vec::Vec::new();
+        __ctl_topics
+            .push({
+                let mut __ctl_topic_doc = ::ctl_core::document::Document::new();
+                let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                    if let ::ctl_core::__dsl::completions::DocBlocks::p {} = __v {}
+                };
+                __ctl_topic_doc = __ctl_topic_doc
+                    .paragraph({
+                        let mut __ctl_text = ::ctl_core::document::Text::new();
+                        __ctl_text = __ctl_text.text("Verify trees.");
+                        __ctl_text
+                    });
+                ::ctl_core::catalog::skill::SkillTopic::builder()
+                    .slug(const {
+                        ::ctl_core::catalog::skill::TopicSlug::from_static("store")
+                    })
+                    .summary("Store inspection")
+                    .aliases(["gc"])
+                    .body(__ctl_topic_doc)
+                    .build()
+            });
+        __ctl_topics
+            .push({
+                let mut __ctl_topic_doc = ::ctl_core::document::Document::new();
+                let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                    if let ::ctl_core::__dsl::completions::DocBlocks::p {} = __v {}
+                };
+                __ctl_topic_doc = __ctl_topic_doc
+                    .paragraph({
+                        let mut __ctl_text = ::ctl_core::document::Text::new();
+                        __ctl_text = __ctl_text.text("Conflict.");
+                        __ctl_text
+                    });
+                ::ctl_core::catalog::skill::SkillTopic::builder()
+                    .slug(const {
+                        ::ctl_core::catalog::skill::TopicSlug::from_static("gc")
+                    })
+                    .summary("Duplicate slug")
+                    .body(__ctl_topic_doc)
+                    .build()
+            });
+        let mut __ctl_meta: ::std::collections::BTreeMap<
+            ::std::string::String,
+            ::std::string::String,
+        > = ::std::collections::BTreeMap::new();
+        ::ctl_core::catalog::skill::SkillDoc::builder()
+            .description(const {
+                ::ctl_core::catalog::skill::SkillDescription::from_static(
+                    "Install, lock, and project asset packs.",
+                )
+            })
+            .license("MIT")
+            .metadata(__ctl_meta)
+            .parts(__ctl_parts)
+            .examples(__ctl_examples)
+            .topics(__ctl_topics)
+            .build()
+    }
+}

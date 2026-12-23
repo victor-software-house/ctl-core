@@ -4,10 +4,11 @@
 use proc_macro2::{Delimiter, Ident, Span, TokenStream, TokenTree};
 use quote::quote;
 
-use crate::cursor::{Cursor, Diagnostics, as_single_string_lit};
-use crate::parse_doc::{parse_doc_blocks, parse_known_block};
-use crate::parse_inline::parse_control;
-use crate::validate::{validate_non_empty, validate_slug, validate_unique_topic_names};
+use crate::cursor::{
+    Cursor, Diagnostics, as_single_string_lit, emit_const_static_setter, probe_glob,
+};
+use crate::parse_doc::{parse_known_block, try_parse_doc_prefix};
+use crate::validate::{validate_non_empty, validate_unique_topic_names};
 
 /// Expand `topic! { slug: "...", summary: "...", ... }` into a `SkillTopic`.
 pub(crate) fn expand_topic(input: TokenStream) -> TokenStream {
@@ -37,13 +38,7 @@ pub(crate) fn parse_topic_body(
 
     if let Some(slug_expr) = preset_slug {
         let slug_ident = Ident::new("slug", Span::call_site());
-        append_slug_setter(
-            &slug_ident,
-            &slug_expr,
-            static_names,
-            diag,
-            &mut builder_chain,
-        );
+        append_slug_setter(&slug_ident, &slug_expr, static_names, &mut builder_chain);
     }
 
     while !cursor.is_empty() {
@@ -56,29 +51,16 @@ pub(crate) fn parse_topic_body(
             parse_topic_frontmatter(&ident, cursor, static_names, diag, &mut builder_chain);
             continue;
         }
-        if cursor.peek_punct('@') {
-            parse_control(cursor, diag, &mut doc_stmts, |inner, inner_diag| {
-                parse_doc_blocks(inner, &doc_ident, inner_diag)
-            });
-            continue;
-        }
-        if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
-            let expr = group.stream();
-            doc_stmts.extend(quote! {
-                #doc_ident = #doc_ident.extend(#expr);
-            });
+        if try_parse_doc_prefix(cursor, &doc_ident, diag, &mut doc_stmts) {
             continue;
         }
         if let Some(ident) = cursor.eat_ident() {
-            if parse_known_block(&ident, cursor, &doc_ident, diag, &mut doc_stmts) {
-                continue;
+            if !parse_known_block(&ident, cursor, &doc_ident, diag, &mut doc_stmts) {
+                probes.extend(probe_glob(
+                    &quote!(::ctl_core::__dsl::completions::TopicDirectives),
+                    &ident,
+                ));
             }
-            probes.extend(quote! {
-                let _: fn() = || {
-                    use ::ctl_core::__dsl::completions::TopicDirectives::*;
-                    let _ = #ident;
-                };
-            });
             continue;
         }
         if let Some(tt) = cursor.next() {
@@ -105,11 +87,10 @@ fn parse_topic_frontmatter(
     builder_chain: &mut TokenStream,
 ) {
     let name = ident.to_string();
-    let span = ident.span();
-    expect_colon(cursor, span, &name, diag);
+    expect_colon(cursor, ident.span(), &name, diag);
     let expr = cursor.collect_until_sep();
     match name.as_str() {
-        "slug" => append_slug_setter(ident, &expr, static_names, diag, builder_chain),
+        "slug" => append_slug_setter(ident, &expr, static_names, builder_chain),
         "summary" => {
             if let Some(lit) = as_single_string_lit(&expr) {
                 let _ = validate_non_empty(lit.span, &lit.decoded, "topic summary", diag);
@@ -131,24 +112,15 @@ fn append_slug_setter(
     ident: &Ident,
     expr: &TokenStream,
     static_names: &mut Vec<(Span, String)>,
-    diag: &mut Diagnostics,
     builder_chain: &mut TokenStream,
 ) {
-    if let Some(lit) = as_single_string_lit(expr) {
-        let setter = if validate_slug(lit.span, &lit.decoded, "topic", diag) {
-            static_names.push((lit.span, lit.decoded));
-            let raw = lit.raw;
-            quote!(
-                .#ident(const { ::ctl_core::catalog::skill::TopicSlug::from_static(#raw) })
-            )
-        } else {
-            quote!(
-                .#ident(const { ::ctl_core::catalog::skill::TopicSlug::from_static("invalid") })
-            )
-        };
-        builder_chain.extend(setter);
-    } else {
-        builder_chain.extend(quote!(.#ident(#expr)));
+    if let Some(lit) = emit_const_static_setter(
+        ident,
+        expr,
+        &quote!(::ctl_core::catalog::skill::TopicSlug),
+        builder_chain,
+    ) {
+        static_names.push((lit.span, lit.decoded));
     }
 }
 

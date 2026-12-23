@@ -22,6 +22,8 @@ use std::process::ExitCode;
 
 #[cfg(feature = "mcp")]
 use anyhow::Result;
+#[cfg(any(feature = "man", feature = "skill"))]
+use clap::ArgMatches;
 #[cfg(any(feature = "describe", feature = "man"))]
 use clap::{Arg, ArgAction};
 #[cfg(feature = "describe")]
@@ -72,13 +74,18 @@ use crate::catalog::CatalogReport;
 #[cfg(feature = "skill")]
 use crate::catalog::skill::{SkillCheckError, SkillCheckPolicy, SkillDoc};
 use crate::catalog::{CommandCatalog, CommandMeta};
-#[cfg(any(feature = "man", feature = "mcp"))]
+#[cfg(any(feature = "man", feature = "mcp", feature = "skill"))]
 use crate::color::ColorMode;
 #[cfg(feature = "describe")]
 use crate::flags::OutputArgs;
 #[cfg(feature = "describe")]
 use crate::format::FormatName;
-#[cfg(any(feature = "describe", feature = "man", feature = "mcp"))]
+#[cfg(any(
+    feature = "describe",
+    feature = "man",
+    feature = "mcp",
+    feature = "skill"
+))]
 use crate::format::PRETTY;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use crate::help;
@@ -90,7 +97,7 @@ use crate::mcp::unixd::McpDaemonConfig;
 use crate::mcp::unixd_cli;
 #[cfg(feature = "mcp")]
 use crate::mcp::{McpPolicy, McpServer};
-#[cfg(any(feature = "describe", feature = "man"))]
+#[cfg(any(feature = "describe", feature = "man", feature = "skill"))]
 use crate::parser;
 #[cfg(feature = "usage")]
 use crate::usage;
@@ -575,6 +582,28 @@ fn man_candidates(catalog: &CommandCatalog) -> Vec<String> {
     out
 }
 
+#[cfg(any(feature = "man", feature = "skill"))]
+pub(super) fn parse_plain_builtin<C>(
+    app: &App<C>,
+    subcommand: &str,
+    builtin_cmd: &Command,
+    raw: &[OsString],
+) -> Result<ArgMatches, ExitCode>
+where
+    C: Parser + CommandFactory,
+{
+    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, subcommand, raw);
+    let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
+    if let Some(code) = try_emit_builtin_help(app, builtin_cmd, &sub_words, &raw_view) {
+        return Err(code);
+    }
+    let parse_cmd = parser::apply_defaults(builtin_cmd.clone());
+    parse_cmd.try_get_matches_from(&sub_raw).map_err(|error| {
+        let view = app.configured_view(View::new(&PRETTY, ColorMode::Never));
+        app.clap_error(&error, &view, &sub_words, builtin_cmd, None)
+    })
+}
+
 #[cfg(feature = "man")]
 pub(in crate::app) fn try_run_man<C>(
     app: &App<C>,
@@ -603,18 +632,9 @@ where
             ),
         command,
     );
-    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "man", raw);
-    let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-    if let Some(code) = try_emit_builtin_help(app, &man_cmd, &sub_words, &raw_view) {
-        return Some(code);
-    }
-    let parse_cmd = parser::apply_defaults(man_cmd.clone());
-    let matches = match parse_cmd.try_get_matches_from(&sub_raw) {
+    let matches = match parse_plain_builtin(app, "man", &man_cmd, raw) {
         Ok(matches) => matches,
-        Err(error) => {
-            let view = app.configured_view(View::new(&PRETTY, ColorMode::Never));
-            return Some(app.clap_error(&error, &view, &sub_words, &man_cmd, None));
-        }
+        Err(code) => return Some(code),
     };
     let path: Vec<&str> = matches
         .get_many::<String>("path")

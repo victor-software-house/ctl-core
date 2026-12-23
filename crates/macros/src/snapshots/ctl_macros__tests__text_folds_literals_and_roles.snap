@@ -1,0 +1,20 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&expanded)
+---
+fn __expanded() {
+    {
+        let mut __ctl_text = ::ctl_core::document::Text::new();
+        __ctl_text = __ctl_text.text("Commit every ");
+        let _: fn() = || {
+            let _ = ::ctl_core::__dsl::inline::code;
+        };
+        __ctl_text = __ctl_text
+            .append_spans(::ctl_core::document::Role::Code, "pm.lock");
+        let _: fn() = || {
+            let _ = ::ctl_core::__dsl::inline::br;
+        };
+        __ctl_text = __ctl_text.hard_break();
+        __ctl_text
+    }
+}
