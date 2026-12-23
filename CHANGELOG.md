@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.13](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.12...v0.9.0-rc.13) - 2026-12-23
+
+### Breaking
+
+- Add `App::command_metas` for batch command metadata registration, structured `CommandExample` rich `Text` summaries (`ExamplesLayout::{Auto, Table, Sections, Script}` with `--help` projection via `HelpExamples` and rich inline `{ ... }` + `code_block` support in `skill!`), deterministic column-aligned GFM Markdown tables (`MarkdownOptions::aligned_tables`, `MARKDOWN_ALIGNED`, `Document::to_markdown_with`, and `align_tables;` in `skill!`), composable CLI surface crawling and snapshot testing (`SurfaceCrawl`, `App::surface_cases`, `SurfaceRunner::builder()`, `assert_surface_snapshots!`, and `surface_snapshot_tests!` in `ctl-fixture`), and fix a multi-line `nishiki` token buffer carry-over bug in `highlight` ([#467](https://github.com/victor-software-house/ctl-core/pull/467)).
+
 ## ctl-core [0.9.0-rc.12](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.11...v0.9.0-rc.12) - 2026-12-23
 
 - Add opt-in `ctl-git` (`git`, `git-push`) and `ctl-forge` (`forge`, `forge-blocking`, `forge-github-*`, `forge-github-graphql`) leaf crates with pure-Rust Smart HTTP v1 push, host allowlists, HTTPS enforcement, `TokenResolver`, `progeny`-generated GitHub REST (`2026-03-10`) bindings, and `cynic`-checked GitHub GraphQL support ([#463](https://github.com/victor-software-house/ctl-core/pull/463)).
