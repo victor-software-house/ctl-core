@@ -141,12 +141,10 @@ pub struct LiveRegion {
 }
 
 impl LiveRegion {
-    /// Start an in-place live region backed by `encoder`.
-    #[must_use]
-    pub const fn new(encoder: Encoder) -> Self {
+    const fn with_mode(encoder: Encoder, mode: RedrawMode) -> Self {
         Self {
             encoder,
-            mode: RedrawMode::InPlace,
+            mode,
             columns: None,
             drawn_lines: 0,
             cursor_row: 0,
@@ -159,23 +157,17 @@ impl LiveRegion {
         }
     }
 
+    /// Start an in-place live region backed by `encoder`.
+    #[must_use]
+    pub const fn new(encoder: Encoder) -> Self {
+        Self::with_mode(encoder, RedrawMode::InPlace)
+    }
+
     /// Start an append-only region backed by `encoder` that never emits cursor
     /// movement or cursor visibility escape sequences.
     #[must_use]
     pub const fn append(encoder: Encoder) -> Self {
-        Self {
-            encoder,
-            mode: RedrawMode::Append,
-            columns: None,
-            drawn_lines: 0,
-            cursor_row: 0,
-            cursor_hidden: false,
-            last_lines: Vec::new(),
-            last_encoded: Vec::new(),
-            last_row_counts: Vec::new(),
-            last_cursor: None,
-            reflowed: false,
-        }
+        Self::with_mode(encoder, RedrawMode::Append)
     }
 
     /// Start a live region matching `terminal`'s colour depth, hyperlink

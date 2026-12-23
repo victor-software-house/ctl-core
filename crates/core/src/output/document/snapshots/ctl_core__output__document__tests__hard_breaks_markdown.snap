@@ -1,0 +1,15 @@
+---
+source: crates/core/src/output/document/tests.rs
+expression: md.text()
+---
+# Title line
+
+First line.\
+Second line.
+
+- Lead line.\
+  Continuation line.
+
+| Flag | Description |
+| --- | --- |
+| `--env` | Line A.<br>Line B. |

@@ -1,6 +1,6 @@
 //! JSON Schema for the keys an input document accepts on one command.
 //!
-//! Calls [`arg_filter::usable`] and [`arg_filter::named`] so the
+//! Calls [`usable`] and [`named`] so the
 //! keys in the schema match what reading a document accepts.
 
 use std::any::TypeId;

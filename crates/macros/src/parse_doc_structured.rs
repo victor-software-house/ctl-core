@@ -5,7 +5,7 @@ use proc_macro2::{Delimiter, Ident, Span, TokenStream};
 use quote::quote;
 
 use crate::cursor::{Cursor, Diagnostics};
-use crate::parse_inline::{InlineStop, parse_control, parse_inline_stmts, role_variant_tokens};
+use crate::parse_inline::{parse_control, parse_inline_block, role_variant_tokens};
 
 /// Parse `table { head { ... } row { ... } }` or `table(role) { ... }`.
 pub(crate) fn parse_table(
@@ -160,14 +160,7 @@ fn parse_table_cell(cell: &TokenStream, diag: &mut Diagnostics) -> TokenStream {
     if let Some(braces) = c.eat_group(Delimiter::Brace)
         && c.is_empty()
     {
-        let mut inner = Cursor::new(braces.stream());
-        let text_ident = Ident::new("__ctl_cell", Span::mixed_site());
-        let body = parse_inline_stmts(&mut inner, &text_ident, InlineStop::EndOfStream, diag);
-        return quote! {{
-            let mut #text_ident = ::ctl_core::document::Text::new();
-            #body
-            #text_ident
-        }};
+        return parse_inline_block(braces.stream(), "__ctl_cell", diag);
     }
     quote!(::ctl_core::document::Text::from(#cell))
 }
@@ -222,14 +215,7 @@ fn parse_fields_entries(
         };
         let val_tokens = if let Some(braces) = cursor.eat_group(Delimiter::Brace) {
             let _ = cursor.eat_punct(',');
-            let mut inner = Cursor::new(braces.stream());
-            let text_ident = Ident::new("__ctl_field_val", Span::mixed_site());
-            let body = parse_inline_stmts(&mut inner, &text_ident, InlineStop::EndOfStream, diag);
-            quote! {{
-                let mut #text_ident = ::ctl_core::document::Text::new();
-                #body
-                #text_ident
-            }}
+            parse_inline_block(braces.stream(), "__ctl_field_val", diag)
         } else {
             cursor.collect_until_sep()
         };

@@ -1,0 +1,10 @@
+---
+source: crates/core/src/output/document/tests.rs
+expression: store.to_markdown()
+---
+- Run `pm verify` against `pm.lock`.
+- Run `pm store gc --dry-run` first.
+
+  ```sh
+  pm store gc --dry-run
+  ```

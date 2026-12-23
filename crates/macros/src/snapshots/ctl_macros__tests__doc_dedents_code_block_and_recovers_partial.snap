@@ -1,0 +1,29 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&expanded)
+---
+fn __expanded() {
+    {
+        let mut __ctl_doc = ::ctl_core::document::Document::new();
+        let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+            if let ::ctl_core::__dsl::completions::DocBlocks::code_block {} = __v {}
+        };
+        __ctl_doc = __ctl_doc
+            .code(
+                ::ctl_core::document::CodeBlock::new(
+                    "yaml",
+                    "# doc.yaml\ndir: other/.changeset\n",
+                ),
+            );
+        let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+            if let ::ctl_core::__dsl::completions::DocBlocks::code_block {} = __v {}
+        };
+        __ctl_doc = __ctl_doc
+            .code(::ctl_core::document::CodeBlock::new("yaml", "    keep"));
+        let _: fn() = || {
+            use ::ctl_core::__dsl::completions::DocBlocks::*;
+            let _ = sec;
+        };
+        __ctl_doc
+    }
+}

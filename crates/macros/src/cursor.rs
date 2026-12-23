@@ -2,9 +2,7 @@
 //! `proc_macro2::TokenStream`.
 
 use proc_macro2::{Delimiter, Group, Ident, Literal, Punct, Spacing, Span, TokenStream, TokenTree};
-use quote::{ToTokens as _, quote_spanned};
-
-use crate::dedent::decode_string_literal;
+use quote::{ToTokens as _, quote, quote_spanned};
 
 /// Collected compile errors emitted alongside partial recovered expansions.
 #[derive(Debug, Default)]
@@ -180,6 +178,17 @@ impl Cursor {
         out
     }
 
+    /// Collect tokens up to (without consuming) the next `{ ... }` group.
+    pub(crate) fn eat_until_brace(&mut self) -> TokenStream {
+        let mut out = TokenStream::new();
+        while !self.is_empty() && !self.peek_group(Delimiter::Brace) {
+            if let Some(tt) = self.next() {
+                tt.to_tokens(&mut out);
+            }
+        }
+        out
+    }
+
     /// Split a comma-separated list of expression token streams inside a group.
     pub(crate) fn split_comma_exprs(stream: TokenStream) -> Vec<TokenStream> {
         let mut items = Vec::new();
@@ -239,6 +248,13 @@ impl Cursor {
     }
 }
 
+/// Decode a Rust string literal (`"..."`, `r"..."`, `r#"..."#`) via `litrs`.
+fn decode_string_literal(lit: &Literal) -> Option<String> {
+    litrs::StringLit::parse(lit.to_string())
+        .ok()
+        .map(litrs::StringLit::into_value)
+}
+
 /// If `stream` consists solely of one decoded Rust string literal, return it.
 pub(crate) fn as_single_string_lit(stream: &TokenStream) -> Option<StringLit> {
     let mut iter = stream.clone().into_iter();
@@ -255,5 +271,52 @@ pub(crate) fn as_single_string_lit(stream: &TokenStream) -> Option<StringLit> {
             raw: lit,
         });
     }
+    None
+}
+
+/// Emit a dead-code probe referencing one documented symbol at its token
+/// `Span`.
+pub(crate) fn probe_symbol(path: &TokenStream) -> TokenStream {
+    quote! {
+        let _: fn() = || { let _ = #path; };
+    }
+}
+
+/// Emit a dead-code recovery probe importing `module_path::*` so
+/// `rust-analyzer` suggests matching keywords at `ident`'s exact `Span`.
+pub(crate) fn probe_glob(module_path: &TokenStream, ident: &Ident) -> TokenStream {
+    quote! {
+        let _: fn() = || {
+            use #module_path::*;
+            let _ = #ident;
+        };
+    }
+}
+
+/// Emit a dead-code probe matching a struct-like enum variant for hover docs
+/// and go-to-definition.
+pub(crate) fn probe_struct_variant(enum_path: &TokenStream, ident: &Ident) -> TokenStream {
+    quote! {
+        let _: fn(#enum_path) = |__v| {
+            if let #enum_path::#ident {} = __v {}
+        };
+    }
+}
+
+/// Emit `.ident(const { Type::from_static(#raw) })` anchored on the literal's
+/// `Span` when `expr` is a single string literal, or `.ident(#expr)` otherwise.
+pub(crate) fn emit_const_static_setter(
+    ident: &Ident,
+    expr: &TokenStream,
+    type_path: &TokenStream,
+    out: &mut TokenStream,
+) -> Option<StringLit> {
+    if let Some(lit) = as_single_string_lit(expr) {
+        let raw = &lit.raw;
+        let arg = quote_spanned!(lit.span => const { #type_path::from_static(#raw) });
+        out.extend(quote!(.#ident(#arg)));
+        return Some(lit);
+    }
+    out.extend(quote!(.#ident(#expr)));
     None
 }

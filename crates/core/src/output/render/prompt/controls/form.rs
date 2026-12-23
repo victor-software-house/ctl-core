@@ -130,17 +130,7 @@ impl<S, R: Read, W: Write> Form<S, R, W> {
         B: Fn(&S) -> Wdg + 'static,
         A: Fn(&mut S, Wdg::Output) + 'static,
     {
-        self.step(move |state, session, meta| {
-            let mut widget = build(state);
-            match session.ask_step(&mut widget, meta.navigation(), Some(meta.progress()))? {
-                StepOutcome::Submitted(value) => {
-                    apply(state, value);
-                    Ok(StepNav::Next)
-                }
-                StepOutcome::Back => Ok(StepNav::Back),
-                StepOutcome::Cancelled => Ok(StepNav::Cancel),
-            }
-        })
+        self.step(move |state, session, meta| run_widget_step(state, session, meta, &build, &apply))
     }
 
     /// Append a conditional [`Widget`] step that runs only when
@@ -154,15 +144,7 @@ impl<S, R: Read, W: Write> Form<S, R, W> {
         A: Fn(&mut S, Wdg::Output) + 'static,
     {
         self.step_when(predicate, move |state, session, meta| {
-            let mut widget = build(state);
-            match session.ask_step(&mut widget, meta.navigation(), Some(meta.progress()))? {
-                StepOutcome::Submitted(value) => {
-                    apply(state, value);
-                    Ok(StepNav::Next)
-                }
-                StepOutcome::Back => Ok(StepNav::Back),
-                StepOutcome::Cancelled => Ok(StepNav::Cancel),
-            }
+            run_widget_step(state, session, meta, &build, &apply)
         })
     }
 
@@ -225,5 +207,23 @@ impl<S: fmt::Debug, R, W> fmt::Debug for Form<S, R, W> {
             .field("state", &self.state)
             .field("step_count", &self.steps.len())
             .finish()
+    }
+}
+
+fn run_widget_step<S, R: Read, W: Write, Wdg: Widget>(
+    state: &mut S,
+    session: &mut PromptSession<R, W>,
+    meta: StepMeta,
+    build: &impl Fn(&S) -> Wdg,
+    apply: &impl Fn(&mut S, Wdg::Output),
+) -> Result<StepNav, PromptError> {
+    let mut widget = build(state);
+    match session.ask_step(&mut widget, meta.navigation(), Some(meta.progress()))? {
+        StepOutcome::Submitted(value) => {
+            apply(state, value);
+            Ok(StepNav::Next)
+        }
+        StepOutcome::Back => Ok(StepNav::Back),
+        StepOutcome::Cancelled => Ok(StepNav::Cancel),
     }
 }

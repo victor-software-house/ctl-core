@@ -17,9 +17,6 @@ pub const MAX_LINK_LEN: usize = 2083;
 /// The digits of a percent-encoded byte, in upper case as RFC 3986 prefers.
 const HEX_DIGITS: &[u8; 16] = b"0123456789ABCDEF";
 
-/// The schemes a [`Link`] may have.
-const SCHEMES: [&str; 3] = ["http", "https", "file"];
-
 /// Why a [`Link`] was refused.
 ///
 /// The enum is `#[non_exhaustive]`: a `match` needs a wildcard arm.
@@ -110,7 +107,7 @@ impl Link {
         if url.len() > MAX_LINK_LEN {
             return Err(LinkError::TooLong { length: url.len() });
         }
-        if !has_scheme(url) {
+        if !has_scheme(url.as_bytes()) {
             return Err(LinkError::Scheme);
         }
         if let Some(character) = url.chars().find(|character| is_unsafe(*character)) {
@@ -172,16 +169,16 @@ impl Link {
             "link exceeds maximum 2083 bytes"
         );
         assert!(
-            has_scheme_const(bytes),
+            has_scheme(bytes),
             "link must start with http://, https://, or file:// followed by content"
         );
-        let mut index = 0;
-        while index < bytes.len() {
+        let mut rest = bytes;
+        while let [byte, tail @ ..] = rest {
             assert!(
-                bytes[index].is_ascii_graphic(),
+                byte.is_ascii_graphic(),
                 "link must contain printable non-whitespace ASCII only"
             );
-            index += 1;
+            rest = tail;
         }
     }
 
@@ -212,39 +209,17 @@ impl fmt::Display for Link {
     }
 }
 
-/// `const` scheme check matching [`has_scheme`].
-const fn has_scheme_const(bytes: &[u8]) -> bool {
-    starts_with_scheme_const(bytes, b"http")
-        || starts_with_scheme_const(bytes, b"https")
-        || starts_with_scheme_const(bytes, b"file")
+/// Whether `bytes` starts with an allowed scheme (`http`, `https`, or `file`),
+/// `://`, and at least one more byte (including `file:///` with an empty host).
+const fn has_scheme(bytes: &[u8]) -> bool {
+    starts_with_scheme(bytes, b"http")
+        || starts_with_scheme(bytes, b"https")
+        || starts_with_scheme(bytes, b"file")
 }
 
-const fn starts_with_scheme_const(bytes: &[u8], scheme: &[u8]) -> bool {
-    if bytes.len() <= scheme.len() + 3 {
-        return false;
-    }
-    let mut index = 0;
-    while index < scheme.len() {
-        if !bytes[index].eq_ignore_ascii_case(&scheme[index]) {
-            return false;
-        }
-        index += 1;
-    }
-    bytes[scheme.len()] == b':'
-        && bytes[scheme.len() + 1] == b'/'
-        && bytes[scheme.len() + 2] == b'/'
-}
-
-/// Whether `url` starts with an allowed scheme, `://`, and at least one more
-/// character, or is `file:///` with the empty host.
-fn has_scheme(url: &str) -> bool {
-    SCHEMES.iter().any(|scheme| {
-        url.split_at_checked(scheme.len())
-            .is_some_and(|(head, rest)| {
-                head.eq_ignore_ascii_case(scheme)
-                    && rest
-                        .strip_prefix("://")
-                        .is_some_and(|rest| !rest.is_empty())
-            })
-    })
+const fn starts_with_scheme(bytes: &[u8], scheme: &[u8]) -> bool {
+    matches!(
+        bytes.split_at_checked(scheme.len()),
+        Some((head, [b':', b'/', b'/', _, ..])) if head.eq_ignore_ascii_case(scheme)
+    )
 }

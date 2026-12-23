@@ -163,18 +163,14 @@ impl<'a> FrameContext<'a> {
         self.progress
     }
 
-    /// Build an active step header line: `◆  {prompt}` plus an optional badge
-    /// and form step counter.
-    #[must_use]
-    pub fn header_active(&self, prompt: &str, badge: Option<&str>, tone: RailTone) -> Line {
-        let mut line = Line::new();
-        let (marker, marker_style) = match tone {
+    fn active_marker(&self, tone: RailTone) -> (&str, Style) {
+        match tone {
             RailTone::Active => (self.glyphs.active_glyph(), self.theme.accent_style()),
             RailTone::Warning => (self.glyphs.warning_glyph(), self.theme.warning_style()),
-        };
-        line.push(Span::new(marker, marker_style));
-        line.push(Span::new("  ", Style::new()));
-        line.push(Span::new(prompt, self.theme.title_style()));
+        }
+    }
+
+    fn append_header_meta(&self, line: &mut Line, badge: Option<&str>) {
         if let Some(extra) = badge {
             line.push(Span::new("  ", Style::new()));
             line.push(Span::new(extra, self.theme.muted_style()));
@@ -186,6 +182,18 @@ impl<'a> FrameContext<'a> {
                 self.theme.muted_style(),
             ));
         }
+    }
+
+    /// Build an active step header line: `◆  {prompt}` plus an optional badge
+    /// and form step counter.
+    #[must_use]
+    pub fn header_active(&self, prompt: &str, badge: Option<&str>, tone: RailTone) -> Line {
+        let mut line = Line::new();
+        let (marker, marker_style) = self.active_marker(tone);
+        line.push(Span::new(marker, marker_style));
+        line.push(Span::new("  ", Style::new()));
+        line.push(Span::new(prompt, self.theme.title_style()));
+        self.append_header_meta(&mut line, badge);
         line
     }
 
@@ -202,27 +210,14 @@ impl<'a> FrameContext<'a> {
         if single.width() <= self.width {
             return vec![single];
         }
-        let (marker, marker_style) = match tone {
-            RailTone::Active => (self.glyphs.active_glyph(), self.theme.accent_style()),
-            RailTone::Warning => (self.glyphs.warning_glyph(), self.theme.warning_style()),
-        };
+        let (marker, marker_style) = self.active_marker(tone);
         let mut first_prefix = Line::new();
         first_prefix.push(Span::new(marker, marker_style));
         first_prefix.push(Span::new("  ", Style::new()));
         let cont_prefix = self.active_rail_prefix(tone);
 
         let mut content = Line::from(Span::new(prompt, self.theme.title_style()));
-        if let Some(extra) = badge {
-            content.push(Span::new("  ", Style::new()));
-            content.push(Span::new(extra, self.theme.muted_style()));
-        }
-        if let Some((step, total)) = self.progress {
-            content.push(Span::new("  ", Style::new()));
-            content.push(Span::new(
-                format!("({step}/{total})"),
-                self.theme.muted_style(),
-            ));
-        }
+        self.append_header_meta(&mut content, badge);
         wrap_with_rail(&content, &first_prefix, &cont_prefix, self.width)
     }
 

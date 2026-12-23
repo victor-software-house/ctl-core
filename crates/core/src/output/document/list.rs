@@ -1,5 +1,4 @@
-//! Structured bulleted and numbered list blocks for
-//! [`Document`](super::Document).
+//! Structured bulleted and numbered list blocks for [`Document`].
 
 use super::{Block, CodeBlock, Document, Notice, Table, Text};
 

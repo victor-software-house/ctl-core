@@ -1,0 +1,10 @@
+---
+source: crates/core/src/output/document/tests.rs
+expression: projections.to_markdown()
+---
+| Preset | Directory | Environment variable |
+| --- | --- | --- |
+| `nu` | `nu` | `NU_LIB_DIRS` |
+| `skills` | `skills` | `PM_SKILLS_DIR` |
+
+Use `pm env --shell sh|nu|json` to print exports, or `pm path --projection <name>`.

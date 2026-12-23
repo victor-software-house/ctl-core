@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::{SkillDoc, SkillPart, SkillSentinel, SkillTopic};
 use crate::catalog::{CommandCatalog, CommandEntry, ErrorKindDoc, format_hints, required_names};
 use crate::document::{
-    CodeBlock, Column, Document, List, ListEntry, Role, Section, Table, Text, doc, text,
+    CodeBlock, Column, Document, List, ListEntry, Section, Table, Text, doc, text,
 };
 
 /// Whether a Tier 2 guide begins with YAML frontmatter.
@@ -87,10 +87,10 @@ fn default_stub_guidance(bin: &str, sentinel: &SkillSentinel) -> Document {
     let marker = stub_sentinel_prefix(bin, sentinel);
     doc! {
         p { "Run " code(format!("{bin} skill")) " directly without piping to load the current CLI guide." }
-        @if (marker.is_some()) {
+        @if let Some(marker) = marker {
             p {
                 "Confirm that output ends with "
-                code(marker.unwrap_or_default())
+                code(marker)
                 " so you know nothing was truncated."
             }
         }
@@ -340,7 +340,7 @@ fn append_commands_section(
             let aliases = if entry.visible_aliases.is_empty() {
                 Text::plain("-")
             } else {
-                join_code_spans(&entry.visible_aliases)
+                text! { code(&entry.visible_aliases) }
             };
             builder = builder.row((
                 entry.invocation(&catalog.name),
@@ -575,17 +575,6 @@ fn build_topics_table(bin: &str, topics: &[SkillTopic]) -> Table {
         ));
     }
     table.build()
-}
-
-fn join_code_spans(items: &[String]) -> Text {
-    let mut text = Text::new();
-    for (index, item) in items.iter().enumerate() {
-        if index > 0 {
-            text = text.text(", ");
-        }
-        text = text.span(Role::Code, item.clone());
-    }
-    text
 }
 
 fn stub_sentinel_prefix(bin: &str, sentinel: &SkillSentinel) -> Option<String> {

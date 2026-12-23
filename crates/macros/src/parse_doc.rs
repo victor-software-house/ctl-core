@@ -5,10 +5,11 @@
 use proc_macro2::{Delimiter, Ident, Span, TokenStream, TokenTree};
 use quote::quote;
 
-use crate::cursor::{Cursor, Diagnostics, as_single_string_lit};
-use crate::dedent::dedent_source;
+use crate::cursor::{
+    Cursor, Diagnostics, as_single_string_lit, probe_glob, probe_struct_variant, probe_symbol,
+};
 use crate::parse_doc_structured::{parse_fields, parse_table};
-use crate::parse_inline::{InlineStop, parse_control, parse_inline_stmts};
+use crate::parse_inline::{InlineStop, parse_control, parse_inline_block, parse_inline_stmts};
 
 /// Expand `doc! { ... }` into a `ctl_core::document::Document` expression.
 pub(crate) fn expand_doc(input: TokenStream) -> TokenStream {
@@ -25,6 +26,30 @@ pub(crate) fn expand_doc(input: TokenStream) -> TokenStream {
     }}
 }
 
+/// Try to consume a shared `@if`/`@for` directive or `(expr)` document splice,
+/// returning `true` when consumed.
+pub(crate) fn try_parse_doc_prefix(
+    cursor: &mut Cursor,
+    doc_ident: &Ident,
+    diag: &mut Diagnostics,
+    stmts: &mut TokenStream,
+) -> bool {
+    if cursor.peek_punct('@') {
+        parse_control(cursor, diag, stmts, |inner, inner_diag| {
+            parse_doc_blocks(inner, doc_ident, inner_diag)
+        });
+        return true;
+    }
+    if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
+        let expr = group.stream();
+        stmts.extend(quote! {
+            #doc_ident = #doc_ident.extend(#expr);
+        });
+        return true;
+    }
+    false
+}
+
 /// Parse zero or more document blocks and emit statements updating `doc_ident`.
 pub(crate) fn parse_doc_blocks(
     cursor: &mut Cursor,
@@ -33,21 +58,16 @@ pub(crate) fn parse_doc_blocks(
 ) -> TokenStream {
     let mut stmts = TokenStream::new();
     while !cursor.is_empty() {
-        if cursor.peek_punct('@') {
-            parse_control(cursor, diag, &mut stmts, |inner, inner_diag| {
-                parse_doc_blocks(inner, doc_ident, inner_diag)
-            });
-            continue;
-        }
-        if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
-            let expr = group.stream();
-            stmts.extend(quote! {
-                #doc_ident = #doc_ident.extend(#expr);
-            });
+        if try_parse_doc_prefix(cursor, doc_ident, diag, &mut stmts) {
             continue;
         }
         if let Some(ident) = cursor.eat_ident() {
-            parse_doc_block_ident(&ident, cursor, doc_ident, diag, &mut stmts);
+            if !parse_known_block(&ident, cursor, doc_ident, diag, &mut stmts) {
+                stmts.extend(probe_glob(
+                    &quote!(::ctl_core::__dsl::completions::DocBlocks),
+                    &ident,
+                ));
+            }
             continue;
         }
         if let Some(tt) = cursor.next() {
@@ -68,48 +88,43 @@ pub(crate) fn parse_known_block(
 ) -> bool {
     let name = ident.to_string();
     let span = ident.span();
+    let doc_blocks = quote!(::ctl_core::__dsl::completions::DocBlocks);
+
+    if name == "rule" {
+        stmts.extend(probe_symbol(&quote!(#doc_blocks::#ident)));
+        if cursor.eat_punct(';').is_some() {
+            stmts.extend(quote!(#doc_ident = #doc_ident.rule(::core::option::Option::None);));
+        } else if let Some(inline) = eat_inline_braces(cursor, span, "rule", diag) {
+            stmts.extend(
+                quote!(#doc_ident = #doc_ident.rule(::core::option::Option::Some(#inline));),
+            );
+        }
+        return true;
+    }
+
+    match name.as_str() {
+        "h" | "p" | "section" | "ul" | "ol" | "table" | "code_block" | "verbatim" | "fields"
+        | "notice" => stmts.extend(probe_struct_variant(&doc_blocks, ident)),
+        _ => return false,
+    }
+
     match name.as_str() {
         "h" => {
-            emit_struct_block_probe(ident, stmts);
             if let Some(inline) = eat_inline_braces(cursor, span, "h", diag) {
                 stmts.extend(quote!(#doc_ident = #doc_ident.heading(#inline);));
             }
-            true
         }
         "p" => {
-            emit_struct_block_probe(ident, stmts);
             if let Some(inline) = eat_inline_braces(cursor, span, "p", diag) {
                 stmts.extend(quote!(#doc_ident = #doc_ident.paragraph(#inline);));
             }
-            true
         }
-        "section" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_section(span, cursor, doc_ident, diag, stmts);
-            true
-        }
-        "ul" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_list(span, cursor, doc_ident, ListStyle::Bullets, diag, stmts);
-            true
-        }
-        "ol" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_list(span, cursor, doc_ident, ListStyle::Numbered, diag, stmts);
-            true
-        }
-        "table" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_table(span, cursor, doc_ident, diag, stmts);
-            true
-        }
-        "code_block" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_code_block(span, cursor, doc_ident, diag, stmts);
-            true
-        }
+        "section" => parse_section(span, cursor, doc_ident, diag, stmts),
+        "ul" => parse_list(span, cursor, doc_ident, ListStyle::Bullets, diag, stmts),
+        "ol" => parse_list(span, cursor, doc_ident, ListStyle::Numbered, diag, stmts),
+        "table" => parse_table(span, cursor, doc_ident, diag, stmts),
+        "code_block" => parse_code_block(span, cursor, doc_ident, diag, stmts),
         "verbatim" => {
-            emit_struct_block_probe(ident, stmts);
             if let Some(group) = cursor.eat_group(Delimiter::Brace) {
                 let expr = group.stream();
                 stmts.extend(quote! {
@@ -118,59 +133,12 @@ pub(crate) fn parse_known_block(
             } else {
                 diag.error(span, "expected `verbatim { expr }`");
             }
-            true
         }
-        "fields" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_fields(span, cursor, doc_ident, diag, stmts);
-            true
-        }
-        "notice" => {
-            emit_struct_block_probe(ident, stmts);
-            parse_notice(span, cursor, doc_ident, diag, stmts);
-            true
-        }
-        "rule" => {
-            stmts.extend(quote! {
-                let _: fn() = || { let _ = ::ctl_core::__dsl::completions::DocBlocks::#ident; };
-            });
-            if cursor.eat_punct(';').is_some() {
-                stmts.extend(quote!(#doc_ident = #doc_ident.rule(::core::option::Option::None);));
-            } else if let Some(inline) = eat_inline_braces(cursor, span, "rule", diag) {
-                stmts.extend(
-                    quote!(#doc_ident = #doc_ident.rule(::core::option::Option::Some(#inline));),
-                );
-            }
-            true
-        }
-        _ => false,
+        "fields" => parse_fields(span, cursor, doc_ident, diag, stmts),
+        "notice" => parse_notice(span, cursor, doc_ident, diag, stmts),
+        _ => return false,
     }
-}
-
-fn parse_doc_block_ident(
-    ident: &Ident,
-    cursor: &mut Cursor,
-    doc_ident: &Ident,
-    diag: &mut Diagnostics,
-    stmts: &mut TokenStream,
-) {
-    if parse_known_block(ident, cursor, doc_ident, diag, stmts) {
-        return;
-    }
-    stmts.extend(quote! {
-        let _: fn() = || {
-            use ::ctl_core::__dsl::completions::DocBlocks::*;
-            let _ = #ident;
-        };
-    });
-}
-
-fn emit_struct_block_probe(ident: &Ident, stmts: &mut TokenStream) {
-    stmts.extend(quote! {
-        let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
-            if let ::ctl_core::__dsl::completions::DocBlocks::#ident {} = __v {}
-        };
-    });
+    true
 }
 
 fn eat_inline_braces(
@@ -183,19 +151,7 @@ fn eat_inline_braces(
         diag.error(kw_span, format!("expected `{kw} {{ ... }}`"));
         return None;
     };
-    let mut inner_cursor = Cursor::new(group.stream());
-    let text_ident = Ident::new("__ctl_text", Span::mixed_site());
-    let body = parse_inline_stmts(
-        &mut inner_cursor,
-        &text_ident,
-        InlineStop::EndOfStream,
-        diag,
-    );
-    Some(quote! {{
-        let mut #text_ident = ::ctl_core::document::Text::new();
-        #body
-        #text_ident
-    }})
+    Some(parse_inline_block(group.stream(), "__ctl_text", diag))
 }
 
 fn parse_section(
@@ -208,14 +164,7 @@ fn parse_section(
     let title = if let Some(parens) = cursor.eat_group(Delimiter::Parenthesis) {
         parens.stream()
     } else if let Some(title_braces) = cursor.eat_group(Delimiter::Brace) {
-        let mut inner = Cursor::new(title_braces.stream());
-        let text_ident = Ident::new("__ctl_sec_title", Span::mixed_site());
-        let body = parse_inline_stmts(&mut inner, &text_ident, InlineStop::EndOfStream, diag);
-        quote! {{
-            let mut #text_ident = ::ctl_core::document::Text::new();
-            #body
-            #text_ident
-        }}
+        parse_inline_block(title_braces.stream(), "__ctl_sec_title", diag)
     } else {
         diag.error(
             span,
@@ -370,7 +319,7 @@ fn parse_code_block(
     let code_expr = match (lang, mode) {
         (Some(lang_expr), CodeDedent::Dedent) => {
             if let Some(lit) = as_single_string_lit(&src_expr) {
-                let dedented = dedent_source(&lit.decoded);
+                let dedented = unindent::unindent(&lit.decoded);
                 quote!(::ctl_core::document::CodeBlock::new(#lang_expr, #dedented))
             } else {
                 quote!(::ctl_core::document::CodeBlock::dedent(#lang_expr, #src_expr))
@@ -381,7 +330,7 @@ fn parse_code_block(
         }
         (None, CodeDedent::Dedent) => {
             if let Some(lit) = as_single_string_lit(&src_expr) {
-                let dedented = dedent_source(&lit.decoded);
+                let dedented = unindent::unindent(&lit.decoded);
                 quote!(::ctl_core::document::CodeBlock::plain(#dedented))
             } else {
                 quote!(::ctl_core::document::CodeBlock::dedent_plain(#src_expr))

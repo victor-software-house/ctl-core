@@ -1,0 +1,11 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&expanded)
+---
+fn __expanded() {
+    {
+        let mut __ctl_text = ::ctl_core::document::Text::new();
+        __ctl_text = __ctl_text.text("a\tb\r\n'\"\\\0A😀raw \"text\"hello world");
+        __ctl_text
+    }
+}

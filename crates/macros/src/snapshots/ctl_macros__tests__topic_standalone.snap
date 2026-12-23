@@ -1,0 +1,28 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&standalone)
+---
+fn __expanded() {
+    {
+        {
+            let mut __ctl_topic_doc = ::ctl_core::document::Document::new();
+            let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                if let ::ctl_core::__dsl::completions::DocBlocks::p {} = __v {}
+            };
+            __ctl_topic_doc = __ctl_topic_doc
+                .paragraph({
+                    let mut __ctl_text = ::ctl_core::document::Text::new();
+                    __ctl_text = __ctl_text.text("Exports env vars.");
+                    __ctl_text
+                });
+            ::ctl_core::catalog::skill::SkillTopic::builder()
+                .slug(const {
+                    ::ctl_core::catalog::skill::TopicSlug::from_static("projections")
+                })
+                .summary("Built-in presets")
+                .aliases(["presets"])
+                .body(__ctl_topic_doc)
+                .build()
+        }
+    }
+}

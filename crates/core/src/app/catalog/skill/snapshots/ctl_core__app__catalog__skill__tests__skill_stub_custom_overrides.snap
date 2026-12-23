@@ -1,0 +1,18 @@
+---
+source: crates/core/src/app/catalog/skill/tests.rs
+expression: stub
+---
+---
+name: toy
+description: Manage toy tasks
+metadata:
+  owner: ops
+---
+
+# toy
+
+Custom stub intro.
+
+## Live guide
+
+Custom guidance only.

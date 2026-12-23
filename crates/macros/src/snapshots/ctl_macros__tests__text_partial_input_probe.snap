@@ -1,0 +1,15 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&partial)
+---
+fn __expanded() {
+    {
+        let mut __ctl_text = ::ctl_core::document::Text::new();
+        __ctl_text = __ctl_text.text("Run ");
+        let _: fn() = || {
+            use ::ctl_core::__dsl::inline::*;
+            let _ = co;
+        };
+        __ctl_text
+    }
+}

@@ -52,49 +52,112 @@ impl fmt::Display for FrontmatterError {
 
 impl Error for FrontmatterError {}
 
+#[derive(Clone, Copy)]
+enum SlugIssue {
+    Empty,
+    TooLong,
+    BoundaryHyphen,
+    ConsecutiveHyphens,
+    InvalidByte,
+}
+
+#[derive(Clone, Copy)]
+enum TextIssue {
+    Empty,
+    Untrimmed,
+    TooLong,
+}
+
+/// Single-source slug validator shared by compile-time `const` checks and
+/// runtime parsing.
+const fn check_slug(raw: &str) -> Result<(), SlugIssue> {
+    let bytes = raw.as_bytes();
+    let ([first, ..], [.., last]) = (bytes, bytes) else {
+        return Err(SlugIssue::Empty);
+    };
+    if bytes.len() > MAX_SKILL_NAME_LEN {
+        return Err(SlugIssue::TooLong);
+    }
+    if *first == b'-' || *last == b'-' {
+        return Err(SlugIssue::BoundaryHyphen);
+    }
+    let mut rest = bytes;
+    let mut prev_dash = false;
+    while let [byte, tail @ ..] = rest {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-') {
+            return Err(SlugIssue::InvalidByte);
+        }
+        if prev_dash && *byte == b'-' {
+            return Err(SlugIssue::ConsecutiveHyphens);
+        }
+        prev_dash = *byte == b'-';
+        rest = tail;
+    }
+    Ok(())
+}
+
 /// Compile-time slug validation backing [`SkillName::from_static`] and
 /// [`TopicSlug::from_static`].
 const fn assert_valid_slug(raw: &str) {
-    let bytes = raw.as_bytes();
-    assert!(!bytes.is_empty(), "skill slug must not be empty");
+    let Err(issue) = check_slug(raw) else {
+        return;
+    };
     assert!(
-        bytes.len() <= MAX_SKILL_NAME_LEN,
+        !matches!(issue, SlugIssue::Empty),
+        "skill slug must not be empty"
+    );
+    assert!(
+        !matches!(issue, SlugIssue::TooLong),
         "skill slug exceeds maximum 64 bytes"
     );
     assert!(
-        bytes[0] != b'-' && bytes[bytes.len() - 1] != b'-',
+        !matches!(issue, SlugIssue::BoundaryHyphen),
         "skill slug must not start or end with `-`"
     );
-    let mut index = 0;
-    let mut prev_dash = false;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        let valid = byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-';
-        assert!(
-            valid,
-            "skill slug must contain only lowercase ASCII letters, digits, and `-`"
-        );
-        assert!(
-            !(prev_dash && byte == b'-'),
-            "skill slug must not contain consecutive `--`"
-        );
-        prev_dash = byte == b'-';
-        index += 1;
+    assert!(
+        !matches!(issue, SlugIssue::ConsecutiveHyphens),
+        "skill slug must not contain consecutive `--`"
+    );
+    assert!(
+        !matches!(issue, SlugIssue::InvalidByte),
+        "skill slug must contain only lowercase ASCII letters, digits, and `-`"
+    );
+    match issue {
+        SlugIssue::Empty
+        | SlugIssue::TooLong
+        | SlugIssue::BoundaryHyphen
+        | SlugIssue::ConsecutiveHyphens
+        | SlugIssue::InvalidByte => {}
     }
 }
 
 /// Count Unicode scalar values in UTF-8 `raw` inside a `const fn`.
 const fn count_utf8_chars(raw: &str) -> usize {
-    let bytes = raw.as_bytes();
+    let mut rest = raw.as_bytes();
     let mut count = 0usize;
-    let mut index = 0usize;
-    while index < bytes.len() {
-        if (bytes[index] & 0xc0) != 0x80 {
+    while let [byte, tail @ ..] = rest {
+        if (*byte & 0xc0) != 0x80 {
             count += 1;
         }
-        index += 1;
+        rest = tail;
     }
     count
+}
+
+/// Single-source non-empty, trimmed, length-bounded text validator shared by
+/// compile-time `const` checks and runtime parsing.
+const fn check_trimmed_text(raw: &str, max_chars: usize) -> Result<(), TextIssue> {
+    let bytes = raw.as_bytes();
+    let ([first, ..], [.., last]) = (bytes, bytes) else {
+        return Err(TextIssue::Empty);
+    };
+    if first.is_ascii_whitespace() || last.is_ascii_whitespace() {
+        return Err(TextIssue::Untrimmed);
+    }
+    if count_utf8_chars(raw) > max_chars {
+        return Err(TextIssue::TooLong);
+    }
+    Ok(())
 }
 
 /// Compile-time check for a static `compatibility` note (non-empty, trimmed,
@@ -105,16 +168,24 @@ const fn count_utf8_chars(raw: &str) -> usize {
 /// Fails compilation in `const` evaluation when `raw` is empty, has leading or
 /// trailing ASCII whitespace, or exceeds [`MAX_COMPATIBILITY_LEN`] characters.
 pub const fn assert_valid_compatibility(raw: &str) {
-    let bytes = raw.as_bytes();
-    assert!(!bytes.is_empty(), "skill compatibility must not be empty");
+    let Err(issue) = check_trimmed_text(raw, MAX_COMPATIBILITY_LEN) else {
+        return;
+    };
     assert!(
-        !bytes[0].is_ascii_whitespace() && !bytes[bytes.len() - 1].is_ascii_whitespace(),
+        !matches!(issue, TextIssue::Empty),
+        "skill compatibility must not be empty"
+    );
+    assert!(
+        !matches!(issue, TextIssue::Untrimmed),
         "static skill compatibility must not have leading or trailing whitespace"
     );
     assert!(
-        count_utf8_chars(raw) <= MAX_COMPATIBILITY_LEN,
+        !matches!(issue, TextIssue::TooLong),
         "skill compatibility exceeds maximum 500 characters"
     );
+    match issue {
+        TextIssue::Empty | TextIssue::Untrimmed | TextIssue::TooLong => {}
+    }
 }
 
 /// Compile-time check that every slug or alias in `names` is unique under
@@ -125,17 +196,17 @@ pub const fn assert_valid_compatibility(raw: &str) {
 /// Fails compilation in `const` evaluation when two entries match
 /// case-insensitively.
 pub const fn assert_unique_topic_names(names: &[&str]) {
-    let mut i = 0;
-    while i < names.len() {
-        let mut j = i + 1;
-        while j < names.len() {
+    let mut remaining = names;
+    while let [first, rest @ ..] = remaining {
+        let mut cursor = rest;
+        while let [second, tail @ ..] = cursor {
             assert!(
-                !names[i].eq_ignore_ascii_case(names[j]),
+                !first.eq_ignore_ascii_case(second),
                 "duplicate topic slug or alias (case-insensitive)"
             );
-            j += 1;
+            cursor = tail;
         }
-        i += 1;
+        remaining = rest;
     }
 }
 
@@ -245,37 +316,48 @@ impl AsRef<str> for TopicSlug {
 
 /// Validate a slug (`name` or topic slug) under `agentskills.io` naming rules.
 pub(crate) fn validate_slug(field: &'static str, raw: &str) -> Result<(), FrontmatterError> {
-    if raw.is_empty() {
-        return Err(FrontmatterError::new(field, "must not be empty"));
-    }
-    if raw.len() > MAX_SKILL_NAME_LEN {
-        return Err(FrontmatterError::new(
+    match check_slug(raw) {
+        Ok(()) => Ok(()),
+        Err(SlugIssue::Empty) => Err(FrontmatterError::new(field, "must not be empty")),
+        Err(SlugIssue::TooLong) => Err(FrontmatterError::new(
             field,
             format!("length {} exceeds maximum {MAX_SKILL_NAME_LEN}", raw.len()),
-        ));
-    }
-    if raw.starts_with('-') || raw.ends_with('-') {
-        return Err(FrontmatterError::new(
+        )),
+        Err(SlugIssue::BoundaryHyphen) => Err(FrontmatterError::new(
             field,
             format!("`{raw}` must not start or end with `-`"),
-        ));
-    }
-    if raw.contains("--") {
-        return Err(FrontmatterError::new(
+        )),
+        Err(SlugIssue::ConsecutiveHyphens) => Err(FrontmatterError::new(
             field,
             format!("`{raw}` must not contain consecutive `--`"),
-        ));
-    }
-    if !raw
-        .bytes()
-        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-    {
-        return Err(FrontmatterError::new(
+        )),
+        Err(SlugIssue::InvalidByte) => Err(FrontmatterError::new(
             field,
             format!("`{raw}` must contain only lowercase ASCII letters, digits, and `-`"),
-        ));
+        )),
     }
-    Ok(())
+}
+
+/// Validate a non-empty, length-bounded text field after trimming.
+fn validate_bounded_text<'a>(
+    field: &'static str,
+    raw: &'a str,
+    max_chars: usize,
+) -> Result<&'a str, FrontmatterError> {
+    let trimmed = raw.trim();
+    match check_trimmed_text(trimmed, max_chars) {
+        Ok(()) => Ok(trimmed),
+        Err(TextIssue::Empty | TextIssue::Untrimmed) => {
+            Err(FrontmatterError::new(field, "must not be empty"))
+        }
+        Err(TextIssue::TooLong) => Err(FrontmatterError::new(
+            field,
+            format!(
+                "length {} exceeds maximum {max_chars}",
+                count_utf8_chars(trimmed)
+            ),
+        )),
+    }
 }
 
 /// Validated `agentskills.io` skill description: non-empty and at most 1024
@@ -293,16 +375,23 @@ impl SkillDescription {
     /// leading or trailing whitespace, or exceeds 1024 characters.
     #[must_use]
     pub const fn from_static(raw: &'static str) -> Self {
-        let bytes = raw.as_bytes();
-        assert!(!bytes.is_empty(), "skill description must not be empty");
-        assert!(
-            !bytes[0].is_ascii_whitespace() && !bytes[bytes.len() - 1].is_ascii_whitespace(),
-            "static skill description must not have leading or trailing whitespace"
-        );
-        assert!(
-            count_utf8_chars(raw) <= MAX_SKILL_DESCRIPTION_LEN,
-            "skill description exceeds maximum 1024 characters"
-        );
+        if let Err(issue) = check_trimmed_text(raw, MAX_SKILL_DESCRIPTION_LEN) {
+            assert!(
+                !matches!(issue, TextIssue::Empty),
+                "skill description must not be empty"
+            );
+            assert!(
+                !matches!(issue, TextIssue::Untrimmed),
+                "static skill description must not have leading or trailing whitespace"
+            );
+            assert!(
+                !matches!(issue, TextIssue::TooLong),
+                "skill description exceeds maximum 1024 characters"
+            );
+            match issue {
+                TextIssue::Empty | TextIssue::Untrimmed | TextIssue::TooLong => {}
+            }
+        }
         Self(Cow::Borrowed(raw))
     }
 
@@ -314,17 +403,7 @@ impl SkillDescription {
     /// characters.
     pub fn parse(raw: impl Into<String>) -> Result<Self, FrontmatterError> {
         let candidate = raw.into();
-        let trimmed = candidate.trim();
-        if trimmed.is_empty() {
-            return Err(FrontmatterError::new("description", "must not be empty"));
-        }
-        let count = trimmed.chars().count();
-        if count > MAX_SKILL_DESCRIPTION_LEN {
-            return Err(FrontmatterError::new(
-                "description",
-                format!("length {count} exceeds maximum {MAX_SKILL_DESCRIPTION_LEN}"),
-            ));
-        }
+        let trimmed = validate_bounded_text("description", &candidate, MAX_SKILL_DESCRIPTION_LEN)?;
         Ok(Self(Cow::Owned(trimmed.to_owned())))
     }
 
@@ -435,19 +514,11 @@ impl SkillFrontmatter {
         {
             errors.push(FrontmatterError::new("license", "must not be empty"));
         }
-        if let Some(compatibility) = &self.compatibility {
-            let trimmed = compatibility.trim();
-            if trimmed.is_empty() {
-                errors.push(FrontmatterError::new("compatibility", "must not be empty"));
-            } else if trimmed.chars().count() > MAX_COMPATIBILITY_LEN {
-                errors.push(FrontmatterError::new(
-                    "compatibility",
-                    format!(
-                        "length {} exceeds maximum {MAX_COMPATIBILITY_LEN}",
-                        trimmed.chars().count()
-                    ),
-                ));
-            }
+        if let Some(compatibility) = &self.compatibility
+            && let Err(error) =
+                validate_bounded_text("compatibility", compatibility, MAX_COMPATIBILITY_LEN)
+        {
+            errors.push(error);
         }
         for (key, val) in &self.metadata {
             if key.trim().is_empty() {

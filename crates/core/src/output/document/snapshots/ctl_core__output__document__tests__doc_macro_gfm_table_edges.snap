@@ -1,0 +1,7 @@
+---
+source: crates/core/src/output/document/tests.rs
+expression: table_edges.to_markdown()
+---
+| Command | Docs |
+| --- | --- |
+| `pm path --projection <name> & a\|b` | [ref](<https://example.test/a(b)\|c>) |

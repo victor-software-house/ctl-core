@@ -10,7 +10,6 @@
 //! Re-exported by `ctl-core` under its `document` and `skill` features.
 
 mod cursor;
-mod dedent;
 mod parse_doc;
 mod parse_doc_structured;
 mod parse_inline;

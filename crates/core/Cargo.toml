@@ -36,9 +36,9 @@ app = ["cli", "view", "help", "agent", "dep:anyhow"]
 cli = ["dep:clap"]
 
 ## Semantic presentation documents without a terminal engine. Adds
-## `ctl-text`, for the validated `Link` a span can point to, and `ctl-macros`
-## for the compile-time `doc!` and `text!` macros.
-document = ["dep:ctl-text", "dep:ctl-macros"]
+## `ctl-text` for validated `Link` values, `ctl-macros` for compile-time
+## `doc!` and `text!` macros, and `unindent` for runtime `CodeBlock::dedent`.
+document = ["dep:ctl-text", "dep:ctl-macros", "dep:unindent"]
 
 ## Serde models.
 json = ["dep:serde"]
@@ -206,6 +206,7 @@ schemars = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
+unindent = { workspace = true, optional = true }
 unixd = { workspace = true, optional = true }
 ctl-agents = { workspace = true, optional = true }
 ctl-fixture = { workspace = true, optional = true }
