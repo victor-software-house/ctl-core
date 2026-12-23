@@ -244,9 +244,7 @@ impl<R: Read> KeyReader<R> {
                     };
                     key
                 }
-                byte @ 0x01..=0x1a => {
-                    Key::Ctrl(char::from(b'a'.saturating_add(byte.saturating_sub(1))))
-                }
+                byte @ 0x01..=0x1a => Key::Ctrl(char::from(b'a' + (byte - 1))),
                 byte @ 0x21..=0x7e => Key::Char(char::from(byte)),
                 byte if byte >= 0x80 => self.read_utf8(byte)?.map_or(Key::Unknown, Key::Char),
                 _ => Key::Unknown,
@@ -306,7 +304,7 @@ impl<R: Read> KeyReader<R> {
                 }
                 byte if byte >= 0x80 => {
                     if let Some(ch) = self.read_utf8(byte)?
-                        && text.len().saturating_add(ch.len_utf8()) <= MAX_PASTE_BYTES
+                        && text.len() + ch.len_utf8() <= MAX_PASTE_BYTES
                     {
                         text.push(ch);
                     }

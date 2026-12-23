@@ -154,8 +154,11 @@ fn the_builtin_registry_holds_toml_then_yaml_then_jsonc_then_json() {
 #[test]
 fn a_format_is_a_trait_object_a_registry_can_hold() {
     let held: Vec<&'static dyn Format> = vec![&TOML, &YAML, &JSONC, &JSON, &KV];
-    let names: Vec<_> = held.iter().map(|format| format.name()).collect();
-    assert_eq!(names, ["toml", "yaml", "jsonc", "json", "kv"]);
+    assert!(
+        held.iter()
+            .map(|format| format.name())
+            .eq(["toml", "yaml", "jsonc", "json", "kv"])
+    );
 }
 
 #[test]

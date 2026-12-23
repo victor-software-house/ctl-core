@@ -308,7 +308,7 @@ impl Renderable for NoteBox<'_> {
         let inner_width = Self::inner_width(box_width);
         let child_lines = self.child.render(&context.at_width(inner_width));
 
-        let mut out = Vec::with_capacity(child_lines.len().saturating_add(4));
+        let mut out = Vec::with_capacity(child_lines.len() + 4);
         out.push(self.render_top(context, chars, box_width));
         if self.padding == NotePadding::Blank {
             out.push(self.render_blank(chars, box_width));

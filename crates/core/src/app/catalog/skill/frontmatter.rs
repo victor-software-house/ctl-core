@@ -137,7 +137,7 @@ const fn count_utf8_chars(raw: &str) -> usize {
     let mut count = 0usize;
     while let [byte, tail @ ..] = rest {
         if (*byte & 0xc0) != 0x80 {
-            count = count.saturating_add(1);
+            count += 1;
         }
         rest = tail;
     }
@@ -638,7 +638,7 @@ fn needs_yaml_quoting(raw: &str) -> bool {
 }
 
 fn yaml_quoted(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len().saturating_add(2));
+    let mut out = String::with_capacity(raw.len() + 2);
     out.push('"');
     for ch in raw.chars() {
         match ch {

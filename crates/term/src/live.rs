@@ -487,7 +487,7 @@ impl LiveRegion {
     /// Returns any I/O error raised while writing or flushing `writer`.
     pub fn finish<W: Write>(&mut self, writer: &mut W) -> io::Result<()> {
         if self.mode == RedrawMode::InPlace && self.drawn_lines > self.cursor_row {
-            let down = self.drawn_lines.saturating_sub(self.cursor_row);
+            let down = self.drawn_lines - self.cursor_row;
             let mut out = String::new();
             out.push_str("\u{1b}[");
             out.push_str(&down.to_string());
@@ -524,12 +524,12 @@ impl LiveRegion {
 fn push_vertical_move(out: &mut String, from_row: usize, to_row: usize) {
     out.push('\r');
     if from_row > to_row {
-        let up = from_row.saturating_sub(to_row);
+        let up = from_row - to_row;
         out.push_str("\u{1b}[");
         out.push_str(&up.to_string());
         out.push('A');
     } else if to_row > from_row {
-        let down = to_row.saturating_sub(from_row);
+        let down = to_row - from_row;
         out.push_str("\u{1b}[");
         out.push_str(&down.to_string());
         out.push('B');
@@ -601,8 +601,8 @@ fn physical_cursor(lines: &[Line], pos: CursorPosition, columns: Option<u16>) ->
 
     if remaining > 0 {
         let extra = col.saturating_add(remaining);
-        row = row.saturating_add(usize::from(extra.checked_div(cols).unwrap_or(0)));
-        col = extra.checked_rem(cols).unwrap_or(0);
+        row = row.saturating_add(usize::from(extra / cols));
+        col = extra % cols;
     }
 
     if col >= cols {

@@ -354,7 +354,7 @@ fn capture_records(
                         state: CapturedMcpState::TooLarge { bytes: budget_used },
                     });
                 }
-                let count = items.len().saturating_add(1);
+                let count = items.len() + 1;
                 on_progress(count, &value);
                 items.push(value);
                 all.push(record);

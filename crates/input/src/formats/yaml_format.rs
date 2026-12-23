@@ -158,14 +158,14 @@ fn offset_of(text: &str, location: Location) -> Option<usize> {
     let start: usize = text.split_inclusive('\n').take(line).map(str::len).sum();
     let content = text.get(start..)?.split('\n').next()?;
     let (bom, counted) = match content.strip_prefix('\u{feff}') {
-        Some(rest) if start == 0 => (content.len().saturating_sub(rest.len()), rest),
+        Some(rest) if start == 0 => (content.len() - rest.len(), rest),
         _ => (0, content),
     };
     let within = counted
         .char_indices()
         .nth(column)
         .map_or(counted.len(), |(index, _)| index);
-    Some(start.saturating_add(bom).saturating_add(within))
+    Some(start + bom + within)
 }
 
 /// The bytes a node is written at. The parser locates every node it builds,

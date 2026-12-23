@@ -227,7 +227,7 @@ impl<'a> Source<'a> {
     /// How many characters come before the trailing line breaks.
     pub(super) fn trimmed_length(self) -> usize {
         self.chars().enumerate().fold(0, |end, (index, character)| {
-            if matches!(character, '\n' | '\r') { end } else { index.saturating_add(1) }
+            if matches!(character, '\n' | '\r') { end } else { index + 1 }
         })
     }
 }
@@ -284,14 +284,18 @@ pub(super) fn lines(out: &mut Buffer, text: Source<'_>) {
 /// nothing is left.
 pub(super) fn inline(text: Source<'_>) -> Option<impl Iterator<Item = char> + '_> {
     let start = text.chars().take_while(|c| c.is_whitespace()).count();
-    let end = text.chars().enumerate().fold(0, |end, (index, character)| {
-        if character.is_whitespace() { end } else { index.saturating_add(1) }
-    });
+    let end =
+        text.chars().enumerate().fold(
+            0,
+            |end, (index, character)| {
+                if character.is_whitespace() { end } else { index + 1 }
+            },
+        );
     (start < end).then(move || {
         let mut after_return = false;
         text.chars()
             .skip(start)
-            .take(end.saturating_sub(start))
+            .take(end - start)
             .filter_map(move |character| {
                 let was_return = mem::replace(&mut after_return, character == '\r');
                 match character {
@@ -366,7 +370,7 @@ pub(super) fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, o
             Block::Section(section) => {
                 dialect.heading(out, heading, Source::Text(section.title()));
                 out.end_table_if_written(start);
-                blocks(section.body(), level.saturating_add(1), dialect, out);
+                blocks(section.body(), level + 1, dialect, out);
             }
             Block::Notice(notice) => dialect.notice(out, notice),
             Block::Rule(rule) => dialect.rule(out, rule.title().map(Source::Text)),

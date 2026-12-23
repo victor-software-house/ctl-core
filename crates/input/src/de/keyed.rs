@@ -268,12 +268,12 @@ impl<'de> MapAccess<'de> for RestEntries<'de> {
         seed: K,
     ) -> Result<Option<K::Value>, Error> {
         if self.index == self.skip {
-            self.index = self.index.saturating_add(1);
+            self.index += 1;
         }
         let Some((key, value)) = self.entries.get(self.index) else {
             return Ok(None);
         };
-        self.index = self.index.saturating_add(1);
+        self.index += 1;
         self.key = Some(key);
         self.node = Some(value);
         NodeDe::new(key, self.format, Parent::Element)
@@ -368,9 +368,7 @@ impl<S: Serializer> KeyedSerializer<S> {
         variant: &'static str,
         len: Option<usize>,
     ) -> Result<KeyedMap<S::SerializeMap>, S::Error> {
-        let mut map = self
-            .inner
-            .serialize_map(len.map(|count| count.saturating_add(1)))?;
+        let mut map = self.inner.serialize_map(len.map(|count| count + 1))?;
         map.serialize_entry(key, variant)?;
         Ok(KeyedMap(map))
     }

@@ -157,7 +157,7 @@ impl<S, R: Read, W: Write> Form<S, R, W> {
     /// terminal I/O error raised by a step.
     pub fn run(mut self, session: &mut PromptSession<R, W>) -> Result<S, PromptError> {
         let mut cursor = 0usize;
-        while cursor < self.steps.len() {
+        loop {
             let active_indices: Vec<usize> = self
                 .steps
                 .iter()
@@ -168,14 +168,17 @@ impl<S, R: Read, W: Write> Form<S, R, W> {
                 })
                 .collect();
 
-            let Some(pos) = active_indices.iter().position(|&idx| idx >= cursor) else {
-                break;
-            };
-            let Some(&current_idx) = active_indices.get(pos) else {
+            let Some((pos, current_idx, step)) = active_indices
+                .iter()
+                .copied()
+                .enumerate()
+                .find(|&(_, idx)| idx >= cursor)
+                .and_then(|(pos, idx)| self.steps.get_mut(idx).map(|step| (pos, idx, step)))
+            else {
                 break;
             };
             let meta = StepMeta {
-                index: pos.saturating_add(1),
+                index: pos + 1,
                 total: active_indices.len(),
                 navigation: if pos > 0 {
                     NavigationMode::AllowBack
@@ -184,13 +187,10 @@ impl<S, R: Read, W: Write> Form<S, R, W> {
                 },
             };
 
-            let Some(step) = self.steps.get_mut(current_idx) else {
-                break;
-            };
             let nav = (step.run)(&mut self.state, session, meta)?;
             match nav {
                 StepNav::Next => {
-                    cursor = current_idx.saturating_add(1);
+                    cursor = current_idx + 1;
                 }
                 StepNav::Back => {
                     cursor = pos

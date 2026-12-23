@@ -99,10 +99,10 @@ fn write_inline_code(out: &mut Buffer, raw: &str, escaping: CellEscaping) {
     let mut run = 0usize;
     let mut longest = 0usize;
     for character in cleaned.chars() {
-        run = if character == '`' { run.saturating_add(1) } else { 0 };
+        run = if character == '`' { run + 1 } else { 0 };
         longest = longest.max(run);
     }
-    let ticks = longest.saturating_add(1);
+    let ticks = longest + 1;
     let needs_pad = cleaned.starts_with('`')
         || cleaned.ends_with('`')
         || (cleaned.starts_with(' ') && cleaned.ends_with(' ') && !cleaned.trim().is_empty());
@@ -237,10 +237,10 @@ fn fenced(out: &mut Buffer, language: Option<&str>, text: Source<'_>) {
     let mut run = 0usize;
     let mut longest = 0usize;
     for character in text.chars().take(length) {
-        run = if character == '`' { run.saturating_add(1) } else { 0 };
+        run = if character == '`' { run + 1 } else { 0 };
         longest = longest.max(run);
     }
-    let fence = longest.saturating_add(1).max(SHORTEST_FENCE);
+    let fence = (longest + 1).max(SHORTEST_FENCE);
     out.repeat('`', fence);
     if let Some(lang) = language {
         let trimmed = lang.trim();
@@ -356,7 +356,7 @@ impl Dialect for Markdown {
         for (index, item) in list.entries().iter().enumerate() {
             let marker = match list.marker() {
                 ListMarker::Bullets => "- ".to_owned(),
-                ListMarker::Numbered => format!("{}. ", index.saturating_add(1)),
+                ListMarker::Numbered => format!("{}. ", index + 1),
             };
             let indent = " ".repeat(marker.len());
             out.push_str(&marker);
@@ -377,7 +377,7 @@ impl Dialect for Markdown {
 
             if !item.body().is_empty() {
                 let mut child = Buffer::new("\n");
-                tabular::blocks(item.body(), level.saturating_add(1), self, &mut child);
+                tabular::blocks(item.body(), level + 1, self, &mut child);
                 let rendered = child.into_string();
                 if !rendered.is_empty() {
                     let tight = matches!(item.body().blocks().first(), Some(Block::List(_)));

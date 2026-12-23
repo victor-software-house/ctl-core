@@ -175,7 +175,7 @@ impl<T: Clone> Widget for Select<T> {
         }
 
         if end < self.choices.len() {
-            let remaining = self.choices.len().saturating_sub(end);
+            let remaining = self.choices.len() - end;
             let arrow = if is_ascii { "v" } else { "↓" };
             let mut down = ctx.active_rail_prefix(RailTone::Active);
             down.push(Span::new(
@@ -213,7 +213,7 @@ impl<T: Clone> Widget for Select<T> {
         let Some(len) = NonZeroUsize::new(self.choices.len()) else {
             return WidgetStep::Cancel;
         };
-        let last = len.get().saturating_sub(1);
+        let last = len.get() - 1;
         #[expect(
             clippy::wildcard_enum_match_arm,
             reason = "ctl_term::Key is non-exhaustive"
@@ -224,7 +224,7 @@ impl<T: Clone> Widget for Select<T> {
                 WidgetStep::Continue
             }
             Key::Down | Key::Char('j') | Key::Ctrl('n') => {
-                self.cursor = self.cursor.saturating_add(1) % len;
+                self.cursor = (self.cursor + 1) % len;
                 WidgetStep::Continue
             }
             Key::Home => {
@@ -240,7 +240,7 @@ impl<T: Clone> Widget for Select<T> {
                 WidgetStep::Continue
             }
             Key::PageDown => {
-                self.cursor = self.cursor.saturating_add(5).min(last);
+                self.cursor = (self.cursor + 5).min(last);
                 WidgetStep::Continue
             }
             Key::Enter => self
@@ -263,10 +263,8 @@ pub(super) fn viewport_range(total: usize, cursor: usize, max_visible: usize) ->
         return (0, total);
     }
     let half = window / 2;
-    let start = cursor
-        .saturating_sub(half)
-        .min(total.saturating_sub(window));
-    (start, start.saturating_add(window))
+    let start = cursor.saturating_sub(half).min(total - window);
+    (start, start + window)
 }
 
 /// Target label column width used to align choice hints across rows without

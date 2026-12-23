@@ -41,9 +41,7 @@ const GREY_STEPS: u8 = 24;
 /// The squared distance between two colours.
 fn distance(a: RgbColor, b: RgbColor) -> u32 {
     let square = |x: u8, y: u8| u32::from(x.abs_diff(y)).pow(2);
-    square(a.0, b.0)
-        .saturating_add(square(a.1, b.1))
-        .saturating_add(square(a.2, b.2))
+    square(a.0, b.0) + square(a.1, b.1) + square(a.2, b.2)
 }
 
 /// The cube level index nearest to one component.
@@ -68,19 +66,16 @@ fn cube_level(step: u8) -> u8 {
 /// The grey ramp step nearest to a brightness. The ramp runs from 8 to 238 in
 /// steps of 10.
 fn grey_step(brightness: u8) -> u8 {
-    let rounded = u16::from(brightness).saturating_sub(8).saturating_add(5) / 10;
+    let rounded = (u16::from(brightness).saturating_sub(8) + 5) / 10;
     u8::try_from(rounded)
         .unwrap_or(GREY_STEPS)
-        .min(GREY_STEPS.saturating_sub(1))
+        .min(GREY_STEPS - 1)
 }
 
 /// The RGB value of a palette index from the cube or the grey ramp.
 fn extended_rgb(index: u8) -> RgbColor {
     if index >= GREY_START {
-        let level = index
-            .saturating_sub(GREY_START)
-            .saturating_mul(10)
-            .saturating_add(8);
+        let level = 8 + 10 * (index - GREY_START);
         return RgbColor(level, level, level);
     }
     let offset = index.saturating_sub(CUBE_START);
@@ -121,18 +116,12 @@ pub fn rgb_to_ansi256(color: RgbColor) -> Ansi256Color {
         cube_level(green_step),
         cube_level(blue_step),
     );
-    let cube_index = CUBE_START
-        .saturating_add(red_step.saturating_mul(36))
-        .saturating_add(green_step.saturating_mul(6))
-        .saturating_add(blue_step);
+    let cube_index = CUBE_START + 36 * red_step + 6 * green_step + blue_step;
 
-    let mean = u16::from(red)
-        .saturating_add(u16::from(green))
-        .saturating_add(u16::from(blue))
-        / 3;
+    let mean = (u16::from(red) + u16::from(green) + u16::from(blue)) / 3;
     let step = grey_step(u8::try_from(mean).unwrap_or(u8::MAX));
-    let grey_index = GREY_START.saturating_add(step);
-    let level = step.saturating_mul(10).saturating_add(8);
+    let grey_index = GREY_START + step;
+    let level = 8 + 10 * step;
     let grey = RgbColor(level, level, level);
 
     if distance(color, grey) < distance(color, cube) {

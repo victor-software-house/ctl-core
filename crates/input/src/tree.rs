@@ -312,11 +312,10 @@ pub(crate) fn position(text: &str, offset: usize) -> (usize, usize) {
             .unwrap_or_default(),
     );
     let line = before.split('\n').count();
-    let column = before
+    let column = 1 + before
         .rsplit('\n')
         .next()
-        .map_or(0, |last| last.chars().count())
-        .saturating_add(1);
+        .map_or(0, |last| last.chars().count());
     (line, column)
 }
 

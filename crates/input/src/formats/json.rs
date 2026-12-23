@@ -193,7 +193,7 @@ impl Reader<'_> {
 
     /// Adds a node, and refuses a text that goes past `max_nodes`.
     fn count(&mut self, span: &Range<usize>) -> Result<(), Refusal> {
-        self.nodes = self.nodes.saturating_add(1);
+        self.nodes += 1;
         if self.nodes > self.bounds.nodes {
             return Err(refused("max_nodes", self.bounds.nodes, span));
         }
