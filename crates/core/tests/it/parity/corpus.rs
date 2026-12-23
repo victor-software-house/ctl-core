@@ -8,8 +8,8 @@
 use clap::Args as _;
 use ctl_core::help;
 use ctl_core::prelude::{
-    Document, EnvPrefix as _, Fields, Notice, NoticeLevel, OutputArgs, Role, Section, Table, Text,
-    indoc,
+    Column, Document, EnvPrefix as _, Fields, Notice, NoticeLevel, OutputArgs, Role, Section,
+    Table, Text, indoc,
 };
 
 /// One case: the name used in its baseline file names, and the function that
@@ -50,11 +50,17 @@ pub(crate) const CASES: &[Case] = &[
 /// the changelog as a multi-line paragraph, then fields with one row per
 /// consumed fragment, pin, and next command.
 fn verctl_prepare() -> Document {
-    let bumps = Table::new(["name", "from", "to", "bump"])
-        .id_column(0)
-        .row(["demo-core", "0.4.2", "0.5.0", "minor"])
-        .row(["demo-cli", "1.8.0", "1.8.1", "patch"])
-        .row(["demo-docs-site", "2.0.0-rc.1", "2.0.0", "major"]);
+    let bumps = Table::new([
+        Column::id("name"),
+        Column::text("from"),
+        Column::text("to"),
+        Column::text("bump"),
+    ])
+    .rows([
+        ("demo-core", "0.4.2", "0.5.0", "minor"),
+        ("demo-cli", "1.8.0", "1.8.1", "patch"),
+        ("demo-docs-site", "2.0.0-rc.1", "2.0.0", "major"),
+    ]);
     let changelog = indoc! {"
         ## demo-core 0.5.0
 
@@ -95,11 +101,16 @@ fn verctl_release_urls() -> Document {
 /// verctl `status`: one table row per fragment and package with the package
 /// as the id column, then the pending count and the largest bump as fields.
 fn verctl_status_fragments() -> Document {
-    let table = Table::new(["file", "package", "bump"])
-        .id_column(1)
-        .row(["quiet-lions-sing.md", "demo-core", "minor"])
-        .row(["quiet-lions-sing.md", "demo-cli", "patch"])
-        .row(["tidy-owls-wave.md", "demo-docs-site", "major"]);
+    let table = Table::new([
+        Column::text("file"),
+        Column::id("package"),
+        Column::text("bump"),
+    ])
+    .rows([
+        ("quiet-lions-sing.md", "demo-core", "minor"),
+        ("quiet-lions-sing.md", "demo-cli", "patch"),
+        ("tidy-owls-wave.md", "demo-docs-site", "major"),
+    ]);
     Document::new()
         .table(table)
         .fields(Fields::new().row("pending", "2").row("max", "major"))
@@ -108,30 +119,41 @@ fn verctl_status_fragments() -> Document {
 /// verctl `publish`: a table whose last column is empty for most rows, the
 /// shape that appears when only some packages carry a note.
 fn verctl_publish_notes() -> Document {
-    let table = Table::new(["name", "version", "via", "note"])
-        .id_column(0)
-        .row(["demo-core", "0.5.0", "registry", ""])
-        .row([
+    let table = Table::new([
+        Column::id("name"),
+        Column::text("version"),
+        Column::text("via"),
+        Column::text("note"),
+    ])
+    .rows([
+        ("demo-core", "0.5.0", "registry", ""),
+        (
             "demo-cli",
             "1.8.1",
             "registry",
             "tag already exists, skipped",
-        ])
-        .row(["demo-docs-site", "2.0.0", "release-asset", ""]);
+        ),
+        ("demo-docs-site", "2.0.0", "release-asset", ""),
+    ]);
     Document::new().table(table)
 }
 
-/// verctl `assets` and `ci`: a table whose first column carries token
+/// verctl `assets` and `ci`: a table whose first column carries code
 /// semantics, with a runner list joined by commas in the middle column.
 fn verctl_asset_targets() -> Document {
-    let table = Table::new(["target", "runs-on", "asset"])
-        .token_column(0)
-        .row([
+    let table = Table::new([
+        Column::code("target"),
+        Column::text("runs-on"),
+        Column::text("asset"),
+    ])
+    .rows([
+        (
             "linux-x64",
             "linux, x64, large",
             "demo-cli-linux-x64.tar.gz",
-        ])
-        .row(["macos-arm64", "macos, arm64", "demo-cli-macos-arm64.tar.gz"]);
+        ),
+        ("macos-arm64", "macos, arm64", "demo-cli-macos-arm64.tar.gz"),
+    ]);
     Document::new().table(table).fields(
         Fields::new()
             .row("tag", "demo-cli@1.8.1")
@@ -142,10 +164,12 @@ fn verctl_asset_targets() -> Document {
 /// verctl `check-versions` when versions drift: a table of the drifted
 /// packages, then an error notice with a long message.
 fn verctl_version_drift() -> Document {
-    let table = Table::new(["name", "default", "local"])
-        .id_column(0)
-        .row(["demo-core", "0.5.0", "0.4.2"])
-        .row(["demo-cli", "-", "1.8.1"]);
+    let table = Table::new([
+        Column::id("name"),
+        Column::text("default"),
+        Column::text("local"),
+    ])
+    .rows([("demo-core", "0.5.0", "0.4.2"), ("demo-cli", "-", "1.8.1")]);
     Document::new().table(table).notice(Notice::new(
         NoticeLevel::Error,
         "2 package(s) differ from the default branch; run the prepare step before you merge",
@@ -153,31 +177,42 @@ fn verctl_version_drift() -> Document {
 }
 
 /// qctl `status`: fields with an id value, then a `queue` section and a
-/// `horizon` section whose tables use `id_column` and `stacked_below(80, 2)`.
+/// `horizon` section whose tables use typed id columns and `stacked_below(80,
+/// 2)`.
 fn qctl_status() -> Document {
-    let queue = Table::new(["priority", "id", "title"])
-        .id_column(1)
-        .stacked_below(80, 2)
-        .row(["1*", "TSK-012", "Move the parser onto the shared input loader"])
-        .row(["2", "TSK-014", "Add a format flag to the report command"])
-        .row([
+    let queue = Table::new([
+        Column::text("priority"),
+        Column::id("id"),
+        Column::text("title"),
+    ])
+    .stacked_below(80, 2)
+    .rows([
+        ("1*", "TSK-012", "Move the parser onto the shared input loader"),
+        ("2", "TSK-014", "Add a format flag to the report command"),
+        (
             "3",
             "TSK-019",
             "Document the retry rules for the publish step, including the long wait after a rate limit",
-        ]);
-    let horizon = Table::new(["id", "kind", "title"])
-        .id_column(0)
-        .stacked_below(80, 2)
-        .row([
+        ),
+    ]);
+    let horizon = Table::new([
+        Column::id("id"),
+        Column::text("kind"),
+        Column::text("title"),
+    ])
+    .stacked_below(80, 2)
+    .rows([
+        (
             "TSK-030",
             "research",
             "Compare two ways to cache parsed ledgers",
-        ])
-        .row([
+        ),
+        (
             "TSK-031",
             "evaluation",
             "Measure start-up time with a thousand rows",
-        ]);
+        ),
+    ]);
     Document::new()
         .fields(
             Fields::new()
@@ -222,7 +257,7 @@ fn qctl_check_problems() -> Document {
 fn qctl_check_ok() -> Document {
     Document::new().notice(Notice::new(
         NoticeLevel::Success,
-        Text::new().success("ok").then("  ").token("tasks.yaml"),
+        Text::new().success("ok").text("  ").code("tasks.yaml"),
     ))
 }
 
@@ -233,8 +268,8 @@ fn qctl_show_queued() -> Document {
         .heading(
             Text::new()
                 .id("TSK-014")
-                .then("  ")
-                .then("Add a format flag to the report command"),
+                .text("  ")
+                .text("Add a format flag to the report command"),
         )
         .fields(
             Fields::new()
@@ -254,8 +289,8 @@ fn qctl_show_archived() -> Document {
         .heading(
             Text::new()
                 .id("TSK-003")
-                .then("  ")
-                .then("Split the loader from the report command")
+                .text("  ")
+                .text("Split the loader from the report command")
                 .muted("  (archived 2026-10-02 14:30:00)"),
         )
         .fields(Fields::new().row(
@@ -267,17 +302,14 @@ fn qctl_show_archived() -> Document {
 /// qctl `start`, `archive`, `park`, `edit`, and `promote`: one paragraph with
 /// a success word, two spaces, and an id.
 fn qctl_state_line() -> Document {
-    Document::new().paragraph(Text::new().success("archived").then("  ").id("TSK-003"))
+    Document::new().paragraph(Text::new().success("archived").text("  ").id("TSK-003"))
 }
 
 /// qctl `close-from-git` when the hook must push again: fields, a one-column
 /// id table, and an error notice whose message is longer than the narrow
 /// widths.
 fn qctl_close_from_git() -> Document {
-    let archived = Table::new(["archived"])
-        .id_column(0)
-        .row(["TSK-003"])
-        .row(["TSK-009"]);
+    let archived = Table::new([Column::id("archived")]).rows([("TSK-003",), ("TSK-009",)]);
     Document::new()
         .fields(Fields::new().row("ledger", "tasks.yaml"))
         .table(archived)
@@ -306,11 +338,18 @@ fn qctl_hook_snippet() -> Document {
 /// a patch table with the patch as the id column, and an `operation` section
 /// holding its own fields.
 fn forkctl_status() -> Document {
-    let patches = Table::new(["state", "patch", "kind", "commit", "active"])
-        .id_column(1)
-        .row(["applied", "tidy-config", "change", "4f9c2ab", "yes"])
-        .row(["applied", "pin-runtime", "change", "b71e90d", ""])
-        .row(["draft", "drop-legacy-flag", "fix", "draft", ""]);
+    let patches = Table::new([
+        Column::text("state"),
+        Column::id("patch"),
+        Column::text("kind"),
+        Column::text("commit"),
+        Column::text("active"),
+    ])
+    .rows([
+        ("applied", "tidy-config", "change", "4f9c2ab", "yes"),
+        ("applied", "pin-runtime", "change", "b71e90d", ""),
+        ("draft", "drop-legacy-flag", "fix", "draft", ""),
+    ]);
     let operation = Fields::new()
         .row("id", "op-20261101-1")
         .row("kind", "rebase")
@@ -391,7 +430,7 @@ fn forkctl_error() -> Document {
                 .row("caused by", "a required text assertion did not match")
                 .row(
                     "next",
-                    Text::new().token("forkctl patch refresh tidy-config"),
+                    Text::new().code("forkctl patch refresh tidy-config"),
                 ),
         )
 }
@@ -479,21 +518,21 @@ fn text_roles() -> Document {
     Document::new().paragraph(
         Text::new()
             .span(Role::Heading, "Heading")
-            .then(" then plain words, a flag ")
-            .token("--format")
-            .then(", a row ")
+            .text(" then plain words, a flag ")
+            .code("--format")
+            .text(", a row ")
             .id("TSK-012")
-            .then(", a metavar ")
+            .text(", a metavar ")
             .metavar("PATH")
-            .then(", a note ")
+            .text(", a note ")
             .muted("(muted)")
-            .then(", and the outcomes ")
+            .text(", and the outcomes ")
             .success("done")
-            .then(", ")
+            .text(", ")
             .warning("careful")
-            .then(", and ")
+            .text(", and ")
             .error("failed")
-            .then(", followed by enough ordinary words to wrap the paragraph at every width."),
+            .text(", followed by enough ordinary words to wrap the paragraph at every width."),
     )
 }
 

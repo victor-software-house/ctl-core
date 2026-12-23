@@ -1,12 +1,12 @@
-//! Contract, frontmatter, budget, and stub drift verification for [`SkillDoc`].
+//! Contract, frontmatter, budget, and stub verification for [`SkillDoc`].
 
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
-use super::frontmatter::validate_slug;
 use super::{SkillDoc, SkillPart};
 use crate::catalog::CommandCatalog;
+use crate::document::{Block, Document, Span};
 
 /// Policy controlling whether [`SkillDoc::check_with`] requires usage examples.
 ///
@@ -15,7 +15,8 @@ use crate::catalog::CommandCatalog;
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum ExampleRequirement {
     /// Require at least one usage example (in `CommandExample`,
-    /// `SkillDoc::example`, or a fenced code block inside a section).
+    /// `SkillDoc::example`, or a [`CodeBlock`](crate::document::CodeBlock)
+    /// inside a section).
     #[default]
     Required,
     /// Skip checking for usage examples.
@@ -31,7 +32,7 @@ pub struct SkillCheckPolicy {
 
 impl SkillCheckPolicy {
     /// Default strict policy requiring valid frontmatter, unique topics, usage
-    /// examples, and compliance with the configured
+    /// examples, stub line bounds, and compliance with the configured
     /// [`SkillBudget`](super::SkillBudget).
     #[must_use]
     pub const fn new() -> Self {
@@ -52,8 +53,8 @@ impl SkillCheckPolicy {
 /// [`SkillDoc::check_stub`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SkillViolation {
-    /// Short machine-friendly category such as `frontmatter`, `budget`, or
-    /// `stub_drift`.
+    /// Short machine-friendly category such as `frontmatter`, `budget`,
+    /// `stub_budget`, or `stub_drift`.
     pub check: &'static str,
     /// Plain description of what failed and how to fix it.
     pub message: String,
@@ -118,17 +119,10 @@ pub(crate) fn check_doc(
         });
     }
 
-    if doc.stub_version.trim().is_empty() {
-        violations.push(SkillViolation {
-            check: "stub_version",
-            message: "stub_version must not be empty".to_owned(),
-        });
-    }
-
     check_sections(doc, &mut violations);
     check_topics(doc, &mut violations);
 
-    for reference in &doc.references {
+    for reference in &doc.stub.references {
         if reference.path.trim().is_empty() || reference.title.trim().is_empty() {
             violations.push(SkillViolation {
                 check: "reference",
@@ -140,8 +134,21 @@ pub(crate) fn check_doc(
     if policy.examples == ExampleRequirement::Required && !has_usage_examples(catalog, doc) {
         violations.push(SkillViolation {
             check: "examples",
-            message: "skill guide has no usage examples; register CommandExample, call SkillDoc::example, or include a fenced example in a section".to_owned(),
+            message: "skill guide has no usage examples; register CommandExample, call SkillDoc::example, or include a CodeBlock in a section".to_owned(),
         });
+    }
+
+    if let Some(limit) = doc.stub.max_lines {
+        let stub = doc.render_stub(catalog);
+        let stub_lines = stub.lines().count();
+        if stub_lines > limit {
+            violations.push(SkillViolation {
+                check: "stub_budget",
+                message: format!(
+                    "Tier 1 stub is {stub_lines} lines, exceeding StubConfig::max_lines of {limit} lines"
+                ),
+            });
+        }
     }
 
     let guide = doc.render_guide(catalog);
@@ -166,14 +173,20 @@ pub(crate) fn check_doc(
 
 fn check_sections(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
     for part in &doc.parts {
-        if let SkillPart::Markdown { heading, body } = part {
-            if heading.trim().is_empty() {
+        if let SkillPart::Section(section) = part {
+            let title_empty = section
+                .title()
+                .spans()
+                .iter()
+                .all(|span| span.text().trim().is_empty());
+            if title_empty {
                 violations.push(SkillViolation {
                     check: "section",
                     message: "section heading must not be empty".to_owned(),
                 });
             }
-            if body.trim().is_empty() {
+            if section.body().is_empty() {
+                let heading: String = section.title().spans().iter().map(Span::text).collect();
                 violations.push(SkillViolation {
                     check: "section",
                     message: format!("section `{heading}` body must not be empty"),
@@ -186,12 +199,6 @@ fn check_sections(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
 fn check_topics(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
     let mut slugs = BTreeSet::new();
     for topic in &doc.topics {
-        if let Err(error) = validate_slug("topic", &topic.slug) {
-            violations.push(SkillViolation {
-                check: "topic",
-                message: error.to_string(),
-            });
-        }
         if !slugs.insert(topic.slug.as_str()) {
             violations.push(SkillViolation {
                 check: "topic",
@@ -204,7 +211,7 @@ fn check_topics(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
                 message: format!("topic `{}` summary must not be empty", topic.slug),
             });
         }
-        if topic.body.trim().is_empty() {
+        if topic.body.is_empty() {
             violations.push(SkillViolation {
                 check: "topic",
                 message: format!("topic `{}` body must not be empty", topic.slug),
@@ -215,7 +222,7 @@ fn check_topics(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
     for topic in &doc.topics {
         for alias in &topic.aliases {
             let norm = alias.trim().to_ascii_lowercase();
-            if slugs.contains(norm.as_str()) && norm != topic.slug {
+            if slugs.contains(norm.as_str()) && norm != topic.slug.as_str() {
                 violations.push(SkillViolation {
                     check: "topic",
                     message: format!(
@@ -271,11 +278,34 @@ fn has_usage_examples(catalog: &CommandCatalog, doc: &SkillDoc) -> bool {
         return true;
     }
     doc.parts.iter().any(|part| match part {
-        SkillPart::Markdown { heading: _, body } => body.contains("```"),
+        SkillPart::Section(section) => document_has_code(section.body()),
+        SkillPart::Block(block) => block_has_code(block),
         SkillPart::Commands
         | SkillPart::Examples
         | SkillPart::Environment
         | SkillPart::Errors
         | SkillPart::Topics => false,
     })
+}
+
+fn document_has_code(doc: &Document) -> bool {
+    doc.blocks().iter().any(block_has_code)
+}
+
+fn block_has_code(block: &Block) -> bool {
+    match block {
+        Block::Code(_) => true,
+        Block::Section(section) => document_has_code(section.body()),
+        Block::List(list) => list
+            .entries()
+            .iter()
+            .any(|item| document_has_code(item.body())),
+        Block::Heading(_)
+        | Block::Paragraph(_)
+        | Block::Verbatim(_)
+        | Block::Fields(_)
+        | Block::Table(_)
+        | Block::Notice(_)
+        | Block::Rule(_) => false,
+    }
 }

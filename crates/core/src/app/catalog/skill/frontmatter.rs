@@ -1,5 +1,7 @@
-//! Type-safe `agentskills.io` frontmatter types and validation.
+//! Type-safe `agentskills.io` frontmatter types and compile-time `const fn`
+//! validators.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{self, Write as _};
@@ -13,7 +15,7 @@ pub const MAX_SKILL_DESCRIPTION_LEN: usize = 1024;
 /// Maximum length of a valid `agentskills.io` compatibility note.
 pub const MAX_COMPATIBILITY_LEN: usize = 500;
 
-/// Validation error returned when constructing [`SkillName`],
+/// Validation error returned when constructing [`SkillName`], [`TopicSlug`],
 /// [`SkillDescription`], or checking [`SkillFrontmatter`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FrontmatterError {
@@ -50,12 +52,70 @@ impl fmt::Display for FrontmatterError {
 
 impl Error for FrontmatterError {}
 
-/// Validated `agentskills.io` skill name or topic slug: 1 to 64 lowercase
-/// ASCII alphanumeric characters or single internal hyphens.
+/// Compile-time slug validation backing [`SkillName::from_static`] and
+/// [`TopicSlug::from_static`].
+const fn assert_valid_slug(raw: &str) {
+    let bytes = raw.as_bytes();
+    assert!(!bytes.is_empty(), "skill slug must not be empty");
+    assert!(
+        bytes.len() <= MAX_SKILL_NAME_LEN,
+        "skill slug exceeds maximum 64 bytes"
+    );
+    assert!(
+        bytes[0] != b'-' && bytes[bytes.len() - 1] != b'-',
+        "skill slug must not start or end with `-`"
+    );
+    let mut index = 0;
+    let mut prev_dash = false;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        let valid = byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-';
+        assert!(
+            valid,
+            "skill slug must contain only lowercase ASCII letters, digits, and `-`"
+        );
+        assert!(
+            !(prev_dash && byte == b'-'),
+            "skill slug must not contain consecutive `--`"
+        );
+        prev_dash = byte == b'-';
+        index += 1;
+    }
+}
+
+/// Count Unicode scalar values in UTF-8 `raw` inside a `const fn`.
+const fn count_utf8_chars(raw: &str) -> usize {
+    let bytes = raw.as_bytes();
+    let mut count = 0usize;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if (bytes[index] & 0xc0) != 0x80 {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+/// Validated `agentskills.io` skill name: 1 to 64 lowercase ASCII alphanumeric
+/// characters or single internal hyphens.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct SkillName(String);
+pub struct SkillName(Cow<'static, str>);
 
 impl SkillName {
+    /// Construct a [`SkillName`] from a static literal, checking slug rules at
+    /// compile time when called in a `const` context.
+    ///
+    /// # Panics
+    ///
+    /// Fails compilation (or panics if called at run time with invalid input)
+    /// when `raw` violates `agentskills.io` slug rules.
+    #[must_use]
+    pub const fn from_static(raw: &'static str) -> Self {
+        assert_valid_slug(raw);
+        Self(Cow::Borrowed(raw))
+    }
+
     /// Validate and construct a [`SkillName`].
     ///
     /// # Errors
@@ -66,29 +126,78 @@ impl SkillName {
     pub fn parse(raw: impl Into<String>) -> Result<Self, FrontmatterError> {
         let candidate = raw.into();
         validate_slug("name", &candidate)?;
-        Ok(Self(candidate))
+        Ok(Self(Cow::Owned(candidate)))
     }
 
     /// Borrow the validated name as a string slice.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_ref()
     }
 
-    pub(crate) fn into_inner(self) -> String {
-        self.0
+    pub(crate) fn into_string(self) -> String {
+        self.0.into_owned()
     }
 }
 
 impl fmt::Display for SkillName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.as_str())
     }
 }
 
 impl AsRef<str> for SkillName {
     fn as_ref(&self) -> &str {
-        &self.0
+        self.as_str()
+    }
+}
+
+/// Validated Tier 3 deep-dive topic slug: 1 to 64 lowercase ASCII alphanumeric
+/// characters or single internal hyphens.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct TopicSlug(Cow<'static, str>);
+
+impl TopicSlug {
+    /// Construct a [`TopicSlug`] from a static literal, checking slug rules at
+    /// compile time when called in a `const` context.
+    ///
+    /// # Panics
+    ///
+    /// Fails compilation (or panics if called at run time with invalid input)
+    /// when `raw` violates `agentskills.io` slug rules.
+    #[must_use]
+    pub const fn from_static(raw: &'static str) -> Self {
+        assert_valid_slug(raw);
+        Self(Cow::Borrowed(raw))
+    }
+
+    /// Validate and construct a [`TopicSlug`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FrontmatterError`] when `raw` violates slug rules.
+    pub fn parse(raw: impl Into<String>) -> Result<Self, FrontmatterError> {
+        let candidate = raw.into();
+        validate_slug("topic", &candidate)?;
+        Ok(Self(Cow::Owned(candidate)))
+    }
+
+    /// Borrow the validated slug as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.0.as_ref()
+    }
+}
+
+impl fmt::Display for TopicSlug {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl AsRef<str> for TopicSlug {
+    fn as_ref(&self) -> &str {
+        self.as_str()
     }
 }
 
@@ -130,9 +239,31 @@ pub(crate) fn validate_slug(field: &'static str, raw: &str) -> Result<(), Frontm
 /// Validated `agentskills.io` skill description: non-empty and at most 1024
 /// characters.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SkillDescription(String);
+pub struct SkillDescription(Cow<'static, str>);
 
 impl SkillDescription {
+    /// Construct a [`SkillDescription`] from a static literal, checking length
+    /// and non-emptiness at compile time when called in a `const` context.
+    ///
+    /// # Panics
+    ///
+    /// Fails compilation (or panics at run time) when `raw` is empty, has
+    /// leading or trailing whitespace, or exceeds 1024 characters.
+    #[must_use]
+    pub const fn from_static(raw: &'static str) -> Self {
+        let bytes = raw.as_bytes();
+        assert!(!bytes.is_empty(), "skill description must not be empty");
+        assert!(
+            !bytes[0].is_ascii_whitespace() && !bytes[bytes.len() - 1].is_ascii_whitespace(),
+            "static skill description must not have leading or trailing whitespace"
+        );
+        assert!(
+            count_utf8_chars(raw) <= MAX_SKILL_DESCRIPTION_LEN,
+            "skill description exceeds maximum 1024 characters"
+        );
+        Self(Cow::Borrowed(raw))
+    }
+
     /// Validate and construct a [`SkillDescription`].
     ///
     /// # Errors
@@ -152,29 +283,29 @@ impl SkillDescription {
                 format!("length {count} exceeds maximum {MAX_SKILL_DESCRIPTION_LEN}"),
             ));
         }
-        Ok(Self(trimmed.to_owned()))
+        Ok(Self(Cow::Owned(trimmed.to_owned())))
     }
 
     /// Borrow the validated description as a string slice.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_ref()
     }
 
-    pub(crate) fn into_inner(self) -> String {
-        self.0
+    pub(crate) fn into_string(self) -> String {
+        self.0.into_owned()
     }
 }
 
 impl fmt::Display for SkillDescription {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.as_str())
     }
 }
 
 impl AsRef<str> for SkillDescription {
     fn as_ref(&self) -> &str {
-        &self.0
+        self.as_str()
     }
 }
 
@@ -214,7 +345,6 @@ impl SkillFrontmatter {
         &self,
         fallback_name: &str,
         fallback_description: Option<&str>,
-        stub_version: Option<&str>,
     ) -> ResolvedFrontmatter {
         let name = self
             .name
@@ -229,18 +359,12 @@ impl SkillFrontmatter {
             .unwrap_or("Command-line interface reference.")
             .trim()
             .to_owned();
-        let mut metadata = self.metadata.clone();
-        if let Some(version) = stub_version {
-            metadata
-                .entry("stub-version".to_owned())
-                .or_insert_with(|| version.to_owned());
-        }
         ResolvedFrontmatter {
             name,
             description,
             license: self.license.clone(),
             compatibility: self.compatibility.clone(),
-            metadata,
+            metadata: self.metadata.clone(),
             allowed_tools: self.allowed_tools.clone(),
         }
     }
@@ -301,7 +425,7 @@ impl SkillFrontmatter {
             if tool.trim().is_empty() {
                 errors.push(FrontmatterError::new(
                     "allowed-tools",
-                    "tool entries must not be empty",
+                    "allowed tool names must not be empty",
                 ));
             }
         }
@@ -310,40 +434,109 @@ impl SkillFrontmatter {
 }
 
 impl ResolvedFrontmatter {
-    /// Render YAML frontmatter fenced with `---`.
+    /// Emit deterministic YAML frontmatter delimited by `---` lines.
     pub(crate) fn write_yaml(&self, out: &mut String) {
         let _ = writeln!(out, "---");
-        let _ = writeln!(out, "name: {}", self.name);
-        let _ = writeln!(out, "description: {}", yaml_quote(&self.description));
+        let _ = writeln!(out, "name: {}", yaml_scalar(&self.name));
+        let _ = writeln!(out, "description: {}", yaml_scalar(&self.description));
         if let Some(license) = &self.license {
-            let _ = writeln!(out, "license: {}", yaml_quote(license.trim()));
+            let _ = writeln!(out, "license: {}", yaml_scalar(license.trim()));
         }
         if let Some(compatibility) = &self.compatibility {
-            let _ = writeln!(out, "compatibility: {}", yaml_quote(compatibility.trim()));
+            let _ = writeln!(out, "compatibility: {}", yaml_scalar(compatibility.trim()));
         }
         if !self.metadata.is_empty() {
             let _ = writeln!(out, "metadata:");
             for (key, val) in &self.metadata {
-                let _ = writeln!(out, "  {}: {}", key.trim(), yaml_quote(val.trim()));
+                let _ = writeln!(out, "  {}: {}", yaml_key(key), yaml_scalar(val));
             }
         }
         if !self.allowed_tools.is_empty() {
-            let joined = self
-                .allowed_tools
-                .iter()
-                .map(|tool| tool.trim())
-                .collect::<Vec<_>>()
-                .join(" ");
-            let _ = writeln!(out, "allowed-tools: {}", yaml_quote(&joined));
+            let joined: Vec<&str> = self.allowed_tools.iter().map(|s| s.trim()).collect();
+            let _ = writeln!(out, "allowed-tools: {}", yaml_scalar(&joined.join(" ")));
         }
         let _ = writeln!(out, "---");
     }
 }
 
-pub(crate) fn yaml_quote(text: &str) -> String {
-    let escaped = text
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', " ");
-    format!(r#""{escaped}""#)
+fn yaml_key(raw: &str) -> String {
+    if raw
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        raw.to_owned()
+    } else {
+        yaml_quoted(raw)
+    }
+}
+
+fn yaml_scalar(raw: &str) -> String {
+    if needs_yaml_quoting(raw) { yaml_quoted(raw) } else { raw.to_owned() }
+}
+
+fn needs_yaml_quoting(raw: &str) -> bool {
+    if raw.is_empty()
+        || raw.starts_with(char::is_whitespace)
+        || raw.ends_with(char::is_whitespace)
+        || matches!(
+            raw.to_ascii_lowercase().as_str(),
+            "true" | "false" | "null" | "yes" | "no" | "on" | "off" | "~"
+        )
+        || raw.chars().all(|c| c.is_ascii_digit() || c == '.')
+    {
+        return true;
+    }
+    let Some(first) = raw.chars().next() else {
+        return true;
+    };
+    if matches!(
+        first,
+        '-' | '+'
+            | '.'
+            | '?'
+            | ':'
+            | ','
+            | '['
+            | ']'
+            | '{'
+            | '}'
+            | '#'
+            | '&'
+            | '*'
+            | '!'
+            | '|'
+            | '>'
+            | '\''
+            | '"'
+            | '%'
+            | '@'
+            | '`'
+    ) || first.is_ascii_digit()
+    {
+        return true;
+    }
+    raw.contains(": ")
+        || raw.contains(":\t")
+        || raw.ends_with(':')
+        || raw.contains(" #")
+        || raw.contains('\t')
+        || raw.contains('\n')
+        || raw.contains('\r')
+}
+
+fn yaml_quoted(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len() + 2);
+    out.push('"');
+    for ch in raw.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
 }

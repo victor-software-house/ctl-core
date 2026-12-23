@@ -43,14 +43,17 @@ fn headers_table() -> Document {
 }
 
 fn plain_table() -> Document {
-    Document::new().table(Table::plain().row(["alpha", "1"]).row(["beta", "2"]))
+    Document::new().table(
+        Table::headless([Column::untitled(), Column::untitled()])
+            .rows([("alpha", "1"), ("beta", "2")]),
+    )
 }
 
 fn fields() -> Document {
     Document::new().fields(
         Fields::new()
             .row("pending", "2")
-            .row("latest", Text::new().id("A-1").then(" shipped")),
+            .row("latest", Text::new().id("A-1").text(" shipped")),
     )
 }
 
@@ -87,7 +90,7 @@ fn report() -> Document {
 fn hostile() -> Document {
     Document::new()
         .table(
-            Table::new(["name", "value"])
+            Table::dynamic(["name", "value"])
                 .row(["tab", "a\tb"])
                 .row(["quote", r#"say "hi""#])
                 .row(["comma", "x,y"])
@@ -232,10 +235,15 @@ fn a_csv_field_with_a_comma_and_quotes_is_quoted() {
 
 #[test]
 fn a_record_of_one_empty_field_is_not_a_blank_line_in_csv() {
-    let document = || Document::new().table(Table::plain().row([""]).row(["x"]));
+    let document =
+        || Document::new().table(Table::headless([Column::untitled()]).rows([("",), ("x",)]));
     assert_eq!(written(&CSV, document()), "\"\"\r\nx\r\n");
     assert_eq!(
-        written(&CSV, Document::new().table(Table::plain().row(["", ""]))),
+        written(
+            &CSV,
+            Document::new()
+                .table(Table::headless([Column::untitled(), Column::untitled()]).row(("", "")))
+        ),
         ",\r\n"
     );
     assert_eq!(
@@ -356,7 +364,7 @@ fn a_block_that_writes_nothing_adds_no_blank_line() {
 fn an_empty_document_writes_nothing(#[case] name: &str, #[case] format: &'static dyn Format) {
     assert_eq!(written(format, Document::new()), "", "{name}");
     assert_eq!(
-        written(format, Document::new().table(Table::plain())),
+        written(format, Document::new().table(Table::dynamic_headless())),
         "",
         "{name}"
     );

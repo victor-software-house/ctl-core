@@ -174,13 +174,17 @@
 //! rail prompts and multi-step forms on top of `Theme`, `Document`, `NoteBox`,
 //! and `LiveRegion`.
 #![cfg_attr(
+    not(feature = "agent"),
+    doc = "",
+    doc = "[`agent`]: crate#cargo-features",
+    doc = "[`AgentMode`]: crate#cargo-features"
+)]
+#![cfg_attr(
     not(feature = "app"),
     doc = "",
     doc = "[`App`]: crate#cargo-features",
     doc = "[`App::broken_pipe`]: crate#cargo-features",
     doc = "[`App::catalog`]: crate#cargo-features",
-    doc = "[`agent`]: crate#cargo-features",
-    doc = "[`AgentMode`]: crate#cargo-features",
     doc = "[`catalog::CommandCatalog`]: crate#cargo-features",
     doc = "[`catalog::CommandMeta`]: crate#cargo-features",
     doc = "[`CommandError`]: crate#cargo-features"
@@ -284,11 +288,11 @@ compile_error!(
 #[cfg(feature = "app")]
 pub mod app;
 #[cfg(feature = "app")]
-pub use app::agent;
-#[cfg(feature = "app")]
 pub use app::catalog;
 #[cfg(feature = "mcp")]
 pub use app::mcp;
+#[cfg(feature = "agent")]
+pub use ctl_agents as agent;
 #[cfg(feature = "shell-init")]
 mod assets;
 #[cfg(feature = "cli")]
@@ -302,7 +306,7 @@ pub mod prelude;
 pub use app::InputConflicts;
 #[cfg(feature = "app")]
 #[doc(hidden)]
-pub use app::{AgentMode, App, BrokenPipe, CommandError, MissingArgContext};
+pub use app::{App, BrokenPipe, CommandError, MissingArgContext};
 #[cfg(feature = "completion")]
 pub use cli::completion;
 #[cfg(feature = "cli")]
@@ -324,6 +328,9 @@ pub use cli::shell_init;
 pub use cli::usage;
 #[doc(hidden)]
 pub use color::ColorMode;
+#[cfg(feature = "agent")]
+#[doc(hidden)]
+pub use ctl_agents::{Agent, AgentDetection, AgentMode, TerminalAttachment};
 #[cfg(feature = "fixture")]
 pub use ctl_fixture as fixture;
 #[cfg(any(
@@ -347,8 +354,8 @@ pub use document::Document;
 #[cfg(feature = "document")]
 #[doc(hidden)]
 pub use document::{
-    Block, CellLineLimit, Fields, Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table,
-    TableFit, Text,
+    Block, CellLineLimit, CodeBlock, Column, Fields, IntoRow, List, ListEntry, ListMarker, Notice,
+    NoticeLevel, Role, Rule, Section, Span, Stacked, Table, TableBuilder, TableFit, Text,
 };
 #[cfg(feature = "cli")]
 #[doc(hidden)]
@@ -401,6 +408,9 @@ pub use render::{
     DEFAULT_TABLE_FIT_ENV, DEFAULT_TABLE_FIT_ENVS, Frame, RecordStyle, RenderOptions,
     RowSeparation, WidthBalance,
 };
+#[cfg(feature = "highlight")]
+#[doc(hidden)]
+pub use render::{DEFAULT_SYNTAX_THEME, DEFAULT_SYNTAX_THEME_ENV, DEFAULT_SYNTAX_THEME_ENVS};
 #[cfg(feature = "render")]
 pub use theme::Theme;
 #[cfg(feature = "usage")]

@@ -46,7 +46,7 @@ const RELEASED: Released = Released {
 
 #[test]
 fn a_linked_span_is_a_hyperlink_when_colour_is_forced() {
-    let document = Document::new().paragraph(Text::new().then("see ").link(
+    let document = Document::new().paragraph(Text::new().text("see ").link(
         Role::Plain,
         "the notes",
         release(),
@@ -59,7 +59,7 @@ fn a_linked_span_is_a_hyperlink_when_colour_is_forced() {
 
 #[test]
 fn a_linked_span_is_its_text_without_colour() {
-    let document = Document::new().paragraph(Text::new().then("see ").link(
+    let document = Document::new().paragraph(Text::new().text("see ").link(
         Role::Plain,
         "the notes",
         release(),
@@ -135,7 +135,7 @@ fn json_prints_the_value_and_never_the_link() {
 }
 
 #[test]
-fn tsv_and_markdown_print_the_text_and_never_the_link() {
+fn tsv_prints_plain_text_and_markdown_emits_gfm_link() {
     let tsv = View::new(&TSV, ColorMode::Always)
         .capture(&RELEASED)
         .unwrap();
@@ -155,14 +155,14 @@ fn tsv_and_markdown_print_the_text_and_never_the_link() {
         indoc! {"
             | package | notes |
             | --- | --- |
-            | pkg | 1.2.3 notes |
+            | pkg | [1.2.3 notes](https://example.test/releases/tag/pkg@1.2.3) |
         "}
     );
 }
 
 #[test]
 fn a_span_exposes_its_link() {
-    let text = Text::new().then("a").link(Role::Id, "b", release());
+    let text = Text::new().text("a").link(Role::Id, "b", release());
     let links: Vec<Option<&Link>> = text.spans().iter().map(DocumentSpan::link).collect();
     assert_eq!(links, [None, Some(&release())]);
 }

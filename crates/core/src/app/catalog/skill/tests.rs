@@ -1,14 +1,14 @@
 use std::collections::BTreeSet;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use indoc::indoc;
 use rstest::rstest;
 
 use super::{
     BudgetFormula, ExampleRequirement, SkillBudget, SkillCheckPolicy, SkillDescription, SkillDoc,
-    SkillName, SkillTopic,
+    SkillName, SkillTopic, StubConfig, TopicSlug,
 };
 use crate::catalog::{CommandCatalog, CommandExample, ErrorKindDoc};
+use crate::document::{Document, doc};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {
@@ -51,6 +51,18 @@ enum ToyCommand {
 #[case::underscore("toy_cli", false)]
 fn skill_name_enforces_agentskills_slug_rules(#[case] raw: &str, #[case] valid: bool) {
     assert_eq!(SkillName::parse(raw).is_ok(), valid, "input `{raw}`");
+    assert_eq!(TopicSlug::parse(raw).is_ok(), valid, "slug `{raw}`");
+}
+
+#[test]
+fn const_static_constructors_validate_at_compile_time() {
+    const NAME: SkillName = SkillName::from_static("toy-cli");
+    const SLUG: TopicSlug = TopicSlug::from_static("modes");
+    const DESC: SkillDescription = SkillDescription::from_static("Manage toy tasks.");
+
+    assert_eq!(NAME.as_str(), "toy-cli");
+    assert_eq!(SLUG.as_str(), "modes");
+    assert_eq!(DESC.as_str(), "Manage toy tasks.");
 }
 
 #[test]
@@ -69,7 +81,7 @@ fn skill_description_rejects_blank_and_overlong() {
 }
 
 #[test]
-fn stub_carries_independent_stub_version_and_omits_binary_version() {
+fn stub_is_invariant_across_binary_versions_and_supports_custom_metadata() {
     let mut first = CommandCatalog::for_cli::<ToyCli>("toy");
     first.version = Some("1.2.3".to_owned());
     let mut second = first.clone();
@@ -78,12 +90,13 @@ fn stub_carries_independent_stub_version_and_omits_binary_version() {
     let doc = SkillDoc::new()
         .license("MIT")
         .allowed_tool("Bash(toy:*)")
-        .stub_version("2")
         .reference("references/bootstrap.md", "Offline install")
         .topic(SkillTopic::new(
-            "modes",
+            TopicSlug::from_static("modes"),
             "Execution modes",
-            "Use `--mode full` for complete runs.",
+            doc! {
+                p { "Use " code { "--mode full" } " for complete runs." }
+            },
         ));
 
     let stub_a = doc.render_stub(&first);
@@ -93,23 +106,61 @@ fn stub_carries_independent_stub_version_and_omits_binary_version() {
 }
 
 #[test]
+fn stub_config_allows_overriding_and_clearing_defaults() {
+    use indoc::indoc;
+
+    let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
+    let custom = SkillDoc::new().metadata("owner", "ops").stub(
+        StubConfig::new()
+            .intro("Custom stub intro.")
+            .guidance(doc! { p { "Custom guidance only." } })
+            .without_discovery()
+            .max_lines(Some(20)),
+    );
+    let stub = custom.render_stub(&catalog);
+    assert_eq!(
+        stub,
+        indoc! {"
+            ---
+            name: toy
+            description: Manage toy tasks
+            metadata:
+              owner: ops
+            ---
+
+            # toy
+
+            Custom stub intro.
+
+            ## Live guide
+
+            Custom guidance only.
+        "}
+    );
+}
+
+#[test]
 fn guide_uses_compact_commands_and_versioned_sentinel_and_passes_check() {
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
     let doc = SkillDoc::new()
-        .description("Manage toy tasks from the terminal.")
+        .description(SkillDescription::from_static(
+            "Manage toy tasks from the terminal.",
+        ))
         .section(
             "Quick start",
-            indoc! {"
-                ```sh
-                toy status --mode fast
-                ```
-            "},
+            Document::new().code_block("sh", "toy status --mode fast"),
         )
         .commands_slot()
         .topic(
-            SkillTopic::new("modes", "Execution modes", "Choose `fast` or `full`.")
-                .alias("run-modes")
-                .keyword("performance"),
+            SkillTopic::new(
+                TopicSlug::from_static("modes"),
+                "Execution modes",
+                doc! {
+                    p { "Choose " code { "fast" } " or " code { "full" } "." }
+                },
+            )
+            .alias("run-modes")
+            .keyword("performance"),
         );
 
     doc.check(&catalog).expect("valid skill doc passes check");
@@ -130,11 +181,11 @@ fn guide_uses_compact_commands_and_versioned_sentinel_and_passes_check() {
         vec![
             "## Quick start",
             "## Commands",
-            "## Inputs",
             "## Topics",
             "## Topic: modes",
         ]
     );
+    assert!(full.contains("### Inputs"), "{full}");
 
     let topic = doc
         .render_topic(&catalog, "run-modes")
@@ -144,14 +195,16 @@ fn guide_uses_compact_commands_and_versioned_sentinel_and_passes_check() {
 }
 
 #[test]
-fn check_catches_budget_examples_and_stub_drift() {
+fn check_catches_budget_stub_budget_examples_and_stub_drift() {
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
-    let tight = SkillDoc::new().max_lines(5);
+    let tight = SkillDoc::new()
+        .stub(StubConfig::new().max_lines(Some(3)))
+        .max_lines(5);
     let err = tight
         .check(&catalog)
-        .expect_err("fails examples and budget");
+        .expect_err("fails examples, stub_budget, and budget");
     let checks: Vec<&str> = err.violations().iter().map(|v| v.check).collect();
-    assert_eq!(checks, vec!["examples", "budget"]);
+    assert_eq!(checks, vec!["examples", "stub_budget", "budget"]);
 
     let scaled = BudgetFormula::new().limit_for(&catalog, 1);
     assert!((100..=320).contains(&scaled), "scaled limit: {scaled}");
@@ -200,32 +253,46 @@ fn frontmatter_accessors_and_contract_violations_are_reported() {
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
     let invalid = SkillDoc::default()
         .name(valid_name)
-        .validated_description(valid_desc)
+        .description(valid_desc)
         .license("   ")
         .compatibility("x".repeat(501))
         .metadata("", "val")
         .metadata("key", "  ")
         .allowed_tool("   ")
-        .stub_version("  ")
-        .section("", "  ")
+        .section("", Document::new())
         .reference("", "")
-        .topic(SkillTopic::new("BAD_SLUG", "", ""))
-        .topic(SkillTopic::new("modes", "Mode summary", "Mode body"))
-        .topic(SkillTopic::new("modes", "Dup summary", "Dup body").alias("other"))
-        .topic(SkillTopic::new("other", "Other", "Body").alias("modes"));
+        .topic(SkillTopic::new(
+            TopicSlug::from_static("empty"),
+            "",
+            Document::new(),
+        ))
+        .topic(SkillTopic::new(
+            TopicSlug::from_static("modes"),
+            "Mode summary",
+            Document::new().paragraph("Mode body"),
+        ))
+        .topic(
+            SkillTopic::new(
+                TopicSlug::from_static("modes"),
+                "Dup summary",
+                Document::new().paragraph("Dup body"),
+            )
+            .alias("other"),
+        )
+        .topic(
+            SkillTopic::new(
+                TopicSlug::from_static("other"),
+                "Other",
+                Document::new().paragraph("Body"),
+            )
+            .alias("modes"),
+        );
 
     let err = invalid.check(&catalog).expect_err("invalid doc fails");
     let unique_checks: BTreeSet<&str> = err.violations().iter().map(|v| v.check).collect();
     assert_eq!(
         unique_checks,
-        BTreeSet::from([
-            "examples",
-            "frontmatter",
-            "reference",
-            "section",
-            "stub_version",
-            "topic",
-        ])
+        BTreeSet::from(["examples", "frontmatter", "reference", "section", "topic",])
     );
     assert!(err.violations()[0].to_string().starts_with('['));
 
@@ -263,7 +330,7 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
     }
 
     let doc = SkillDoc::new()
-        .description(r#"Quote "and" \slash"#)
+        .description(SkillDescription::from_static(r#"Quote "and" \slash"#))
         .compatibility("Requires Unix")
         .metadata("owner", "team")
         .stub_intro("Custom intro line.")
@@ -274,7 +341,11 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
         .topics_slot()
         .sentinel("[custom:end]")
         .without_line_budget()
-        .topic(SkillTopic::new("env", "Environment guide", "Set env vars."));
+        .topic(SkillTopic::new(
+            TopicSlug::from_static("env"),
+            "Environment guide",
+            Document::new().paragraph("Set env vars."),
+        ));
 
     doc.check(&catalog).expect("rich doc passes check");
     let guide_fm = doc.render_guide_with_frontmatter(&catalog);
@@ -308,7 +379,7 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
         !omitted
             .render_stub(&catalog)
             .lines()
-            .any(|line| line.starts_with("Verify the output ends with"))
+            .any(|line| line.starts_with("Confirm that output ends with"))
     );
     assert!(omitted.render_topic(&catalog, "missing").is_none());
 
@@ -318,5 +389,43 @@ fn render_options_slots_omissions_sentinels_and_budget_formula_work() {
         .max_lines(200);
     let computed = SkillBudget::Scaled(formula).limit_for(&catalog, 2);
     assert!(computed.is_some_and(|n| (60..=200).contains(&n)));
-    assert_eq!(SkillBudget::Unlimited.limit_for(&catalog, 2), None);
+
+    let custom_stub = StubConfig::default()
+        .guidance_heading("Start here")
+        .without_guidance()
+        .discovery_heading("More help")
+        .discovery_entries(["Run `toy --help`."])
+        .max_lines(Some(30));
+    assert_eq!(custom_stub.line_limit(), Some(30));
+    let rendered_custom = SkillDoc::new()
+        .metadata("trailing", "Usage:")
+        .metadata("sci", "1e3")
+        .metadata("hex", "0x1F")
+        .metadata("inf", ".inf")
+        .metadata("signed", "+1")
+        .stub(custom_stub)
+        .render_stub(&catalog);
+    assert_eq!(
+        rendered_custom,
+        indoc::indoc! {r#"
+            ---
+            name: toy
+            description: Manage toy tasks
+            metadata:
+              hex: "0x1F"
+              inf: ".inf"
+              sci: "1e3"
+              signed: "+1"
+              trailing: "Usage:"
+            ---
+
+            # toy
+
+            Manage toy tasks
+
+            ## More help
+
+            - Run `toy --help`.
+        "#}
+    );
 }

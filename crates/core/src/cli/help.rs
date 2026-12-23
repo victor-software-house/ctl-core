@@ -28,7 +28,7 @@ use clap::ArgMatches;
 use clap::{Command, CommandFactory};
 use ctl_term::Stream;
 
-use crate::document::{Document, Role, Section, Table, Text};
+use crate::document::{Column, Document, Role, Section, Table, Text};
 use crate::parser;
 use crate::render::RenderOptions;
 
@@ -395,16 +395,17 @@ fn commands_section<'a>(
     heading: String,
     commands: impl Iterator<Item = &'a Command>,
 ) -> Document {
-    let table = commands.fold(Table::plain().token_column(0), |table, subcommand| {
-        table.row([
-            Text::plain(command_name(subcommand)),
-            Text::plain(
+    let table = commands.fold(
+        Table::headless([Column::untitled().role(Role::Code), Column::untitled()]),
+        |table, subcommand| {
+            table.row((
+                command_name(subcommand),
                 subcommand
                     .get_about()
                     .map_or_else(String::new, ToString::to_string),
-            ),
-        ])
-    });
+            ))
+        },
+    );
     if table.is_empty() {
         return output;
     }
@@ -430,14 +431,22 @@ fn argument_sections(mut output: Document, command: &Command, detail: Detail) ->
     let positionals = command
         .get_positionals()
         .filter(|arg| !arg.is_hide_set())
-        .fold(Table::plain(), |table, arg| {
-            table.row([
-                Text::new(),
-                Text::new().metavar(value_label(arg)),
-                Text::new(),
-                description(arg, detail),
-            ])
-        });
+        .fold(
+            Table::headless([
+                Column::untitled(),
+                Column::untitled(),
+                Column::untitled(),
+                Column::untitled(),
+            ]),
+            |table, arg| {
+                table.row((
+                    Text::new(),
+                    Text::new().metavar(value_label(arg)),
+                    Text::new(),
+                    description(arg, detail),
+                ))
+            },
+        );
     if !positionals.is_empty() {
         output = output.section(Section::new(
             "Arguments",
@@ -475,16 +484,24 @@ fn argument_sections(mut output: Document, command: &Command, detail: Detail) ->
                     && arg.get_id().as_str() != "help"
                     && arg.get_help_heading().map_or("Options", |value| value) == heading
             })
-            .fold(Table::plain(), |table, arg| {
-                table.row([
-                    arg.get_short()
-                        .map_or_else(Text::new, |value| Text::new().token(format!("-{value}"))),
-                    arg.get_long()
-                        .map_or_else(Text::new, |value| Text::new().token(format!("--{value}"))),
-                    Text::new().metavar(value_label(arg)),
-                    description(arg, detail),
-                ])
-            });
+            .fold(
+                Table::headless([
+                    Column::untitled(),
+                    Column::untitled(),
+                    Column::untitled(),
+                    Column::untitled(),
+                ]),
+                |table, arg| {
+                    table.row((
+                        arg.get_short()
+                            .map_or_else(Text::new, |value| Text::new().code(format!("-{value}"))),
+                        arg.get_long()
+                            .map_or_else(Text::new, |value| Text::new().code(format!("--{value}"))),
+                        Text::new().metavar(value_label(arg)),
+                        description(arg, detail),
+                    ))
+                },
+            );
         if !rows.is_empty() {
             output = output.section(Section::new(
                 heading,
@@ -550,7 +567,7 @@ fn description(arg: &clap::Arg, detail: Detail) -> Text {
     let mut separator = if description.is_empty() { "" } else { " " };
     let mut text = Text::plain(description);
     for note in notes {
-        text = text.then(separator).muted(note);
+        text = text.text(separator).muted(note);
         separator = " ";
     }
     text

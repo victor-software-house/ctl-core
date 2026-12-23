@@ -68,14 +68,17 @@ fn build_app() -> App<Cli> {
     #[cfg(feature = "skill")]
     let app = app.skill(
         SkillDoc::new()
-            .description("Manage toy deployments safely.")
+            .description(SkillDescription::from_static(
+                "Manage toy deployments safely.",
+            ))
             .license("MIT")
             .example("Inspect deployment status", "toy status --json")
             .topic(
                 SkillTopic::new(
-                    "auth",
+                    TopicSlug::from_static("auth"),
                     "Credentials and token setup",
-                    "Store tokens in your keyring rather than shell history.",
+                    Document::new()
+                        .paragraph("Store tokens in your keyring rather than shell history."),
                 )
                 .alias("login")
                 .keyword("token"),

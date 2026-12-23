@@ -22,6 +22,8 @@ use ctl_term::{Encoder, Hyperlinks};
 #[cfg(feature = "view")]
 use ctl_text::{Context, Renderable};
 
+#[cfg(feature = "highlight")]
+mod highlight;
 #[cfg(feature = "prompt-core")]
 pub mod prompt;
 mod table_options;
@@ -118,6 +120,28 @@ pub const DEFAULT_MAX_CELL_LINES_ENV: &str = "CTL_CORE_MAX_CELL_LINES";
 /// The ordered list of variables read for the wrapped-cell line limit, holding
 /// only [`DEFAULT_MAX_CELL_LINES_ENV`].
 pub const DEFAULT_MAX_CELL_LINES_ENVS: &[&str] = &[DEFAULT_MAX_CELL_LINES_ENV];
+/// Default `nishiki` Shiki theme name used when syntax-highlighting
+/// [`CodeBlock`](crate::document::CodeBlock) blocks.
+#[cfg(feature = "highlight")]
+pub const DEFAULT_SYNTAX_THEME: &str = "github-dark";
+/// The environment variable that selects the `nishiki` syntax theme when the
+/// CLI has not: `CTL_CORE_SYNTAX_THEME`. Set to `none` or `off` to disable
+/// highlighting.
+#[cfg(feature = "highlight")]
+pub const DEFAULT_SYNTAX_THEME_ENV: &str = "CTL_CORE_SYNTAX_THEME";
+/// The ordered list of variables read for the syntax theme, holding only
+/// [`DEFAULT_SYNTAX_THEME_ENV`].
+#[cfg(feature = "highlight")]
+pub const DEFAULT_SYNTAX_THEME_ENVS: &[&str] = &[DEFAULT_SYNTAX_THEME_ENV];
+
+/// Syntax theme override state stored inside [`RenderOptions`].
+#[cfg(feature = "highlight")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SyntaxThemeChoice {
+    EnvOrDefault,
+    Disabled,
+    Named(&'static str),
+}
 
 /// How a document renders: colour mode, width, theme, and styles.
 ///
@@ -152,6 +176,10 @@ pub struct RenderOptions {
     column_shares_envs: &'static [&'static str],
     max_cell_lines: Option<CellLineLimit>,
     max_cell_lines_envs: &'static [&'static str],
+    #[cfg(feature = "highlight")]
+    syntax_theme: SyntaxThemeChoice,
+    #[cfg(feature = "highlight")]
+    syntax_theme_envs: &'static [&'static str],
 }
 
 impl RenderOptions {
@@ -193,6 +221,10 @@ impl RenderOptions {
             column_shares_envs: DEFAULT_COLUMN_SHARES_ENVS,
             max_cell_lines: None,
             max_cell_lines_envs: DEFAULT_MAX_CELL_LINES_ENVS,
+            #[cfg(feature = "highlight")]
+            syntax_theme: SyntaxThemeChoice::EnvOrDefault,
+            #[cfg(feature = "highlight")]
+            syntax_theme_envs: DEFAULT_SYNTAX_THEME_ENVS,
         }
     }
 
@@ -291,7 +323,8 @@ impl RenderOptions {
     }
 
     /// Set default relative width shares by column index for every [`Table`],
-    /// unless a table overrides a column with [`Table::column_share`]. This
+    /// unless a table overrides a column with
+    /// [`Column::share`](crate::document::Column::share). This
     /// beats the environment. Columns beyond the slice default to `1`.
     #[must_use]
     pub const fn column_shares(mut self, shares: &'static [NonZeroU16]) -> Self {
@@ -322,6 +355,28 @@ impl RenderOptions {
     #[must_use]
     pub const fn max_cell_lines_envs(mut self, names: &'static [&'static str]) -> Self {
         self.max_cell_lines_envs = names;
+        self
+    }
+
+    /// Select the `nishiki` syntax theme used to highlight
+    /// [`CodeBlock`](crate::document::CodeBlock) blocks in pretty output, or
+    /// `None` to disable highlighting. This beats the environment.
+    #[cfg(feature = "highlight")]
+    #[must_use]
+    pub const fn syntax_theme(mut self, theme: Option<&'static str>) -> Self {
+        self.syntax_theme = match theme {
+            Some(name) => SyntaxThemeChoice::Named(name),
+            None => SyntaxThemeChoice::Disabled,
+        };
+        self
+    }
+
+    /// Replace the ordered environment names read for the syntax theme. An
+    /// empty slice disables lookup.
+    #[cfg(feature = "highlight")]
+    #[must_use]
+    pub const fn syntax_theme_envs(mut self, names: &'static [&'static str]) -> Self {
+        self.syntax_theme_envs = names;
         self
     }
 
@@ -416,6 +471,11 @@ impl RenderOptions {
         self.column_shares_envs = styles.column_shares_envs;
         self.max_cell_lines = styles.max_cell_lines;
         self.max_cell_lines_envs = styles.max_cell_lines_envs;
+        #[cfg(feature = "highlight")]
+        {
+            self.syntax_theme = styles.syntax_theme;
+            self.syntax_theme_envs = styles.syntax_theme_envs;
+        }
         self
     }
 
@@ -473,6 +533,36 @@ impl RenderOptions {
     #[must_use]
     pub fn resolved_max_cell_lines(self) -> Option<NonZeroU16> {
         self.max_cell_lines_with(process_env)
+    }
+
+    /// Resolved `nishiki` syntax theme name: the CLI's choice, then the
+    /// environment, then [`DEFAULT_SYNTAX_THEME`]. Returns `None` when
+    /// highlighting is explicitly disabled (`None` or `none`/`off`).
+    #[cfg(feature = "highlight")]
+    #[must_use]
+    pub fn resolved_syntax_theme(self) -> Option<String> {
+        self.syntax_theme_with(process_env)
+    }
+
+    #[cfg(feature = "highlight")]
+    fn syntax_theme_with(self, value: impl Fn(&str) -> Option<String>) -> Option<String> {
+        match self.syntax_theme {
+            SyntaxThemeChoice::Named(name) => return Some(name.to_owned()),
+            SyntaxThemeChoice::Disabled => return None,
+            SyntaxThemeChoice::EnvOrDefault => {}
+        }
+        for name in self.syntax_theme_envs {
+            if let Some(raw) = value(name) {
+                let trimmed = raw.trim();
+                if trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("off") {
+                    return None;
+                }
+                if !trimmed.is_empty() {
+                    return Some(trimmed.to_owned());
+                }
+            }
+        }
+        Some(DEFAULT_SYNTAX_THEME.to_owned())
     }
 
     fn column_floor_with(self, value: impl Fn(&str) -> Option<String>) -> u16 {

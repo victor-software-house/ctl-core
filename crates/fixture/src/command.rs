@@ -10,11 +10,10 @@ use std::env;
 use std::ffi::OsStr;
 use std::process::{Command, Output};
 
-/// Environment variables removed by [`scrub_env`] and [`cli_command`].
+/// Environment variables always removed by [`scrub_env`] and [`cli_command`].
 ///
-/// Any additional inherited variable whose name starts with `CTL_CORE_`,
-/// `CODEX_`, or `CURSOR_`, or ends with `_NO_AGENT_MODE`, is also removed at
-/// call time.
+/// Any additional inherited variable whose name starts with `CTL_CORE_` or
+/// matches [`ctl_agents::is_scrubbed_env`] is also removed at call time.
 pub const SCRUBBED_ENV_VARS: &[&str] = &[
     "CLICOLOR",
     "CLICOLOR_FORCE",
@@ -29,15 +28,9 @@ pub const SCRUBBED_ENV_VARS: &[&str] = &[
     "CTL_CORE_ROW_SEPARATION",
     "CTL_CORE_COLUMN_FLOOR",
     "CTL_CORE_TABLE_FIT",
+    "CTL_CORE_SYNTAX_THEME",
     "CTL_CORE_JSON_LAYOUT",
-    "AI_AGENT",
-    "CLAUDECODE",
-    "CLAUDE_CODE",
-    "GEMINI_CLI",
-    "ANTIGRAVITY_AGENT",
-    "OPENCODE_CLIENT",
-    "AGENT",
-    "CTL_NO_AGENT_MODE",
+    ctl_agents::DEFAULT_DISABLE_AGENT_MODE_ENV,
 ];
 
 /// Environment variables set by [`run_json_under_forced_color`] to simulate an
@@ -58,14 +51,15 @@ pub fn scrub_env(command: &mut Command) -> &mut Command {
     for variable in SCRUBBED_ENV_VARS {
         command.env_remove(variable);
     }
-    for (key, _) in env::vars_os() {
-        if key.to_str().is_some_and(|name| {
-            name.starts_with("CTL_CORE_")
-                || name.starts_with("CODEX_")
-                || name.starts_with("CURSOR_")
-                || name.ends_with("_NO_AGENT_MODE")
-        }) {
-            command.env_remove(key);
+    for variable in ctl_agents::AGENT_ENV_VARS {
+        command.env_remove(variable);
+    }
+    for (key, value) in env::vars_os() {
+        if let Some(name) = key.to_str() {
+            let value = value.to_string_lossy();
+            if name.starts_with("CTL_CORE_") || ctl_agents::is_scrubbed_env(name, value.as_ref()) {
+                command.env_remove(&key);
+            }
         }
     }
     command

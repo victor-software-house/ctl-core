@@ -2,58 +2,33 @@ use std::{io, mem};
 
 use indoc::indoc;
 
-use crate::document::Notice;
+use crate::document::{Block, CodeBlock, Document, List, ListMarker, Notice, Role, Span, Text};
 use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
 use crate::format::{Format, FormatName, MARKDOWN_ABOUT, Output, RecordWriter, Sink};
+use crate::unsafe_chars::is_unsafe;
 
-/// The `markdown` format: the result's document as Markdown. Every block is
-/// written, and styling is dropped.
+/// The `markdown` format: the result's document as GFM Markdown.
 ///
-/// A table is a pipe table: a header row, a `| --- |` separator row, then one
-/// row per row. A table with no headers gets an empty header row. Fields are
-/// a two-column pipe table headed `field` and `value`.
+/// Every semantic block and inline role projects directly into Markdown:
 ///
-/// In a table cell, a backslash is written as `\\`, `|` as `\|`, `&` as
-/// `&amp;`, `<` as `&lt;`, and a line break as `<br>`, so a cell that holds
-/// `<br>` or `\|` itself stays distinguishable from the escapes. No other
-/// Markdown character is escaped, so a cell that holds `*` or a backtick is
-/// written as it is.
+/// - A table is a pipe table whose typed [`Role::Code`] columns wrap non-empty
+///   plain cells in backticks.
+/// - Fields are a two-column pipe table headed `field` and `value`.
+/// - Inline [`Role::Code`] renders as `` `...` ``, [`Role::Strong`] as
+///   `**...**`, [`Role::Emphasis`] as `*...*`, and linked spans as
+///   `[label](url)`.
+/// - A [`CodeBlock`] renders as a backtick fence carrying its language tag,
+///   auto-sized past any internal backtick run; [`Block::Verbatim`] renders as
+///   an untagged fence.
+/// - A [`List`] renders `- ` bullets or `1. ` numbered items, with nested
+///   continuation blocks indented under their owning item.
+/// - A [`Notice`] renders as `> **level**: message`, with `(code)` after the
+///   level when present.
+/// - Headings nest automatically inside [`Section`](crate::document::Section)
+///   blocks up to level 6.
 ///
-/// A paragraph is its text. Verbatim text is a fenced code block, with a fence
-/// longer than any run of backticks in it. A notice is a quoted line,
-/// `> **level**: message`, with `(code)` after the level when it has one.
-///
-/// A heading is a heading at the enclosing level: level 1 at the top, one
-/// deeper inside each section, at most 6. A section writes its title as a
-/// heading, then its body one level deeper. A heading, a section title, and
-/// a rule title are one line, each line break in them a space, and one that is
-/// empty after trimming is not written. A rule is `---`, preceded by
-/// `**title**` and a blank line when it has a title, so Markdown reads a
-/// paragraph and a rule, not a heading.
-///
-/// Every control character, directional formatting character, and line or
-/// paragraph separator but a tab, line feed, and carriage return is removed
-/// from the text, so a value cannot carry an escape sequence to the terminal
-/// that shows it.
-///
-/// Blocks are separated by one blank line, every line ends in a line feed, and
-/// an empty document writes nothing.
-///
-/// Under `--stream`, each record is written as it arrives, as the whole
-/// output writes its document, with the same blank line between blocks. The
-/// first table of a record, when it has the header row and column count of the
-/// last table written, goes on with only its rows, and no blank line before
-/// them. A plain table goes on from the last plain table of the same column
-/// count. So a stream of records that are each one row of one table with the
-/// same column count writes the same bytes as the collected output. Any other
-/// table writes its header row and separator row again, after a blank line. A
-/// block that writes something other than a table ends the table, so the same
-/// table after fields, a paragraph, a heading, a section title, or a rule
-/// writes its header again. A heading that is empty after trimming writes
-/// nothing and does not end the table.
-///
-/// It is a machine format, so it writes no ANSI styling. Its error form is the
-/// default, `{bin}: {message}`.
+/// It is a machine format, so it never writes ANSI styling. Its error form is
+/// the default, `{bin}: {message}`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Markdown;
 
@@ -61,14 +36,31 @@ pub struct Markdown;
 /// [`View::new`](crate::view::View::new).
 pub static MARKDOWN: Markdown = Markdown;
 
-/// The fewest backticks a fence has.
+/// The fewest backticks a fenced code block has.
 const SHORTEST_FENCE: usize = 3;
 
-/// `text` as the inside of a table cell. A carriage return and line feed
+/// Render `document` directly into a GFM Markdown `String` without ANSI
+/// escapes.
+pub(crate) fn render_document(document: &Document) -> String {
+    let mut out = Buffer::new("\n");
+    tabular::blocks(document, 1, &MARKDOWN, &mut out);
+    out.into_string()
+}
+
+impl Document {
+    /// Project this semantic document directly into deterministic GFM Markdown
+    /// without ANSI escape sequences.
+    #[must_use]
+    pub fn to_markdown(&self) -> String {
+        render_document(self)
+    }
+}
+
+/// Write `text` with table-cell escaping. A carriage return and line feed
 /// together are one line break.
-fn escape(out: &mut Buffer, text: Source<'_>) {
+fn escape_cell_chars(out: &mut Buffer, chars: impl Iterator<Item = char>) {
     let mut after_return = false;
-    for character in text.chars() {
+    for character in chars {
         let was_return = mem::replace(&mut after_return, character == '\r');
         match character {
             '\\' => out.push_str("\\\\"),
@@ -82,8 +74,145 @@ fn escape(out: &mut Buffer, text: Source<'_>) {
     }
 }
 
-/// `text` in a fence longer than any run of backticks in it.
-fn fenced(out: &mut Buffer, text: Source<'_>) {
+/// Filter unsafe control/bidi characters from a single span string, keeping
+/// tabs and line breaks for the enclosing context to normalize.
+fn safe_chars(text: &str) -> impl Iterator<Item = char> + '_ {
+    text.chars()
+        .filter(|character| matches!(character, '\t' | '\n' | '\r') || !is_unsafe(*character))
+}
+
+/// Whether inline Markdown spans are written inside a pipe-table cell.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CellEscaping {
+    Plain,
+    TableCell,
+}
+
+/// Write an inline code span delimited by a backtick run longer than any run
+/// inside `raw`.
+fn write_inline_code(out: &mut Buffer, raw: &str, escaping: CellEscaping) {
+    let cleaned: String = safe_chars(raw).collect();
+    if cleaned.is_empty() {
+        return;
+    }
+    let mut run = 0usize;
+    let mut longest = 0usize;
+    for character in cleaned.chars() {
+        run = if character == '`' { run + 1 } else { 0 };
+        longest = longest.max(run);
+    }
+    let ticks = longest + 1;
+    let needs_pad = cleaned.starts_with('`')
+        || cleaned.ends_with('`')
+        || (cleaned.starts_with(' ') && cleaned.ends_with(' ') && !cleaned.trim().is_empty());
+    out.repeat('`', ticks);
+    if needs_pad {
+        out.push(' ');
+    }
+    match escaping {
+        CellEscaping::TableCell => {
+            let mut after_return = false;
+            for character in cleaned.chars() {
+                let was_return = mem::replace(&mut after_return, character == '\r');
+                match character {
+                    '|' => out.push_str("\\|"),
+                    '\n' if was_return => {}
+                    '\n' | '\r' => out.push(' '),
+                    other => out.push(other),
+                }
+            }
+        }
+        CellEscaping::Plain => out.push_str(&cleaned),
+    }
+    if needs_pad {
+        out.push(' ');
+    }
+    out.repeat('`', ticks);
+}
+
+/// Write one semantic [`Span`] in Markdown, respecting `default_role` for plain
+/// spans and `escaping` inside pipe tables.
+fn write_span(out: &mut Buffer, span: &Span, default_role: Option<Role>, escaping: CellEscaping) {
+    let role = match (span.role(), default_role) {
+        (Role::Plain, Some(default)) => default,
+        (role, _) => role,
+    };
+    let mut inner = Buffer::new("\n");
+    match role {
+        Role::Code => write_inline_code(&mut inner, span.text(), escaping),
+        Role::Strong => {
+            let cleaned: String = safe_chars(span.text()).collect();
+            if !cleaned.is_empty() {
+                inner.push_str("**");
+                match escaping {
+                    CellEscaping::TableCell => escape_cell_chars(&mut inner, cleaned.chars()),
+                    CellEscaping::Plain => inner.push_str(&cleaned),
+                }
+                inner.push_str("**");
+            }
+        }
+        Role::Emphasis => {
+            let cleaned: String = safe_chars(span.text()).collect();
+            if !cleaned.is_empty() {
+                inner.push('*');
+                match escaping {
+                    CellEscaping::TableCell => escape_cell_chars(&mut inner, cleaned.chars()),
+                    CellEscaping::Plain => inner.push_str(&cleaned),
+                }
+                inner.push('*');
+            }
+        }
+        Role::Plain
+        | Role::Heading
+        | Role::Success
+        | Role::Warning
+        | Role::Error
+        | Role::Metavar
+        | Role::Muted
+        | Role::Id => match escaping {
+            CellEscaping::TableCell => escape_cell_chars(&mut inner, safe_chars(span.text())),
+            CellEscaping::Plain => inner.push_all(safe_chars(span.text())),
+        },
+    }
+    let rendered = inner.into_string();
+    if let Some(link) = span.link() {
+        let dest = link.as_str();
+        let angle = dest
+            .chars()
+            .any(|ch| ch.is_whitespace() || matches!(ch, '(' | ')' | '<' | '>'));
+        out.push('[');
+        out.push_str(&rendered);
+        out.push_str(if angle { "](<" } else { "](" });
+        for character in dest.chars() {
+            match character {
+                '|' if escaping == CellEscaping::TableCell => out.push_str("\\|"),
+                '<' if angle => out.push_str("%3C"),
+                '>' if angle => out.push_str("%3E"),
+                other => out.push(other),
+            }
+        }
+        out.push_str(if angle { ">)" } else { ")" });
+    } else {
+        out.push_str(&rendered);
+    }
+}
+
+/// Write a rich [`Text`] block with optional default [`Role`] and table-cell
+/// escaping.
+fn write_rich_text(
+    out: &mut Buffer,
+    text: &Text,
+    default_role: Option<Role>,
+    escaping: CellEscaping,
+) {
+    for span in text.spans() {
+        write_span(out, span, default_role, escaping);
+    }
+}
+
+/// `text` in a fence longer than any run of backticks in it, with an optional
+/// language info string.
+fn fenced(out: &mut Buffer, language: Option<&str>, text: Source<'_>) {
     let length = text.trimmed_length();
     if length == 0 {
         return;
@@ -96,11 +225,43 @@ fn fenced(out: &mut Buffer, text: Source<'_>) {
     }
     let fence = (longest + 1).max(SHORTEST_FENCE);
     out.repeat('`', fence);
+    if let Some(lang) = language {
+        let trimmed = lang.trim();
+        if !trimmed.is_empty() {
+            out.push_str(trimmed);
+        }
+    }
     out.push('\n');
     out.push_all(text.chars().take(length));
     out.push('\n');
     out.repeat('`', fence);
     out.push('\n');
+}
+
+/// Render inline heading text onto one trimmed line while preserving semantic
+/// inline roles (`Role::Code`, etc.).
+fn inline_heading(source: Source<'_>) -> Option<String> {
+    let mut raw = Buffer::new("\n");
+    match source {
+        Source::Text(text) => write_rich_text(&mut raw, text, None, CellEscaping::Plain),
+        Source::Str(text) => raw.push_all(safe_chars(text)),
+    }
+    let rendered = raw.into_string();
+    let trimmed = rendered.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut collapsed = String::with_capacity(trimmed.len());
+    let mut after_return = false;
+    for character in trimmed.chars() {
+        let was_return = mem::replace(&mut after_return, character == '\r');
+        match character {
+            '\n' if was_return => {}
+            '\n' | '\r' => collapsed.push(' '),
+            other => collapsed.push(other),
+        }
+    }
+    Some(collapsed)
 }
 
 impl Dialect for Markdown {
@@ -109,11 +270,18 @@ impl Dialect for Markdown {
     }
 
     fn cell(&self, out: &mut Buffer, at: Place, text: Source<'_>) {
+        self.cell_with_role(out, at, text, None);
+    }
+
+    fn cell_with_role(&self, out: &mut Buffer, at: Place, text: Source<'_>, role: Option<Role>) {
         if at.index == 0 {
             out.push('|');
         }
         out.push(' ');
-        escape(out, text);
+        match text {
+            Source::Text(rich) => write_rich_text(out, rich, role, CellEscaping::TableCell),
+            Source::Str(plain) => escape_cell_chars(out, safe_chars(plain)),
+        }
         out.push_str(" |");
     }
 
@@ -144,20 +312,80 @@ impl Dialect for Markdown {
     }
 
     fn paragraph(&self, out: &mut Buffer, text: Source<'_>) {
-        tabular::lines(out, text);
+        match text {
+            Source::Text(rich) => {
+                let mut rendered = Buffer::new("\n");
+                write_rich_text(&mut rendered, rich, None, CellEscaping::Plain);
+                let body = rendered.into_string();
+                let trimmed = body.trim_end_matches(['\n', '\r']);
+                if !trimmed.is_empty() {
+                    out.push_str(trimmed);
+                    out.push('\n');
+                }
+            }
+            Source::Str(_) => tabular::lines(out, text),
+        }
     }
 
     fn verbatim(&self, out: &mut Buffer, text: Source<'_>) {
-        fenced(out, text);
+        fenced(out, None, text);
+    }
+
+    fn code(&self, out: &mut Buffer, code: &CodeBlock) {
+        fenced(out, code.language(), Source::Str(code.source()));
+    }
+
+    fn list(&self, out: &mut Buffer, list: &List, level: usize) {
+        for (index, item) in list.entries().iter().enumerate() {
+            let marker = match list.marker() {
+                ListMarker::Bullets => "- ".to_owned(),
+                ListMarker::Numbered => format!("{}. ", index + 1),
+            };
+            let indent = " ".repeat(marker.len());
+            out.push_str(&marker);
+            let mut lead = Buffer::new("\n");
+            write_rich_text(&mut lead, item.text(), None, CellEscaping::Plain);
+            let lead_text = lead.into_string();
+            let trimmed_lead = lead_text.trim_end_matches(['\n', '\r']);
+            let mut first = true;
+            for line in trimmed_lead.split('\n') {
+                if !first {
+                    out.push('\n');
+                    out.push_str(&indent);
+                }
+                first = false;
+                out.push_str(line.trim_end_matches('\r'));
+            }
+            out.push('\n');
+
+            if !item.body().is_empty() {
+                let mut child = Buffer::new("\n");
+                tabular::blocks(item.body(), level + 1, self, &mut child);
+                let rendered = child.into_string();
+                if !rendered.is_empty() {
+                    let tight = matches!(item.body().blocks().first(), Some(Block::List(_)));
+                    if !tight {
+                        out.push('\n');
+                    }
+                    for line in rendered.lines() {
+                        if !line.is_empty() {
+                            out.push_str(&indent);
+                            out.push_str(line);
+                        }
+                        out.push('\n');
+                    }
+                }
+            }
+        }
     }
 
     fn heading(&self, out: &mut Buffer, level: usize, title: Source<'_>) {
-        let Some(title) = tabular::inline(title) else {
+        let Some(title) = inline_heading(title) else {
             return;
         };
         out.repeat('#', level);
         out.push(' ');
-        out.push_all(title);
+        out.push_str(&title);
         out.push('\n');
     }
 
@@ -173,8 +401,11 @@ impl Dialect for Markdown {
             out.push(')');
         }
         out.push_str(": ");
-        let message = Source::Text(notice.message());
-        let mut characters = message.chars().take(message.trimmed_length()).peekable();
+        let mut message = Buffer::new("\n");
+        write_rich_text(&mut message, notice.message(), None, CellEscaping::Plain);
+        let body = message.into_string();
+        let trimmed = body.trim_end_matches(['\n', '\r']);
+        let mut characters = trimmed.chars().peekable();
         while let Some(character) = characters.next() {
             match character {
                 '\r' if characters.peek() == Some(&'\n') => {}
@@ -189,9 +420,9 @@ impl Dialect for Markdown {
     }
 
     fn rule(&self, out: &mut Buffer, title: Option<Source<'_>>) {
-        if let Some(title) = title.and_then(tabular::inline) {
+        if let Some(title) = title.and_then(inline_heading) {
             out.push_str("**");
-            out.push_all(title);
+            out.push_str(&title);
             out.push_str(indoc! {"
                 **
 
@@ -199,7 +430,8 @@ impl Dialect for Markdown {
             "});
             return;
         }
-        out.push_str("---\n");
+        out.push_str("---");
+        out.push('\n');
     }
 }
 

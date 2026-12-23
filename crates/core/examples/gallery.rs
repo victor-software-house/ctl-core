@@ -12,7 +12,7 @@ use std::io::{self, Write as _};
 
 use ctl_core::format::JSON as JSON_FORMAT;
 use ctl_core::{
-    ColorMode, Document, Fields, Frame, JsonLayout, Present, RecordStyle, RenderOptions,
+    ColorMode, Column, Document, Fields, Frame, JsonLayout, Present, RecordStyle, RenderOptions,
     RowSeparation, Table, Text, View,
 };
 use serde::Serialize;
@@ -106,22 +106,29 @@ fn state(value: &str) -> Text {
 }
 
 fn queue_table() -> Table {
-    ROWS.iter().fold(
-        Table::new(["", "id", "title", "state"]).id_column(1),
-        |table, row| {
-            table.row([
-                Text::plain(row.priority.to_string()),
-                Text::plain(row.id),
-                Text::plain(row.title),
-                state(row.state),
-            ])
-        },
-    )
+    ROWS.iter()
+        .fold(
+            Table::new([
+                Column::text(""),
+                Column::id("id"),
+                Column::text("title"),
+                Column::text("state"),
+            ]),
+            |table, row| {
+                table.row((
+                    row.priority.to_string(),
+                    row.id,
+                    row.title,
+                    state(row.state),
+                ))
+            },
+        )
+        .build()
 }
 
 fn record(row: &Row) -> Document {
     Document::new()
-        .paragraph(Text::new().id(row.id).then("  ").then(row.title))
+        .paragraph(Text::new().id(row.id).text("  ").text(row.title))
         .fields(
             Fields::new()
                 .row("state", state(row.state))
@@ -133,8 +140,8 @@ fn record(row: &Row) -> Document {
 fn banner(code: &str, label: &str, width: u16) -> Document {
     Document::new().rule(Some(
         Text::new()
-            .token(code.to_owned())
-            .then(format!("  {label}  · width {width}")),
+            .code(code.to_owned())
+            .text(format!("  {label}  · width {width}")),
     ))
 }
 

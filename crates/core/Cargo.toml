@@ -20,8 +20,11 @@ workspace = true
 [features]
 default = ["app"]
 
+## Zero-dependency coding-agent shell detection (`ctl-agents`).
+agent = ["dep:ctl-agents"]
+
 ## Complete typed CLI lifecycle over the shared help and view layers.
-app = ["cli", "view", "help", "dep:anyhow"]
+app = ["cli", "view", "help", "agent", "dep:anyhow"]
 
 ## Clap derive helpers (`OutputArgs`, `DryRunArgs`) and parser defaults.
 ## Turns on only the Clap features ctl-core calls: `std`, `derive`, `env`,
@@ -44,6 +47,10 @@ json = ["dep:serde"]
 ## encoder. No terminal is asked: the width is explicit or the fallback, and
 ## nothing is detected.
 render = ["document", "unsafe-chars", "dep:ctl-layout", "dep:ctl-term"]
+
+## Syntax highlighting for `CodeBlock` blocks in pretty terminal output via
+## `nishiki`, using pre-baked Shiki themes with zero JSON parsing at run time.
+highlight = ["render", "dep:nishiki"]
 
 ## Which characters are unsafe to print as they are
 ## (`unsafe_chars::is_unsafe`), re-exported from `ctl-text`.
@@ -193,11 +200,13 @@ clap_complete = { workspace = true, optional = true }
 document-features.workspace = true
 erased-serde = { workspace = true, optional = true }
 indoc.workspace = true
+nishiki = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 unixd = { workspace = true, optional = true }
+ctl-agents = { workspace = true, optional = true }
 ctl-fixture = { workspace = true, optional = true }
 ctl-input = { workspace = true, optional = true }
 ctl-layout = { workspace = true, optional = true }

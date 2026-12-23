@@ -4,7 +4,7 @@ use std::cell::OnceCell;
 use std::num::NonZeroU16;
 
 use ctl_layout::{
-    Breakpoint, Column, Definitions, Fallback, Record, Rule as RuleWidget, Stack,
+    Breakpoint, Column, Definitions, Fallback, Indent, Record, Rule as RuleWidget, Stack,
     Table as TableWidget, WidthBalance,
 };
 use ctl_term::{ColorDepth, Encoder, Hyperlinks};
@@ -14,10 +14,12 @@ use ctl_text::{
 };
 
 use super::RenderOptions;
+#[cfg(feature = "highlight")]
+use super::highlight;
 use crate::color::ColorMode;
 use crate::document::{
-    Block, CellLineLimit, Document, Fields, Notice, NoticeLevel, Role, Section, Table, TableFit,
-    Text,
+    Block, CellLineLimit, CodeBlock, Document, Fields, List, ListMarker, Notice, NoticeLevel, Role,
+    Section, Table, TableFit, Text,
 };
 
 /// Natural width of a horizontal rule in an unbounded context.
@@ -37,11 +39,14 @@ pub(super) struct Renderer {
     column_shares: Vec<NonZeroU16>,
     /// Default wrapped body cell line limit, resolved once for every table.
     max_cell_lines: Option<NonZeroU16>,
+    /// Resolved `nishiki` syntax theme name, if highlighting is enabled.
+    #[cfg(feature = "highlight")]
+    syntax_theme: Option<String>,
 }
 
 impl Renderer {
-    /// Build a renderer. It reads the environment for table layout settings
-    /// here, once, and not for each table.
+    /// Build a renderer. It reads the environment for table and syntax settings
+    /// here, once, and not for each block.
     pub(super) fn new(options: &RenderOptions) -> Self {
         Self {
             options: *options,
@@ -50,6 +55,8 @@ impl Renderer {
             table_balance: options.resolved_table_balance(),
             column_shares: options.resolved_column_shares(),
             max_cell_lines: options.resolved_max_cell_lines(),
+            #[cfg(feature = "highlight")]
+            syntax_theme: options.resolved_syntax_theme(),
         }
     }
 
@@ -85,6 +92,8 @@ impl Renderer {
             Block::Heading(text) => Box::new(self.text(text, Some(Role::Heading))),
             Block::Paragraph(text) => Box::new(self.text(text, None)),
             Block::Verbatim(value) => Box::new(Verbatim::new(value)),
+            Block::Code(code) => Box::new(self.code_block(code)),
+            Block::List(list) => Box::new(self.list(list)),
             Block::Fields(fields) => Box::new(self.fields(fields)),
             Block::Table(table) => self.table(table),
             Block::Section(section) => Box::new(self.section(section)),
@@ -105,10 +114,63 @@ impl Renderer {
             .push(self.widget(section.body()))
     }
 
+    fn code_block(&self, code: &CodeBlock) -> Preformatted {
+        #[cfg(feature = "highlight")]
+        if self.options.color != ColorMode::Never
+            && let Some(language) = code.language()
+            && let Some(theme_name) = self.syntax_theme.as_deref()
+            && let Some(lines) = highlight::highlight_lines(language, code.source(), theme_name)
+        {
+            return Preformatted { lines };
+        }
+        Preformatted::plain(code.source())
+    }
+
+    fn list(&self, list: &List) -> Stack<'static> {
+        let count = list.entries().len();
+        let marker_width: u16 = match list.marker() {
+            ListMarker::Bullets => 2,
+            ListMarker::Numbered => {
+                let digits = count.max(1).to_string().len();
+                u16::try_from(digits + 2).unwrap_or(u16::MAX)
+            }
+        };
+        let marker_style = self.options.theme.role_style(Role::Muted);
+        let mut stack = Stack::new();
+        for (index, item) in list.entries().iter().enumerate() {
+            let marker = match list.marker() {
+                ListMarker::Bullets => "· ".to_owned(),
+                ListMarker::Numbered => {
+                    let num_width = usize::from(marker_width).saturating_sub(2);
+                    format!("{:>num_width$}. ", index + 1)
+                }
+            };
+            let lead = HangingEntry {
+                marker,
+                marker_width,
+                marker_style,
+                text: self.text(item.text(), None),
+            };
+            if item.body().is_empty() {
+                stack = stack.push(lead);
+            } else {
+                let tight = matches!(item.body().blocks().first(), Some(Block::List(_)));
+                let item_stack = Stack::new()
+                    .spacing(u16::from(!tight))
+                    .push(lead)
+                    .push(Indent::new(marker_width, self.widget(item.body())));
+                stack = stack.push(item_stack);
+            }
+        }
+        stack
+    }
+
     fn fields(&self, fields: &Fields) -> Record {
         fields.rows().iter().fold(
             Record::new().style(self.options.resolved_record_style()),
-            |record, (label, value)| record.row(self.text(label, None), self.text(value, None)),
+            |record, (label, value)| {
+                record.row(self.text(label, Some(Role::Code)), self.text(value, None))
+            },
         )
     }
 
@@ -117,7 +179,9 @@ impl Renderer {
             .rows()
             .iter()
             .map(Vec::len)
-            .fold(table.headers().len(), usize::max);
+            .chain([table.headers().len(), table.columns().len()])
+            .max()
+            .unwrap_or_default();
         let policy = table.stacked();
         let floor = if policy.is_some() { 0 } else { self.column_floor };
         let grid = TableWidget::new((0..count).map(|index| self.column(table, index)))
@@ -133,7 +197,7 @@ impl Renderer {
             .rows(table.rows().iter().map(|row| {
                 row.iter()
                     .enumerate()
-                    .map(|(index, cell)| self.text(cell, cell_role(table, index)))
+                    .map(|(index, cell)| self.text(cell, table.cell_role_for(index)))
                     .collect::<Vec<_>>()
             }));
         if let Some(policy) = policy {
@@ -155,7 +219,7 @@ impl Renderer {
     }
 
     /// Each row as entries: its first `label_columns` cells as labels in the
-    /// token role, and the rest as the description under them.
+    /// code role, and the rest as the description under them.
     fn definitions(&self, table: &Table, label_columns: usize) -> Definitions {
         table
             .rows()
@@ -163,7 +227,7 @@ impl Renderer {
             .fold(Definitions::new(), |definitions, row| {
                 let (labels, description) = row.split_at(row.len().min(label_columns));
                 definitions.entry(
-                    labels.iter().map(|cell| self.text(cell, Some(Role::Token))),
+                    labels.iter().map(|cell| self.text(cell, Some(Role::Code))),
                     description.iter().map(|cell| self.text(cell, None)),
                 )
             })
@@ -193,7 +257,7 @@ impl Renderer {
                     let record = (1..count).fold(Record::new().style(style), |record, index| {
                         record.row(
                             cell(table.headers(), index, Some(Role::Heading)),
-                            cell(row, index, cell_role(table, index)),
+                            cell(row, index, table.cell_role_for(index)),
                         )
                     });
                     stack.push(
@@ -218,13 +282,12 @@ impl Renderer {
                     }),
             )
         };
-        let column = if table.ellipsis_columns().contains(&index) {
+        let column = if table.is_ellipsis_column(index) {
             column.overflow(Overflow::Ellipsis)
         } else {
             column
         };
-        let column =
-            if table.numeric_columns().contains(&index) { column.numeric() } else { column };
+        let column = if table.is_numeric_column(index) { column.numeric() } else { column };
         match table
             .column_share_for(index)
             .or_else(|| self.column_shares.get(index).copied())
@@ -253,7 +316,7 @@ impl Renderer {
     }
 
     /// `text` with each span in its role's style. A plain span takes
-    /// `default` when one is given, so a heading or a token column styles
+    /// `default` when one is given, so a heading or a typed column styles
     /// the text a CLI left plain.
     fn text(&self, text: &Text, default: Option<Role>) -> StyledText {
         let mut styled = StyledText::new();
@@ -280,9 +343,6 @@ impl Renderer {
 /// The stacked form of a table, built the first time it is measured or drawn
 /// and kept, so a table that fits never builds it and one that does not builds
 /// it once.
-///
-/// It owns a copy of the table because the widget tree outlives the document
-/// it was built from; the copy costs what building the grid beside it costs.
 struct StackedForm {
     renderer: Renderer,
     table: Table,
@@ -308,30 +368,63 @@ impl Renderable for StackedForm {
     }
 }
 
-/// The role a table cell's plain spans take: a token column's, then an id
-/// column's, then none.
-fn cell_role(table: &Table, index: usize) -> Option<Role> {
-    if table.token_column_index() == Some(index) {
-        Some(Role::Token)
-    } else if table.id_column_index() == Some(index) {
-        Some(Role::Id)
-    } else {
-        None
+/// One list entry drawn with its marker in front of the first line and wrapped
+/// continuation lines aligned under the first column of the entry's text.
+struct HangingEntry {
+    marker: String,
+    marker_width: u16,
+    marker_style: Style,
+    text: StyledText,
+}
+
+impl HangingEntry {
+    fn inner(&self, context: &Context) -> Context {
+        context.at_width(context.width().saturating_sub(self.marker_width).max(1))
     }
 }
 
-/// Preformatted lines, drawn as given at any width.
-///
-/// The unsafe characters go, newline and tab aside, and so do the newlines at
-/// the end. A tab expands to the next multiple of 8 cells from the start of
-/// its line, since a span holds no tab. Trailing spaces stay.
+impl Renderable for HangingEntry {
+    fn measure(&self, context: &Context) -> Measurement {
+        let inner = self.text.measure(&self.inner(context));
+        Measurement::new(
+            inner.minimum().saturating_add(self.marker_width),
+            inner.maximum().saturating_add(self.marker_width),
+        )
+    }
+
+    fn render(&self, context: &Context) -> Vec<Line> {
+        let rendered = self.text.render(&self.inner(context));
+        if rendered.is_empty() {
+            return vec![Line::from(StyledSpan::new(&self.marker, self.marker_style))];
+        }
+        let pad = " ".repeat(usize::from(self.marker_width));
+        rendered
+            .into_iter()
+            .enumerate()
+            .map(|(index, line)| {
+                let mut prefixed = Line::new();
+                if index == 0 {
+                    prefixed.push(StyledSpan::new(&self.marker, self.marker_style));
+                } else {
+                    prefixed.push(StyledSpan::new(&pad, Style::new()));
+                }
+                for span in line.spans() {
+                    prefixed.push(span.clone());
+                }
+                prefixed
+            })
+            .collect()
+    }
+}
+
+/// Preformatted or syntax-highlighted lines drawn verbatim at any width.
 #[derive(Debug)]
-struct Verbatim {
+struct Preformatted {
     lines: Vec<Line>,
 }
 
-impl Verbatim {
-    fn new(value: &str) -> Self {
+impl Preformatted {
+    fn plain(value: &str) -> Self {
         let kept = strip_unsafe(value, Keep::NewlineAndTab);
         let kept = kept.trim_end_matches('\n');
         let lines = if kept.is_empty() {
@@ -345,7 +438,7 @@ impl Verbatim {
     }
 }
 
-impl Renderable for Verbatim {
+impl Renderable for Preformatted {
     fn measure(&self, _: &Context) -> Measurement {
         Measurement::exact(self.lines.iter().map(Line::width).max().unwrap_or(0))
     }
@@ -355,28 +448,49 @@ impl Renderable for Verbatim {
     }
 }
 
-/// A rule across the width, or across [`NATURAL_RULE_WIDTH`] cells in an
-/// unbounded context, which [`Context::is_unbounded`] reports. A rule has no
-/// natural width, so it would otherwise fill the largest width.
+/// Preformatted lines, drawn as given at any width.
 #[derive(Debug)]
-struct Divider(RuleWidget);
+struct Verbatim {
+    inner: Preformatted,
+}
 
-impl Divider {
-    fn context(context: &Context) -> Context {
-        if context.is_unbounded() {
-            context.at_width(NATURAL_RULE_WIDTH)
-        } else {
-            context.clone()
+impl Verbatim {
+    fn new(value: &str) -> Self {
+        Self {
+            inner: Preformatted::plain(value),
         }
     }
 }
 
-impl Renderable for Divider {
+impl Renderable for Verbatim {
     fn measure(&self, context: &Context) -> Measurement {
-        self.0.measure(&Self::context(context))
+        self.inner.measure(context)
     }
 
     fn render(&self, context: &Context) -> Vec<Line> {
-        self.0.render(&Self::context(context))
+        self.inner.render(context)
+    }
+}
+
+/// A rule that measures to [`NATURAL_RULE_WIDTH`] when unbounded and fills
+/// whatever width it is given otherwise.
+struct Divider(RuleWidget);
+
+impl Renderable for Divider {
+    fn measure(&self, context: &Context) -> Measurement {
+        let measured = self.0.measure(context);
+        Measurement::new(
+            measured.minimum(),
+            measured.maximum().max(NATURAL_RULE_WIDTH),
+        )
+    }
+
+    fn render(&self, context: &Context) -> Vec<Line> {
+        let target = if context.is_unbounded() {
+            self.measure(context).maximum().min(context.width())
+        } else {
+            context.width()
+        };
+        self.0.render(&context.at_width(target))
     }
 }

@@ -30,8 +30,10 @@ const fn bold(color: AnsiColor) -> Style {
 /// | [`Role::Error`] | bold red |
 /// | [`Role::Metavar`] | bold yellow |
 /// | [`Role::Muted`] | bright black |
-/// | [`Role::Token`] | bold green |
+/// | [`Role::Code`] | bold green |
 /// | [`Role::Id`] | bold, in the terminal's own foreground |
+/// | [`Role::Strong`] | bold |
+/// | [`Role::Emphasis`] | italic |
 ///
 /// A notice label takes the style of the role of the same name until
 /// [`Theme::notice_style`] replaces it.
@@ -87,8 +89,10 @@ pub struct Theme {
     error: Style,
     metavar: Style,
     muted: Style,
-    token: Style,
+    code: Style,
     id: Style,
+    strong: Style,
+    emphasis: Style,
     /// A notice label's own style, or `None` to take its role's.
     success_notice: Option<Style>,
     warning_notice: Option<Style>,
@@ -109,8 +113,10 @@ impl Theme {
             error: bold(AnsiColor::Red),
             metavar: bold(AnsiColor::Yellow),
             muted: Style::new().fg_color(Some(Color::Ansi(AnsiColor::BrightBlack))),
-            token: bold(AnsiColor::Green),
+            code: bold(AnsiColor::Green),
             id: Style::new().bold(),
+            strong: Style::new().bold(),
+            emphasis: Style::new().italic(),
             success_notice: None,
             warning_notice: None,
             error_notice: None,
@@ -128,8 +134,10 @@ impl Theme {
             Role::Error => self.error,
             Role::Metavar => self.metavar,
             Role::Muted => self.muted,
-            Role::Token => self.token,
+            Role::Code => self.code,
             Role::Id => self.id,
+            Role::Strong => self.strong,
+            Role::Emphasis => self.emphasis,
         }
     }
 
@@ -144,8 +152,10 @@ impl Theme {
             Role::Error => self.error = style,
             Role::Metavar => self.metavar = style,
             Role::Muted => self.muted = style,
-            Role::Token => self.token = style,
+            Role::Code => self.code = style,
             Role::Id => self.id = style,
+            Role::Strong => self.strong = style,
+            Role::Emphasis => self.emphasis = style,
         }
         self
     }

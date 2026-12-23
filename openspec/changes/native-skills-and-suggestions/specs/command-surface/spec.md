@@ -12,8 +12,8 @@ It SHALL serve portable version-free stubs (`--stub`), compact live guides endin
 
 #### Scenario: Thin stub stays independent of binary version
 
-- **WHEN** a CLI renders `<cli> skill --stub` across two different binary versions with unchanged `stub_version`
-- **THEN** both outputs are byte-identical and carry valid `agentskills.io` frontmatter with `stub-version`
+- **WHEN** a CLI renders `<cli> skill --stub` across two different binary versions
+- **THEN** both outputs are byte-identical and carry valid `agentskills.io` frontmatter without binary version churn
 
 #### Scenario: Live guide stays compact and ends with versioned sentinel
 

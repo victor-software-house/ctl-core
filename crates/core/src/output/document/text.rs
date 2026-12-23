@@ -1,0 +1,359 @@
+//! Inline rich text ([`Text`]), styled spans ([`Span`]), and semantic roles
+//! ([`Role`]) for [`Document`](super::Document).
+
+use std::borrow::Borrow;
+use std::path::Path;
+
+use ctl_text::{Link, LinkError};
+
+/// Text made of [`Span`]s, each carrying a [`Role`].
+///
+/// A `&str` or `String` converts into plain text, so most methods that take
+/// `impl Into<Text>` accept either.
+///
+/// ```
+/// use ctl_core::document::{Role, Text};
+///
+/// let text = Text::new().code("--force").text(" overwrites ").id("A-1");
+/// assert_eq!(text.spans().len(), 3);
+/// assert_eq!(text.spans()[0].role(), Role::Code);
+/// ```
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Text {
+    spans: Vec<Span>,
+}
+
+impl Text {
+    /// Start text with no spans.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { spans: Vec::new() }
+    }
+
+    /// Start text with one [`Role::Plain`] span holding `value`.
+    #[must_use]
+    pub fn plain(value: impl Into<String>) -> Self {
+        Self::new().span(Role::Plain, value)
+    }
+
+    /// Append a span holding `value` in `role`.
+    #[must_use]
+    pub fn span(mut self, role: Role, value: impl Into<String>) -> Self {
+        self.spans.push(Span {
+            role,
+            text: value.into(),
+            link: None,
+        });
+        self
+    }
+
+    /// Append a span holding `value` in `role` that points to `link`.
+    ///
+    /// Pretty output writes the link as an OSC 8 hyperlink where colour is
+    /// enabled, `markdown` writes `[value](link)`, and tabular formats write
+    /// `value` alone.
+    #[must_use]
+    pub fn link(mut self, role: Role, value: impl Into<String>, link: Link) -> Self {
+        self.spans.push(Span {
+            role,
+            text: value.into(),
+            link: Some(link),
+        });
+        self
+    }
+
+    /// Append a span holding `value` in `role` that points to the file or
+    /// folder at `path`, as [`Link::file`] builds the link.
+    ///
+    /// # Errors
+    ///
+    /// [`LinkError::RelativePath`] when `path` is not absolute, and
+    /// [`LinkError::TooLong`] when its link would be over
+    /// [`MAX_LINK_LEN`](ctl_text::MAX_LINK_LEN) bytes.
+    pub fn file_link(
+        self,
+        role: Role,
+        value: impl Into<String>,
+        path: impl AsRef<Path>,
+    ) -> Result<Self, LinkError> {
+        Ok(self.link(role, value, Link::file(path)?))
+    }
+
+    /// Append `value` in [`Role::Plain`]. Chains of [`Self::text`] and role
+    /// methods read left to right.
+    #[must_use]
+    pub fn text(self, value: impl Into<String>) -> Self {
+        self.span(Role::Plain, value)
+    }
+
+    /// Append `value` in [`Role::Code`]: an inline command, flag, field name,
+    /// or literal.
+    #[must_use]
+    pub fn code(self, value: impl Into<String>) -> Self {
+        self.span(Role::Code, value)
+    }
+
+    /// Append `value` in [`Role::Id`]: the id of a row, patch, or package.
+    #[must_use]
+    pub fn id(self, value: impl Into<String>) -> Self {
+        self.span(Role::Id, value)
+    }
+
+    /// Append `value` in [`Role::Metavar`]: a value or a metavar.
+    #[must_use]
+    pub fn metavar(self, value: impl Into<String>) -> Self {
+        self.span(Role::Metavar, value)
+    }
+
+    /// Append `value` in [`Role::Muted`]: secondary information.
+    #[must_use]
+    pub fn muted(self, value: impl Into<String>) -> Self {
+        self.span(Role::Muted, value)
+    }
+
+    /// Append `value` in [`Role::Success`].
+    #[must_use]
+    pub fn success(self, value: impl Into<String>) -> Self {
+        self.span(Role::Success, value)
+    }
+
+    /// Append `value` in [`Role::Warning`].
+    #[must_use]
+    pub fn warning(self, value: impl Into<String>) -> Self {
+        self.span(Role::Warning, value)
+    }
+
+    /// Append `value` in [`Role::Error`].
+    #[must_use]
+    pub fn error(self, value: impl Into<String>) -> Self {
+        self.span(Role::Error, value)
+    }
+
+    /// Append `value` in [`Role::Strong`].
+    #[must_use]
+    pub fn strong(self, value: impl Into<String>) -> Self {
+        self.span(Role::Strong, value)
+    }
+
+    /// Append `value` in [`Role::Emphasis`].
+    #[must_use]
+    pub fn emphasis(self, value: impl Into<String>) -> Self {
+        self.span(Role::Emphasis, value)
+    }
+
+    /// Append every span of `part` in order.
+    #[must_use]
+    pub fn append(mut self, part: impl Into<Self>) -> Self {
+        self.spans.extend(part.into().spans);
+        self
+    }
+
+    /// Append every span of `part`, upgrading [`Role::Plain`] spans to `role`
+    /// while preserving explicit inner roles.
+    #[must_use]
+    pub fn append_role(mut self, role: Role, part: impl Into<Self>) -> Self {
+        for mut span in part.into().spans {
+            if span.role == Role::Plain {
+                span.role = role;
+            }
+            self.spans.push(span);
+        }
+        self
+    }
+
+    /// Append every span of `part`, attaching `link` to each span that does not
+    /// already carry its own link.
+    #[must_use]
+    pub fn append_link(mut self, link: impl Borrow<Link>, part: impl Into<Self>) -> Self {
+        let target = link.borrow();
+        for mut span in part.into().spans {
+            if span.link.is_none() {
+                span.link = Some(target.clone());
+            }
+            self.spans.push(span);
+        }
+        self
+    }
+
+    /// The spans, in the order they were appended.
+    #[must_use]
+    pub fn spans(&self) -> &[Span] {
+        &self.spans
+    }
+
+    /// Whether every span is empty, or there are none. A span of spaces is not
+    /// empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.spans.iter().all(|span| span.text.is_empty())
+    }
+}
+
+impl From<&str> for Text {
+    fn from(value: &str) -> Self {
+        Self::plain(value)
+    }
+}
+
+impl From<String> for Text {
+    fn from(value: String) -> Self {
+        Self::plain(value)
+    }
+}
+
+impl From<Span> for Text {
+    fn from(span: Span) -> Self {
+        Self { spans: vec![span] }
+    }
+}
+
+impl<const N: usize> From<[Span; N]> for Text {
+    fn from(spans: [Span; N]) -> Self {
+        Self {
+            spans: spans.into(),
+        }
+    }
+}
+
+impl FromIterator<Span> for Text {
+    fn from_iter<I: IntoIterator<Item = Span>>(iter: I) -> Self {
+        Self {
+            spans: iter.into_iter().collect(),
+        }
+    }
+}
+
+/// A run of text in one [`Role`]. A [`Text`] holds spans, and a span is read
+/// through [`Self::role`] and [`Self::text`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Span {
+    role: Role,
+    text: String,
+    link: Option<Link>,
+}
+
+impl Span {
+    /// Build a span with `role` and `text`.
+    #[must_use]
+    pub fn new(role: Role, text: impl Into<String>) -> Self {
+        Self {
+            role,
+            text: text.into(),
+            link: None,
+        }
+    }
+
+    /// Build a [`Role::Plain`] span.
+    #[must_use]
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self::new(Role::Plain, text)
+    }
+
+    /// Build a [`Role::Code`] span (inline command, flag, or literal).
+    #[must_use]
+    pub fn code(text: impl Into<String>) -> Self {
+        Self::new(Role::Code, text)
+    }
+
+    /// Build a [`Role::Id`] span.
+    #[must_use]
+    pub fn id(text: impl Into<String>) -> Self {
+        Self::new(Role::Id, text)
+    }
+
+    /// Build a [`Role::Metavar`] span.
+    #[must_use]
+    pub fn metavar(text: impl Into<String>) -> Self {
+        Self::new(Role::Metavar, text)
+    }
+
+    /// Build a [`Role::Muted`] span.
+    #[must_use]
+    pub fn muted(text: impl Into<String>) -> Self {
+        Self::new(Role::Muted, text)
+    }
+
+    /// Build a [`Role::Strong`] span.
+    #[must_use]
+    pub fn strong(text: impl Into<String>) -> Self {
+        Self::new(Role::Strong, text)
+    }
+
+    /// Build a [`Role::Emphasis`] span.
+    #[must_use]
+    pub fn emphasis(text: impl Into<String>) -> Self {
+        Self::new(Role::Emphasis, text)
+    }
+
+    /// Build a linked span with `role`, `text`, and `link`.
+    #[must_use]
+    pub fn linked(role: Role, text: impl Into<String>, link: Link) -> Self {
+        Self {
+            role,
+            text: text.into(),
+            link: Some(link),
+        }
+    }
+
+    /// The role that tells the renderer how to style the span.
+    #[must_use]
+    pub const fn role(&self) -> Role {
+        self.role
+    }
+
+    /// The span's text.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The link the span points to, if any.
+    #[must_use]
+    pub const fn link(&self) -> Option<&Link> {
+        self.link.as_ref()
+    }
+}
+
+impl From<&str> for Span {
+    fn from(value: &str) -> Self {
+        Self::plain(value)
+    }
+}
+
+impl From<String> for Span {
+    fn from(value: String) -> Self {
+        Self::plain(value)
+    }
+}
+
+/// What a [`Span`] means. A `Theme` chooses the style that draws each role.
+///
+/// The enum is `#[non_exhaustive]`: a `match` needs a wildcard arm.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum Role {
+    /// Content with no style of its own. A heading or a typed table column
+    /// gives a plain span its own role.
+    #[default]
+    Plain,
+    /// The text of a heading, a section title, or a table header.
+    Heading,
+    /// A successful outcome.
+    Success,
+    /// A warning.
+    Warning,
+    /// An error.
+    Error,
+    /// A value or a metavar, such as `<FILE>`.
+    Metavar,
+    /// Secondary information that should not draw the eye.
+    Muted,
+    /// Inline code: a flag, command, environment variable, or literal value.
+    Code,
+    /// The identifier of a row, patch, or package, or other domain record.
+    Id,
+    /// Strong emphasis in prose (bold in terminal, `**...**` in Markdown).
+    Strong,
+    /// Mild emphasis in prose (italic in terminal, `*...*` in Markdown).
+    Emphasis,
+}

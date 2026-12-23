@@ -1,5 +1,5 @@
 //! Public semantic layout contract.
-use ctl_core::{ColorMode, Document, RenderOptions, Table, formatdoc};
+use ctl_core::{ColorMode, Column, Document, RenderOptions, Table, formatdoc};
 
 #[test]
 fn paragraph_wraps_to_explicit_width() {
@@ -13,10 +13,9 @@ fn paragraph_wraps_to_explicit_width() {
 
 #[test]
 fn narrow_table_stacks_labels_and_description() {
-    let table =
-        Table::plain()
-            .stacked_below(64, 2)
-            .row(["-f", "--format", "Output representation"]);
+    let table = Table::headless([Column::untitled(), Column::untitled(), Column::untitled()])
+        .stacked_below(64, 2)
+        .row(("-f", "--format", "Output representation"));
     let rendered = Document::new()
         .table(table)
         .render(RenderOptions::new(ColorMode::Never).width(40));

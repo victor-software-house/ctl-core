@@ -10,8 +10,6 @@ use std::env;
     feature = "mcp-unixd"
 ))]
 use std::ffi::OsString;
-#[cfg(feature = "skill")]
-use std::fmt::Write as _;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use std::num::NonZeroU8;
 #[cfg(any(
@@ -24,14 +22,20 @@ use std::process::ExitCode;
 
 #[cfg(feature = "mcp")]
 use anyhow::Result;
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(any(feature = "describe", feature = "man"))]
 use clap::{Arg, ArgAction};
 #[cfg(feature = "describe")]
 use clap::{Args as _, FromArgMatches};
 use clap::{Command, CommandFactory, Parser};
 
+#[cfg(feature = "skill")]
+mod skill_cmd;
+
+#[cfg(feature = "skill")]
+pub(in crate::app) use skill_cmd::try_run_skill;
+
 use crate::app::App;
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(any(feature = "describe", feature = "man"))]
 use crate::app::error_body::similarity;
 
 /// Whether a built-in framework verb (`describe`, `skill`, `man`, `mcp`) is
@@ -59,7 +63,7 @@ impl BuiltinVerb {
         matches!(self, Self::Enabled)
     }
 }
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(any(feature = "describe", feature = "man"))]
 use crate::app::CommandError;
 #[cfg(feature = "describe")]
 use crate::app::requested_format;
@@ -68,18 +72,13 @@ use crate::catalog::CatalogReport;
 #[cfg(feature = "skill")]
 use crate::catalog::skill::{SkillCheckError, SkillCheckPolicy, SkillDoc};
 use crate::catalog::{CommandCatalog, CommandMeta};
-#[cfg(any(feature = "skill", feature = "man", feature = "mcp"))]
+#[cfg(any(feature = "man", feature = "mcp"))]
 use crate::color::ColorMode;
 #[cfg(feature = "describe")]
 use crate::flags::OutputArgs;
 #[cfg(feature = "describe")]
 use crate::format::FormatName;
-#[cfg(any(
-    feature = "describe",
-    feature = "skill",
-    feature = "man",
-    feature = "mcp"
-))]
+#[cfg(any(feature = "describe", feature = "man", feature = "mcp"))]
 use crate::format::PRETTY;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use crate::help;
@@ -91,11 +90,11 @@ use crate::mcp::unixd::McpDaemonConfig;
 use crate::mcp::unixd_cli;
 #[cfg(feature = "mcp")]
 use crate::mcp::{McpPolicy, McpServer};
-#[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
+#[cfg(any(feature = "describe", feature = "man"))]
 use crate::parser;
 #[cfg(feature = "usage")]
 use crate::usage;
-#[cfg(any(feature = "skill", feature = "man"))]
+#[cfg(feature = "man")]
 use crate::view;
 #[cfg(feature = "mcp")]
 use crate::view::Respond;
@@ -108,7 +107,7 @@ use crate::view::Respond;
 use crate::view::View;
 
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
-const USAGE_EXIT: NonZeroU8 = NonZeroU8::MIN.saturating_add(1);
+pub(super) const USAGE_EXIT: NonZeroU8 = NonZeroU8::MIN.saturating_add(1);
 
 #[cfg(feature = "mcp")]
 pub(crate) struct AppMcpState {
@@ -494,7 +493,7 @@ fn build_describe_command<C>(app: &App<C>, root: &Command) -> Command {
 }
 
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
-fn copy_version(mut target: Command, root: &Command) -> Command {
+pub(super) fn copy_version(mut target: Command, root: &Command) -> Command {
     if let Some(version) = root.get_version() {
         target = target.version(version.to_owned());
     }
@@ -505,7 +504,11 @@ fn copy_version(mut target: Command, root: &Command) -> Command {
 }
 
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
-fn builtin_sub_argv(bin: &str, name: &str, raw: &[OsString]) -> (Vec<OsString>, Vec<String>) {
+pub(super) fn builtin_sub_argv(
+    bin: &str,
+    name: &str,
+    raw: &[OsString],
+) -> (Vec<OsString>, Vec<String>) {
     let mut sub_raw = Vec::with_capacity(raw.len().saturating_sub(1));
     sub_raw.push(OsString::from(format!("{bin} {name}")));
     sub_raw.extend(raw.iter().skip(2).cloned());
@@ -517,7 +520,7 @@ fn builtin_sub_argv(bin: &str, name: &str, raw: &[OsString]) -> (Vec<OsString>, 
 }
 
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
-fn try_emit_builtin_help<C>(
+pub(super) fn try_emit_builtin_help<C>(
     app: &App<C>,
     cmd: &Command,
     words: &[String],
@@ -570,134 +573,6 @@ fn man_candidates(catalog: &CommandCatalog) -> Vec<String> {
             .map(|group| group.path.join(" ")),
     );
     out
-}
-
-#[cfg(feature = "skill")]
-pub(in crate::app) fn try_run_skill<C>(
-    app: &App<C>,
-    command: &Command,
-    raw: &[OsString],
-    words: &[String],
-) -> Option<ExitCode>
-where
-    C: Parser + CommandFactory,
-{
-    if !app.skill_enabled.is_enabled()
-        || words.get(1).map(String::as_str) != Some("skill")
-        || command.find_subcommand("skill").is_some()
-    {
-        return None;
-    }
-    let skill_cmd = build_skill_command(&app.bin, command);
-    let (sub_raw, sub_words) = builtin_sub_argv(&app.bin, "skill", raw);
-    let raw_view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-    if let Some(code) = try_emit_builtin_help(app, &skill_cmd, &sub_words, &raw_view) {
-        return Some(code);
-    }
-    let parse_cmd = parser::apply_defaults(skill_cmd.clone());
-    let matches = match parse_cmd.try_get_matches_from(&sub_raw) {
-        Ok(matches) => matches,
-        Err(error) => {
-            let view = app.configured_view(View::new(&PRETTY, ColorMode::Never));
-            return Some(app.clap_error(&error, &view, &sub_words, &skill_cmd, None));
-        }
-    };
-    let catalog = app.catalog();
-    let rendered = if matches.get_flag("stub") {
-        app.skill_doc.render_stub(&catalog)
-    } else if matches.get_flag("topics") {
-        app.skill_doc.render_topics_index(&catalog)
-    } else if matches.get_flag("full") {
-        if matches.get_flag("frontmatter") {
-            app.skill_doc.render_full_with_frontmatter(&catalog)
-        } else {
-            app.skill_doc.render_full(&catalog)
-        }
-    } else if let Some(topic) = matches.get_one::<String>("topic") {
-        let Some(rendered) = app.skill_doc.render_topic(&catalog, topic) else {
-            let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-            let message = unknown_topic_message(&app.bin, topic, &app.skill_doc);
-            let error = anyhow::Error::new(
-                CommandError::new(message)
-                    .exit_code(USAGE_EXIT)
-                    .code("usage"),
-            );
-            return Some(app.failed(&view, &error));
-        };
-        rendered
-    } else if matches.get_flag("frontmatter") {
-        app.skill_doc.render_guide_with_frontmatter(&catalog)
-    } else {
-        app.skill_doc.render_guide(&catalog)
-    };
-    Some(app.written(
-        view::pager::write_paged(rendered.as_bytes()),
-        ExitCode::SUCCESS,
-    ))
-}
-
-#[cfg(feature = "skill")]
-fn build_skill_command(bin: &str, root: &Command) -> Command {
-    copy_version(
-        Command::new("skill")
-            .bin_name(format!("{bin} skill"))
-            .about("Print the progressive agent skill guide or a deep-dive topic")
-            .arg(
-                Arg::new("topic")
-                    .value_name("TOPIC")
-                    .help("Deep-dive topic slug to print")
-                    .conflicts_with_all(["stub", "frontmatter", "full", "topics"]),
-            )
-            .arg(
-                Arg::new("stub")
-                    .long("stub")
-                    .help("Emit the portable Tier 1 SKILL.md stub with agentskills.io frontmatter")
-                    .action(ArgAction::SetTrue)
-                    .conflicts_with_all(["frontmatter", "full", "topics"]),
-            )
-            .arg(
-                Arg::new("frontmatter")
-                    .long("frontmatter")
-                    .help("Prepend agentskills.io YAML frontmatter to the live guide")
-                    .action(ArgAction::SetTrue)
-                    .conflicts_with_all(["stub", "topics"]),
-            )
-            .arg(
-                Arg::new("full")
-                    .long("full")
-                    .help("Emit the live guide expanded with per-command inputs and every topic")
-                    .action(ArgAction::SetTrue)
-                    .conflicts_with_all(["stub", "topics"]),
-            )
-            .arg(
-                Arg::new("topics")
-                    .long("topics")
-                    .help("List available deep-dive skill topics")
-                    .action(ArgAction::SetTrue)
-                    .conflicts_with_all(["stub", "frontmatter", "full"]),
-            ),
-        root,
-    )
-}
-
-#[cfg(feature = "skill")]
-fn unknown_topic_message(bin: &str, query: &str, doc: &SkillDoc) -> String {
-    let suggestions = doc.suggest_topics(query);
-    let mut message = if suggestions.is_empty() {
-        format!("unknown skill topic `{query}`")
-    } else {
-        format!(
-            "unknown skill topic `{query}`; did you mean {}?",
-            similarity::format_backtick_suggestions(&suggestions)
-        )
-    };
-    if doc.topics().is_empty() {
-        let _ = write!(message, "; `{bin}` registers no deep-dive topics");
-    } else {
-        let names: Vec<&str> = doc.topics().iter().map(|item| item.slug.as_str()).collect();
-        let _ = write!(message, " (available: {})", names.join(", "));
-    }
-    message
 }
 
 #[cfg(feature = "man")]

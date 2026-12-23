@@ -61,7 +61,6 @@ use crate::theme::Theme;
 use crate::usage;
 use crate::view::{JsonLayout, View};
 
-pub mod agent;
 pub mod catalog;
 #[cfg(feature = "input-document")]
 pub(crate) mod document;
@@ -79,9 +78,10 @@ pub mod mcp;
 mod run;
 pub(crate) mod schema;
 
-pub use agent::AgentMode;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use catalog::support::BuiltinVerb;
+pub use ctl_agents as agent;
+pub use ctl_agents::AgentMode;
 #[cfg(feature = "input-document")]
 pub use document::InputConflicts;
 pub use error_body::command_error::CommandError;

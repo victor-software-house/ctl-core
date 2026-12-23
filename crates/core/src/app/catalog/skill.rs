@@ -1,45 +1,48 @@
-//! Type-safe progressive `SKILL.md` generator backed by [`CommandCatalog`].
+//! Type-safe progressive `SKILL.md` generator backed by [`CommandCatalog`] and
+//! [`Document`].
 //!
-//! Three progressive-disclosure tiers derive from one [`SkillDoc`] declaration:
+//! Three progressive-disclosure tiers derive from one [`SkillDoc`] declaration,
+//! built strictly as semantic [`Document`] trees and projected through
+//! `ctl-core`'s own `markdown` and `pretty` renderers:
 //!
 //! 1. **Tier 1 (`<cli> skill --stub`):** portable ~20-line `agentskills.io`
-//!    stub carrying an independent `stub-version` and zero binary version so
-//!    committed stubs never churn on routine releases.
-//! 2. **Tier 2 (`<cli> skill`):** compact live guide combining real Markdown
-//!    sections with live `CommandCatalog` tables and a configurable runtime
-//!    end-of-guide sentinel.
+//!    stub with configurable [`StubConfig`] sections and zero binary version
+//!    churn.
+//! 2. **Tier 2 (`<cli> skill`):** compact live guide combining structured
+//!    [`Section`] / [`Block`] entries with live `CommandCatalog` tables and a
+//!    configurable runtime end-of-guide sentinel.
 //! 3. **Tier 3 (`<cli> skill <topic>`):** on-demand deep-dive guides with
 //!    similarity matching on unknown topic names.
 
 use super::{CommandCatalog, CommandExample};
 use crate::app::error_body::similarity;
+use crate::document::{Block, Document, Section, Text};
 
 mod budget;
 mod frontmatter;
 mod render;
+mod stub;
 mod verify;
 
 pub use budget::{BudgetFormula, SkillBudget};
 pub use frontmatter::{
     FrontmatterError, MAX_COMPATIBILITY_LEN, MAX_SKILL_DESCRIPTION_LEN, MAX_SKILL_NAME_LEN,
-    SkillDescription, SkillFrontmatter, SkillName,
+    SkillDescription, SkillFrontmatter, SkillName, TopicSlug,
+};
+pub use stub::{
+    DEFAULT_STUB_DISCOVERY_HEADING, DEFAULT_STUB_GUIDANCE_HEADING, DEFAULT_STUB_MAX_LINES,
+    StubConfig,
 };
 pub use verify::{ExampleRequirement, SkillCheckError, SkillCheckPolicy, SkillViolation};
 
-/// Default `metadata.stub-version` embedded in Tier 1 `SKILL.md` stubs.
-pub const DEFAULT_STUB_VERSION: &str = "1";
-
-/// One ordered block inside a Tier 2 [`SkillDoc`] guide.
+/// One ordered element inside a Tier 2 [`SkillDoc`] guide.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum SkillPart {
-    /// Author-written Markdown section under `## <heading>`.
-    Markdown {
-        /// Section heading text without leading `#` characters.
-        heading: String,
-        /// Markdown body (typically loaded via `include_str!` or `indoc!`).
-        body: String,
-    },
+    /// Author-written semantic [`Section`] (heading + nested [`Document`]).
+    Section(Section),
+    /// Standalone semantic [`Block`] inserted directly into the guide.
+    Block(Block),
     /// Compact `CommandCatalog` summary table and schema pointer.
     Commands,
     /// Usage examples gathered from `CommandExample` and `SkillDoc::example`.
@@ -73,12 +76,12 @@ pub enum SkillSentinel {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct SkillTopic {
-    /// Canonical lowercase slug (`a-z`, `0-9`, `-`).
-    pub slug: String,
+    /// Validated canonical lowercase slug (`a-z`, `0-9`, `-`).
+    pub slug: TopicSlug,
     /// One-line summary shown in the Tier 2 topics table and `--topics`.
     pub summary: String,
-    /// Markdown body rendered for `<cli> skill <slug>`.
-    pub body: String,
+    /// Structured [`Document`] body rendered for `<cli> skill <slug>`.
+    pub body: Document,
     /// Exact alternative names accepted by `<cli> skill <alias>`.
     pub aliases: Vec<String>,
     /// Extra search keywords considered by typo and similarity matching.
@@ -86,16 +89,13 @@ pub struct SkillTopic {
 }
 
 impl SkillTopic {
-    /// Create a deep-dive topic with its slug, one-line summary, and Markdown
-    /// body.
+    /// Create a deep-dive topic with its validated [`TopicSlug`], one-line
+    /// summary, and structured [`Document`] body (or any single block via
+    /// [`Into<Document>`]).
     #[must_use]
-    pub fn new(
-        slug: impl Into<String>,
-        summary: impl Into<String>,
-        body: impl Into<String>,
-    ) -> Self {
+    pub fn new(slug: TopicSlug, summary: impl Into<String>, body: impl Into<Document>) -> Self {
         Self {
-            slug: slug.into(),
+            slug,
             summary: summary.into(),
             body: body.into(),
             aliases: Vec::new(),
@@ -158,12 +158,10 @@ pub(super) struct OmittedSections {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SkillDoc {
     pub(super) frontmatter: SkillFrontmatter,
-    pub(super) stub_version: String,
-    pub(super) stub_intro: Option<String>,
+    pub(super) stub: StubConfig,
     pub(super) parts: Vec<SkillPart>,
     pub(super) examples: Vec<CommandExample>,
     pub(super) topics: Vec<SkillTopic>,
-    pub(super) references: Vec<SkillReference>,
     pub(super) budget: SkillBudget,
     pub(super) sentinel: SkillSentinel,
     pub(super) omitted: OmittedSections,
@@ -177,18 +175,16 @@ impl Default for SkillDoc {
 
 impl SkillDoc {
     /// Create a default skill document deriving `name` and `description` from
-    /// [`CommandCatalog`] with complexity-scaled line budgeting and default
-    /// sentinel enabled.
+    /// [`CommandCatalog`] with complexity-scaled line budgeting, configurable
+    /// [`StubConfig`] defaults, and default sentinel enabled.
     #[must_use]
     pub fn new() -> Self {
         Self {
             frontmatter: SkillFrontmatter::default(),
-            stub_version: DEFAULT_STUB_VERSION.to_owned(),
-            stub_intro: None,
+            stub: StubConfig::new(),
             parts: Vec::new(),
             examples: Vec::new(),
             topics: Vec::new(),
-            references: Vec::new(),
             budget: SkillBudget::default(),
             sentinel: SkillSentinel::Default,
             omitted: OmittedSections::default(),
@@ -198,21 +194,15 @@ impl SkillDoc {
     /// Set the explicit `agentskills.io` skill name (overrides catalog name).
     #[must_use]
     pub fn name(mut self, name: SkillName) -> Self {
-        self.frontmatter.name = Some(name.into_inner());
+        self.frontmatter.name = Some(name.into_string());
         self
     }
 
-    /// Set the `agentskills.io` skill description (overrides catalog `about`).
+    /// Set a validated `agentskills.io` skill description (overrides catalog
+    /// `about`).
     #[must_use]
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.frontmatter.description = Some(description.into());
-        self
-    }
-
-    /// Set a pre-validated [`SkillDescription`].
-    #[must_use]
-    pub fn validated_description(mut self, description: SkillDescription) -> Self {
-        self.frontmatter.description = Some(description.into_inner());
+    pub fn description(mut self, description: SkillDescription) -> Self {
+        self.frontmatter.description = Some(description.into_string());
         self
     }
 
@@ -244,28 +234,40 @@ impl SkillDoc {
         self
     }
 
-    /// Set the independent `metadata.stub-version` carried by Tier 1 stubs
-    /// (default `"1"`). Never depends on the binary version.
+    /// Replace the Tier 1 [`StubConfig`] controlling stub intro, guidance,
+    /// discovery pointers, references, and stub line budget.
     #[must_use]
-    pub fn stub_version(mut self, version: impl Into<String>) -> Self {
-        self.stub_version = version.into();
+    pub fn stub(mut self, stub: StubConfig) -> Self {
+        self.stub = stub;
         self
     }
 
     /// Override the introductory paragraph rendered in the Tier 1 stub.
     #[must_use]
-    pub fn stub_intro(mut self, intro: impl Into<String>) -> Self {
-        self.stub_intro = Some(intro.into());
+    pub fn stub_intro(mut self, intro: impl Into<Text>) -> Self {
+        self.stub = self.stub.intro(intro);
         self
     }
 
-    /// Append an author-written Markdown section under `## <heading>`.
+    /// Register an offline reference link rendered in the Tier 1 stub.
     #[must_use]
-    pub fn section(mut self, heading: impl Into<String>, body: impl Into<String>) -> Self {
-        self.parts.push(SkillPart::Markdown {
-            heading: heading.into(),
-            body: body.into(),
-        });
+    pub fn reference(mut self, path: impl Into<String>, title: impl Into<String>) -> Self {
+        self.stub = self.stub.reference(SkillReference::new(path, title));
+        self
+    }
+
+    /// Append an author-written semantic section under `## <heading>`.
+    #[must_use]
+    pub fn section(mut self, heading: impl Into<Text>, body: impl Into<Document>) -> Self {
+        self.parts
+            .push(SkillPart::Section(Section::new(heading, body)));
+        self
+    }
+
+    /// Append a standalone semantic [`Block`] directly into the Tier 2 guide.
+    #[must_use]
+    pub fn block(mut self, block: impl Into<Block>) -> Self {
+        self.parts.push(SkillPart::Block(block.into()));
         self
     }
 
@@ -354,13 +356,6 @@ impl SkillDoc {
         self
     }
 
-    /// Register an offline reference link rendered in the Tier 1 stub.
-    #[must_use]
-    pub fn reference(mut self, path: impl Into<String>, title: impl Into<String>) -> Self {
-        self.references.push(SkillReference::new(path, title));
-        self
-    }
-
     /// Configure the Tier 2 line-budget policy checked by [`Self::check`].
     #[must_use]
     pub const fn budget(mut self, budget: SkillBudget) -> Self {
@@ -402,12 +397,18 @@ impl SkillDoc {
         &self.topics
     }
 
+    /// Configured Tier 1 stub settings.
+    #[must_use]
+    pub const fn stub_config(&self) -> &StubConfig {
+        &self.stub
+    }
+
     /// Look up one registered topic by exact slug or alias (case-insensitive).
     #[must_use]
     pub fn find_topic(&self, query: &str) -> Option<&SkillTopic> {
         let needle = query.trim();
         self.topics.iter().find(|topic| {
-            topic.slug.eq_ignore_ascii_case(needle)
+            topic.slug.as_str().eq_ignore_ascii_case(needle)
                 || topic
                     .aliases
                     .iter()
@@ -432,13 +433,46 @@ impl SkillDoc {
         similarity::rank_labeled_candidates(query, &pairs, 3)
     }
 
+    /// Build the semantic [`Document`] for the Tier 1 stub body (without YAML
+    /// frontmatter).
+    #[must_use]
+    pub fn stub_document(&self, catalog: &CommandCatalog) -> Document {
+        render::stub_document(catalog, self)
+    }
+
+    /// Build the semantic [`Document`] for the Tier 2 compact live guide.
+    #[must_use]
+    pub fn guide_document(&self, catalog: &CommandCatalog) -> Document {
+        render::guide_document(catalog, self)
+    }
+
+    /// Build the semantic [`Document`] for the `--full` expanded guide.
+    #[must_use]
+    pub fn full_document(&self, catalog: &CommandCatalog) -> Document {
+        render::full_document(catalog, self)
+    }
+
+    /// Build the semantic [`Document`] for one Tier 3 topic, or `None` when
+    /// `query` matches no slug or alias.
+    #[must_use]
+    pub fn topic_document(&self, catalog: &CommandCatalog, query: &str) -> Option<Document> {
+        let topic = self.find_topic(query)?;
+        Some(render::topic_document(catalog, self, topic))
+    }
+
+    /// Build the semantic [`Document`] for the Tier 3 topics index.
+    #[must_use]
+    pub fn topics_index_document(&self, catalog: &CommandCatalog) -> Document {
+        render::topics_index_document(catalog, self)
+    }
+
     /// Render Tier 1 portable `SKILL.md` stub (`<cli> skill --stub`).
     #[must_use]
     pub fn render_stub(&self, catalog: &CommandCatalog) -> String {
         render::render_stub(catalog, self)
     }
 
-    /// Render Tier 2 compact live guide (`<cli> skill`).
+    /// Render Tier 2 compact live guide (`<cli> skill`) as GFM Markdown.
     #[must_use]
     pub fn render_guide(&self, catalog: &CommandCatalog) -> String {
         render::render_guide(catalog, self, render::FrontmatterInclusion::Omit)
@@ -452,7 +486,7 @@ impl SkillDoc {
     }
 
     /// Render `--full` expanded guide with per-command input tables and every
-    /// Tier 3 topic body.
+    /// Tier 3 topic body as GFM Markdown.
     #[must_use]
     pub fn render_full(&self, catalog: &CommandCatalog) -> String {
         render::render_full(catalog, self, render::FrontmatterInclusion::Omit)
@@ -465,22 +499,22 @@ impl SkillDoc {
         render::render_full(catalog, self, render::FrontmatterInclusion::Include)
     }
 
-    /// Render one Tier 3 topic guide (`<cli> skill <topic>`), returning `None`
-    /// when `query` matches no slug or alias.
+    /// Render one Tier 3 topic guide (`<cli> skill <topic>`) as GFM Markdown,
+    /// returning `None` when `query` matches no slug or alias.
     #[must_use]
     pub fn render_topic(&self, catalog: &CommandCatalog, query: &str) -> Option<String> {
         let topic = self.find_topic(query)?;
         Some(render::render_topic(catalog, self, topic))
     }
 
-    /// Render the topic index table (`<cli> skill --topics`).
+    /// Render the topic index table (`<cli> skill --topics`) as GFM Markdown.
     #[must_use]
     pub fn render_topics_index(&self, catalog: &CommandCatalog) -> String {
         render::render_topics_index(catalog, self)
     }
 
-    /// Validate frontmatter, topic slugs, usage examples, and Tier 2 line
-    /// budget against `catalog`.
+    /// Validate frontmatter, topic slugs, usage examples, stub line limit, and
+    /// Tier 2 complexity line budget against `catalog`.
     ///
     /// # Errors
     ///

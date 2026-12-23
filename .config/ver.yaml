@@ -16,11 +16,15 @@ packages:
     path: Cargo.toml
     prerelease: rc
 
-# The workspace crates release together at one version, and ctl-core requires
-# ctl-fixture, ctl-input, ctl-layout, ctl-term, and ctl-text at exactly that
-# version. `prepare` rewrites each requirement onto the Version PR commit, so
-# the tagged tree packages with the version it publishes.
+# The workspace crates release together at one version, and workspace members
+# require ctl-agents, ctl-fixture, ctl-input, ctl-layout, ctl-term, and ctl-text
+# at exactly that version. `prepare` rewrites each requirement onto the Version
+# PR commit, so the tagged tree packages with the version it publishes.
 patterns:
+  ctl-agents-requirement:
+    match: 'ctl-agents = { path = "crates/agents", version = "={version}" }'
+    occurrences: once
+    whole_line: true
   ctl-fixture-requirement:
     match: 'ctl-fixture = { path = "crates/fixture", version = "={version}" }'
     occurrences: once
@@ -45,7 +49,7 @@ patterns:
 pins:
   - file: Cargo.toml
     package: ctl-core
-    patterns: [ctl-fixture-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-term-requirement, ctl-text-requirement]
+    patterns: [ctl-agents-requirement, ctl-fixture-requirement, ctl-input-requirement, ctl-layout-requirement, ctl-term-requirement, ctl-text-requirement]
 
 # Maintainers and Apps a changelog never credits (verctl 0.4.0).
 changelog:
