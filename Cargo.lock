@@ -186,6 +186,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctl-agents"
+version = "0.9.0-rc.8"
+dependencies = [
+ "rstest",
+]
+
+[[package]]
 name = "ctl-core"
 version = "0.9.0-rc.8"
 dependencies = [
@@ -193,6 +200,7 @@ dependencies = [
  "bon",
  "clap",
  "clap_complete",
+ "ctl-agents",
  "ctl-fixture",
  "ctl-input",
  "ctl-layout",
@@ -204,6 +212,7 @@ dependencies = [
  "indoc",
  "insta",
  "kdl",
+ "nishiki",
  "pty-process",
  "rstest",
  "schemars",
@@ -218,6 +227,7 @@ dependencies = [
 name = "ctl-fixture"
 version = "0.9.0-rc.8"
 dependencies = [
+ "ctl-agents",
  "tempfile",
 ]
 
@@ -524,6 +534,45 @@ checksum = "5f98efec8807c63c752b5bd61f862c165c115b0a35685bdcfd9238c7aeb592b7"
 dependencies = [
  "cfg-if",
  "unicode-width 0.1.14",
+]
+
+[[package]]
+name = "nishiki"
+version = "0.2.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d302cfa957ccafd3788b8363ea49b3733453b5e23076c391da6611578c38058"
+dependencies = [
+ "nishiki-core",
+ "nishiki-langs",
+ "nishiki-themes",
+]
+
+[[package]]
+name = "nishiki-core"
+version = "0.2.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaddec01179644c9cce469a2645b10e2e671786bb74aed2a83ee552615947a5f"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "nishiki-langs"
+version = "0.2.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93bdfc90a4b7328776f36d631752a2ad2b9f32806b04c747d415a88dfd5ae3f9"
+dependencies = [
+ "memchr",
+ "nishiki-core",
+]
+
+[[package]]
+name = "nishiki-themes"
+version = "0.2.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96b1714024106ba2feddd1fe94fe8a14d821e0309629394294be6cb0bd6a7df1"
+dependencies = [
+ "nishiki-core",
 ]
 
 [[package]]

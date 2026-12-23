@@ -54,26 +54,29 @@ pub use std::process::ExitCode;
 #[cfg(feature = "cli")]
 #[doc(no_inline)]
 pub use clap::{Args, Parser, Subcommand};
+#[cfg(feature = "agent")]
+pub use ctl_agents::{Agent, AgentDetection, AgentMode, TerminalAttachment};
 #[doc(no_inline)]
 pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 
 #[cfg(feature = "input-document")]
 pub use crate::app::InputConflicts;
 #[cfg(feature = "app")]
-pub use crate::app::{AgentMode, App, BrokenPipe, CommandError, MissingArgContext};
+pub use crate::app::{App, BrokenPipe, CommandError, MissingArgContext};
 #[cfg(feature = "app")]
 pub use crate::catalog::CommandCatalog;
 #[cfg(feature = "skill")]
 pub use crate::catalog::skill::{
     BudgetFormula, ExampleRequirement, FrontmatterError, SkillBudget, SkillCheckError,
     SkillCheckPolicy, SkillDescription, SkillDoc, SkillFrontmatter, SkillName, SkillPart,
-    SkillReference, SkillSentinel, SkillTopic, SkillViolation,
+    SkillReference, SkillSentinel, SkillTopic, SkillViolation, StubConfig, TopicSlug,
 };
 pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
-    CellLineLimit, Document, Fields, Notice, NoticeLevel, Role, Rule, Section, Stacked, Table,
-    TableFit, Text,
+    CellLineLimit, CodeBlock, Column, Document, Fields, IntoRow, List, ListEntry, ListMarker,
+    Notice, NoticeLevel, Role, Rule, Section, Span, Stacked, Table, TableBuilder, TableFit, Text,
+    doc, text,
 };
 #[cfg(feature = "cli")]
 pub use crate::flags::{
@@ -102,6 +105,10 @@ pub use crate::render::{
     DEFAULT_ROW_SEPARATION_ENVS, DEFAULT_TABLE_BALANCE_ENV, DEFAULT_TABLE_BALANCE_ENVS,
     DEFAULT_TABLE_FIT_ENV, DEFAULT_TABLE_FIT_ENVS, Frame, RecordStyle, RenderOptions,
     RowSeparation, WidthBalance,
+};
+#[cfg(feature = "highlight")]
+pub use crate::render::{
+    DEFAULT_SYNTAX_THEME, DEFAULT_SYNTAX_THEME_ENV, DEFAULT_SYNTAX_THEME_ENVS,
 };
 #[cfg(feature = "render")]
 pub use crate::theme::Theme;

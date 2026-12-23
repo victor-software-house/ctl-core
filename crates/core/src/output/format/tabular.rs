@@ -5,7 +5,9 @@
 use std::io::{self, Write as _};
 use std::{mem, str};
 
-use crate::document::{Block, Document, Fields, Notice, NoticeLevel, Span, Table, Text};
+use crate::document::{
+    Block, CodeBlock, Document, Fields, List, Notice, NoticeLevel, Role, Span, Table, Text,
+};
 use crate::format::{Output, RecordWriter, Sink};
 use crate::unsafe_chars::is_unsafe;
 
@@ -39,6 +41,12 @@ pub(super) trait Dialect {
     /// is not the first.
     fn cell(&self, out: &mut Buffer, at: Place, text: Source<'_>);
 
+    /// One cell of a record with an optional column default [`Role`]. Formats
+    /// that drop styling inherit the default delegation to [`Self::cell`].
+    fn cell_with_role(&self, out: &mut Buffer, at: Place, text: Source<'_>, _role: Option<Role>) {
+        self.cell(out, at, text);
+    }
+
     /// The end of a record.
     fn end_record(&self, out: &mut Buffer);
 
@@ -60,6 +68,12 @@ pub(super) trait Dialect {
 
     /// Verbatim text.
     fn verbatim(&self, _out: &mut Buffer, _text: Source<'_>) {}
+
+    /// A language-tagged code block.
+    fn code(&self, _out: &mut Buffer, _code: &CodeBlock) {}
+
+    /// A bulleted or numbered list, with enclosing heading `level`.
+    fn list(&self, _out: &mut Buffer, _list: &List, _level: usize) {}
 
     /// A heading, or a section title, at `level` (1 to 6).
     fn heading(&self, _out: &mut Buffer, _level: usize, _title: Source<'_>) {}
@@ -99,7 +113,7 @@ pub(super) struct Buffer {
 }
 
 impl Buffer {
-    fn new(blank: &'static str) -> Self {
+    pub(super) fn new(blank: &'static str) -> Self {
         Self {
             text: String::new(),
             blank,
@@ -107,6 +121,10 @@ impl Buffer {
             stream: false,
             run: Run::default(),
         }
+    }
+
+    pub(super) fn into_string(self) -> String {
+        self.text
     }
 
     /// A buffer for one record of a stream, which carries `run` over from the
@@ -336,7 +354,7 @@ impl RecordWriter for Stream<'_> {
     }
 }
 
-fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, out: &mut Buffer) {
+pub(super) fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, out: &mut Buffer) {
     let heading = level.min(DEEPEST_HEADING);
     for block in document.blocks() {
         out.block();
@@ -345,6 +363,8 @@ fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, out: &mut Bu
             Block::Heading(text) => dialect.heading(out, heading, Source::Text(text)),
             Block::Paragraph(text) => dialect.paragraph(out, Source::Text(text)),
             Block::Verbatim(text) => dialect.verbatim(out, Source::Str(text)),
+            Block::Code(code) => dialect.code(out, code),
+            Block::List(list) => dialect.list(out, list, level),
             Block::Fields(fields) => write_fields(fields, dialect, out),
             Block::Table(table) => write_table(table, dialect, out),
             Block::Section(section) => {
@@ -362,15 +382,23 @@ fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, out: &mut Bu
 }
 
 /// One record of `cells`, padded to `width` with empty cells.
-fn record(dialect: &dyn Dialect, out: &mut Buffer, cells: &[Text], width: usize) {
+fn record(
+    dialect: &dyn Dialect,
+    out: &mut Buffer,
+    cells: &[Text],
+    width: usize,
+    table_roles: Option<&Table>,
+) {
     for (index, cell) in cells.iter().enumerate() {
-        dialect.cell(
+        let role = table_roles.and_then(|table| table.cell_role_for(index));
+        dialect.cell_with_role(
             out,
             Place {
                 index,
                 count: width,
             },
             Source::Text(cell),
+            role,
         );
     }
     for index in cells.len()..width {
@@ -417,7 +445,7 @@ fn write_table(table: &Table, dialect: &dyn Dialect, out: &mut Buffer) {
         out.owed = false;
     } else {
         if !table.headers().is_empty() || dialect.blank_header() {
-            record(dialect, out, table.headers(), width);
+            record(dialect, out, table.headers(), width, None);
             dialect.after_header(out, width);
         }
         if out.stream {
@@ -428,6 +456,6 @@ fn write_table(table: &Table, dialect: &dyn Dialect, out: &mut Buffer) {
         }
     }
     for row in table.rows() {
-        record(dialect, out, row, width);
+        record(dialect, out, row, width, Some(table));
     }
 }

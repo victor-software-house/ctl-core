@@ -29,35 +29,53 @@ fn options() -> RenderOptions {
 }
 
 fn six_columns() -> Table {
-    Table::new(["id", "name", "path", "status", "owner", "notes"])
-        .id_column(0)
-        .row([
+    Table::new([
+        Column::id("id"),
+        Column::text("name"),
+        Column::text("path"),
+        Column::text("status"),
+        Column::text("owner"),
+        Column::text("notes"),
+    ])
+    .rows([
+        (
             "QCTL-014",
             "ledger",
             "crates/ctl-core/src/render.rs",
             "queued",
             "alice",
             "Declare row separation",
-        ])
-        .row([
+        ),
+        (
             "QCTL-015",
             "yamled",
             "crates/yamled/src/location.rs",
             "active",
             "alice",
             "Write a ledger atomically",
-        ])
+        ),
+    ])
+    .build()
 }
 
 fn headerless() -> Table {
-    Table::plain().row([
+    Table::headless([
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+    ])
+    .row((
         "QCTL-014",
         "ledger-core",
         "crates/ctl-core/src/render.rs",
         "queued",
         "example-organisation",
         "Declare row separation",
-    ])
+    ))
+    .build()
 }
 
 #[rstest::rstest]
@@ -78,16 +96,19 @@ fn a_headerless_table_stacks_as_labels_over_descriptions() {
 
 #[test]
 fn a_help_table_stacked_below_its_threshold_keeps_its_form() {
-    let table = Table::plain()
+    let table = Table::headless([Column::untitled(), Column::untitled(), Column::untitled()])
         .stacked_below(64, 1)
-        .row(["-f", "--format", "Output representation"])
-        .row(["-q", "--quiet", "Print nothing on success"]);
+        .rows([
+            ("-f", "--format", "Output representation"),
+            ("-q", "--quiet", "Print nothing on success"),
+        ])
+        .build();
     insta::assert_snapshot!("help_stacked_40", render(table, 40, &options()));
 }
 
 #[test]
 fn a_table_with_no_rows_draws_its_header_at_any_width() {
-    let table = Table::new(["id", "name", "path", "status", "owner", "notes"]);
+    let table = Table::new(["id", "name", "path", "status", "owner", "notes"]).build();
     let rendered = render(table, 40, &options());
     assert_eq!(rendered.lines().count(), 3, "{rendered}");
     assert!(rendered.starts_with("┌"), "{rendered}");
@@ -95,10 +116,12 @@ fn a_table_with_no_rows_draws_its_header_at_any_width() {
 }
 
 fn long_title() -> Table {
-    Table::new(["path", "title"]).ellipsis_column(1).row([
-        "crates/ctl-core/src/render.rs",
-        "A very long title for the row",
-    ])
+    Table::new([Column::text("path"), Column::text("title").ellipsis()])
+        .row((
+            "crates/ctl-core/src/render.rs",
+            "A very long title for the row",
+        ))
+        .build()
 }
 
 #[test]
@@ -127,7 +150,9 @@ fn the_default_floor_stacks_a_table_whose_ellipsis_column_would_narrow_below_it(
 }
 
 fn two_columns() -> Table {
-    Table::new(["a", "b"]).row(["aaaa bbbb cccc dddd eeee ffff"; 2])
+    Table::new(["a", "b"])
+        .row(["aaaa bbbb cccc dddd eeee ffff"; 2])
+        .build()
 }
 
 #[test]

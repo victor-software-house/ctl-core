@@ -1,43 +1,57 @@
 //! The semantic document a command's human output is built from.
 //!
 //! A [`Document`] is an ordered list of [`Block`]s: headings, paragraphs,
-//! [`Fields`], [`Table`]s, [`Section`]s, [`Notice`]s, rules, and verbatim
-//! text. Text inside a block is a [`Text`] of [`Span`]s, and each span has a
-//! [`Role`] that says what it means, not how it looks.
+//! [`List`]s, [`CodeBlock`]s, [`Fields`], [`Table`]s, [`Section`]s,
+//! [`Notice`]s, rules, and verbatim text. Text inside a block is a [`Text`] of
+//! [`Span`]s, and each span has a [`Role`] that says what it means, not how it
+//! looks.
 //!
 //! The types hold no borders, widths, colours, or streams. The renderer lays
-//! a document out and a `Theme` turns each role into a style, so one document
-//! renders the same way in every CLI. Enable the `document` feature to build
-//! documents without any layout or terminal engine.
+//! a document out and a `Theme` turns each role into a style, while `markdown`
+//! projects the exact same document into GFM Markdown. Enable the `document`
+//! feature to build documents without any layout or terminal engine.
 //!
 //! A span can also point to a [`Link`]. The pretty output writes it as a
-//! hyperlink where the terminal shows one, and every other format prints the
-//! text alone.
+//! hyperlink where the terminal shows one, `markdown` writes `[label](url)`,
+//! and tabular formats (`tsv`, `csv`) print the text alone.
 //!
 //! ```
-//! use ctl_core::document::{Document, Fields, Notice, NoticeLevel, Table};
+//! use ctl_core::document::{Column, Document, Fields, Notice, NoticeLevel, Table};
 //!
 //! let document = Document::new()
 //!     .heading("Queue")
 //!     .fields(Fields::new().row("pending", "2"))
-//!     .table(
-//!         Table::new(["id", "title"])
-//!             .id_column(0)
-//!             .row(["A-1", "Ship"]),
-//!     )
+//!     .table(Table::new([Column::id("id"), Column::text("title")]).row(("A-1", "Ship")))
 //!     .notice(Notice::new(NoticeLevel::Warning, "one row is stale"));
 //! assert_eq!(document.blocks().len(), 4);
 //! ```
 
-use std::path::Path;
-
 pub use ctl_text::{Link, LinkError};
+
+mod code;
+mod list;
+mod macros;
+mod table;
+#[cfg(test)]
+mod tests;
+mod text;
+
+pub use code::CodeBlock;
+pub use list::{List, ListEntry, ListMarker};
+#[doc(inline)]
+pub use macros::text;
+pub use table::{CellLineLimit, Column, IntoRow, Stacked, Table, TableBuilder, TableFit};
+pub use text::{Role, Span, Text};
+
+#[doc(inline)]
+pub use crate::doc;
 
 /// An ordered list of blocks that make up a command's human output.
 ///
 /// Every builder method takes `self` and returns it, so a document reads as
-/// one chain. A command's `Present` implementation returns one, and a
-/// [`Section`] nests one as its body.
+/// one chain. A command's `Present` implementation returns one, a [`Section`]
+/// nests one as its body, and a [`ListEntry`] can carry one for indented
+/// continuation blocks.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Document {
     blocks: Vec<Block>,
@@ -50,11 +64,20 @@ impl Document {
         Self { blocks: Vec::new() }
     }
 
-    /// Append any value that converts into a [`Block`], such as a [`Fields`],
-    /// [`Table`], [`Section`], [`Notice`], or [`Rule`].
+    /// Append any value that converts into a [`Block`], such as a [`List`],
+    /// [`CodeBlock`], [`Fields`], [`Table`], [`TableBuilder`], [`Section`],
+    /// [`Notice`], or [`Rule`].
     #[must_use]
     pub fn block(mut self, block: impl Into<Block>) -> Self {
         self.blocks.push(block.into());
+        self
+    }
+
+    /// Append every block of `other` (accepting a [`Document`] or any single
+    /// block type via [`Into<Document>`]).
+    #[must_use]
+    pub fn extend(mut self, other: impl Into<Self>) -> Self {
+        self.blocks.extend(other.into().blocks);
         self
     }
 
@@ -79,16 +102,47 @@ impl Document {
         self.block(Block::Verbatim(value.into()))
     }
 
+    /// Append a language-tagged [`CodeBlock`].
+    #[must_use]
+    pub fn code_block(self, language: impl Into<String>, source: impl Into<String>) -> Self {
+        self.block(CodeBlock::new(language, source))
+    }
+
+    /// Append a prebuilt [`CodeBlock`].
+    #[must_use]
+    pub fn code(self, code: CodeBlock) -> Self {
+        self.block(code)
+    }
+
+    /// Append a [`List`] (bulleted or numbered).
+    #[must_use]
+    pub fn list(self, list: List) -> Self {
+        self.block(list)
+    }
+
+    /// Append a flat bulleted list from `entries`.
+    #[must_use]
+    pub fn bullets(self, entries: impl IntoIterator<Item = impl Into<ListEntry>>) -> Self {
+        self.list(List::bullets().with_entries(entries))
+    }
+
+    /// Append a flat numbered list from `entries`.
+    #[must_use]
+    pub fn numbered(self, entries: impl IntoIterator<Item = impl Into<ListEntry>>) -> Self {
+        self.list(List::numbered().with_entries(entries))
+    }
+
     /// Append a record of label and value rows.
     #[must_use]
     pub fn fields(self, fields: Fields) -> Self {
         self.block(fields)
     }
 
-    /// Append a table. Its frame follows the table frame of the render options.
+    /// Append a table. Accepts either a compile-time-checked [`TableBuilder`]
+    /// or a dynamically built [`Table`].
     #[must_use]
-    pub fn table(self, table: Table) -> Self {
-        self.block(table)
+    pub fn table(self, table: impl Into<Table>) -> Self {
+        self.block(table.into())
     }
 
     /// Append a section: a heading directly over a nested document.
@@ -152,6 +206,11 @@ pub enum Block {
     /// to the next multiple of 8 cells. Other Unicode formatting characters
     /// stay.
     Verbatim(String),
+    /// A source-code block with an optional language identifier.
+    Code(CodeBlock),
+    /// A bulleted or numbered list, with optional indented nested blocks per
+    /// item.
+    List(List),
     /// A record of label and value rows.
     Fields(Fields),
     /// A table, with or without a header row.
@@ -162,6 +221,18 @@ pub enum Block {
     Notice(Notice),
     /// A horizontal rule, optionally titled.
     Rule(Rule),
+}
+
+impl From<CodeBlock> for Block {
+    fn from(value: CodeBlock) -> Self {
+        Self::Code(value)
+    }
+}
+
+impl From<List> for Block {
+    fn from(value: List) -> Self {
+        Self::List(value)
+    }
 }
 
 impl From<Fields> for Block {
@@ -194,210 +265,58 @@ impl From<Rule> for Block {
     }
 }
 
-/// Text made of [`Span`]s, each carrying a [`Role`].
-///
-/// A `&str` or `String` converts into plain text, so most methods that take
-/// `impl Into<Text>` accept either.
-///
-/// ```
-/// use ctl_core::document::{Role, Text};
-///
-/// let text = Text::new().token("--force").then(" overwrites ").id("A-1");
-/// assert_eq!(text.spans().len(), 3);
-/// assert_eq!(text.spans()[0].role(), Role::Token);
-/// ```
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Text {
-    spans: Vec<Span>,
-}
-
-impl Text {
-    /// Start text with no spans.
-    #[must_use]
-    pub const fn new() -> Self {
-        Self { spans: Vec::new() }
-    }
-
-    /// Start text with one [`Role::Plain`] span holding `value`.
-    #[must_use]
-    pub fn plain(value: impl Into<String>) -> Self {
-        Self::new().span(Role::Plain, value)
-    }
-
-    /// Append a span holding `value` in `role`.
-    #[must_use]
-    pub fn span(mut self, role: Role, value: impl Into<String>) -> Self {
-        self.spans.push(Span {
-            role,
-            text: value.into(),
-            link: None,
-        });
-        self
-    }
-
-    /// Append a span holding `value` in `role` that points to `link`.
-    ///
-    /// The pretty output writes the link as a hyperlink where the stream shows
-    /// one, and wraps the text as usual: every line of the span keeps the
-    /// link, and it adds no width. Every other output format prints `value`
-    /// alone.
-    #[must_use]
-    pub fn link(mut self, role: Role, value: impl Into<String>, link: Link) -> Self {
-        self.spans.push(Span {
-            role,
-            text: value.into(),
-            link: Some(link),
-        });
-        self
-    }
-
-    /// Append a span holding `value` in `role` that points to the file or
-    /// folder at `path`, as [`Link::file`] builds the link.
-    ///
-    /// # Errors
-    ///
-    /// [`LinkError::RelativePath`] when `path` is not absolute, and
-    /// [`LinkError::TooLong`] when its link would be over
-    /// [`MAX_LINK_LEN`](ctl_text::MAX_LINK_LEN) bytes.
-    pub fn file_link(
-        self,
-        role: Role,
-        value: impl Into<String>,
-        path: impl AsRef<Path>,
-    ) -> Result<Self, LinkError> {
-        Ok(self.link(role, value, Link::file(path)?))
-    }
-
-    /// Append `value` in [`Role::Plain`]. A chain of `then` and role methods
-    /// reads left to right.
-    #[must_use]
-    pub fn then(self, value: impl Into<String>) -> Self {
-        self.span(Role::Plain, value)
-    }
-
-    /// Append `value` in [`Role::Token`]: a flag, command, or field name.
-    #[must_use]
-    pub fn token(self, value: impl Into<String>) -> Self {
-        self.span(Role::Token, value)
-    }
-
-    /// Append `value` in [`Role::Id`]: the id of a row, patch, or package.
-    #[must_use]
-    pub fn id(self, value: impl Into<String>) -> Self {
-        self.span(Role::Id, value)
-    }
-
-    /// Append `value` in [`Role::Metavar`]: a value or a metavar.
-    #[must_use]
-    pub fn metavar(self, value: impl Into<String>) -> Self {
-        self.span(Role::Metavar, value)
-    }
-
-    /// Append `value` in [`Role::Muted`]: secondary information.
-    #[must_use]
-    pub fn muted(self, value: impl Into<String>) -> Self {
-        self.span(Role::Muted, value)
-    }
-
-    /// Append `value` in [`Role::Success`].
-    #[must_use]
-    pub fn success(self, value: impl Into<String>) -> Self {
-        self.span(Role::Success, value)
-    }
-
-    /// Append `value` in [`Role::Warning`].
-    #[must_use]
-    pub fn warning(self, value: impl Into<String>) -> Self {
-        self.span(Role::Warning, value)
-    }
-
-    /// Append `value` in [`Role::Error`].
-    #[must_use]
-    pub fn error(self, value: impl Into<String>) -> Self {
-        self.span(Role::Error, value)
-    }
-
-    /// The spans, in the order they were appended.
-    #[must_use]
-    pub fn spans(&self) -> &[Span] {
-        &self.spans
-    }
-
-    /// Whether every span is empty, or there are none. A span of spaces is not
-    /// empty.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.spans.iter().all(|span| span.text.is_empty())
+impl From<Block> for Document {
+    fn from(block: Block) -> Self {
+        Self::new().block(block)
     }
 }
 
-impl From<&str> for Text {
-    fn from(value: &str) -> Self {
-        Self::plain(value)
+impl From<CodeBlock> for Document {
+    fn from(value: CodeBlock) -> Self {
+        Self::new().code(value)
     }
 }
 
-impl From<String> for Text {
-    fn from(value: String) -> Self {
-        Self::plain(value)
+impl From<List> for Document {
+    fn from(value: List) -> Self {
+        Self::new().list(value)
     }
 }
 
-/// A run of text in one [`Role`]. A [`Text`] holds spans, and a span is read
-/// through [`Self::role`] and [`Self::text`].
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Span {
-    role: Role,
-    text: String,
-    link: Option<Link>,
-}
-
-impl Span {
-    /// The role that tells the renderer how to style the span.
-    #[must_use]
-    pub const fn role(&self) -> Role {
-        self.role
-    }
-
-    /// The span's text.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    /// The link the span points to, if any.
-    #[must_use]
-    pub const fn link(&self) -> Option<&Link> {
-        self.link.as_ref()
+impl From<Fields> for Document {
+    fn from(value: Fields) -> Self {
+        Self::new().fields(value)
     }
 }
 
-/// What a [`Span`] means. A `Theme` chooses the style that draws each role.
-///
-/// The enum is `#[non_exhaustive]`: a `match` needs a wildcard arm.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum Role {
-    /// Content with no style of its own. A heading or a token column gives a
-    /// plain span its own role.
-    #[default]
-    Plain,
-    /// The text of a heading, a section title, or a table header.
-    Heading,
-    /// A successful outcome.
-    Success,
-    /// A warning.
-    Warning,
-    /// An error.
-    Error,
-    /// A value or a metavar, such as `<FILE>`.
-    Metavar,
-    /// Secondary information that should not draw the eye.
-    Muted,
-    /// A flag, command, field name, or other literal the user types or reads.
-    Token,
-    /// The identifier of a row, patch, package, or other domain record.
-    Id,
+impl From<Table> for Document {
+    fn from(value: Table) -> Self {
+        Self::new().table(value)
+    }
+}
+
+impl<const N: usize> From<TableBuilder<N>> for Document {
+    fn from(value: TableBuilder<N>) -> Self {
+        Self::new().table(value)
+    }
+}
+
+impl From<Section> for Document {
+    fn from(value: Section) -> Self {
+        Self::new().section(value)
+    }
+}
+
+impl From<Notice> for Document {
+    fn from(value: Notice) -> Self {
+        Self::new().notice(value)
+    }
+}
+
+impl From<Rule> for Document {
+    fn from(value: Rule) -> Self {
+        Self::new().block(value)
+    }
 }
 
 /// A record: label and value rows, aligned by the renderer.
@@ -416,16 +335,16 @@ impl Fields {
         Self { rows: Vec::new() }
     }
 
-    /// Append a row. The `label` is a [`Role::Token`] span; the `value` keeps
-    /// the roles it has.
+    /// Append a row. In pretty output, a plain `label` renders in
+    /// [`Role::Code`]; `value` keeps the roles it has.
     #[must_use]
     pub fn row(mut self, label: impl Into<String>, value: impl Into<Text>) -> Self {
-        self.rows.push((Text::new().token(label), value.into()));
+        self.rows.push((Text::plain(label), value.into()));
         self
     }
 
     /// Append a row whose `label` is composed text, for a label that is not a
-    /// single token.
+    /// single plain string.
     #[must_use]
     pub fn text_row(mut self, label: impl Into<Text>, value: impl Into<Text>) -> Self {
         self.rows.push((label.into(), value.into()));
@@ -445,10 +364,6 @@ impl Fields {
     }
 }
 
-mod table;
-
-pub use table::{CellLineLimit, Stacked, Table, TableFit};
-
 /// A heading over a nested [`Document`].
 ///
 /// The heading sits directly over the body with no blank line and no indent.
@@ -460,12 +375,13 @@ pub struct Section {
 }
 
 impl Section {
-    /// Build a section from its `title` and `body`.
+    /// Build a section from its `title` and `body` (a [`Document`] or any
+    /// single block such as a [`Table`], [`List`], or [`CodeBlock`]).
     #[must_use]
-    pub fn new(title: impl Into<Text>, body: Document) -> Self {
+    pub fn new(title: impl Into<Text>, body: impl Into<Document>) -> Self {
         Self {
             title: title.into(),
-            body,
+            body: body.into(),
         }
     }
 
@@ -568,38 +484,5 @@ impl Rule {
     #[must_use]
     pub const fn title(&self) -> Option<&Text> {
         self.title.as_ref()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Document, Fields, Notice, NoticeLevel, Role, Table, Text};
-
-    #[test]
-    fn fluent_document_preserves_semantics() {
-        let document = Document::new()
-            .heading("status")
-            .fields(Fields::new().row("pending", "2"))
-            .table(
-                Table::new(["id", "title"])
-                    .token_column(0)
-                    .row(["A-1", "Ship"]),
-            )
-            .notice(Notice::new(NoticeLevel::Warning, "stale"));
-
-        assert_eq!(document.blocks().len(), 4);
-        let token = Text::new().token("--force").then(" writes");
-        assert_eq!(token.spans()[0].role(), Role::Token);
-        assert_eq!(token.spans()[1].role(), Role::Plain);
-    }
-
-    #[test]
-    fn column_marks_accumulate() {
-        let table = Table::new(["id", "title", "age", "size"])
-            .ellipsis_column(1)
-            .numeric_column(2)
-            .numeric_column(3);
-        assert_eq!(table.ellipsis_columns(), [1]);
-        assert_eq!(table.numeric_columns(), [2, 3]);
     }
 }

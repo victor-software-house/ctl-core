@@ -253,7 +253,7 @@ A table whose floors and frame do not fit the width stacks each row as a record.
 A table with `stacked_below` has no floor and keeps its own form.
 
 When a table narrows, `WidthBalance::WidestFirst` (`widest-first`, the default) shrinks the widest columns first weighted by column share, while `WidthBalance::Proportional` (`proportional`) shares slack above column limits in proportion to `(natural - limit) * share`.
-Per-column shares default to `1` and can be set via `Table::column_share`, `RenderOptions::column_shares`, or `CTL_CORE_COLUMN_SHARES` (comma-separated positive integers).
+Per-column shares default to `1` and can be set via `Column::share`, `RenderOptions::column_shares`, or `CTL_CORE_COLUMN_SHARES` (comma-separated positive integers).
 Wrapped body cells never cut by default; `Table::max_cell_lines`, `RenderOptions::max_cell_lines`, or `CTL_CORE_MAX_CELL_LINES` (`0` disables the cap) caps wrapped body lines and ends the final kept line with `…`.
 
 ## View contract
@@ -284,8 +284,9 @@ See [`docs/presentation.md`](../../docs/presentation.md).
 
 ## Operator documents
 
-Consumer skills derive directly from `CommandCatalog` and `SkillDoc` (`App::skill`), with committed `skills/<tool>/SKILL.md` files holding the portable Tier 1 `--stub` output (`stub-version`, independent of the binary version).
-Consumer tests verify the live guide and stub byte-for-byte through `App::verify_skill_stub` (`SkillDoc::check_stub`).
+Consumer skills are authored strictly as modular, structured `Document` trees via `SkillDoc`, `SkillTopic`, and `StubConfig` (`App::skill`), projected through `ctl-core`'s own `markdown` and `pretty` renderers.
+Release tarballs pack `share/skills/<tool>/SKILL.md` from `{binary} skill --stub` via `[[assets.generated]]` and `.config/packslip.toml` (`archive = "share/skills/<tool>"`) rather than committing generated `SKILL.md` files into Git.
+Consumer tests verify the live guide, stub line budget, examples, and frontmatter through `App::verify_skill`.
 Do not restore token scans, copied command lists, or template-engine skill renders.
 
 ## Consumers

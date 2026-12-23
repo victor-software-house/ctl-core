@@ -6,7 +6,10 @@ use indoc::{formatdoc, indoc};
 
 use super::{Frame, RecordStyle, RenderOptions, RowSeparation, TableFit, WidthBalance};
 use crate::color::ColorMode;
-use crate::document::{Document, Fields, Notice, NoticeLevel, Role, Section, Table, Text};
+use crate::document::{
+    CodeBlock, Column, Document, Fields, List, ListEntry, Notice, NoticeLevel, Role, Section,
+    Table, Text,
+};
 use crate::theme::Theme;
 
 #[cfg(any(feature = "view", feature = "help"))]
@@ -65,9 +68,12 @@ fn colorless_document_is_deterministic() {
 
 fn queue() -> Table {
     Table::new(["id", "title"])
-        .row(["task-014", "Let a ledger declare row separation"])
-        .row(["task-015", "Write a ledger atomically"])
-        .row(["task-016", "Name the next startable row"])
+        .rows([
+            ("task-014", "Let a ledger declare row separation"),
+            ("task-015", "Write a ledger atomically"),
+            ("task-016", "Name the next startable row"),
+        ])
+        .build()
 }
 
 #[test]
@@ -252,9 +258,7 @@ fn a_notice_separator_takes_the_plain_style() {
 
 #[test]
 fn ids_are_bold_without_a_colour() {
-    let table = Table::new(["id", "title"])
-        .id_column(0)
-        .row(["task-014", "Title"]);
+    let table = Table::new([Column::id("id"), Column::text("title")]).row(("task-014", "Title"));
     let rendered = Document::new()
         .table(table)
         .paragraph(Text::new().id("task-015"))
@@ -294,10 +298,9 @@ fn long_words_run_past_the_width_instead_of_splitting() {
 
 #[test]
 fn narrow_table_stacks() {
-    let table =
-        Table::plain()
-            .stacked_below(64, 2)
-            .row(["-f", "--format", "Output representation"]);
+    let table = Table::headless([Column::untitled(), Column::untitled(), Column::untitled()])
+        .stacked_below(64, 2)
+        .row(("-f", "--format", "Output representation"));
     let rendered = Document::new()
         .table(table)
         .render(RenderOptions::new(ColorMode::Never).width(40));
@@ -343,9 +346,9 @@ fn verbatim_text_preserves_other_unicode_formatting() {
 
 #[test]
 fn wrapped_stacked_labels_keep_indentation() {
-    let table = Table::plain()
+    let table = Table::headless([Column::untitled(), Column::untitled()])
         .stacked_below(64, 1)
-        .row(["one two three four five", "description"]);
+        .row(("one two three four five", "description"));
     let rendered = Document::new()
         .table(table)
         .render(RenderOptions::new(ColorMode::Never).width(14));
@@ -508,4 +511,89 @@ fn unaccepted_table_layout_variables_warn_and_are_ignored() {
             .style_env_warnings(bad),
         Vec::<String>::new()
     );
+}
+
+#[test]
+fn list_renders_hanging_indents_and_nested_blocks() {
+    let doc = Document::new().list(
+        List::bullets()
+            .entry(Text::plain("Run ").code("pm verify").text(" first."))
+            .entry(
+                ListEntry::new("Prune unused trees:")
+                    .code(CodeBlock::new(
+                        "sh",
+                        indoc! {"
+                            pm store gc --dry-run
+                            pm store gc
+                        "},
+                    ))
+                    .bullets(["dry run first"]),
+            ),
+    );
+    let rendered = doc.render(RenderOptions::new(ColorMode::Never).width(60));
+    assert_eq!(
+        rendered,
+        indoc! {"
+            · Run pm verify first.
+            · Prune unused trees:
+
+              pm store gc --dry-run
+              pm store gc
+
+              · dry run first
+        "}
+    );
+
+    #[cfg(feature = "view")]
+    assert_eq!(
+        doc.to_markdown(),
+        indoc! {"
+            - Run `pm verify` first.
+            - Prune unused trees:
+
+              ```sh
+              pm store gc --dry-run
+              pm store gc
+              ```
+
+              - dry run first
+        "}
+    );
+}
+
+#[test]
+fn numbered_list_aligns_multi_item_markers() {
+    let doc = Document::new().numbered(["first item", "second item"]);
+    let rendered = doc.render(RenderOptions::new(ColorMode::Never).width(40));
+    assert_eq!(
+        rendered,
+        indoc! {"
+            1. first item
+            2. second item
+        "}
+    );
+}
+
+#[cfg(feature = "highlight")]
+#[test]
+fn code_block_highlights_known_languages_with_nishiki_only_when_coloured() {
+    let doc = Document::new().code_block("rust", "let value = 42;");
+    let coloured = doc.render(RenderOptions::new(ColorMode::Always).width(60));
+    let plain = doc.render(RenderOptions::new(ColorMode::Never).width(60));
+    let expected_plain = indoc! {"
+        let value = 42;
+    "};
+    assert_eq!(plain, expected_plain);
+    assert_ne!(coloured, plain);
+    assert!(
+        coloured.as_bytes().contains(&0x1b),
+        "expected ANSI escapes: {coloured:?}"
+    );
+
+    let disabled = doc.render(
+        RenderOptions::new(ColorMode::Always)
+            .syntax_theme(None)
+            .width(60),
+    );
+    assert_eq!(disabled, expected_plain);
 }

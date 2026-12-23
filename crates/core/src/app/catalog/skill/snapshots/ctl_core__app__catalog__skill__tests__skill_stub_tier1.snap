@@ -4,11 +4,9 @@ expression: stub_a
 ---
 ---
 name: toy
-description: "Manage toy tasks"
-license: "MIT"
-metadata:
-  stub-version: "2"
-allowed-tools: "Bash(toy:*)"
+description: Manage toy tasks
+license: MIT
+allowed-tools: Bash(toy:*)
 ---
 
 # toy
@@ -17,10 +15,11 @@ Manage toy tasks
 
 ## Live guide
 
-Run `toy skill` directly with no pipe (`head`, `tail`, `grep`, `sed`, `awk`) to load the current CLI guide.
-The live guide is already progressively disclosed and token-budgeted; read it in full rather than slicing it.
-Verify the output ends with `[toy:skill] end of guide` so you know nothing was truncated.
-If your tool output is truncated, write to a temporary file and read it in chunks:
+Run `toy skill` directly without piping to load the current CLI guide.
+
+Confirm that output ends with `[toy:skill] end of guide` so you know nothing was truncated.
+
+If tool output is truncated, write it to a temporary file and read it in chunks:
 
 ```sh
 toy skill > "${TMPDIR:-/tmp}/toy-skill.md"

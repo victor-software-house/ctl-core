@@ -30,7 +30,7 @@ fn base_options() -> RenderOptions {
         .max_cell_lines(None)
 }
 
-fn render(table: Table, width: u16, options: &RenderOptions) -> String {
+fn render(table: impl Into<Table>, width: u16, options: &RenderOptions) -> String {
     Document::new()
         .table(table)
         .render(options.width(width).fallback_width(None))
@@ -61,15 +61,21 @@ fn proportional_balance_gives_wide_column_more_room_than_widest_first() {
 fn column_shares_on_table_override_render_options() {
     static OPT_SHARES: [NonZeroU16; 2] = [NonZeroU16::new(3).unwrap(), NonZeroU16::new(1).unwrap()];
 
-    let base = Table::new(["left", "right"]).row([
+    let base = Table::new(["left", "right"]).row((
         "alpha beta gamma delta epsilon",
         "one two three four five six seven eight nine ten",
-    ]);
-    let from_options = render(base.clone(), 42, &base_options().column_shares(&OPT_SHARES));
+    ));
+    let from_options = render(base.build(), 42, &base_options().column_shares(&OPT_SHARES));
     let from_table = render(
-        base.column_share(0, nz(1))
-            .column_share(1, nz(2))
-            .column_share(1, nz(3)),
+        Table::new([
+            Column::text("left").share(nz(1)),
+            Column::text("right").share(nz(2)).share(nz(3)),
+        ])
+        .row((
+            "alpha beta gamma delta epsilon",
+            "one two three four five six seven eight nine ten",
+        ))
+        .build(),
         42,
         &base_options().column_shares(&OPT_SHARES),
     );

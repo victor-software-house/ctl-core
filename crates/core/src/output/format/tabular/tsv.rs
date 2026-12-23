@@ -1,6 +1,6 @@
 use std::io;
 
-use crate::document::Notice;
+use crate::document::{CodeBlock, List, Notice};
 use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
 use crate::format::{Format, FormatName, Output, RecordWriter, Sink, TSV_ABOUT};
 
@@ -89,6 +89,19 @@ impl Dialect for Tsv {
 
     fn verbatim(&self, out: &mut Buffer, text: Source<'_>) {
         tabular::lines(out, text);
+    }
+
+    fn code(&self, out: &mut Buffer, code: &CodeBlock) {
+        tabular::lines(out, Source::Str(code.source()));
+    }
+
+    fn list(&self, out: &mut Buffer, list: &List, level: usize) {
+        for item in list.entries() {
+            tabular::lines(out, Source::Text(item.text()));
+            if !item.body().is_empty() {
+                tabular::blocks(item.body(), level + 1, self, out);
+            }
+        }
     }
 
     fn notice(&self, out: &mut Buffer, notice: &Notice) {

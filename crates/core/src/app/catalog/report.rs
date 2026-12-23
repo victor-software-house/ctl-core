@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{CommandCatalog, CommandEntry, CommandHints};
-use crate::document::{Document, Fields, Section, Table};
+use crate::document::{Column, Document, Fields, Section, Table};
 use crate::view::Present;
 
 /// Output payload returned by built-in `<cli> describe [path...]`.
@@ -44,11 +44,15 @@ fn present_catalog(catalog: &CommandCatalog) -> Document {
     fields = fields.row("commands", catalog.commands.len().to_string());
     doc = doc.fields(fields);
     if !catalog.commands.is_empty() {
-        let mut table = Table::new(["command", "summary", "mcp"]);
+        let mut table = Table::new([
+            Column::code("command"),
+            Column::text("summary"),
+            Column::code("mcp"),
+        ]);
         for entry in &catalog.commands {
             let summary = entry.about.clone().unwrap_or_default();
             let mcp = if entry.expose.mcp { entry.mcp_name.clone() } else { "-".to_owned() };
-            table = table.row([entry.invocation(&catalog.name), summary, mcp]);
+            table = table.row((entry.invocation(&catalog.name), summary, mcp));
         }
         doc = doc.table(table);
     }
@@ -90,13 +94,17 @@ fn present_entry(bin: &str, entry: &CommandEntry) -> Document {
         doc = doc.section(Section::new("Inputs", Document::new().table(table)));
     }
     if !entry.errors.is_empty() {
-        let mut table = Table::new(["kind", "exit", "description"]);
+        let mut table = Table::new([
+            Column::code("kind"),
+            Column::numeric("exit"),
+            Column::text("description"),
+        ]);
         for error in &entry.errors {
-            table = table.row([
+            table = table.row((
                 error.code.as_str(),
-                &error.exit_code.to_string(),
+                error.exit_code.to_string(),
                 error.description.as_str(),
-            ]);
+            ));
         }
         doc = doc.section(Section::new("Errors", Document::new().table(table)));
     }

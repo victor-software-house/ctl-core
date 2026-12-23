@@ -10,7 +10,7 @@ Clap types ──→ App ──→ typed domain result ──┬──→ JSON
                                              └──→ Document ──→ pretty/colourless
 ```
 
-`Document` represents semantic blocks (headings, prose, fields, tables, sections, notices, rules, and verbatim text) without embedded ANSI codes or box-drawing borders.
+`Document` represents semantic blocks (headings, prose, lists, syntax-highlighted code blocks, fields, compile-time arity-checked typed tables, sections, notices, rules, and verbatim text) without embedded ANSI codes or box-drawing borders, authored fluently via `doc!`/`text!` macros or builders.
 [`ctl-text`](https://crates.io/crates/ctl-text), [`ctl-layout`](https://crates.io/crates/ctl-layout), and [`ctl-term`](https://crates.io/crates/ctl-term) handle wrapping, layout, width, and escape encoding at write time.
 
 ## What it provides
@@ -18,7 +18,7 @@ Clap types ──→ App ──→ typed domain result ──┬──→ JSON
 - Document-rendered `-h`/`--help` and `-V`/`--version` wrapped to terminal width, supporting `after_help` examples, dedicated `AgentHelp` footers, `long_about`/`long_help`, visible aliases, and `App::command_group` sections.
 - Reusable CLI flags (`-c`/`--color`, `-f`/`--format`, `--json`, `-n`/`--dry-run`, `-q`/`--quiet`) and `#[command(env_prefix = "MYCTL")]` binding every long option to `MYCTL_<LONG>`.
 - Strict stream separation: success writes to stdout, errors write to stderr (leaving stdout empty), JSON never contains ANSI escape bytes, and `--quiet` hides only successful human output.
-- Zero-dependency typo suggestions across subcommands (including built-in verbs), long flags, and enumerated values, plus zero-subprocess agent shell detection (`ctl_core::agent`) that appends targeted command help on non-JSON exit-2 usage errors.
+- Zero-dependency typo suggestions across subcommands (including built-in verbs), long flags, and enumerated values, plus zero-subprocess agent shell detection ([`ctl-agents`](https://crates.io/crates/ctl-agents) re-exported as `ctl_core::agent`) that appends targeted command help on non-JSON exit-2 usage errors.
 - Typed `CommandError` values with custom exit codes and machine-readable `kind` tags in the JSON error envelope, plus configurable broken-pipe handling (`App::broken_pipe(BrokenPipe::Fail)`).
 - Shell completion (`<bin> completion <SHELL>` for bash, zsh, fish, PowerShell, and elvish) and shell initialization (`<bin> init <SHELL>` for bash, zsh, and fish) behind `completion` and `shell-init`.
 - Strict config loading and garde validation with file and line diagnostics via [`ctl-input`](https://crates.io/crates/ctl-input) (`ctl_core::input`), including `Input::place`, `Input::place_key`, `Input::flattened`, `Input::top_level`, `InputError::{try_new, whole}`, and YAML `Tagged<T>`.
@@ -72,8 +72,10 @@ The default feature is `app`; enable only the tiers your crate uses:
 
 | Feature | Adds |
 |:--|:--|
-| `document` | Semantic documents with no terminal engine |
+| `agent` | Zero-dependency coding-agent shell detection via `ctl-agents` (`ctl_core::agent`) |
+| `document` | Semantic documents and `doc!`/`text!` macros with no terminal engine |
 | `render` | String rendering via `ctl-text`, `ctl-layout`, and `ctl-term` with customizable `Theme` |
+| `highlight` | Opt-in `nishiki` syntax highlighting for `CodeBlock` in pretty output |
 | `json` | Serde models |
 | `view` | Pretty, JSON, and colourless rendering over one model |
 | `cli` | Clap helpers (`OutputArgs`, `DryRunArgs`) and parser defaults |

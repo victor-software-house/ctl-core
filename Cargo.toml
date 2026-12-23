@@ -1,5 +1,6 @@
 [workspace]
 members = [
+  "crates/agents",
   "crates/core",
   "crates/fixture",
   "crates/input",
@@ -38,6 +39,13 @@ erased-serde = { version = "0.4.11", default-features = false, features = [
   "alloc",
 ] }
 indoc = "2.0.8"
+nishiki = { version = "0.2.0-rc.5", default-features = false, features = [
+  "config",
+  "lang-markdown",
+  "lang-rust",
+  "lang-shell",
+  "themes",
+] }
 schemars = { version = "1.2.2", default-features = false, features = [
   "std",
   "derive",
@@ -68,6 +76,7 @@ unixd = { version = "0.1.0-rc.1", default-features = false, features = [
   "mcp",
   "service",
 ] }
+ctl-agents = { path = "crates/agents", version = "=0.9.0-rc.8" }
 ctl-fixture = { path = "crates/fixture", version = "=0.9.0-rc.8" }
 ctl-input = { path = "crates/input", version = "=0.9.0-rc.8" }
 ctl-layout = { path = "crates/layout", version = "=0.9.0-rc.8" }
@@ -226,33 +235,33 @@ tolerance-percent = 2
 
 [workspace.metadata.size.tiers]
 # Flags and parser without rendering.
-cli = { features = "cli", text = 345200 }
+cli = { features = "cli", text = 346880 }
 # cli plus ctl-core help renderer and declared help subcommand.
-help = { features = "help", text = 468754 }
-# cli plus render engine, hyperlinks, open format interface, and streaming.
-view = { features = "cli,view", text = 468933 }
-# Full App chassis with structured error envelopes, typo suggestions, agent detection, and GitHub Actions annotations (measured on rustc 1.100.1).
-app = { features = "app", text = 598722 }
+help = { features = "help", text = 469820 }
+# cli plus render engine, lists, code blocks, hyperlinks, open format interface, and streaming.
+view = { features = "cli,view", text = 479487 }
+# Full App chassis with structured error envelopes, typo suggestions, ctl-agents detection, and GitHub Actions annotations (measured on rustc 1.100.1).
+app = { features = "app", text = 610465 }
 # app plus Usage KDL spec writer.
-usage = { features = "app,usage", text = 653314 }
+usage = { features = "app,usage", text = 664689 }
 # app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation.
-input = { features = "app,input", text = 1049110 }
+input = { features = "app,input", text = 1060534 }
 # app plus input-toml without YAML or garde.
-input-toml = { features = "app,input-toml", text = 734102 }
+input-toml = { features = "app,input-toml", text = 745942 }
 # app plus zero-dependency strict JSON reader without YAML or garde.
-input-json = { features = "app,input-json", text = 675814 }
+input-json = { features = "app,input-json", text = 687734 }
 # app plus zero-dependency JSONC reader (measured on rustc 1.100.1; +288 bytes over input-json).
-input-jsonc = { features = "app,input-jsonc", text = 676102 }
+input-jsonc = { features = "app,input-jsonc", text = 688022 }
 # app plus aggregate input, --input/--input-format flags, and clap error-context.
-input-document = { features = "app,input,input-document", text = 1186534 }
+input-document = { features = "app,input,input-document", text = 1198214 }
 # app plus built-in `describe` command over CommandCatalog (measured on rustc 1.100.1).
-describe = { features = "app,describe", text = 754066 }
-# app plus built-in progressive `skill` command over CommandCatalog (measured on rustc 1.100.1).
-skill = { features = "app,skill", text = 777038 }
+describe = { features = "app,describe", text = 766113 }
+# app plus built-in Document-backed progressive `skill` command over CommandCatalog (measured on rustc 1.100.1).
+skill = { features = "app,skill", text = 805725 }
 # app plus transport-agnostic in-process MCP server (pulls input-document + input-json; measured on rustc 1.100.1).
-mcp = { features = "app,mcp", text = 874454 }
+mcp = { features = "app,mcp", text = 886214 }
 # mcp plus single-daemon unixd transport, stdio bridge, and service installer (measured on rustc 1.100.1).
-mcp-unixd = { features = "app,mcp-unixd", text = 1114134 }
+mcp-unixd = { features = "app,mcp-unixd", text = 1126198 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.
 [profile.dev]

@@ -16,11 +16,11 @@ Consumer skills also need progressive disclosure so thin committed `SKILL.md` st
    - `SkillName` validates `agentskills.io` slug rules (1–64 lowercase ASCII `[a-z0-9-]`, no leading/trailing hyphen, no `--`).
    - `SkillDescription` enforces 1–1024 non-empty characters.
    - `SkillFrontmatter` covers all six `agentskills.io` fields (`name`, `description`, `license`, `compatibility` up to 500 chars, string-to-string `metadata`, space-delimited `allowed-tools`).
-   - Ordered `SkillSection` / catalog slots let callers interleave real Markdown files (`include_str!`, `indoc!`) with live `CommandCatalog` tables (`Commands`, `Examples`, `Environment`, `Errors`, `Topics`).
+   - Ordered `SkillPart` / catalog slots let callers compose semantic `Document` trees (via `doc!`/`text!` or builders) alongside live `CommandCatalog` tables (`Commands`, `Examples`, `Environment`, `Errors`, `Topics`).
    - When callers omit explicit catalog slots, `SkillDoc` appends the applicable compact catalog sections in deterministic order.
-   - Tier 2 (`<cli> skill`) renders a compact command table plus a pointer to `<cli> describe <command> --json` and `<cli> <command> --help` rather than dumping every flag unconditionally; `--full` provides the expanded escape hatch.
+   - Tier 2 (`<cli> skill`) renders a compact command table plus a pointer to `<cli> describe <command> --json` and `<cli> <command> --help` rather than dumping every flag unconditionally; `--full` provides the expanded escape hatch and `--format pretty|markdown` selects terminal vs GFM Markdown projection.
    - Tier 2 ends with a configurable runtime sentinel (`[<bin>:skill] end of guide v<version>`) and never refuses piped stdout.
-   - Tier 1 (`<cli> skill --stub`) emits a ~20-line portable stub carrying `metadata.stub-version` (default `"1"`) and zero binary version so routine releases produce zero stub diffs.
+   - Tier 1 (`<cli> skill --stub`) emits a ~20-line portable stub configured via `StubConfig` with zero binary version churn, ready to ship inside signed release archives via `packslip`.
    - `SkillBudget` defaults to `SkillBudget::Scaled` (proportional to visible commands, input properties, enum variants, and topics, clamped to a configurable range) and supports fixed caps (`SkillBudget::Fixed`) or disabling (`SkillBudget::Unlimited`).
 
 3. **Dedicated `AgentHelp` footer separate from `Examples`.**
@@ -29,7 +29,7 @@ Consumer skills also need progressive disclosure so thin committed `SKILL.md` st
    - When `feature = "skill"` is enabled and built-in `skill` is active (not disabled and not shadowed by a CLI-declared `skill` subcommand), `App` applies a configurable default `AgentHelp` footer on root `--help`, overridable via `App::agent_help` and disableable via `App::without_agent_help`.
 
 4. **Zero-subprocess agent detection and error recovery.**
-   - `ctl_core::agent` inspects standard agent environment variables (`AI_AGENT`, `CLAUDECODE`, `CLAUDE_CODE`, `GEMINI_CLI`, `ANTIGRAVITY_AGENT`, `OPENCODE_CLIENT`, `AGENT`, and prefixes `CODEX_*`, `CURSOR_*`) with zero subprocess calls.
+   - Zero-dependency `ctl-agents` leaf crate (re-exported as `ctl_core::agent`) inspects audited coding-agent environment signals aligned with `mise-agent-env`, `@vercel/detect-agent`, and `unjs/std-env` with compound editor guards and zero subprocess calls.
    - Opt-out via `CTL_NO_AGENT_MODE`, `<ENV_PREFIX>_NO_AGENT_MODE`, or `App::agent_mode(AgentMode::Never)` / `App::without_agent_mode()`.
    - When active on a non-machine exit-2 parse error, `App::clap_error` appends the targeted command's summary help to stderr.
    - Exit 0 runs and machine formats (`--json`, `tsv`, `csv`, etc.) are never modified.

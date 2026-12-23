@@ -160,15 +160,16 @@ impl Present for Event {
             Self::Detail { n } => {
                 Document::new().fields(Fields::new().row("detail", n.to_string()))
             }
-            Self::Plain { n } => {
-                Document::new().table(Table::plain().row(["plain".to_owned(), n.to_string()]))
-            }
+            Self::Plain { n } => Document::new().table(
+                Table::headless([Column::untitled(), Column::untitled()])
+                    .row(("plain", n.to_string())),
+            ),
             Self::Empty => Document::new(),
             Self::Pair { n } => {
-                let kind = |kind: &str| Table::new(["type", "n"]).row([kind, &n.to_string()]);
+                let kind = |kind: &str| Table::new(["type", "n"]).row((kind, n.to_string()));
                 Document::new().table(kind("first")).table(kind("second"))
             }
-            Self::Wide { n } => Document::new().table(Table::new(["type", "n"]).row([
+            Self::Wide { n } => Document::new().table(Table::dynamic(["type", "n"]).row([
                 "wide".to_owned(),
                 n.to_string(),
                 "extra".to_owned(),

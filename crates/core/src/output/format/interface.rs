@@ -77,8 +77,8 @@ pub trait Format: Sync {
         let document = Document::new().paragraph(
             Text::new()
                 .error(error.bin.as_str())
-                .then(": ")
-                .then(error.text().unwrap_or(error.message.as_str())),
+                .text(": ")
+                .text(error.text().unwrap_or(error.message.as_str())),
         );
         let text = sink.render_error(&document);
         sink.write_all(text.as_bytes())

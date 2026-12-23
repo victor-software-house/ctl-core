@@ -98,15 +98,32 @@ fn configured_app() -> App<ToyCli> {
         .command_meta(CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_usage_spec()))
         .skill(
             SkillDoc::new()
-                .description("Manage repository tasks deterministically.")
-                .section("Triggers", "- Use when managing repository tasks.")
-                .section("Constraints", "- Never pass secrets on the command line.")
-                .section("Workflows", "- Run `toy status` before mutating the queue.")
+                .description(SkillDescription::from_static(
+                    "Manage repository tasks deterministically.",
+                ))
+                .section(
+                    "Triggers",
+                    Document::new().bullets(["Use when managing repository tasks."]),
+                )
+                .section(
+                    "Constraints",
+                    Document::new().bullets(["Never pass secrets on the command line."]),
+                )
+                .section(
+                    "Workflows",
+                    Document::new().bullets([Text::plain("Run ")
+                        .code("toy status")
+                        .text(" before mutating the queue.")]),
+                )
                 .topic(
                     SkillTopic::new(
-                        "queue",
+                        TopicSlug::from_static("queue"),
                         "Queue workflows and priority levels",
-                        "Use `toy queue add --title <TITLE>` to append tasks.",
+                        Document::new().paragraph(
+                            Text::plain("Use ")
+                                .code("toy queue add --title <TITLE>")
+                                .text(" to append tasks."),
+                        ),
                     )
                     .alias("tasks")
                     .keyword("priority"),

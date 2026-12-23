@@ -24,6 +24,7 @@ default = []
 git = []
 
 [dependencies]
+ctl-agents.workspace = true
 tempfile.workspace = true
 
 # One integration binary, so the tests link once.
