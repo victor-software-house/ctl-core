@@ -149,17 +149,22 @@ queue:
       - Follow-up to native-skills-and-suggestions Damerau-Levenshtein typo matching; stays minimal and local with no embedded vector or KV database.
 
   - id: CTC-096
-    title: Add ctl-github leaf crate for GitHub REST and Smart HTTP push
+    title: Add ctl-git and ctl-forge leaf crates with generated GitHub APIs
     scope: feature
     outcome: >-
-      ctl CLIs share one native GitHub auth, REST, and exact-lease Smart HTTP push
-      crate without shelling out to git or gh.
+      ctl CLIs share provider-agnostic Smart HTTP Git push (ctl-git) and
+      feature-gated generated forge REST and GraphQL clients (ctl-forge) without
+      shelling out to git or gh or hand-maintaining provider API structs.
     blocked_by: []
     acceptance:
-      - ctl-github compiles behind ctl-core's github feature with zero impact on existing size tiers.
-      - Smart HTTP push enforces exact-lease CAS and redacts tokens in every error.
-      - Token resolution supports env vars, an optional command, and a pre-filled token creation URL with no secret-manager coupling.
-    plan: openspec/changes/github-smart-http-push/proposal.md
+      - ctl-git and ctl-forge compile behind opt-in ctl-core features with zero impact on existing size tiers.
+      - Smart HTTP push in ctl-git enforces exact-lease CAS with generic HTTP credentials and redacts secrets in every error.
+      - ctl-forge generates GitHub 2026-03-10 REST domains via progeny in an excluded codegen workspace with per-tag Cargo features and validates GraphQL via cynic against schema.docs.graphql.
+      - Token resolution supports env vars, an optional command, host allowlisting, and a pre-filled token creation URL with no secret-manager coupling.
+    plan: openspec/changes/git-and-forge-crates/proposal.md
+    notes:
+      - '2026-12-23: research in openspec/changes/git-and-forge-crates/research.md chose progeny (0.3.0) over progenitor/ploidy/openapi-to-rust for REST, cynic (MPL-2.0) for GraphQL, and an excluded nishiki-style codegen/ workspace.'
+      - '2026-12-23: before planning or implementing GitLab or Gitea/Forgejo providers in ctl-forge, re-verify their current upstream OpenAPI URLs, versions, and generator support.'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
