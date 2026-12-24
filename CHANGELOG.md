@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.14](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.13...v0.9.0-rc.14) - 2026-12-24
+
+### Breaking
+
+- Add `ctl_text::StrExt` (`is_blank`, `non_blank`) behind a zero-dependency base of `ctl-text` (gating terminal styling and Unicode crates under the default `styled` feature, re-exported at `ctl_core::text::StrExt`); add `ctl_core::cache` (`Cache`, `CachePolicy`, `Lifetime`, `EntryFreshness`, `Clock`, `SystemClock`) for bounded, TTL/TTI-aware in-memory caching with explicit invalidation and injectable `Clock`; decouple `ctl_forge::auth::TokenResolver` environment lookup (`resolve_env`, `resolve_env_with`, `command`, `missing_token_error`, `resolve_with_command`) from standalone command execution (`run_token_command`); expose shared `GitHubClient` helpers (`map_rest_error`, `read_response_bytes`, `get_ref`, `update_ref`, `delete_ref`, `RefUpdateMode`, `parse_rate_limit_remaining`, `parse_retry_after`, `GitHubError::status`, `is_not_found`, `is_forbidden`, `is_validation_failed`, `is_transient`), `AllowedHosts::with_url`, loopback-safe `GITHUB_GRAPHQL_URL` derivation, and `Display` + `From<RemoteRepo>` for `ctl_git::RepoSlug` ([#469](https://github.com/victor-software-house/ctl-core/pull/469)).
+
 ## ctl-core [0.9.0-rc.13](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.12...v0.9.0-rc.13) - 2026-12-23
 
 ### Breaking
