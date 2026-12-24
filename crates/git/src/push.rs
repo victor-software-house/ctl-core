@@ -140,6 +140,31 @@ impl AllowedHosts {
         self
     }
 
+    /// Adds the host of `url` when it uses `https://`, or enables loopback
+    /// `http://` when `url` points at a loopback address (`127.0.0.1`,
+    /// `localhost`, `::1`). Non-loopback cleartext or unparsable URLs are
+    /// ignored so [`Self::validate_url`] continues to reject them.
+    #[must_use]
+    pub fn with_url(self, url: &str) -> Self {
+        let Ok(parsed) = reqwest::Url::parse(url.trim()) else {
+            return self;
+        };
+        let Some(raw_host) = parsed.host_str() else {
+            return self;
+        };
+        let host = normalize_host(raw_host);
+        if host.is_empty() {
+            return self;
+        }
+        match parsed.scheme() {
+            "https" => self.with_host(&host),
+            "http" if is_loopback_host(&host) => {
+                self.with_host(&host).allow_insecure_loopback_http()
+            }
+            _ => self,
+        }
+    }
+
     /// Explicitly opts into plain `http://` for loopback hosts (`127.0.0.1`,
     /// `localhost`, `::1`) in local test harnesses. Non-loopback `http://`
     /// URLs remain rejected.

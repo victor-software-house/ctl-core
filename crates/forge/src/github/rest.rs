@@ -117,14 +117,16 @@ impl GitHubClient {
     ///
     /// # Errors
     ///
-    /// Returns [`GitHubError`] on API, decode, or transport failure.
+    /// Returns [`GitHubError`] when any path segment is empty or a dot
+    /// traversal segment (`.` or `..`), or on API, decode, or transport
+    /// failure.
     pub async fn get_ref(
         &self,
         owner: &str,
         repo: &str,
         ref_path: &str,
     ) -> Result<GitRef, GitHubError> {
-        let url = self.git_ref_url("ref", owner, repo, ref_path);
+        let url = self.git_ref_url("git_get_ref", "ref", owner, repo, ref_path)?;
         let response =
             self.http
                 .get(&url)
@@ -147,7 +149,8 @@ impl GitHubClient {
     ///
     /// # Errors
     ///
-    /// Returns [`GitHubError`] on API or transport failure.
+    /// Returns [`GitHubError`] when any path segment is empty or a dot
+    /// traversal segment (`.` or `..`), or on API or transport failure.
     pub async fn update_ref(
         &self,
         owner: &str,
@@ -156,7 +159,7 @@ impl GitHubClient {
         sha: &str,
         mode: RefUpdateMode,
     ) -> Result<(), GitHubError> {
-        let url = self.git_ref_url("refs", owner, repo, ref_path);
+        let url = self.git_ref_url("git_update_ref", "refs", owner, repo, ref_path)?;
         let body = GitUpdateRefBody {
             sha: sha.to_owned(),
             force: Some(matches!(mode, RefUpdateMode::Force)),
@@ -181,14 +184,15 @@ impl GitHubClient {
     ///
     /// # Errors
     ///
-    /// Returns [`GitHubError`] on API or transport failure.
+    /// Returns [`GitHubError`] when any path segment is empty or a dot
+    /// traversal segment (`.` or `..`), or on API or transport failure.
     pub async fn delete_ref(
         &self,
         owner: &str,
         repo: &str,
         ref_path: &str,
     ) -> Result<(), GitHubError> {
-        let url = self.git_ref_url("refs", owner, repo, ref_path);
+        let url = self.git_ref_url("git_delete_ref", "refs", owner, repo, ref_path)?;
         let response =
             self.http
                 .delete(&url)
@@ -202,13 +206,46 @@ impl GitHubClient {
         Ok(())
     }
 
-    fn git_ref_url(&self, resource: &str, owner: &str, repo: &str, ref_path: &str) -> String {
+    fn git_ref_url(
+        &self,
+        operation: &'static str,
+        resource: &str,
+        owner: &str,
+        repo: &str,
+        ref_path: &str,
+    ) -> Result<String, GitHubError> {
         let base = &self.api_base_url;
-        let owner = percent_encode_segment(owner);
-        let repo = percent_encode_segment(repo);
-        let encoded_ref = encode_ref_path(ref_path);
-        format!("{base}/repos/{owner}/{repo}/git/{resource}/{encoded_ref}")
+        let owner = encode_single_segment(operation, "owner", owner)?;
+        let repo = encode_single_segment(operation, "repo", repo)?;
+        let encoded_ref = encode_ref_path(operation, ref_path)?;
+        Ok(format!(
+            "{base}/repos/{owner}/{repo}/git/{resource}/{encoded_ref}"
+        ))
     }
+}
+
+#[cfg(feature = "github-git")]
+fn is_unsafe_path_segment(segment: &str) -> bool {
+    segment.is_empty()
+        || segment == "."
+        || segment == ".."
+        || segment.contains('/')
+        || segment.contains('\\')
+}
+
+#[cfg(feature = "github-git")]
+fn encode_single_segment(
+    operation: &'static str,
+    field: &str,
+    segment: &str,
+) -> Result<String, GitHubError> {
+    if is_unsafe_path_segment(segment) {
+        return Err(GitHubError::Decode {
+            operation,
+            message: format!("invalid URL path segment for `{field}`"),
+        });
+    }
+    Ok(percent_encode_segment(segment))
 }
 
 #[cfg(feature = "github-git")]
@@ -225,13 +262,22 @@ fn percent_encode_segment(segment: &str) -> String {
 }
 
 #[cfg(feature = "github-git")]
-fn encode_ref_path(ref_path: &str) -> String {
-    ref_path
-        .trim_start_matches('/')
-        .split('/')
+fn encode_ref_path(operation: &'static str, ref_path: &str) -> Result<String, GitHubError> {
+    let segments: Vec<&str> = ref_path.split('/').collect();
+    if segments
+        .iter()
+        .any(|segment| is_unsafe_path_segment(segment))
+    {
+        return Err(GitHubError::Decode {
+            operation,
+            message: "invalid URL path segment in `ref_path`".to_owned(),
+        });
+    }
+    Ok(segments
+        .into_iter()
         .map(percent_encode_segment)
         .collect::<Vec<_>>()
-        .join("/")
+        .join("/"))
 }
 
 #[cfg(feature = "github-repos")]

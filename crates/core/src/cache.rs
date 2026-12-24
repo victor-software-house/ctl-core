@@ -304,6 +304,7 @@ struct CacheEntry<V> {
     stored: V,
     inserted_at: Instant,
     last_accessed: Instant,
+    insert_seq: u64,
     access_seq: u64,
 }
 
@@ -524,7 +525,15 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
         K: Borrow<Q>,
         Q: Ord + ?Sized,
     {
-        if self.policy.lifetime == Lifetime::Bypass {
+        self.get_under_policy(key, self.policy)
+    }
+
+    fn get_under_policy<Q>(&self, key: &Q, policy: CachePolicy) -> Option<V>
+    where
+        K: Borrow<Q>,
+        Q: Ord + ?Sized,
+    {
+        if policy.lifetime == Lifetime::Bypass {
             return None;
         }
         let now = self.clock.now();
@@ -532,7 +541,7 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
         let expired = state
             .entries
             .get(key)
-            .is_some_and(|entry| entry.is_expired(now, self.policy));
+            .is_some_and(|entry| entry.is_expired(now, policy));
         if expired {
             state.entries.remove(key);
             return None;
@@ -552,12 +561,16 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
     /// Does nothing when the policy is [`Lifetime::Bypass`] or `max_entries` is
     /// `Some(0)`.
     pub fn insert(&self, key: K, value: V) {
-        if self.policy.lifetime == Lifetime::Bypass || self.policy.max_entries == Some(0) {
+        self.insert_under_policy(key, value, self.policy);
+    }
+
+    fn insert_under_policy(&self, key: K, value: V, policy: CachePolicy) {
+        if policy.lifetime == Lifetime::Bypass || policy.max_entries == Some(0) {
             return;
         }
         let now = self.clock.now();
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.purge_expired(now, self.policy);
+        state.purge_expired(now, policy);
         let seq = state.bump_seq();
         state.entries.insert(
             key,
@@ -565,10 +578,11 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
                 stored: value,
                 inserted_at: now,
                 last_accessed: now,
+                insert_seq: seq,
                 access_seq: seq,
             },
         );
-        if let Some(limit) = self.policy.max_entries {
+        if let Some(limit) = policy.max_entries {
             state.evict_lru_if_needed(limit);
         }
     }
@@ -585,14 +599,35 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
     where
         F: FnOnce() -> Result<V, E>,
     {
-        if self.policy.lifetime == Lifetime::Bypass {
+        self.get_or_try_insert_with_policy(key, self.policy, loader)
+    }
+
+    /// Like [`Self::get_or_try_insert_with`], applying `policy` for this lookup
+    /// and store instead of the cache's default policy.
+    ///
+    /// Useful when a process-wide cache honors a per-call lifetime override
+    /// (such as `Lifetime::Bypass` or a tighter environment-supplied TTL).
+    ///
+    /// # Errors
+    ///
+    /// Propagates any error returned by `loader`.
+    pub fn get_or_try_insert_with_policy<E, F>(
+        &self,
+        key: K,
+        policy: CachePolicy,
+        loader: F,
+    ) -> Result<V, E>
+    where
+        F: FnOnce() -> Result<V, E>,
+    {
+        if policy.lifetime == Lifetime::Bypass {
             return loader();
         }
-        if let Some(hit) = self.get(&key) {
+        if let Some(hit) = self.get_under_policy(&key, policy) {
             return Ok(hit);
         }
         let computed = loader()?;
-        self.insert(key, computed.clone());
+        self.insert_under_policy(key, computed.clone(), policy);
         Ok(computed)
     }
 
@@ -610,32 +645,41 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
 
     /// Evicts every entry matching `predicate`, invoking `predicate` outside
     /// the internal lock and returning the number of removed entries.
+    ///
+    /// Entries replaced concurrently while `predicate` runs are preserved so a
+    /// freshly inserted value is never evicted without being evaluated.
     pub fn invalidate_if<P>(&self, mut predicate: P) -> usize
     where
         P: FnMut(&K, &V) -> bool,
     {
-        let snapshot: Vec<(K, V)> = {
+        let snapshot: Vec<(K, u64, V)> = {
             let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
             state
                 .entries
                 .iter()
-                .map(|(k, entry)| (k.clone(), entry.stored.clone()))
+                .map(|(k, entry)| (k.clone(), entry.insert_seq, entry.stored.clone()))
                 .collect()
         };
-        let to_remove: Vec<K> = snapshot
+        let to_remove: Vec<(K, u64)> = snapshot
             .into_iter()
-            .filter_map(|(k, v)| predicate(&k, &v).then_some(k))
+            .filter_map(|(k, seq, v)| predicate(&k, &v).then_some((k, seq)))
             .collect();
         if to_remove.is_empty() {
             return 0;
         }
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let mut removed = 0usize;
-        for key in to_remove {
-            if state.entries.remove(&key).is_some() {
+        for (key, insert_seq) in to_remove {
+            if state
+                .entries
+                .get(&key)
+                .is_some_and(|entry| entry.insert_seq == insert_seq)
+            {
+                state.entries.remove(&key);
                 removed += 1;
             }
         }
+        drop(state);
         removed
     }
 }

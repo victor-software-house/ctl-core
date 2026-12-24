@@ -204,3 +204,87 @@ fn debug_redacts_stored_values_and_purge_expired_sweeps() {
     assert_eq!(cache.purge_expired(), 1);
     assert_eq!(cache.purge_expired(), 0);
 }
+
+#[test]
+fn invalidate_if_preserves_entry_replaced_while_predicate_runs() {
+    let cache = Cache::with_clock(CachePolicy::process_lifetime(), ManualClock::new());
+    cache.insert("k".to_owned(), "stale".to_owned());
+
+    let removed = cache.invalidate_if(|key, value| {
+        if key == "k" && value == "stale" {
+            // Simulate a concurrent writer replacing `k` before `invalidate_if`
+            // re-acquires the lock.
+            cache.insert("k".to_owned(), "fresh".to_owned());
+            true
+        } else {
+            false
+        }
+    });
+
+    assert_eq!(removed, 0);
+    assert_eq!(cache.get("k").as_deref(), Some("fresh"));
+}
+
+#[rstest]
+#[case::bypass(CachePolicy::bypass(), 2)]
+#[case::tighter_ttl(CachePolicy::ttl(Duration::from_secs(10)), 2)]
+#[case::default_ttl(CachePolicy::ttl(Duration::from_secs(60)), 1)]
+fn get_or_try_insert_with_policy_honors_override(
+    #[case] override_policy: CachePolicy,
+    #[case] expected_loads: usize,
+) {
+    let cache = Cache::with_clock(
+        CachePolicy::ttl(Duration::from_secs(60)),
+        ManualClock::new(),
+    );
+    let mut loads = 0usize;
+    let first = cache
+        .get_or_try_insert_with_policy::<&str, _>("k".to_owned(), override_policy, || {
+            loads += 1;
+            Ok("v1".to_owned())
+        })
+        .expect("first load");
+    assert_eq!(first, "v1");
+
+    cache.clock.advance(Duration::from_secs(15));
+    let _ = cache
+        .get_or_try_insert_with_policy::<&str, _>("k".to_owned(), override_policy, || {
+            loads += 1;
+            Ok("v2".to_owned())
+        })
+        .expect("second load");
+    assert_eq!(loads, expected_loads);
+}
+
+#[test]
+fn policy_builders_defaults_and_error_source_are_exercised() {
+    use std::error::Error as _;
+
+    assert_eq!(Lifetime::default(), CachePolicy::DEFAULT_LIFETIME);
+    let policy = CachePolicy::default()
+        .with_time_to_idle(Duration::from_secs(30))
+        .without_time_to_idle()
+        .with_max_entries(8)
+        .without_max_entries();
+    assert_eq!(policy.lifetime(), CachePolicy::DEFAULT_LIFETIME);
+    assert_eq!(policy.time_to_idle(), None);
+    assert_eq!(policy.max_entries(), None);
+
+    let cache = Cache::<String, String>::default();
+    assert_eq!(cache.policy(), CachePolicy::default());
+    assert_eq!(
+        cache.get_or_insert_with("a".to_owned(), || "1".to_owned()),
+        "1"
+    );
+    assert_eq!(cache.len(), 1);
+    cache.clear();
+    assert!(cache.is_empty());
+
+    let overflow = Lifetime::parse("99999999999999999999999999s")
+        .expect_err("u64 overflow must return ParseIntError source");
+    assert_eq!(overflow.input(), "99999999999999999999999999s");
+    assert!(overflow.source().is_some());
+
+    let bad_unit = Lifetime::parse("10w").expect_err("unknown unit must fail");
+    assert!(bad_unit.source().is_none());
+}

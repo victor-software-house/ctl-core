@@ -291,6 +291,50 @@ impl GitHubError {
         matches!(self.status(), Some(422))
     }
 
+    /// Returns the redacted HTTP response body when this error came from an
+    /// HTTP response.
+    #[must_use]
+    pub fn response_body(&self) -> Option<&str> {
+        match self {
+            Self::HttpStatus {
+                operation: _,
+                status: _,
+                rate_limit_remaining: _,
+                retry_after: _,
+                body,
+            } => Some(body.as_str()),
+            Self::Host(_)
+            | Self::Auth(_)
+            | Self::Http(_)
+            | Self::Transport {
+                operation: _,
+                source: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: _,
+                message: _,
+            }
+            | Self::Decode {
+                operation: _,
+                message: _,
+            } => None,
+        }
+    }
+
+    /// Returns `true` when the failure is a response decoding or invalid
+    /// payload error.
+    #[must_use]
+    pub const fn is_decode(&self) -> bool {
+        matches!(
+            self,
+            Self::Decode {
+                operation: _,
+                message: _,
+            }
+        )
+    }
+
     /// Returns `true` when the failure is transient or unavailable: transport
     /// error, HTTP 5xx, or a GitHub rate-limit refusal.
     #[must_use]
