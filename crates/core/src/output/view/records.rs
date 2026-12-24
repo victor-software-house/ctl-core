@@ -10,6 +10,7 @@ use std::{fmt, mem};
 use ctl_term::Stream;
 use sealed::Sealed;
 use serde::{Serialize, Serializer};
+#[cfg(any(debug_assertions, feature = "mcp"))]
 use serde_json::Value;
 
 use crate::document::{Block, Document};
