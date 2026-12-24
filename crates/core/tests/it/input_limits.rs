@@ -14,9 +14,9 @@ use ctl_core::input::{
 };
 use serde::de::IgnoredAny;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_INPUT_LIMITS_CHILD", "input_limits");
+const CHILD: Scope = Scope::new("CTL_CORE_INPUT_LIMITS_CHILD", "input_limits");
 
 /// Mappings nested `depth` deep, one key per level.
 fn nested(depth: usize) -> String {

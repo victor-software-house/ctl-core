@@ -277,7 +277,9 @@ fn github_config_default_and_blocking_debug() {
 
     #[cfg(feature = "blocking")]
     {
-        let runner = ctl_forge::BlockingRunner::new().expect("runner");
+        use ctl_forge::BlockingRunner;
+
+        let runner = BlockingRunner::new().expect("runner");
         assert!(format!("{runner:?}").starts_with("BlockingRunner {"));
     }
 }

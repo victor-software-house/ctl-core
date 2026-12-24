@@ -5,7 +5,7 @@
 //! stands for. A new case is added to [`CASES`] and gets its baselines with
 //! `PARITY_UPDATE=1`.
 
-use clap::Args as _;
+use clap::{Arg, ArgAction, Args as _, Command};
 use ctl_core::help;
 use ctl_core::prelude::{
     Column, Document, EnvPrefix as _, Fields, Notice, NoticeLevel, OutputArgs, Role, Section,
@@ -539,20 +539,20 @@ fn text_roles() -> Document {
 /// A small `ledgerctl` command as a CLI built on ctl-core declares it: the
 /// shared output flags under the `Output` heading, flags bound to
 /// `LEDGERCTL_*` variables with a default, and three subcommands.
-fn ledgerctl() -> clap::Command {
-    let root = clap::Command::new("ledgerctl")
+fn ledgerctl() -> Command {
+    let root = Command::new("ledgerctl")
         .version("1.2.3")
         .about("Work queue kept in the repository")
         .arg(
-            clap::Arg::new("config")
+            Arg::new("config")
                 .long("config")
                 .value_name("PATH")
                 .default_value(".ctl/q.yaml")
                 .help("Ledger file to read"),
         )
-        .subcommand(clap::Command::new("status").about("Show the queue and the active row"))
-        .subcommand(clap::Command::new("add").about("Add a row to the queue"))
-        .subcommand(clap::Command::new("show").about("Show one row"));
+        .subcommand(Command::new("status").about("Show the queue and the active row"))
+        .subcommand(Command::new("add").about("Add a row to the queue"))
+        .subcommand(Command::new("show").about("Show one row"));
     OutputArgs::augment_args(root).env_prefix("LEDGERCTL")
 }
 
@@ -565,33 +565,33 @@ fn help_root() -> Document {
 /// Help for a subcommand with a positional argument, a flag with possible
 /// values, a flag with a default, and a boolean flag.
 fn help_subcommand() -> Document {
-    let show = clap::Command::new("show")
+    let show = Command::new("show")
         .bin_name("ledgerctl show")
         .about("Show one row")
         .arg(
-            clap::Arg::new("id")
+            Arg::new("id")
                 .value_name("ID")
                 .required(true)
                 .help("The row to show"),
         )
         .arg(
-            clap::Arg::new("section")
+            Arg::new("section")
                 .long("section")
                 .value_name("NAME")
                 .value_parser(["scope", "outcome", "notes"])
                 .help("Limit the output to one section"),
         )
         .arg(
-            clap::Arg::new("limit")
+            Arg::new("limit")
                 .long("limit")
                 .value_name("COUNT")
                 .default_value("20")
                 .help("Most rows to print"),
         )
         .arg(
-            clap::Arg::new("all")
+            Arg::new("all")
                 .long("all")
-                .action(clap::ArgAction::SetTrue)
+                .action(ArgAction::SetTrue)
                 .help("Include archived rows"),
         );
     help::document(OutputArgs::augment_args(show).env_prefix("LEDGERCTL"))

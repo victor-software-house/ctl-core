@@ -7,10 +7,9 @@ use anyhow::bail;
 use ctl_core::prelude::*;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope =
-    child::Scope::new("CTL_CORE_STDERR_AND_HANDLE_CHILD", "stderr_and_handle");
+const CHILD: Scope = Scope::new("CTL_CORE_STDERR_AND_HANDLE_CHILD", "stderr_and_handle");
 
 #[derive(Parser)]
 #[command(name = "toy", version = "1.0.0", about = "toy")]

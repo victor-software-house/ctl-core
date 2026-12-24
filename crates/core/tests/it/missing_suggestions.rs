@@ -5,9 +5,9 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ctl_core::prelude::*;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const SCOPE: child::Scope = child::Scope::new("CTL_CORE_SUGGEST_CHILD", "missing_suggestions");
+const SCOPE: Scope = Scope::new("CTL_CORE_SUGGEST_CHILD", "missing_suggestions");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
 enum DeployTarget {
@@ -207,9 +207,9 @@ mod completion_suggestions {
     use ctl_core::prelude::*;
     use ctl_core::shell::{self, Script};
 
-    use crate::common::child;
+    use crate::common::child::{self, Scope};
 
-    const COMP_SCOPE: child::Scope = child::Scope::new(
+    const COMP_SCOPE: Scope = Scope::new(
         "CTL_CORE_COMPLETION_SUGGEST_CHILD",
         "missing_suggestions::completion_suggestions",
     );

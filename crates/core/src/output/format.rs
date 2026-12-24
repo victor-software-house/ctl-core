@@ -37,7 +37,7 @@ use clap::error::ErrorKind;
 #[cfg(feature = "cli")]
 use clap::parser::ValueSource;
 #[cfg(feature = "cli")]
-use clap::{Arg, Command};
+use clap::{Arg, Command, Error as ClapError};
 #[cfg(feature = "json")]
 use serde::{Serialize, Serializer};
 
@@ -190,7 +190,7 @@ impl FormatParser {
     /// variable it came from when there is one, and the accepted names.
     fn parse(&self, value: &OsStr, variable: Option<&str>) -> Result<FormatName, clap::Error> {
         let Some(text) = value.to_str() else {
-            return Err(clap::Error::raw(
+            return Err(ClapError::raw(
                 ErrorKind::InvalidUtf8,
                 "the format is not valid UTF-8\n",
             ));
@@ -220,7 +220,7 @@ pub(crate) fn unknown_format(
 ) -> clap::Error {
     let accepted = listed(accepted);
     let source = variable.map_or_else(String::new, |name| format!(" from the variable `{name}`"));
-    clap::Error::raw(
+    ClapError::raw(
         ErrorKind::InvalidValue,
         format_args!("unknown format `{text}`{source}; use one of {accepted}\n"),
     )
@@ -235,7 +235,7 @@ pub(crate) fn unknown_stream_default(
     accepted: &mut dyn Iterator<Item = FormatName>,
 ) -> clap::Error {
     let accepted = listed(accepted);
-    clap::Error::raw(
+    ClapError::raw(
         ErrorKind::InvalidValue,
         format_args!("the stream default `{name}` is not registered; use one of {accepted}\n"),
     )

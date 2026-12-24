@@ -5,8 +5,9 @@
 //! each script also passes its own shell's syntax check. The hook tests start
 //! bash, zsh, and fish on a pseudo-terminal with a startup file that loads the
 //! script twice, wait for three prompts, and read what the fake binary wrote.
+use std::env;
+use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt as _;
-use std::{env, fs};
 
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
@@ -166,7 +167,7 @@ impl PromptCommand {
     fn initial(self) -> &'static str {
         match self {
             Self::String | Self::Preexec => "PROMPT_COMMAND='seen=$?'",
-            Self::Array => indoc::indoc! {"
+            Self::Array => indoc! {"
                 if (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 501 )); then
                     PROMPT_COMMAND=('seen=$?')
                 else
@@ -180,7 +181,7 @@ impl PromptCommand {
     fn rewrite(self) -> &'static str {
         match self {
             Self::String | Self::Array => "",
-            Self::Preexec => indoc::indoc! {r#"
+            Self::Preexec => indoc! {r#"
                 if (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 501 )); then
                     PROMPT_COMMAND+=(':')
                 else
@@ -321,13 +322,13 @@ fn shell_command(
 fn fake_binary(root: &Root<'_>) {
     let path = root.file(
         format!("bin/{BIN}"),
-        indoc::indoc! {r#"
+        indoc! {r#"
             #!/bin/sh
             echo "$*" >> "$TOY_LOG"
             exit 7
             "#},
     );
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+    fs::set_permissions(&path, Permissions::from_mode(0o755))
         .unwrap_or_else(|error| panic!("make {} executable: {error}", path.display()));
 }
 

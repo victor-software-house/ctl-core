@@ -6,6 +6,8 @@ use std::iter;
 use std::num::NonZeroU8;
 use std::process::Output;
 
+#[cfg(feature = "input")]
+use anyhow::Error as AnyhowError;
 use anyhow::{Context as _, anyhow};
 use ctl_core::format::JSON;
 #[cfg(feature = "input")]
@@ -17,7 +19,7 @@ use ctl_fixture::{assert_no_ansi_bytes, run_json_under_forced_color};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 #[derive(Parser)]
 #[command(name = "toy", version = "1.2.3", about = "toy", env_prefix = "JSONTOY")]
@@ -109,7 +111,7 @@ fn run(args: &[&str]) -> ExitCode {
                     id: "loaded".to_owned(),
                     failed: false,
                 })
-                .map_err(anyhow::Error::from),
+                .map_err(AnyhowError::from),
                 #[cfg(feature = "input")]
                 Cmd::LoadOne => Input::new(
                     "app.yaml",
@@ -123,7 +125,7 @@ fn run(args: &[&str]) -> ExitCode {
                     id: "loaded".to_owned(),
                     failed: false,
                 })
-                .map_err(anyhow::Error::from),
+                .map_err(AnyhowError::from),
                 Cmd::Refuse => Err(anyhow!("the budget is full")).context(
                     CommandError::new("no room for a box")
                         .code("no_room")
@@ -137,7 +139,7 @@ fn run(args: &[&str]) -> ExitCode {
         )
 }
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_JSON_FAILURES_CHILD", "json_failures");
+const CHILD: Scope = Scope::new("CTL_CORE_JSON_FAILURES_CHILD", "json_failures");
 
 /// The child's stderr parsed as JSON, after checking that stdout is empty
 /// and that stderr holds no escape byte.

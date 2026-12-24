@@ -345,3 +345,24 @@ fn policy_override_preserves_cache_capacity_and_other_entries() {
     assert_eq!(extended, "v1");
     assert_eq!(tti_cache.get("k"), None);
 }
+
+#[test]
+fn invalidate_if_skips_and_purges_expired_entries() {
+    let cache = Cache::with_clock(
+        CachePolicy::ttl(Duration::from_secs(30)),
+        ManualClock::new(),
+    );
+    cache.insert("stale".to_owned(), "old".to_owned());
+    cache.clock.advance(Duration::from_secs(20));
+    cache.insert("fresh".to_owned(), "new".to_owned());
+    cache.clock.advance(Duration::from_secs(15));
+
+    let mut seen = Vec::new();
+    let removed = cache.invalidate_if(|key, _| {
+        seen.push(key.clone());
+        true
+    });
+    assert_eq!(seen, vec!["fresh".to_owned()]);
+    assert_eq!(removed, 1);
+    assert!(cache.is_empty());
+}

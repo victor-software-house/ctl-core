@@ -10,6 +10,8 @@ use std::path::Path;
 use std::process::Command;
 
 use ctl_git::{discover, head_oid};
+#[cfg(feature = "push")]
+use gix::ObjectId;
 use tempfile::TempDir;
 
 pub(crate) fn empty_temp_dir() -> TempDir {
@@ -33,13 +35,8 @@ pub(crate) fn run_git(dir: &Path, args: &[&str]) {
 }
 
 #[cfg(feature = "push")]
-pub(crate) fn init_two_commit_and_tag_repo() -> (
-    TempDir,
-    gix::Repository,
-    gix::ObjectId,
-    gix::ObjectId,
-    gix::ObjectId,
-) {
+pub(crate) fn init_two_commit_and_tag_repo()
+-> (TempDir, gix::Repository, ObjectId, ObjectId, ObjectId) {
     let dir = TempDir::new().expect("tempdir");
     run_git(dir.path(), &["init", "-b", "main"]);
     run_git(dir.path(), &["config", "user.name", "Test"]);
@@ -64,7 +61,7 @@ pub(crate) fn init_two_commit_and_tag_repo() -> (
         .output()
         .expect("rev-parse tag");
     let tag_hex = String::from_utf8(out.stdout).expect("utf8");
-    let tag_oid = gix::ObjectId::from_hex(tag_hex.trim().as_bytes()).expect("tag oid");
+    let tag_oid = ObjectId::from_hex(tag_hex.trim().as_bytes()).expect("tag oid");
 
     (dir, repo, first_oid, second_oid, tag_oid)
 }

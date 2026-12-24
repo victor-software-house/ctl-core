@@ -16,10 +16,9 @@ use rstest::rstest;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const SCOPE: child::Scope =
-    child::Scope::new("CTL_CORE_CATALOG_SKILL_CHILD", "catalog_describe_skill");
+const SCOPE: Scope = Scope::new("CTL_CORE_CATALOG_SKILL_CHILD", "catalog_describe_skill");
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Priority {

@@ -8,14 +8,15 @@
 
 use std::collections::HashSet;
 use std::error::Error;
-use std::io::{self, ErrorKind};
+use std::fmt::{self, Display};
+use std::fs;
+use std::io::{self, Error as IoError, ErrorKind};
 use std::path::{Component, Path, PathBuf};
-use std::{fmt, fs};
 
 pub use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
-use serde_json::{Serializer, Value};
+use serde_json::{Error as JsonError, Serializer, Value};
 
 /// Indentation used when rendering canonical JSON Schema files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,7 +221,7 @@ impl SchemaSpec {
         out.push(b'\n');
         String::from_utf8(out).map_err(|err| SchemaError::Serialize {
             name: self.name.clone(),
-            source: serde_json::Error::io(io::Error::new(ErrorKind::InvalidData, err)),
+            source: JsonError::io(IoError::new(ErrorKind::InvalidData, err)),
         })
     }
 
@@ -387,7 +388,7 @@ impl DriftReport {
     }
 }
 
-impl fmt::Display for DriftReport {
+impl Display for DriftReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_clean() {
             return write!(
@@ -458,7 +459,7 @@ pub enum SchemaError {
     Drift(DriftReport),
 }
 
-impl fmt::Display for SchemaError {
+impl Display for SchemaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateName { name } => {
@@ -477,7 +478,7 @@ impl fmt::Display for SchemaError {
                     path.display()
                 )
             }
-            Self::Drift(report) => fmt::Display::fmt(report, f),
+            Self::Drift(report) => Display::fmt(report, f),
         }
     }
 }

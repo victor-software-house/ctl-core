@@ -8,10 +8,9 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ctl_core::prelude::*;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const SCOPE: child::Scope =
-    child::Scope::new("CTL_CORE_AGENT_SUGGEST_CHILD", "agent_and_suggestions");
+const SCOPE: Scope = Scope::new("CTL_CORE_AGENT_SUGGEST_CHILD", "agent_and_suggestions");
 
 const EXAMPLES: &str = indoc! {"
     toy status

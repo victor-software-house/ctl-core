@@ -1,6 +1,7 @@
 //! Zero-panic token cursor and error-accumulating diagnostic sink over
 //! `proc_macro2::TokenStream`.
 
+use litrs::StringLit as LitrsStringLit;
 use proc_macro2::{Delimiter, Group, Ident, Literal, Punct, Spacing, Span, TokenStream, TokenTree};
 use quote::{ToTokens as _, quote, quote_spanned};
 
@@ -250,9 +251,9 @@ impl Cursor {
 
 /// Decode a Rust string literal (`"..."`, `r"..."`, `r#"..."#`) via `litrs`.
 fn decode_string_literal(lit: &Literal) -> Option<String> {
-    litrs::StringLit::parse(lit.to_string())
+    LitrsStringLit::parse(lit.to_string())
         .ok()
-        .map(litrs::StringLit::into_value)
+        .map(LitrsStringLit::into_value)
 }
 
 /// If `stream` consists solely of one decoded Rust string literal, return it.

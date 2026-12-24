@@ -1,8 +1,9 @@
 //! The error an input is refused with, and the problems it lists.
 
 use std::error::Error;
+use std::io::{self, ErrorKind};
 use std::path::Path;
-use std::{fmt, fs, io};
+use std::{fmt, fs};
 
 #[cfg(doc)]
 use crate::Input;
@@ -24,7 +25,7 @@ pub struct InputError {
     /// What is wrong, in the order found.
     pub problems: Vec<Problem>,
     /// The I/O failure, for an input that could not be read.
-    io_failure: Option<io::ErrorKind>,
+    io_failure: Option<ErrorKind>,
 }
 
 /// One thing wrong with an input.
@@ -140,7 +141,7 @@ impl InputError {
     /// alongside the actionable message naming accepted extensions.
     pub(crate) fn not_found(name: String, message: String) -> Self {
         Self {
-            io_failure: Some(io::ErrorKind::NotFound),
+            io_failure: Some(ErrorKind::NotFound),
             ..Self::whole(name, message)
         }
     }
@@ -148,7 +149,7 @@ impl InputError {
     /// The I/O failure when the file could not be read, such as
     /// [`io::ErrorKind::NotFound`]. `None` when the text was read and refused.
     #[must_use]
-    pub const fn io_failure(&self) -> Option<io::ErrorKind> {
+    pub const fn io_failure(&self) -> Option<ErrorKind> {
         self.io_failure
     }
 }

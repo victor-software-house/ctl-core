@@ -5,10 +5,12 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::{
-    self, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor,
+    DeserializeSeed, Deserializer, EnumAccess, Error as DeError, MapAccess, SeqAccess,
+    VariantAccess, Visitor,
 };
 use serde::ser::{
-    self, Impossible, SerializeMap, SerializeStruct, SerializeStructVariant, Serializer,
+    Error as SerError, Impossible, SerializeMap, SerializeStruct, SerializeStructVariant,
+    Serializer,
 };
 use serde::{Deserialize, Serialize, forward_to_deserialize_any};
 
@@ -78,13 +80,13 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for KeyedVisitor<T> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, _map: A) -> Result<Keyed<T>, A::Error> {
-        Err(de::Error::custom(
+        Err(DeError::custom(
             "Keyed<T> can only be deserialized through ctl-input",
         ))
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, _seq: A) -> Result<Keyed<T>, A::Error> {
-        Err(de::Error::custom(
+        Err(DeError::custom(
             "Keyed<T> can only be deserialized through ctl-input",
         ))
     }
@@ -106,7 +108,7 @@ impl<'de> Deserializer<'de> for KeyedDe<'de> {
     type Error = Error;
 
     fn deserialize_any<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, Error> {
-        Err(de::Error::custom(
+        Err(DeError::custom(
             "Keyed<T> requires an externally tagged enum",
         ))
     }
@@ -121,7 +123,7 @@ impl<'de> Deserializer<'de> for KeyedDe<'de> {
             return Err(Error::expected_shape("a mapping", self.node.found()));
         };
         let Some(key_index) = find_key(entries, self.node.format(), self.key) else {
-            return Err(de::Error::missing_field(self.key));
+            return Err(DeError::missing_field(self.key));
         };
         visitor.visit_enum(KeyedEnumAccess {
             format: self.node.format(),
@@ -359,7 +361,7 @@ impl<S: Serializer> KeyedSerializer<S> {
                 "Keyed<T> newtype variant payload must serialize as a struct or map"
             }
         };
-        Err(ser::Error::custom(msg))
+        Err(SerError::custom(msg))
     }
 
     fn open_map(

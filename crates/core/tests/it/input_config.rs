@@ -7,9 +7,9 @@ use ctl_core::input::{CONFIG_DIR, Formats, Input, Limits, Loosened, use_repo_lim
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_INPUT_CONFIG_CHILD", "input_config");
+const CHILD: Scope = Scope::new("CTL_CORE_INPUT_CONFIG_CHILD", "input_config");
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct Settings {

@@ -10,7 +10,8 @@ use std::ffi::OsString;
 
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
-use clap::{Arg, ArgAction, ArgMatches, Command, Id};
+use clap::{Arg, ArgAction, ArgMatches, Command, Error as ClapError, Id};
+use sealed::Sealed;
 
 /// Binds each long option of a [`Command`] and of every subcommand to
 /// `<PREFIX>_<LONG>`, so the environment can set any flag a CLI declares.
@@ -38,7 +39,7 @@ use clap::{Arg, ArgAction, ArgMatches, Command, Id};
 /// The trait is sealed: [`Command`] is its only implementation, and a type
 /// outside ctl-core cannot add one. So a method can join it in a minor
 /// release.
-pub trait EnvPrefix: sealed::Sealed {
+pub trait EnvPrefix: Sealed {
     /// Bind every eligible long option under `prefix`.
     #[must_use]
     fn env_prefix(self, prefix: &str) -> Self;
@@ -143,7 +144,7 @@ pub fn env_under_flags(command: Command, raw: &[OsString]) -> Result<Command, cl
             let mut command = levels
                 .last()
                 .map_or_else(|| probe.clone(), |(level, _)| (*level).clone());
-            return Err(clap::Error::raw(
+            return Err(ClapError::raw(
                 ErrorKind::ArgumentConflict,
                 format!(
                     "the variables `{}` and `{}` cannot both be set\n",

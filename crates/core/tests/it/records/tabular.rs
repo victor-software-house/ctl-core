@@ -7,9 +7,10 @@ use super::{
     PULLS, app, failed_envelope, failed_stderr, has_string_tag, json_lines, run, run_app,
     wait_for_line, written_in,
 };
+use crate::common::child::Scope;
 use crate::common::{child, live};
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_RECORDS_CHILD", "records::tabular");
+const CHILD: Scope = Scope::new("CTL_CORE_RECORDS_CHILD", "records::tabular");
 
 /// The stdout of a child that wrote the records of `test` as one run.
 fn written(test: &str, args: &[&str], vars: &[(&str, &str)]) -> Option<String> {

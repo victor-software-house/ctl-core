@@ -68,7 +68,7 @@ fn map_lock_error_translates_all_lock_error_variants() {
         "got {unsafe_path:?}"
     );
 
-    let io_err = map_lock_error(LockError::Io(io::Error::other("io failure")), sock, lock);
+    let io_err = map_lock_error(LockError::Io(IoError::other("io failure")), sock, lock);
     assert!(
         matches!(
             io_err,

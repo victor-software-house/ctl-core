@@ -63,7 +63,7 @@
 
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::io::{self, Write as _};
+use std::io::{self, Error as IoError, ErrorKind, Write as _};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -132,7 +132,7 @@ impl Shell {
         self.completer()
             .write_registration(VAR, bin, bin, bin, &mut buffer)?;
         let mut text = String::from_utf8(buffer)
-            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            .map_err(|error| IoError::new(ErrorKind::InvalidData, error))?;
         match self {
             Self::Bash | Self::Fish | Self::PowerShell | Self::Elvish => {}
             Self::Zsh => text.push_str(&zsh_autoload(bin)),

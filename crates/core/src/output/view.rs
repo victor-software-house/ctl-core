@@ -43,9 +43,10 @@
 //! ```
 
 use std::fmt;
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, Error as IoError, ErrorKind, IsTerminal, Write};
 use std::process::ExitCode;
 
+use ctl_term::Stream;
 use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 use serde::Serialize;
 
@@ -386,7 +387,7 @@ impl View {
                 Ok((format, FormatOrigin::Defaulted { terminal }))
             }
             Choice::Requested(_) | Choice::Unset => {
-                Err(io::Error::other("the view's format is not resolved"))
+                Err(IoError::other("the view's format is not resolved"))
             }
         }
     }
@@ -603,12 +604,7 @@ impl View {
 
     /// A sink over `writer` for `stream`, with this view's options and JSON
     /// layout, and no colour when `format` is a machine format.
-    fn sink<'a>(
-        self,
-        writer: &'a mut dyn Write,
-        stream: ctl_term::Stream,
-        format: &dyn Format,
-    ) -> Sink<'a> {
+    fn sink<'a>(self, writer: &'a mut dyn Write, stream: Stream, format: &dyn Format) -> Sink<'a> {
         Sink::new(
             writer,
             stream,
@@ -670,13 +666,13 @@ impl View {
             });
         }
         let (stream, target) = match outcome {
-            Outcome::Success => (Destination::Stdout, ctl_term::Stream::Stdout),
-            Outcome::Error => (Destination::Stderr, ctl_term::Stream::Stderr),
+            Outcome::Success => (Destination::Stdout, Stream::Stdout),
+            Outcome::Error => (Destination::Stderr, Stream::Stderr),
         };
         let mut written = Vec::new();
         format.write(output, &mut view.sink(&mut written, target, format))?;
         let content = String::from_utf8(written)
-            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            .map_err(|error| IoError::new(ErrorKind::InvalidData, error))?;
         Ok(Captured {
             stream,
             content,
@@ -737,10 +733,7 @@ impl View {
         let view = self.settled()?;
         let (format, _) = view.chosen()?;
         let mut written = Vec::new();
-        format.write_error(
-            error,
-            &mut view.sink(&mut written, ctl_term::Stream::Stderr, format),
-        )?;
+        format.write_error(error, &mut view.sink(&mut written, Stream::Stderr, format))?;
         write_stderr(&written)
     }
 }

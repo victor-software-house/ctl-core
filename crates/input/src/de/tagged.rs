@@ -4,7 +4,9 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::value::StringDeserializer;
-use serde::de::{self, DeserializeSeed, Deserializer, IntoDeserializer, SeqAccess, Visitor};
+use serde::de::{
+    DeserializeSeed, Deserializer, Error as DeError, IntoDeserializer, SeqAccess, Visitor,
+};
 use serde::{Deserialize, forward_to_deserialize_any};
 
 use super::error::Error;
@@ -58,7 +60,7 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for TaggedVisitor<T> {
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tagged<T>, A::Error> {
         let value = seq
             .next_element()?
-            .ok_or_else(|| de::Error::invalid_length(0, &self))?;
+            .ok_or_else(|| DeError::invalid_length(0, &self))?;
         let tag = seq.next_element::<Option<String>>()?.flatten();
         Ok(Tagged(value, tag))
     }

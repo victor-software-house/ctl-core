@@ -6,6 +6,7 @@ use ctl_layout::{
     Stack, Table,
 };
 use ctl_text::{Context, Line, Overflow, Renderable, Text};
+use proptest::prelude::prop::{bool as prop_bool, collection, sample};
 use proptest::prelude::*;
 
 const FRAGMENTS: &[&str] = &[
@@ -29,7 +30,7 @@ const FRAGMENTS: &[&str] = &[
 ];
 
 fn any_text() -> impl Strategy<Value = String> {
-    prop::collection::vec(prop::sample::select(FRAGMENTS), 0..6).prop_map(|parts| parts.concat())
+    collection::vec(sample::select(FRAGMENTS), 0..6).prop_map(|parts| parts.concat())
 }
 
 fn any_width() -> impl Strategy<Value = u16> {
@@ -37,7 +38,7 @@ fn any_width() -> impl Strategy<Value = u16> {
 }
 
 fn any_overflow() -> impl Strategy<Value = Overflow> {
-    prop::sample::select(vec![
+    sample::select(vec![
         Overflow::KeepWords,
         Overflow::Fold,
         Overflow::Ellipsis,
@@ -45,11 +46,11 @@ fn any_overflow() -> impl Strategy<Value = Overflow> {
 }
 
 fn frames(allowed: Vec<Frame>) -> impl Strategy<Value = Frame> {
-    prop::sample::select(allowed)
+    sample::select(allowed)
 }
 
 fn any_separation() -> impl Strategy<Value = RowSeparation> {
-    prop::sample::select(vec![
+    sample::select(vec![
         RowSeparation::None,
         RowSeparation::Rule,
         RowSeparation::Blank,
@@ -60,8 +61,8 @@ fn table_in(allowed: Vec<Frame>) -> impl Strategy<Value = Table> {
     (1_usize..=4)
         .prop_flat_map(move |columns| {
             (
-                prop::collection::vec((any_overflow(), prop::bool::ANY, any_text()), columns),
-                prop::collection::vec(prop::collection::vec(any_text(), columns), 0..5),
+                collection::vec((any_overflow(), prop_bool::ANY, any_text()), columns),
+                collection::vec(collection::vec(any_text(), columns), 0..5),
                 frames(allowed.clone()),
                 any_separation(),
             )
@@ -87,8 +88,8 @@ fn any_table() -> impl Strategy<Value = Table> {
 
 fn any_record() -> impl Strategy<Value = Record> {
     (
-        prop::collection::vec((any_text(), any_text()), 0..5),
-        prop::sample::select(vec![
+        collection::vec((any_text(), any_text()), 0..5),
+        sample::select(vec![
             RecordStyle::KeysRight,
             RecordStyle::KeysLeft,
             RecordStyle::Boxed,
@@ -103,10 +104,10 @@ fn any_record() -> impl Strategy<Value = Record> {
 }
 
 fn any_definitions() -> impl Strategy<Value = Definitions> {
-    prop::collection::vec(
+    collection::vec(
         (
-            prop::collection::vec(any_text(), 0..3),
-            prop::collection::vec(any_text(), 0..3),
+            collection::vec(any_text(), 0..3),
+            collection::vec(any_text(), 0..3),
         ),
         0..4,
     )

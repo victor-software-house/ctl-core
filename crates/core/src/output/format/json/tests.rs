@@ -1,3 +1,5 @@
+use ctl_term::Stream;
+
 use super::JSON;
 use crate::color::ColorMode;
 use crate::format::{Format, Sink};
@@ -9,7 +11,7 @@ fn error_text(layout: JsonLayout) -> String {
     let mut written = Vec::new();
     let mut sink = Sink::new(
         &mut written,
-        ctl_term::Stream::Stderr,
+        Stream::Stderr,
         &RenderOptions::new(ColorMode::Never),
         layout,
         &JSON,
@@ -27,7 +29,7 @@ fn an_error_is_the_text_of_its_envelope() {
     let mut written = Vec::new();
     let mut sink = Sink::new(
         &mut written,
-        ctl_term::Stream::Stderr,
+        Stream::Stderr,
         &RenderOptions::new(ColorMode::Never),
         JsonLayout::Compact,
         &JSON,

@@ -4,9 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use quote::format_ident;
-use syn::visit::{self, Visit};
+use syn::token::PathSep;
+use syn::visit::{Visit, visit_path};
 use syn::visit_mut::{self, VisitMut};
-use syn::{Attribute, File, Item, ItemMod, Path, PathSegment, parse_quote};
+use syn::{Attribute, File, Item, ItemMod, Path, PathSegment, UsePath, UseTree, parse_quote};
 
 use super::{cfg_tags, item_primary_name};
 use crate::CodegenError;
@@ -250,7 +251,7 @@ fn collect_type_deps(
                     }
                 }
             }
-            visit::visit_path(self, path);
+            visit_path(self, path);
         }
     }
 
@@ -311,21 +312,21 @@ fn rewrite_type_submodule_paths(ns: Ns, file: &mut File, strict_only: &BTreeSet<
     impl VisitMut for Rewriter<'_> {
         fn visit_item_use_mut(&mut self, item_use: &mut syn::ItemUse) {
             if item_use.leading_colon.is_none()
-                && let syn::UseTree::Path(ref use_path) = item_use.tree
+                && let UseTree::Path(ref use_path) = item_use.tree
                 && use_path.ident == "super"
             {
                 let should_prepend = match self.ns {
                     Ns::Strict => matches!(
                         use_path.tree.as_ref(),
-                        syn::UseTree::Path(inner) if inner.ident == "support"
+                        UseTree::Path(inner) if inner.ident == "support"
                     ),
                     Ns::Read => true,
                 };
                 if should_prepend {
                     let old_tree = item_use.tree.clone();
-                    item_use.tree = syn::UseTree::Path(syn::UsePath {
+                    item_use.tree = UseTree::Path(UsePath {
                         ident: format_ident!("super"),
-                        colon2_token: syn::token::PathSep::default(),
+                        colon2_token: PathSep::default(),
                         tree: Box::new(old_tree),
                     });
                 }

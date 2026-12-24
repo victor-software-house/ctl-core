@@ -21,9 +21,10 @@ use ctl_core::mcp::unixd::{
 };
 use ctl_core::prelude::*;
 use ctl_core::view::{Records, Reply};
+use ctl_text::StrExt;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tempfile::TempDir;
+use tempfile::{Builder, TempDir};
 use unixd::Shutdown;
 use unixd::os::private::ensure_private_dir;
 use unixd::os::runtime::MAX_SOCKET_PATH;
@@ -125,7 +126,7 @@ fn stopped_shutdown() -> Shutdown {
 }
 
 fn short_temp_dir() -> Result<TempDir> {
-    tempfile::Builder::new()
+    Builder::new()
         .prefix("cm-")
         .tempdir_in("/tmp")
         .context("create short tempdir in /tmp for unix socket")
@@ -149,7 +150,7 @@ fn wait_until_live(socket: &Path, timeout: Duration) {
 fn parse_ndjson(raw: &[u8]) -> Result<Vec<Value>> {
     let text = str::from_utf8(raw).context("bridge output is valid UTF-8")?;
     text.lines()
-        .filter(|line| !line.trim().is_empty())
+        .filter(|line| !line.is_blank())
         .map(|line| serde_json::from_str(line).context("bridge line is valid JSON-RPC"))
         .collect()
 }

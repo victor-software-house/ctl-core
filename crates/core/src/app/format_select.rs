@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
-use clap::{ArgMatches, Command};
+use clap::{ArgMatches, Command, Error as ClapError};
 
 use crate::format::{FormatName, Formats, unknown_format};
 
@@ -91,7 +91,7 @@ pub(super) fn requested_format(
                 )
             };
             return Err(
-                clap::Error::raw(ErrorKind::ArgumentConflict, message).format(&mut command.clone())
+                ClapError::raw(ErrorKind::ArgumentConflict, message).format(&mut command.clone())
             );
         }
         if formats.get(first.name).is_none() {

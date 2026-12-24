@@ -46,6 +46,7 @@ use std::{env, fmt};
 
 mod detect;
 
+use detect::detect_in_env as detect_env;
 pub use detect::{AGENT_ENV_VARS, is_scrubbed_env, is_scrubbed_env_key};
 
 /// Canonical environment variable that disables automatic agent-mode behaviour.
@@ -263,7 +264,7 @@ pub fn resolved_detect_with_prefix(env_prefix: Option<&str>) -> Option<AgentDete
     } else {
         TerminalAttachment::NonInteractive
     };
-    detect::detect_in_env(&pairs, env_prefix, attachment)
+    detect_env(&pairs, env_prefix, attachment)
 }
 
 /// Return whether the current process environment looks like a coding-agent
@@ -291,7 +292,7 @@ pub fn detect_in_env(
     env_prefix: Option<&str>,
     attachment: TerminalAttachment,
 ) -> Option<AgentDetection> {
-    detect::detect_in_env(vars, env_prefix, attachment)
+    detect_env(vars, env_prefix, attachment)
 }
 
 /// Pure boolean predicate returning whether `vars` matches an active coding
@@ -299,7 +300,7 @@ pub fn detect_in_env(
 /// `<PREFIX>_NO_AGENT_MODE`.
 #[must_use]
 pub fn is_agent_in_env(vars: &[(&str, &str)], env_prefix: Option<&str>) -> bool {
-    detect::detect_in_env(vars, env_prefix, TerminalAttachment::NonInteractive).is_some()
+    detect_env(vars, env_prefix, TerminalAttachment::NonInteractive).is_some()
 }
 
 #[cfg(test)]

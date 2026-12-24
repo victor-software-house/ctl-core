@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use clap::builder::{PossibleValue, TypedValueParser};
 use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{Arg, Command, ValueHint, value_parser};
+use clap::{Arg, Command, Error as ClapError, ValueHint, value_parser};
 
 use crate::flags::env_name;
 use crate::format::declares;
@@ -50,7 +50,7 @@ impl TypedValueParser for FormatNames {
         if self.0.contains(&&*text) {
             return Ok(text.into_owned());
         }
-        let mut error = clap::Error::new(ErrorKind::InvalidValue).with_cmd(cmd);
+        let mut error = ClapError::new(ErrorKind::InvalidValue).with_cmd(cmd);
         error.insert(
             ContextKind::InvalidArg,
             ContextValue::String(arg.map_or_else(|| "...".to_owned(), ToString::to_string)),

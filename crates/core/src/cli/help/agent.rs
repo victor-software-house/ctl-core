@@ -1,5 +1,7 @@
 //! Dedicated agent-guidance footer rendered in help apart from `Examples`.
 
+use ctl_text::StrExt;
+
 use super::Detail;
 use crate::document::{Document, Section};
 
@@ -125,12 +127,12 @@ impl AgentHelp {
     pub(super) fn to_section(&self) -> Option<Section> {
         let mut body = Document::new();
         let mut wrote = false;
-        if !self.opening.trim().is_empty() {
+        if !self.opening.is_blank() {
             body = body.paragraph(self.opening.clone());
             wrote = true;
         }
         for line in &self.lines {
-            if !line.trim().is_empty() {
+            if !line.is_blank() {
                 body = body.paragraph(line.clone());
                 wrote = true;
             }

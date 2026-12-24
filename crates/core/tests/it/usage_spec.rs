@@ -366,6 +366,7 @@ mod toy {
     use std::rc::Rc;
 
     use ctl_core::prelude::*;
+    use insta::Settings;
     use serde::Serialize;
 
     use super::visible;
@@ -431,7 +432,7 @@ mod toy {
     /// its snapshot is apart from the spec of a build without them.
     #[test]
     fn a_mounted_toy() {
-        let mut settings = insta::Settings::clone_current();
+        let mut settings = Settings::clone_current();
         if cfg!(feature = "input-document") {
             settings.set_snapshot_suffix("input_document");
         }

@@ -2,11 +2,12 @@
 
 use std::borrow::Cow;
 
-use serde::de::{self, DeserializeSeed, Deserializer, Unexpected, Visitor};
+use serde::de::{DeserializeSeed, Deserializer, Error as DeError, Unexpected, Visitor};
 
 use super::access::{Elements, Entries, Variant};
 use super::error::{Error, Place};
-use super::{keyed, tagged};
+use super::keyed::{self, KeyedDe};
+use super::tagged::{self, Elements as TaggedElements};
 use crate::format::{Fault, Format, Resolved, Wanted};
 use crate::tree::{Node, NodeBody, Scalar, Tag};
 
@@ -134,7 +135,7 @@ impl<'de> NodeDe<'de> {
         match self.node.body() {
             NodeBody::Scalar(scalar) => visit(self.resolve(scalar, wanted)?, visitor),
             NodeBody::Sequence(_) | NodeBody::Mapping(_) => {
-                Err(de::Error::invalid_type(self.unexpected(), &visitor))
+                Err(DeError::invalid_type(self.unexpected(), &visitor))
             }
         }
     }
@@ -159,7 +160,7 @@ impl<'de> NodeDe<'de> {
                 | Resolved::Float(_)) => visit(resolved, visitor),
             },
             NodeBody::Sequence(_) | NodeBody::Mapping(_) => {
-                Err(de::Error::invalid_type(self.unexpected(), &visitor))
+                Err(DeError::invalid_type(self.unexpected(), &visitor))
             }
         }
     }
@@ -323,7 +324,7 @@ impl<'de> Deserializer<'de> for NodeDe<'de> {
         self.located(|node| {
             if name == tagged::NAME && node.tagged {
                 let tag = node.node.tag().map(|tag| tag.as_str().to_owned());
-                visitor.visit_seq(tagged::Elements::new(node.untagged(), tag))
+                visitor.visit_seq(TaggedElements::new(node.untagged(), tag))
             } else {
                 visitor.visit_newtype_struct(node)
             }
@@ -360,8 +361,7 @@ impl<'de> Deserializer<'de> for NodeDe<'de> {
         if name == keyed::NAME
             && let [key] = fields
         {
-            return self
-                .located(|node| visitor.visit_newtype_struct(keyed::KeyedDe::new(node, key)));
+            return self.located(|node| visitor.visit_newtype_struct(KeyedDe::new(node, key)));
         }
         self.deserialize_map(visitor)
     }

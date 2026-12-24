@@ -6,12 +6,13 @@
 use std::io::{self, Write as _};
 use std::iter;
 
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{Arg, ArgAction, Command, CommandFactory, Parser, Subcommand};
 use ctl_core::format::{CSV, JSON, MARKDOWN, Output, PRETTY, Sink, TSV};
 use ctl_core::prelude::*;
+use insta::Settings;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 const YAML_NAME: FormatName = FormatName::new("yaml");
 
@@ -283,7 +284,7 @@ fn run_with(formats: Formats, select: fn(&Toy) -> View, args: &[&str]) -> ExitCo
         })
 }
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_FORMATS_CHILD", "formats");
+const CHILD: Scope = Scope::new("CTL_CORE_FORMATS_CHILD", "formats");
 
 #[test]
 fn a_shorthand_selects_its_format() {
@@ -401,8 +402,8 @@ fn an_unregistered_name_is_a_usage_error_that_lists_the_registered_names() {
 
 /// The help of a build with `input-document` lists the two input flags, so its
 /// snapshots are apart from the help of a build without them.
-fn snapshots() -> insta::Settings {
-    let mut settings = insta::Settings::clone_current();
+fn snapshots() -> Settings {
+    let mut settings = Settings::clone_current();
     if cfg!(feature = "input-document") {
         settings.set_snapshot_suffix("input_document");
     }
@@ -499,7 +500,7 @@ fn the_usage_spec_and_the_catalog_list_the_registered_names() {
 
 #[test]
 fn a_command_with_no_format_argument_is_returned_as_it_is() {
-    let command = clap::Command::new("bare").arg(clap::Arg::new("name"));
+    let command = Command::new("bare").arg(Arg::new("name"));
     let augmented = formats().augment(command.clone());
     assert_eq!(
         augmented.get_arguments().count(),
@@ -596,19 +597,15 @@ fn the_json_variable_is_a_usage_error_once_json_is_removed() {
 
 #[test]
 fn a_flag_a_subcommand_declares_keeps_a_shorthand_off_the_root() {
-    let command = clap::Command::new("toy")
+    let command = Command::new("toy")
         .arg(
-            clap::Arg::new("format")
+            Arg::new("format")
                 .long("format")
                 .global(true)
                 .env("FMTTOY_FORMAT"),
         )
         .subcommand(
-            clap::Command::new("status").arg(
-                clap::Arg::new("legacy")
-                    .long("yaml")
-                    .action(clap::ArgAction::SetTrue),
-            ),
+            Command::new("status").arg(Arg::new("legacy").long("yaml").action(ArgAction::SetTrue)),
         );
     let augmented = formats().augment(command);
     augmented.clone().debug_assert();

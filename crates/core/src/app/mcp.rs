@@ -2,7 +2,7 @@
 //! from [`CommandCatalog`] and executed in-process with zero subprocesses.
 
 use std::fmt;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Error as IoError, Write};
 use std::marker::PhantomData;
 
 use anyhow::Result;
@@ -269,12 +269,12 @@ where
             };
             for note in outcome.notifications {
                 let encoded = serde_json::to_string(&note)
-                    .map_err(|error| io::Error::other(error.to_string()))?;
+                    .map_err(|error| IoError::other(error.to_string()))?;
                 writeln!(writer, "{encoded}")?;
             }
             if let Some(response) = outcome.response {
                 let encoded = serde_json::to_string(&response)
-                    .map_err(|error| io::Error::other(error.to_string()))?;
+                    .map_err(|error| IoError::other(error.to_string()))?;
                 writeln!(writer, "{encoded}")?;
                 writer.flush()?;
             }

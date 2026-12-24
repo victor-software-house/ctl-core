@@ -3,6 +3,7 @@
 use ctl_term::{ColorDepth, Encoder, RESET};
 use ctl_text::anstyle::{Ansi256Color, AnsiColor, Color, Effects, RgbColor, Style};
 use ctl_text::{Line, Span};
+use proptest::prelude::prop::{collection, option, sample};
 use proptest::prelude::*;
 
 use crate::common::ESC;
@@ -23,7 +24,7 @@ const FRAGMENTS: &[&str] = &[
 ];
 
 fn any_depth() -> impl Strategy<Value = ColorDepth> {
-    prop::sample::select(vec![
+    sample::select(vec![
         ColorDepth::Ansi16,
         ColorDepth::Ansi256,
         ColorDepth::TrueColor,
@@ -32,7 +33,7 @@ fn any_depth() -> impl Strategy<Value = ColorDepth> {
 
 fn any_color() -> impl Strategy<Value = Color> {
     prop_oneof![
-        prop::sample::select(vec![
+        sample::select(vec![
             AnsiColor::Black,
             AnsiColor::Red,
             AnsiColor::BrightGreen,
@@ -46,11 +47,11 @@ fn any_color() -> impl Strategy<Value = Color> {
 
 fn any_style() -> impl Strategy<Value = Style> {
     (
-        prop::option::of(any_color()),
-        prop::option::of(any_color()),
-        prop::option::of(any_color()),
-        prop::collection::vec(
-            prop::sample::select(vec![Effects::BOLD, Effects::ITALIC, Effects::UNDERLINE]),
+        option::of(any_color()),
+        option::of(any_color()),
+        option::of(any_color()),
+        collection::vec(
+            sample::select(vec![Effects::BOLD, Effects::ITALIC, Effects::UNDERLINE]),
             0..3,
         ),
     )
@@ -68,11 +69,7 @@ fn any_style() -> impl Strategy<Value = Style> {
 }
 
 fn any_line() -> impl Strategy<Value = Line> {
-    prop::collection::vec(
-        (prop::sample::select(FRAGMENTS.to_vec()), any_style()),
-        0..8,
-    )
-    .prop_map(|spans| {
+    collection::vec((sample::select(FRAGMENTS.to_vec()), any_style()), 0..8).prop_map(|spans| {
         let mut line = Line::new();
         for (text, style) in spans {
             line.push(Span::new(text, style));
@@ -82,7 +79,7 @@ fn any_line() -> impl Strategy<Value = Line> {
 }
 
 fn any_lines() -> impl Strategy<Value = Vec<Line>> {
-    prop::collection::vec(any_line(), 0..6)
+    collection::vec(any_line(), 0..6)
 }
 
 /// The text of `lines`, one per row, with no style.

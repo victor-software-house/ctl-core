@@ -17,7 +17,7 @@ use ctl_core::parser::apply_defaults;
 use ctl_core::prelude::*;
 
 #[cfg(feature = "app")]
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "toy", env_prefix = "ENVTOY")]
@@ -218,7 +218,7 @@ fn two_variables_naming_different_formats_are_a_usage_error() {
 
     let test = "two_variables_naming_different_formats_are_a_usage_error";
     let Some(output) = child::in_child(
-        child::Scope::new("CTL_CORE_ENV_FLAGS_APP_CHILD", "env_flags"),
+        Scope::new("CTL_CORE_ENV_FLAGS_APP_CHILD", "env_flags"),
         test,
         &[("ENVTOY_FORMAT", "pretty"), ("ENVTOY_JSON", "true")],
     ) else {
@@ -497,7 +497,7 @@ fn an_exclusive_flag_beats_every_variable() {
 mod env_usage {
     use ctl_core::prelude::*;
 
-    use crate::common::child;
+    use crate::common::child::{self, Scope};
 
     #[derive(Parser)]
     #[command(
@@ -531,8 +531,7 @@ mod env_usage {
 
     #[test]
     fn env_populated_global_option_is_omitted_from_parse_error_usage() {
-        const SCOPE: child::Scope =
-            child::Scope::new("CTL_CORE_ENV_USAGE_CHILD", "env_flags::env_usage");
+        const SCOPE: Scope = Scope::new("CTL_CORE_ENV_USAGE_CHILD", "env_flags::env_usage");
         let Some(output) = child::in_child(
             SCOPE,
             "env_populated_global_option_is_omitted_from_parse_error_usage",
@@ -566,8 +565,7 @@ mod env_usage {
 
     #[test]
     fn env_populated_global_option_is_omitted_from_json_parse_error_usage() {
-        const SCOPE: child::Scope =
-            child::Scope::new("CTL_CORE_ENV_USAGE_JSON_CHILD", "env_flags::env_usage");
+        const SCOPE: Scope = Scope::new("CTL_CORE_ENV_USAGE_JSON_CHILD", "env_flags::env_usage");
         let Some(output) = child::in_child(
             SCOPE,
             "env_populated_global_option_is_omitted_from_json_parse_error_usage",

@@ -1,7 +1,7 @@
 //! Tests for [`usage::HiddenCommands`] filtering and [`usage::take_with`].
 
 use clap::{Command, Parser, Subcommand};
-use ctl_core::usage;
+use ctl_core::usage::{self, HiddenCommands, SpecOptions};
 use kdl::{KdlDocument, KdlValue};
 
 fn hidden_command_tree() -> Command {
@@ -43,12 +43,12 @@ fn hidden_commands_include_by_default_matches_spec() {
     let explicit_spec = usage::spec_with(
         hidden_command_tree(),
         "toy",
-        usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Include),
+        SpecOptions::new().hidden_commands(HiddenCommands::Include),
     );
     assert_eq!(explicit_spec, default_spec);
     assert_eq!(
-        usage::SpecOptions::new().hidden_commands_policy(),
-        usage::HiddenCommands::Include
+        SpecOptions::new().hidden_commands_policy(),
+        HiddenCommands::Include
     );
 
     let document = KdlDocument::parse_v2(&explicit_spec).expect("include spec parses as KDL v2");
@@ -71,11 +71,8 @@ fn hidden_commands_include_by_default_matches_spec() {
 
 #[test]
 fn hidden_commands_omit_drops_top_level_and_nested_hidden_subcommands() {
-    let options = usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit);
-    assert_eq!(
-        options.hidden_commands_policy(),
-        usage::HiddenCommands::Omit
-    );
+    let options = SpecOptions::new().hidden_commands(HiddenCommands::Omit);
+    assert_eq!(options.hidden_commands_policy(), HiddenCommands::Omit);
 
     let spec = usage::spec_with(hidden_command_tree(), "toy", options);
     let document = KdlDocument::parse_v2(&spec).expect("omit spec parses as KDL v2");
@@ -111,7 +108,7 @@ fn hidden_commands_omit_when_all_subcommands_hidden_drops_subcommand_settings() 
     let spec = usage::spec_with(
         command,
         "toy",
-        usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit),
+        SpecOptions::new().hidden_commands(HiddenCommands::Omit),
     );
     let document = KdlDocument::parse_v2(&spec).expect("all-hidden omit spec parses as KDL v2");
     assert!(cmd_names(&document).is_empty(), "all hidden cmds omitted");
@@ -143,7 +140,7 @@ fn take_with_returns_none_without_flag_and_omits_hidden_when_requested() {
     assert!(
         usage::take_with::<ToyCli>(
             "toy",
-            usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit),
+            SpecOptions::new().hidden_commands(HiddenCommands::Omit),
         )
         .is_none()
     );

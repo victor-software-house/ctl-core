@@ -332,6 +332,7 @@ fn resolve_config_handles_explicit_paths_and_rejects_bad_extensions() {
 #[cfg(unix)]
 #[test]
 fn upward_discovery_refuses_sticky_ancestor_but_probes_start_dir() {
+    use std::fs::Permissions;
     use std::os::unix::fs::PermissionsExt as _;
 
     let suite = Suite::new("input-discover-sticky");
@@ -344,7 +345,7 @@ fn upward_discovery_refuses_sticky_ancestor_but_probes_start_dir() {
         "},
     );
     let sub = shared.dir("sub");
-    fs::set_permissions(shared.path(), fs::Permissions::from_mode(0o1755)).unwrap();
+    fs::set_permissions(shared.path(), Permissions::from_mode(0o1755)).unwrap();
 
     let from_child = Input::locate_config(&sub, "pm", ConfigSearch::project()).unwrap();
     assert_eq!(from_child, None);

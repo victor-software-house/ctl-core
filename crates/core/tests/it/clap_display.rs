@@ -8,9 +8,10 @@
 use std::iter;
 
 use ctl_core::prelude::*;
+use insta::Settings;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 #[derive(Parser)]
 #[command(name = "toy", version = "1.2.3", about = "toy")]
@@ -59,13 +60,13 @@ fn run(args: &[&str]) -> ExitCode {
         })
 }
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_CLAP_DISPLAY_CHILD", "clap_display");
+const CHILD: Scope = Scope::new("CTL_CORE_CLAP_DISPLAY_CHILD", "clap_display");
 
 /// The snapshots of a build with ctl-core's `error-context` are apart: Clap
 /// then names the arguments and values in the text of a parse error, as it did
 /// in any build that turned its own `error-context` on.
-fn snapshots() -> insta::Settings {
-    let mut settings = insta::Settings::clone_current();
+fn snapshots() -> Settings {
+    let mut settings = Settings::clone_current();
     if cfg!(feature = "error-context") {
         settings.set_snapshot_suffix("error_context");
     }
@@ -74,8 +75,8 @@ fn snapshots() -> insta::Settings {
 
 /// The help of a build with `input-document` lists the two input flags, so its
 /// snapshot is apart from the help of a build without them.
-fn help_snapshots() -> insta::Settings {
-    let mut settings = insta::Settings::clone_current();
+fn help_snapshots() -> Settings {
+    let mut settings = Settings::clone_current();
     if cfg!(feature = "input-document") {
         settings.set_snapshot_suffix("input_document");
     }

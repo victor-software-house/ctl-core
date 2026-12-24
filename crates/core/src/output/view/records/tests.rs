@@ -1,5 +1,7 @@
-use std::{io, iter};
+use std::io::Error as IoError;
+use std::iter;
 
+use anyhow::anyhow;
 use serde::ser::SerializeMap as _;
 use serde::{Serialize, Serializer};
 
@@ -61,8 +63,8 @@ fn a_record_after_the_header_without_a_type_field_panics_in_a_debug_build() {
 #[test]
 fn a_write_error_never_hides_the_failure_of_the_iterator() {
     let settled = settle(
-        Some(anyhow::anyhow!("the third record failed")),
-        Err(io::Error::other("the disk is full")),
+        Some(anyhow!("the third record failed")),
+        Err(IoError::other("the disk is full")),
     );
     let failure = settled.ok().flatten().map(|error| error.to_string());
     assert_eq!(failure.as_deref(), Some("the third record failed"));

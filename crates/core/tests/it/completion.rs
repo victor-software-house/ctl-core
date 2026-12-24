@@ -19,6 +19,7 @@ use ctl_core::shell::{self, Script, Shell};
 use ctl_fixture::cli_command;
 use serde::Serialize;
 
+use crate::common::child::Scope;
 use crate::common::{child, shells};
 
 #[derive(Parser, Debug)]
@@ -81,7 +82,7 @@ fn run(args: &[&str]) -> ExitCode {
         })
 }
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_COMPLETION_CHILD", "completion");
+const CHILD: Scope = Scope::new("CTL_CORE_COMPLETION_CHILD", "completion");
 
 /// Run `test` in a child with `vars` set and return its output, or `None`
 /// when this process is that child and should run the case.

@@ -2,7 +2,9 @@
 
 use std::iter;
 
-use ctl_layout::{Column, Definitions, Fallback, Frame, Indent, Rule, Stack, Table};
+use ctl_layout::{
+    Column, Definitions, Fallback, Frame, Indent, Record, RowSeparation, Rule, Stack, Table,
+};
 use ctl_text::{Context, Measurement, Overflow, Renderable, Text};
 use rstest::rstest;
 
@@ -18,7 +20,7 @@ fn a_record_measures_its_widest_line_as_key_two_spaces_and_value() {
 #[test]
 fn a_widget_draws_no_line_wider_than_its_width_but_a_kept_word() {
     let url = "https://example.test/releases/tag/pkg@1.2.3";
-    let record = ctl_layout::Record::new().row(Text::plain("release"), Text::plain(url));
+    let record = Record::new().row(Text::plain("release"), Text::plain(url));
     let rendered = lines(&record, 30);
     let wide: Vec<&String> = rendered
         .iter()
@@ -30,7 +32,7 @@ fn a_widget_draws_no_line_wider_than_its_width_but_a_kept_word() {
 
 #[test]
 fn a_table_that_fits_takes_its_natural_widths() {
-    let table = queue(Frame::HeaderRule, ctl_layout::RowSeparation::None);
+    let table = queue(Frame::HeaderRule, RowSeparation::None);
     let rendered = lines(&table, 80);
     assert_eq!(widest(&rendered), 50, "{rendered:?}");
     assert_eq!(table.measure(&Context::new(80)).maximum(), 50);

@@ -1,7 +1,8 @@
 //! The error a read of the tree raises, and where it sits.
 
+use std::error::Error as StdError;
+use std::fmt;
 use std::ops::Range;
-use std::{error, fmt};
 
 use serde::de::{self, Expected, Unexpected};
 
@@ -110,7 +111,7 @@ impl fmt::Display for Error {
     }
 }
 
-impl error::Error for Error {}
+impl StdError for Error {}
 
 impl de::Error for Error {
     fn custom<T: fmt::Display>(msg: T) -> Self {

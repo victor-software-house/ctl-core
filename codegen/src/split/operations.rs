@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use quote::format_ident;
 use syn::visit_mut::{self, VisitMut};
 use syn::{
-    Arm, Expr, ExprArray, ExprIndex, ExprMatch, File, ImplItem, Item, ItemEnum, ItemImpl,
-    parse_quote,
+    Arm, Expr, ExprArray, ExprIndex, ExprMatch, File, ImplItem, Item, ItemEnum, ItemImpl, Lit,
+    Member, Pat, parse_quote,
 };
 
 use super::{cfg_tag, impl_target_name};
@@ -173,10 +173,10 @@ fn extract_table_entries(file: &File) -> Result<Vec<Expr>, CodegenError> {
 fn extract_entry_rust_name(expr: &Expr) -> Result<String, CodegenError> {
     if let Expr::Struct(expr_struct) = expr {
         for field in &expr_struct.fields {
-            if let syn::Member::Named(ident) = &field.member
+            if let Member::Named(ident) = &field.member
                 && ident == "rust_name"
                 && let Expr::Lit(lit) = &field.expr
-                && let syn::Lit::Str(lit_str) = &lit.lit
+                && let Lit::Str(lit_str) = &lit.lit
             {
                 return Ok(lit_str.value());
             }
@@ -327,9 +327,9 @@ fn gate_all_slice(
     Ok(())
 }
 
-fn pat_self_variant(pat: &syn::Pat) -> Option<String> {
+fn pat_self_variant(pat: &Pat) -> Option<String> {
     match pat {
-        syn::Pat::Path(pat_path) => {
+        Pat::Path(pat_path) => {
             let mut segs = pat_path.path.segments.iter();
             let first = segs.next()?;
             let second = segs.next()?;

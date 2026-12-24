@@ -12,10 +12,9 @@ use ctl_core::input::{FieldPath, Formats, Input, Limits, Problem, TOML, set_defa
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope =
-    child::Scope::new("CTL_CORE_INPUT_TOML_ALONE_CHILD", "input_toml_alone");
+const CHILD: Scope = Scope::new("CTL_CORE_INPUT_TOML_ALONE_CHILD", "input_toml_alone");
 
 fn toml(name: &str, text: &str) -> Input {
     Input::new_with_format(name, text, &TOML)

@@ -105,6 +105,7 @@ mod push_tests {
     use std::fmt::Write as _;
 
     use ctl_git::{AllowedHosts, HttpAuth, Lease, PushError, PushOutcome, PushRequest, push_ref};
+    use gix::ObjectId;
     use tokio::task::spawn_blocking;
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -304,7 +305,7 @@ mod push_tests {
             let (_dir, repo, oid) = init_temp_repo();
             let auth = HttpAuth::bearer("tok-lease");
             let hosts = AllowedHosts::new(["127.0.0.1"]).allow_insecure_loopback_http();
-            let expected = gix::ObjectId::from_hex(oid_a.as_bytes()).expect("oid_a");
+            let expected = ObjectId::from_hex(oid_a.as_bytes()).expect("oid_a");
             let req = PushRequest::builder()
                 .repo(&repo)
                 .remote_url(&uri)
@@ -319,8 +320,8 @@ mod push_tests {
         .await
         .expect("join");
 
-        let expected_oid = gix::ObjectId::from_hex(oid_a.as_bytes()).expect("oid_a");
-        let actual_oid = gix::ObjectId::from_hex(oid_b.as_bytes()).expect("oid_b");
+        let expected_oid = ObjectId::from_hex(oid_a.as_bytes()).expect("oid_a");
+        let actual_oid = ObjectId::from_hex(oid_b.as_bytes()).expect("oid_b");
         assert!(
             matches!(
                 err,

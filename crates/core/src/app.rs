@@ -39,9 +39,10 @@
 //!   [`BrokenPipe::Fail`].
 
 use std::ffi::OsString;
+use std::fmt;
+use std::io::{self, ErrorKind};
 use std::marker::PhantomData;
 use std::process::ExitCode;
-use std::{fmt, io};
 
 use clap::Command;
 #[cfg(feature = "completion")]
@@ -78,6 +79,8 @@ pub mod mcp;
 mod run;
 pub(crate) mod schema;
 
+#[cfg(feature = "mcp")]
+use catalog::support::AppMcpState;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use catalog::support::BuiltinVerb;
 pub use ctl_agents as agent;
@@ -86,6 +89,7 @@ pub use ctl_agents::AgentMode;
 pub use document::InputConflicts;
 pub use error_body::command_error::CommandError;
 pub use error_body::suggest::MissingArgContext;
+use error_body::suggest::MissingArgSuggesters;
 #[cfg(any(feature = "describe", feature = "mcp-unixd"))]
 use format_select::requested_format;
 
@@ -183,7 +187,7 @@ pub struct App<C> {
     #[cfg(feature = "man")]
     man_enabled: BuiltinVerb,
     #[cfg(feature = "mcp")]
-    mcp: catalog::support::AppMcpState,
+    mcp: AppMcpState,
     #[cfg(feature = "input-document")]
     input: bool,
     #[cfg(feature = "input-document")]
@@ -192,7 +196,7 @@ pub struct App<C> {
     mounted_as: Option<String>,
     #[cfg(feature = "usage")]
     render_usage: RenderUsage,
-    missing_suggesters: error_body::suggest::MissingArgSuggesters,
+    missing_suggesters: MissingArgSuggesters,
     marker: PhantomData<C>,
 }
 
@@ -244,7 +248,7 @@ impl<C> App<C> {
             #[cfg(feature = "man")]
             man_enabled: BuiltinVerb::Enabled,
             #[cfg(feature = "mcp")]
-            mcp: catalog::support::AppMcpState::new(),
+            mcp: AppMcpState::new(),
             #[cfg(feature = "input-document")]
             input: true,
             #[cfg(feature = "input-document")]
@@ -253,7 +257,7 @@ impl<C> App<C> {
             mounted_as: None,
             #[cfg(feature = "usage")]
             render_usage: Box::new(usage::spec),
-            missing_suggesters: error_body::suggest::MissingArgSuggesters::default(),
+            missing_suggesters: MissingArgSuggesters::default(),
             marker: PhantomData,
         }
     }
@@ -487,7 +491,7 @@ impl<C> App<C> {
     fn written(&self, written: io::Result<()>, code: ExitCode) -> ExitCode {
         match written {
             Ok(()) => code,
-            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => match self.broken_pipe {
+            Err(error) if error.kind() == ErrorKind::BrokenPipe => match self.broken_pipe {
                 BrokenPipe::Fail if code == ExitCode::SUCCESS => ExitCode::FAILURE,
                 BrokenPipe::Ignore | BrokenPipe::Fail => code,
             },

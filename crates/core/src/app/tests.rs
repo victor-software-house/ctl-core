@@ -1,10 +1,11 @@
 use std::cell::Cell;
 use std::ffi::OsString;
-use std::io;
+use std::io::{Error as IoError, ErrorKind};
 use std::process::ExitCode;
 use std::rc::Rc;
 
 use clap::{CommandFactory, Parser, Subcommand};
+use ctl_text::Style;
 use ctl_text::anstyle::Effects;
 use serde::Serialize;
 
@@ -245,7 +246,7 @@ fn app_styles_and_fallback_reach_every_view() {
 
 #[test]
 fn app_theme_reaches_every_view_over_the_styles_theme() {
-    let underline = ctl_text::Style::new().effects(Effects::UNDERLINE);
+    let underline = Style::new().effects(Effects::UNDERLINE);
     let theme = Theme::new().style(Role::Heading, underline);
     let app = App::<Cli>::new("toy")
         .theme(theme)
@@ -264,8 +265,8 @@ fn app_theme_reaches_every_view_over_the_styles_theme() {
 
 #[test]
 fn a_closed_pipe_exits_as_the_policy_says() {
-    let closed = || Err(io::Error::from(io::ErrorKind::BrokenPipe));
-    let other = || Err(io::Error::other("disk full"));
+    let closed = || Err(IoError::from(ErrorKind::BrokenPipe));
+    let other = || Err(IoError::other("disk full"));
     let ignore = App::<Cli>::new("toy");
     assert_eq!(
         ignore.written(closed(), ExitCode::SUCCESS),

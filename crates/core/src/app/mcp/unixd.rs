@@ -16,12 +16,12 @@
 //!   platform socket-activated service (`SMAppService.agent` for signed macOS
 //!   `.app` bundles, `LaunchAgent` plists, or `systemd --user` units).
 
-use std::io::{self, BufRead, ErrorKind, Write};
+use std::io::{self, BufRead, Error as IoError, ErrorKind, Write};
 use std::mem::DropGuard;
 use std::os::fd::AsFd as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::thread;
+use std::thread::{self, Builder as ThreadBuilder};
 use std::time::Duration;
 
 use anyhow::Result;
@@ -399,7 +399,7 @@ where
         let Some(parent) = socket_path.parent() else {
             return Err(McpTransportError::Io {
                 context: "resolving MCP socket parent directory",
-                source: io::Error::new(
+                source: IoError::new(
                     ErrorKind::InvalidInput,
                     format!(
                         "socket path {} has no parent directory",
@@ -487,7 +487,7 @@ where
 
         thread::scope(|scope| {
             let server_shutdown = shutdown.clone();
-            let server_handle = thread::Builder::new()
+            let server_handle = ThreadBuilder::new()
                 .name("ctl-mcp-server".to_owned())
                 .spawn_scoped(scope, move || {
                     let _signal_done = DropGuard::new(server_shutdown.clone(), |flag| {
@@ -520,7 +520,7 @@ where
             server_handle.join().unwrap_or_else(|_| {
                 Err(McpTransportError::Io {
                     context: "joining MCP daemon server thread",
-                    source: io::Error::other("MCP daemon server thread panicked"),
+                    source: IoError::other("MCP daemon server thread panicked"),
                 })
             })
         })
@@ -574,7 +574,7 @@ fn map_lock_error(error: LockError, socket_path: &Path, lock_path: &Path) -> Mcp
         },
         other => McpTransportError::Io {
             context: "acquiring MCP daemon instance lock",
-            source: io::Error::other(other.to_string()),
+            source: IoError::other(other.to_string()),
         },
     }
 }

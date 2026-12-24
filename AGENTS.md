@@ -10,21 +10,21 @@ Read the guide for every crate your change touches before editing:
 |:--|:--|:--|
 | `ctl-agents` | [`crates/agents/README.md`](crates/agents/README.md) | Zero-dependency coding-agent shell environment detection and test-harness scrubbing |
 | `ctl-macros` | [`crates/macros/README.md`](crates/macros/README.md) | Zero-`syn`, error-recovering `skill!`, `topic!`, `doc!`, and `text!` DSL proc-macros |
-| `ctl-text` | [`crates/text/AGENTS.md`](crates/text/AGENTS.md) | Styled text, cell widths, wrapping, and `Renderable`; no terminal I/O |
+| `ctl-text` | [`crates/text/AGENTS.md`](crates/text/AGENTS.md) | Zero-dependency `StrExt` blank checks plus opt-in styled text, cell widths, wrapping, and `Renderable`; no terminal I/O |
 | `ctl-layout` | [`crates/layout/AGENTS.md`](crates/layout/AGENTS.md) | Tables, records, rules, stacks, and indents on `ctl-text`; never emits ANSI escapes |
 | `ctl-term` | [`crates/term/AGENTS.md`](crates/term/AGENTS.md) | Per-stream colour policy, depth, width detection, and escape encoding |
 | `ctl-input` | [`crates/input/AGENTS.md`](crates/input/AGENTS.md) | Strict YAML, JSON, JSONC, and TOML parsing, garde validation, `.config/<stem>.<ext>` discovery, and line-accurate diagnostics |
 | `ctl-fixture` | [`crates/fixture/README.md`](crates/fixture/README.md) | Declarative temporary filesystem and repository fixtures for tests |
 | `ctl-git` | [`crates/git/README.md`](crates/git/README.md) | Pure-Rust `gix` helpers, remote URL normalization, and opt-in Smart HTTP v1 push |
 | `ctl-forge` | [`crates/forge/README.md`](crates/forge/README.md) | Provider-agnostic host allowlists, `TokenResolver`, redirect-free HTTP, generated GitHub REST (`2026-03-10`), and `cynic` GraphQL |
-| `ctl-core` | [`crates/core/AGENTS.md`](crates/core/AGENTS.md) | CLI chassis: shared flags, `App`, help, `Document`, `View`, output formats, and JSON envelopes |
+| `ctl-core` | [`crates/core/AGENTS.md`](crates/core/AGENTS.md) | CLI chassis: shared flags, `App`, `cache`, help, `Document`, `View`, output formats, and JSON envelopes |
 
 ## Workspace layout and invariants
 
 This is a virtual Cargo workspace whose root `Cargo.toml` defines `[workspace.package]`, `[workspace.dependencies]`, `[workspace.lints]`, and profiles.
 Members live under `crates/` without the `ctl-` prefix (`agents`, `core`, `fixture`, `forge`, `git`, `input`, `layout`, `macros`, `term`, `text`) and inherit shared tables with `workspace = true`.
 
-Dependencies flow strictly downward: `ctl-agents`, `ctl-macros`, `ctl-text`, `ctl-input`, `ctl-git`, and `ctl-forge` depend on no sibling crates, `ctl-fixture` depends only on `ctl-agents`, `ctl-layout` and `ctl-term` depend on `ctl-text` (never on each other), and `ctl-core` depends on all of them at exact workspace pins (`version = "=x.y.z"`).
+Dependencies flow strictly downward: `ctl-agents`, `ctl-macros`, `ctl-text`, `ctl-input`, and `ctl-git` depend on no sibling crates, `ctl-forge` depends only on zero-dependency `ctl-text` (`default-features = false`), `ctl-fixture` depends only on `ctl-agents`, `ctl-layout` and `ctl-term` depend on `ctl-text` (never on each other), and `ctl-core` depends on all of them at exact workspace pins (`version = "=x.y.z"`).
 Fix any behaviour in the crate that owns it rather than working around it in a higher crate.
 Keep `.config/ver.yaml` pins aligned with `[workspace.dependencies]` whenever a member is added or renamed so `ver bump` moves every internal requirement together.
 

@@ -17,6 +17,8 @@
 
 use std::path::{Component, Path};
 
+use garde::Error as GardeError;
+
 /// A path a repository may write to: relative, and never upward out of the
 /// tree.
 ///
@@ -33,7 +35,7 @@ pub fn inside_the_repo<C>(path: &Path, _: &C) -> garde::Result {
             )
         })
     {
-        return Err(garde::Error::new("must stay inside the repository"));
+        return Err(GardeError::new("must stay inside the repository"));
     }
     Ok(())
 }
@@ -48,9 +50,7 @@ pub fn inside_the_repo<C>(path: &Path, _: &C) -> garde::Result {
 pub fn at_least_one<T, C>(noun: &'static str) -> impl Fn(&[T], &C) -> garde::Result {
     move |items, _| {
         if items.is_empty() {
-            return Err(garde::Error::new(format!(
-                "must declare at least one {noun}"
-            )));
+            return Err(GardeError::new(format!("must declare at least one {noun}")));
         }
         Ok(())
     }
@@ -67,7 +67,7 @@ pub fn at_least_one<T, C>(noun: &'static str) -> impl Fn(&[T], &C) -> garde::Res
 pub fn cannot_be_empty<C>(because: &'static str) -> impl Fn(&str, &C) -> garde::Result {
     move |value, _| {
         if value.is_empty() {
-            return Err(garde::Error::new(format!("cannot be empty — {because}")));
+            return Err(GardeError::new(format!("cannot be empty — {because}")));
         }
         Ok(())
     }
@@ -81,7 +81,7 @@ pub fn cannot_be_empty<C>(because: &'static str) -> impl Fn(&str, &C) -> garde::
 pub fn one_file_name<C>(name: &str, _: &C) -> garde::Result {
     let path = Path::new(name);
     if path.file_name().is_none_or(|only| only != name) {
-        return Err(garde::Error::new("must be one file name"));
+        return Err(GardeError::new("must be one file name"));
     }
     Ok(())
 }

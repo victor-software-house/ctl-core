@@ -3,10 +3,9 @@
 use ctl_core::{formatdoc, indoc};
 
 use super::{Case, FAIL, TASK, case, flat, has, run_in};
-use crate::common::child;
+use crate::common::child::Scope;
 
-const CHILD: child::Scope =
-    child::Scope::new("CTL_CORE_INPUT_DOCUMENT_CHILD", "input_document::refusals");
+const CHILD: Scope = Scope::new("CTL_CORE_INPUT_DOCUMENT_CHILD", "input_document::refusals");
 
 /// Run a case, bind what the child wrote to `$out`, and in the child, which has
 /// run it, leave the test, or the loop with `continue`.

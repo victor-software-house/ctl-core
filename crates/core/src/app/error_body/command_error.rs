@@ -102,7 +102,7 @@ impl Error for CommandError {}
 mod tests {
     use std::num::NonZeroU8;
 
-    use anyhow::{Context as _, anyhow};
+    use anyhow::{Context as _, Error as AnyhowError, anyhow};
 
     use super::CommandError;
 
@@ -110,7 +110,7 @@ mod tests {
     fn find_reads_the_error_its_context_and_a_deeper_context() {
         let code = NonZeroU8::new(75).unwrap();
         let refused = CommandError::new("no room").code("no_room").exit_code(code);
-        let direct = anyhow::Error::new(refused.clone());
+        let direct = AnyhowError::new(refused.clone());
         assert_eq!(CommandError::find(&direct), Some(&refused));
         let wrapped = Err::<(), _>(anyhow!("refused"))
             .context(refused.clone())

@@ -1,5 +1,7 @@
 use super::*;
 use crate::catalog::Exposure;
+#[cfg(feature = "usage")]
+use crate::usage::{HiddenCommands, SpecOptions};
 
 #[test]
 fn cli_visibility_hides_commands_with_cli_false() {
@@ -33,7 +35,7 @@ fn usage_options_omits_hidden_and_exposure_hidden_subcommands() {
         .subcommand(Command::new("internal"));
     let app = App::<()>::new("toy")
         .command_meta(CommandMeta::new(["internal"]).expose(Exposure::all().hide_from_usage_spec()))
-        .usage_options(usage::SpecOptions::new().hidden_commands(usage::HiddenCommands::Omit));
+        .usage_options(SpecOptions::new().hidden_commands(HiddenCommands::Omit));
     apply_usage_visibility(&mut command, &app.command_meta);
     let rendered = (app.render_usage)(command, "toy");
     let cmds: Vec<&str> = rendered
