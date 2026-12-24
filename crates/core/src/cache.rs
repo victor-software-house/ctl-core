@@ -552,6 +552,11 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
         if expired_for_call {
             return None;
         }
+        if expired_for_cache {
+            let value = state.entries.get(key).map(|entry| entry.stored.clone());
+            drop(state);
+            return value;
+        }
         let seq = state.bump_seq();
         let value = state.entries.get_mut(key).map(|entry| {
             entry.last_accessed = now;

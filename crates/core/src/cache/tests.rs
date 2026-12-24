@@ -327,14 +327,21 @@ fn policy_override_preserves_cache_capacity_and_other_entries() {
     assert_eq!(cache.get("keep").as_deref(), Some("v1"));
 
     // A looser override (e.g. Lifetime::Process) can still read an unswept
-    // entry past the cache's default TTL without evicting it.
-    cache.clock.advance(Duration::from_secs(60));
-    let extended = cache
+    // entry past the cache's default TTL without evicting it or reviving its
+    // TTI clock for default-policy callers.
+    let tti_cache = Cache::with_clock(
+        CachePolicy::process_lifetime().with_time_to_idle(Duration::from_secs(10)),
+        ManualClock::new(),
+    );
+    tti_cache.insert("k".to_owned(), "v1".to_owned());
+    tti_cache.clock.advance(Duration::from_secs(15));
+    let extended = tti_cache
         .get_or_try_insert_with_policy::<&str, _>(
-            "keep".to_owned(),
+            "k".to_owned(),
             CachePolicy::process_lifetime(),
             || Ok("reloaded".to_owned()),
         )
         .expect("looser override reads unswept entry");
     assert_eq!(extended, "v1");
+    assert_eq!(tti_cache.get("k"), None);
 }
