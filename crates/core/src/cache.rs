@@ -561,16 +561,12 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
     /// Does nothing when the policy is [`Lifetime::Bypass`] or `max_entries` is
     /// `Some(0)`.
     pub fn insert(&self, key: K, value: V) {
-        self.insert_under_policy(key, value, self.policy);
-    }
-
-    fn insert_under_policy(&self, key: K, value: V, policy: CachePolicy) {
-        if policy.lifetime == Lifetime::Bypass || policy.max_entries == Some(0) {
+        if self.policy.lifetime == Lifetime::Bypass || self.policy.max_entries == Some(0) {
             return;
         }
         let now = self.clock.now();
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.purge_expired(now, policy);
+        state.purge_expired(now, self.policy);
         let seq = state.bump_seq();
         state.entries.insert(
             key,
@@ -582,7 +578,7 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
                 access_seq: seq,
             },
         );
-        if let Some(limit) = policy.max_entries {
+        if let Some(limit) = self.policy.max_entries {
             state.evict_lru_if_needed(limit);
         }
     }
@@ -602,11 +598,13 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
         self.get_or_try_insert_with_policy(key, self.policy, loader)
     }
 
-    /// Like [`Self::get_or_try_insert_with`], applying `policy` for this lookup
-    /// and store instead of the cache's default policy.
+    /// Like [`Self::get_or_try_insert_with`], applying `policy`'s lifetime and
+    /// idle window for this lookup instead of the cache's default policy.
     ///
-    /// Useful when a process-wide cache honors a per-call lifetime override
-    /// (such as `Lifetime::Bypass` or a tighter environment-supplied TTL).
+    /// Capacity bounds and expiration sweeps for other entries always remain
+    /// governed by the cache's own [`Self::policy`] so a per-call override
+    /// cannot bypass `max_entries` or prematurely purge entries held for other
+    /// callers.
     ///
     /// # Errors
     ///
@@ -627,7 +625,9 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
             return Ok(hit);
         }
         let computed = loader()?;
-        self.insert_under_policy(key, computed.clone(), policy);
+        if policy.max_entries != Some(0) {
+            self.insert(key, computed.clone());
+        }
         Ok(computed)
     }
 

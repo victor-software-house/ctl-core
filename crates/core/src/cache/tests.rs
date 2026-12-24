@@ -288,3 +288,31 @@ fn policy_builders_defaults_and_error_source_are_exercised() {
     let bad_unit = Lifetime::parse("10w").expect_err("unknown unit must fail");
     assert!(bad_unit.source().is_none());
 }
+
+#[test]
+fn policy_override_preserves_cache_capacity_and_other_entries() {
+    let cache = Cache::with_clock(
+        CachePolicy::ttl(Duration::from_secs(60)).with_max_entries(2),
+        ManualClock::new(),
+    );
+    cache.insert("keep".to_owned(), "v1".to_owned());
+    cache.clock.advance(Duration::from_secs(20));
+
+    // A tighter per-call TTL with no capacity cap must neither purge `keep`
+    // (still fresh under the cache's 60s policy) nor allow exceeding
+    // max_entries=2.
+    let unbounded_tight = CachePolicy::ttl(Duration::from_secs(5)).without_max_entries();
+    let _ = cache
+        .get_or_try_insert_with_policy::<&str, _>("second".to_owned(), unbounded_tight, || {
+            Ok("v2".to_owned())
+        })
+        .expect("insert second");
+    assert_eq!(cache.get("keep").as_deref(), Some("v1"));
+
+    let _ = cache
+        .get_or_try_insert_with_policy::<&str, _>("third".to_owned(), unbounded_tight, || {
+            Ok("v3".to_owned())
+        })
+        .expect("insert third");
+    assert_eq!(cache.len(), 2);
+}
