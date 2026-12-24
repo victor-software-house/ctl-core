@@ -538,12 +538,18 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
         }
         let now = self.clock.now();
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let expired = state
-            .entries
-            .get(key)
-            .is_some_and(|entry| entry.is_expired(now, policy));
-        if expired {
+        let (expired_for_call, expired_for_cache) =
+            state.entries.get(key).map_or((false, false), |entry| {
+                (
+                    entry.is_expired(now, policy),
+                    entry.is_expired(now, self.policy),
+                )
+            });
+        if expired_for_cache {
             state.entries.remove(key);
+            return None;
+        }
+        if expired_for_call {
             return None;
         }
         let seq = state.bump_seq();

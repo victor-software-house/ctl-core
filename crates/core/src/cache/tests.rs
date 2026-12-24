@@ -315,4 +315,14 @@ fn policy_override_preserves_cache_capacity_and_other_entries() {
         })
         .expect("insert third");
     assert_eq!(cache.len(), 2);
+
+    // If a tighter override misses on `keep` and its loader fails, `keep` must
+    // remain cached for callers using the cache's own policy.
+    let err = cache
+        .get_or_try_insert_with_policy("keep".to_owned(), unbounded_tight, || {
+            Err::<String, &str>("loader failed")
+        })
+        .expect_err("loader error must propagate");
+    assert_eq!(err, "loader failed");
+    assert_eq!(cache.get("keep").as_deref(), Some("v1"));
 }
