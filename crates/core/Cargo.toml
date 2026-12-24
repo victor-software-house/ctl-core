@@ -38,7 +38,7 @@ cli = ["dep:clap"]
 ## Semantic presentation documents without a terminal engine. Adds
 ## `ctl-text` for validated `Link` values, `ctl-macros` for compile-time
 ## `doc!` and `text!` macros, and `unindent` for runtime `CodeBlock::dedent`.
-document = ["dep:ctl-text", "dep:ctl-macros", "dep:unindent"]
+document = ["ctl-text/styled", "dep:ctl-macros", "dep:unindent"]
 
 ## Serde models.
 json = ["dep:serde"]
@@ -55,7 +55,7 @@ highlight = ["render", "dep:nishiki"]
 
 ## Which characters are unsafe to print as they are
 ## (`unsafe_chars::is_unsafe`), re-exported from `ctl-text`.
-unsafe-chars = ["dep:ctl-text"]
+unsafe-chars = ["ctl-text/styled"]
 
 ## JSON Schema for the envelope and enums, plus the declarative schema
 ## registry (`ctl_core::schema`) for rendering and drift-checking committed
@@ -260,7 +260,7 @@ ctl-input = { workspace = true, optional = true }
 ctl-layout = { workspace = true, optional = true }
 ctl-macros = { workspace = true, optional = true }
 ctl-term = { workspace = true, optional = true }
-ctl-text = { workspace = true, optional = true }
+ctl-text = { workspace = true, default-features = false }
 
 [dev-dependencies]
 ctl-fixture.workspace = true

@@ -14,7 +14,7 @@ pub mod http;
 #[cfg(feature = "blocking")]
 pub mod blocking;
 
-pub use auth::{AuthError, SensitiveHeader, Token, TokenResolver};
+pub use auth::{AuthError, SensitiveHeader, Token, TokenResolver, run_token_command};
 #[cfg(feature = "blocking")]
 pub use blocking::{BlockingError, BlockingRunner};
 pub use hosts::{AllowedHosts, HostError};

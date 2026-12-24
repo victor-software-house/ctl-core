@@ -6,6 +6,7 @@ use std::process::Command;
 use std::{env, io};
 
 use bon::Builder;
+use ctl_text::StrExt;
 use reqwest::header::HeaderValue;
 use thiserror::Error;
 
@@ -19,6 +20,13 @@ impl Token {
     #[must_use]
     pub fn new(value: impl Into<String>) -> Self {
         Self(value.into())
+    }
+
+    /// Trims `raw` and wraps it as a [`Token`] when non-blank, returning
+    /// `None` when empty or whitespace-only.
+    #[must_use]
+    pub fn from_non_blank(raw: &str) -> Option<Self> {
+        raw.non_blank().map(Self::new)
     }
 
     /// Exposes the raw token string for constructing authenticated requests.
@@ -206,7 +214,61 @@ impl TokenResolver {
             .build()
     }
 
-    /// Resolves a token using process environment variables.
+    /// Resolves a token from explicit value or configured environment variables
+    /// only, without executing any token command or consulting a cache.
+    #[must_use]
+    pub fn resolve_env(&self) -> Option<Token> {
+        self.resolve_env_with(|key| env::var(key).ok())
+    }
+
+    /// Resolves a token from explicit value or caller-supplied environment
+    /// lookup only, without executing any token command or consulting a cache.
+    #[must_use]
+    pub fn resolve_env_with<F>(&self, lookup_env: F) -> Option<Token>
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        self.explicit
+            .as_deref()
+            .and_then(Token::from_non_blank)
+            .or_else(|| {
+                self.env_vars
+                    .iter()
+                    .find_map(|var| lookup_env(var).as_deref().and_then(Token::from_non_blank))
+            })
+    }
+
+    /// Returns the trimmed token command when configured, or `None` when unset
+    /// or blank.
+    #[must_use]
+    pub fn command(&self) -> Option<&str> {
+        self.command.as_deref().and_then(StrExt::non_blank)
+    }
+
+    /// Builds the missing-token [`AuthError`] describing the configured
+    /// environment variables and pre-filled creation URL.
+    #[must_use]
+    pub fn missing_token_error(&self) -> AuthError {
+        let creation_url = self.github_creation_url();
+        let env_hint = if self.env_vars.is_empty() {
+            "an authentication token".to_owned()
+        } else {
+            self.env_vars.join(" or ")
+        };
+        let message = creation_url.as_ref().map_or_else(
+            || format!("missing forge authentication token; set {env_hint}"),
+            |url| {
+                format!("missing forge authentication token; set {env_hint} (create one at {url})")
+            },
+        );
+        AuthError::MissingToken {
+            message,
+            creation_url,
+        }
+    }
+
+    /// Resolves a token using process environment variables and direct command
+    /// execution.
     ///
     /// # Errors
     ///
@@ -227,65 +289,52 @@ impl TokenResolver {
     where
         F: Fn(&str) -> Option<String>,
     {
-        if let Some(explicit) = self.explicit.as_deref() {
-            let trimmed = explicit.trim();
-            if !trimmed.is_empty() {
-                return Ok(Token::new(trimmed));
-            }
-        }
+        self.resolve_with_command(lookup_env, run_token_command)
+    }
 
-        for var in &self.env_vars {
-            if let Some(value) = lookup_env(var) {
-                let trimmed = value.trim();
-                if !trimmed.is_empty() {
-                    return Ok(Token::new(trimmed));
-                }
-            }
+    /// Resolves a token by checking explicit and environment sources first,
+    /// delegating to `run_command` only when those are absent and a command is
+    /// configured.
+    ///
+    /// Callers can pair this with `ctl_core::cache::Cache` so command execution
+    /// is cached independently from environment lookup.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError`] when no source produces a token or `run_command`
+    /// fails.
+    pub fn resolve_with_command<E, R>(
+        &self,
+        lookup_env: E,
+        run_command: R,
+    ) -> Result<Token, AuthError>
+    where
+        E: Fn(&str) -> Option<String>,
+        R: FnOnce(&str) -> Result<Token, AuthError>,
+    {
+        match (self.resolve_env_with(lookup_env), self.command()) {
+            (Some(token), _) => Ok(token),
+            (None, Some(cmd)) => run_command(cmd),
+            (None, None) => Err(self.missing_token_error()),
         }
-
-        if let Some(cmd_str) = self.command.as_deref() {
-            let trimmed = cmd_str.trim();
-            if !trimmed.is_empty() {
-                return run_token_command(trimmed);
-            }
-        }
-
-        let creation_url = self.github_creation_url();
-        let env_hint = if self.env_vars.is_empty() {
-            "an authentication token".to_owned()
-        } else {
-            self.env_vars.join(" or ")
-        };
-        let message = creation_url.as_ref().map_or_else(
-            || format!("missing forge authentication token; set {env_hint}"),
-            |url| {
-                format!("missing forge authentication token; set {env_hint} (create one at {url})")
-            },
-        );
-        Err(AuthError::MissingToken {
-            message,
-            creation_url,
-        })
     }
 
     /// Formats the pre-filled GitHub classic token creation URL when a host is
     /// configured.
     #[must_use]
     pub fn github_creation_url(&self) -> Option<String> {
-        let host = self.token_url_host.as_deref()?.trim();
-        if host.is_empty() {
-            return None;
-        }
+        let host = self.token_url_host.as_deref().and_then(StrExt::non_blank)?;
         let scopes = self.token_url_scopes.join(",");
         let mut query_parts = Vec::new();
         if !scopes.is_empty() {
             query_parts.push(format!("scopes={}", percent_encode_query(&scopes)));
         }
-        if let Some(desc) = self.token_url_description.as_deref() {
-            let trimmed = desc.trim();
-            if !trimmed.is_empty() {
-                query_parts.push(format!("description={}", percent_encode_query(trimmed)));
-            }
+        if let Some(desc) = self
+            .token_url_description
+            .as_deref()
+            .and_then(StrExt::non_blank)
+        {
+            query_parts.push(format!("description={}", percent_encode_query(desc)));
         }
         if query_parts.is_empty() {
             Some(format!("https://{host}/settings/tokens/new"))
@@ -298,7 +347,16 @@ impl TokenResolver {
     }
 }
 
-fn run_token_command(command: &str) -> Result<Token, AuthError> {
+/// Executes a token command parsed via `shell-words` directly without a shell
+/// and returns the trimmed first line of stdout as a redacted [`Token`].
+///
+/// # Errors
+///
+/// Returns [`AuthError::InvalidCommand`] on malformed syntax or empty command,
+/// [`AuthError::CommandSpawn`] if spawning fails, [`AuthError::CommandFailed`]
+/// on non-zero exit (without capturing stderr), or
+/// [`AuthError::EmptyCommandOutput`] when stdout is empty.
+pub fn run_token_command(command: &str) -> Result<Token, AuthError> {
     let words = shell_words::split(command).map_err(|err| AuthError::InvalidCommand {
         reason: err.to_string(),
     })?;

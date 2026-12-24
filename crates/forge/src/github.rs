@@ -19,8 +19,13 @@ use std::time::Duration;
 use std::{env, fmt};
 
 use bon::Builder;
+use ctl_text::StrExt;
+#[cfg(feature = "github-rest")]
+use generated::client::{Client as RestClient, Error as RestError};
 use reqwest::Client as HttpClient;
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName};
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, RETRY_AFTER};
+#[cfg(feature = "github-git")]
+pub use rest::RefUpdateMode;
 #[cfg(feature = "github-pulls")]
 pub use rest::{
     CreatePullRequest, PullRequestDraft, PullRequestHead, PullRequestSummary, UpdatePullRequest,
@@ -28,7 +33,7 @@ pub use rest::{
 use thiserror::Error;
 
 use crate::auth::{AuthError, SensitiveHeader, Token, TokenResolver};
-use crate::hosts::{AllowedHosts, HostError, normalize_github_host};
+use crate::hosts::{AllowedHosts, HostError, is_loopback_http_url, normalize_github_host};
 use crate::http::{DEFAULT_HTTP_TIMEOUT, HttpError, build_redirect_free_client, insert_header};
 
 /// Default pinned GitHub REST API version header (`X-GitHub-Api-Version`).
@@ -237,6 +242,113 @@ impl GitHubError {
             } => false,
         }
     }
+
+    /// Returns the HTTP status code when this error came from an HTTP response.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        match self {
+            Self::HttpStatus {
+                operation: _,
+                status,
+                rate_limit_remaining: _,
+                retry_after: _,
+                body: _,
+            } => Some(*status),
+            Self::Host(_)
+            | Self::Auth(_)
+            | Self::Http(_)
+            | Self::Transport {
+                operation: _,
+                source: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: _,
+                message: _,
+            }
+            | Self::Decode {
+                operation: _,
+                message: _,
+            } => None,
+        }
+    }
+
+    /// Returns `true` when GitHub answered HTTP 404 Not Found.
+    #[must_use]
+    pub const fn is_not_found(&self) -> bool {
+        matches!(self.status(), Some(404))
+    }
+
+    /// Returns `true` when GitHub answered HTTP 403 Forbidden.
+    #[must_use]
+    pub const fn is_forbidden(&self) -> bool {
+        matches!(self.status(), Some(403))
+    }
+
+    /// Returns `true` when GitHub answered HTTP 422 Unprocessable Entity.
+    #[must_use]
+    pub const fn is_validation_failed(&self) -> bool {
+        matches!(self.status(), Some(422))
+    }
+
+    /// Returns the redacted HTTP response body when this error came from an
+    /// HTTP response.
+    #[must_use]
+    pub fn response_body(&self) -> Option<&str> {
+        match self {
+            Self::HttpStatus {
+                operation: _,
+                status: _,
+                rate_limit_remaining: _,
+                retry_after: _,
+                body,
+            } => Some(body.as_str()),
+            Self::Host(_)
+            | Self::Auth(_)
+            | Self::Http(_)
+            | Self::Transport {
+                operation: _,
+                source: _,
+            }
+            | Self::GraphQl {
+                operation: _,
+                rate_limited: _,
+                message: _,
+            }
+            | Self::Decode {
+                operation: _,
+                message: _,
+            } => None,
+        }
+    }
+
+    /// Returns `true` when the failure is a response decoding or invalid
+    /// payload error.
+    #[must_use]
+    pub const fn is_decode(&self) -> bool {
+        matches!(
+            self,
+            Self::Decode {
+                operation: _,
+                message: _,
+            }
+        )
+    }
+
+    /// Returns `true` when the failure is transient or unavailable: transport
+    /// error, HTTP 5xx, or a GitHub rate-limit refusal.
+    #[must_use]
+    pub fn is_transient(&self) -> bool {
+        self.is_rate_limited()
+            || matches!(self.status(), Some(500..=599))
+            || matches!(
+                self,
+                Self::Transport {
+                    operation: _,
+                    source: _,
+                }
+            )
+    }
 }
 
 /// Authenticated GitHub API client sharing one redirect-free `reqwest::Client`.
@@ -248,7 +360,7 @@ pub struct GitHubClient {
     token: Token,
     http: HttpClient,
     #[cfg(feature = "github-rest")]
-    rest: generated::client::Client,
+    rest: RestClient,
 }
 
 impl fmt::Debug for GitHubClient {
@@ -275,12 +387,10 @@ impl GitHubClient {
     pub fn new(config: &GitHubConfig) -> Result<Self, GitHubError> {
         let env_api_url = env::var("GITHUB_API_URL")
             .ok()
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty());
+            .and_then(|value| value.non_blank().map(ToOwned::to_owned));
         let env_graphql_url = env::var("GITHUB_GRAPHQL_URL")
             .ok()
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty());
+            .and_then(|value| value.non_blank().map(ToOwned::to_owned));
         Self::new_with_env_urls(config, env_api_url.as_deref(), env_graphql_url.as_deref())
     }
 
@@ -315,12 +425,8 @@ impl GitHubClient {
 
         // 2. Resolve and validate effective REST and GraphQL base URLs BEFORE
         //    token resolution.
-        let custom_api_base = config
-            .api_base_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .or_else(|| env_api_url.map(str::trim).filter(|value| !value.is_empty()));
+        let explicit_api_base = config.api_base_url.as_deref().and_then(StrExt::non_blank);
+        let custom_api_base = explicit_api_base.or_else(|| env_api_url.and_then(StrExt::non_blank));
         let effective_api_base = custom_api_base.map_or_else(
             || default_api_base_for_host(&host),
             |raw| raw.trim_end_matches('/').to_owned(),
@@ -328,20 +434,22 @@ impl GitHubClient {
         let validated_api = config.allowed_hosts.validate_url(&effective_api_base)?;
         let api_base_url = validated_api.as_str().trim_end_matches('/').to_owned();
 
-        let effective_graphql = config
-            .graphql_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .or_else(|| {
-                env_graphql_url
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-            })
-            .map_or_else(
-                || default_graphql_url_for(&host, custom_api_base.map(|_| api_base_url.as_str())),
-                |raw| raw.trim_end_matches('/').to_owned(),
-            );
+        let explicit_graphql = config.graphql_url.as_deref().and_then(StrExt::non_blank);
+        let env_graphql = env_graphql_url.and_then(StrExt::non_blank);
+        let api_is_loopback = is_loopback_http_url(&api_base_url);
+        let chosen_graphql = explicit_graphql.or_else(|| {
+            if explicit_api_base.is_some() {
+                None
+            } else if api_is_loopback {
+                env_graphql.filter(|url| is_loopback_http_url(url))
+            } else {
+                env_graphql
+            }
+        });
+        let effective_graphql = chosen_graphql.map_or_else(
+            || default_graphql_url_for(&host, custom_api_base.map(|_| api_base_url.as_str())),
+            |raw| raw.trim_end_matches('/').to_owned(),
+        );
         let validated_graphql = config.allowed_hosts.validate_url(&effective_graphql)?;
         let graphql_url = validated_graphql.as_str().trim_end_matches('/').to_owned();
 
@@ -360,7 +468,7 @@ impl GitHubClient {
         let http = build_redirect_free_client(&config.user_agent, config.timeout, default_headers)?;
 
         #[cfg(feature = "github-rest")]
-        let rest = generated::client::Client::with_client(&api_base_url, http.clone());
+        let rest = RestClient::with_client(&api_base_url, http.clone());
 
         Ok(Self {
             host,
@@ -406,54 +514,86 @@ impl GitHubClient {
     /// Underlying `progeny`-generated typed GitHub REST client.
     #[cfg(feature = "github-rest")]
     #[must_use]
-    pub const fn rest(&self) -> &generated::client::Client {
+    pub const fn rest(&self) -> &RestClient {
         &self.rest
     }
 
-    #[cfg(any(
-        feature = "github-git",
-        feature = "github-repos",
-        feature = "github-pulls",
-        feature = "github-graphql"
-    ))]
     pub(crate) fn redact_bytes(&self, bytes: &[u8]) -> String {
         let raw = String::from_utf8_lossy(bytes);
         self.token.redact(raw.trim())
     }
 
-    #[cfg(any(
-        feature = "github-git",
-        feature = "github-repos",
-        feature = "github-pulls",
-        feature = "github-graphql"
-    ))]
+    #[cfg(any(feature = "github-rest", feature = "github-graphql"))]
     pub(crate) fn redact_str(&self, text: &str) -> String {
         self.token.redact(text.trim())
     }
 
-    #[cfg(any(
-        feature = "github-git",
-        feature = "github-repos",
-        feature = "github-pulls"
-    ))]
-    pub(crate) async fn map_rest_error<E: fmt::Debug>(
+    /// Reads a raw `reqwest::Response`, converting transport failures and
+    /// non-2xx responses into redacted [`GitHubError`] values with rate-limit
+    /// headers preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError::Transport`] when reading the response body fails
+    /// or [`GitHubError::HttpStatus`] when the HTTP status is not 2xx.
+    pub async fn read_response_bytes(
         &self,
         operation: &'static str,
-        err: generated::client::Error<E>,
+        response: reqwest::Response,
+    ) -> Result<Vec<u8>, GitHubError> {
+        let status = response.status();
+        let rate_limit_remaining = parse_rate_limit_remaining(response.headers());
+        let retry_after = parse_retry_after(response.headers());
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|source| GitHubError::Transport {
+                operation,
+                source: source.without_url(),
+            })?;
+        if !status.is_success() {
+            return Err(GitHubError::HttpStatus {
+                operation,
+                status: status.as_u16(),
+                rate_limit_remaining,
+                retry_after,
+                body: self.redact_bytes(&bytes),
+            });
+        }
+        Ok(bytes.to_vec())
+    }
+
+    /// Converts a `progeny`-generated REST error into [`GitHubError`],
+    /// redacting credentials from every response body and preserving
+    /// rate-limit headers and non-2xx HTTP status classification.
+    #[cfg(feature = "github-rest")]
+    pub async fn map_rest_error<E: fmt::Debug>(
+        &self,
+        operation: &'static str,
+        err: RestError<E>,
     ) -> GitHubError {
         match err {
-            generated::client::Error::Request(source) => GitHubError::Transport {
+            RestError::Request(source) => GitHubError::Transport {
                 operation,
                 source: source.without_url(),
             },
-            generated::client::Error::Declared(resp) => GitHubError::HttpStatus {
-                operation,
-                status: resp.status().as_u16(),
-                rate_limit_remaining: parse_rate_limit_remaining(resp.headers()),
-                retry_after: parse_retry_after(resp.headers()),
-                body: self.redact_str(&format!("{:?}", resp.into_value())),
-            },
-            generated::client::Error::UnexpectedStatus(resp) => {
+            RestError::Declared(resp) => {
+                let status = resp.status().as_u16();
+                let rate_limit_remaining = parse_rate_limit_remaining(resp.headers());
+                let retry_after = parse_retry_after(resp.headers());
+                let raw = resp
+                    .raw_body()
+                    .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+                let detail = raw.unwrap_or_else(|| format!("{:?}", resp.into_value()));
+                GitHubError::HttpStatus {
+                    operation,
+                    status,
+                    rate_limit_remaining,
+                    retry_after,
+                    body: self.redact_str(&detail),
+                }
+            }
+            RestError::UnexpectedStatus(resp) => {
                 let status = resp.status().as_u16();
                 let rate_limit_remaining = parse_rate_limit_remaining(resp.headers());
                 let retry_after = parse_retry_after(resp.headers());
@@ -469,12 +609,19 @@ impl GitHubClient {
                     body,
                 }
             }
-            other @ (generated::client::Error::BodyRead(_)
-            | generated::client::Error::Decode(_)
-            | generated::client::Error::HeaderDecode(_)
-            | generated::client::Error::BodyTooLarge(_)
-            | generated::client::Error::DegradedPage(_)
-            | generated::client::Error::UnsendablePath {
+            RestError::Decode(err) if !err.status().is_success() => GitHubError::HttpStatus {
+                operation,
+                status: err.status().as_u16(),
+                rate_limit_remaining: None,
+                retry_after: None,
+                body: self.redact_str(&err.to_string()),
+            },
+            other @ (RestError::BodyRead(_)
+            | RestError::Decode(_)
+            | RestError::HeaderDecode(_)
+            | RestError::BodyTooLarge(_)
+            | RestError::DegradedPage(_)
+            | RestError::UnsendablePath {
                 parameter: _,
                 rendered: _,
             }) => GitHubError::Decode {
@@ -485,33 +632,22 @@ impl GitHubClient {
     }
 }
 
-#[cfg(any(
-    feature = "github-git",
-    feature = "github-repos",
-    feature = "github-pulls",
-    feature = "github-graphql"
-))]
-pub(crate) fn parse_rate_limit_remaining(headers: &HeaderMap) -> Option<u64> {
+/// Parses GitHub's `x-ratelimit-remaining` header when present and numeric.
+#[must_use]
+pub fn parse_rate_limit_remaining(headers: &HeaderMap) -> Option<u64> {
     headers
         .get("x-ratelimit-remaining")
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.trim().parse().ok())
 }
 
-#[cfg(any(
-    feature = "github-git",
-    feature = "github-repos",
-    feature = "github-pulls",
-    feature = "github-graphql"
-))]
-pub(crate) fn parse_retry_after(headers: &HeaderMap) -> Option<String> {
-    use reqwest::header::RETRY_AFTER;
-
+/// Parses the HTTP `retry-after` header when present and non-empty.
+#[must_use]
+pub fn parse_retry_after(headers: &HeaderMap) -> Option<String> {
     headers
         .get(RETRY_AFTER)
         .and_then(|value| value.to_str().ok())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(StrExt::non_blank)
         .map(ToOwned::to_owned)
 }
 

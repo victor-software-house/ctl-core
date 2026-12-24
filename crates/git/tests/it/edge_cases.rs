@@ -632,3 +632,33 @@ mod push_edge_cases {
         }
     }
 }
+
+#[cfg(feature = "push")]
+#[test]
+fn allowed_hosts_with_url_permits_https_and_loopback_only() {
+    use ctl_git::{AllowedHosts, PushError};
+
+    let hosts = AllowedHosts::new(["github.com"])
+        .with_url("https://ghe.example.com/acme/demo.git")
+        .with_url("http://127.0.0.1:4242/acme/demo.git")
+        .with_url("http://evil.example.com/acme/demo.git")
+        .with_url("not a url");
+
+    let ghe = hosts
+        .validate_url("https://ghe.example.com/acme/demo.git")
+        .expect("https enterprise host must be allowed");
+    assert_eq!(ghe.host_str(), Some("ghe.example.com"));
+
+    let loopback = hosts
+        .validate_url("http://127.0.0.1:4242/acme/demo.git")
+        .expect("loopback http host must be allowed");
+    assert_eq!(loopback.host_str(), Some("127.0.0.1"));
+
+    let err = hosts
+        .validate_url("http://evil.example.com/acme/demo.git")
+        .expect_err("non-loopback cleartext host must stay rejected");
+    assert!(
+        matches!(err, PushError::InsecureScheme { url: _ }),
+        "{err:?}"
+    );
+}

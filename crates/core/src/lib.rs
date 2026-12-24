@@ -83,6 +83,9 @@
 //!   config from YAML or TOML, and reports every problem on its file and line.
 //!   [`input::FieldPath`] and [`input::Input::place`] place a problem of the
 //!   CLI's own the same way.
+//! - [`cache::Cache`] provides bounded, TTL/TTI-aware in-memory caching with
+//!   explicit invalidation and an injectable [`cache::Clock`], decoupled from
+//!   environment-variable resolution.
 //!
 //! ## How output flows
 //!
@@ -248,7 +251,6 @@
     doc = "",
     doc = "[`RenderOptions`]: crate#cargo-features",
     doc = "[`Theme`]: crate#cargo-features",
-    doc = "[`mod@text`]: crate#cargo-features",
     doc = "[`layout`]: crate#cargo-features",
     doc = "[`text::Text`]: crate#cargo-features"
 )]
@@ -290,6 +292,7 @@ extern crate self as ctl_core;
 
 #[cfg(feature = "app")]
 pub mod app;
+pub mod cache;
 #[cfg(feature = "app")]
 pub use app::catalog;
 #[cfg(feature = "mcp")]
@@ -355,7 +358,6 @@ pub use ctl_macros::{doc, text};
 pub use ctl_macros::{skill, topic};
 #[cfg(any(feature = "view", feature = "help", feature = "live"))]
 pub use ctl_term as term;
-#[cfg(feature = "render")]
 pub use ctl_text as text;
 #[cfg(feature = "unsafe-chars")]
 pub use ctl_text::unsafe_chars;

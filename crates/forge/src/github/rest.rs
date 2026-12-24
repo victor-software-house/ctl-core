@@ -1,8 +1,29 @@
 //! High-level feature-gated GitHub REST helpers layered over the generated
 //! `2026-03-10` client.
 
+#[cfg(feature = "github-git")]
+use std::fmt::Write as _;
+
 #[cfg(feature = "github-pulls")]
 use bon::Builder;
+#[cfg(feature = "github-git")]
+use generated::client::{
+    Error as RestError, GitCreateRefParams, GitGetCommitError, GitGetCommitParams,
+};
+#[cfg(feature = "github-pulls")]
+use generated::client::{PullsCreateParams, PullsGetParams, PullsListParams, PullsUpdateParams};
+#[cfg(feature = "github-repos")]
+use generated::client::{ReposGetParams, ReposUpdateParams};
+#[cfg(feature = "github-repos")]
+use generated::types::ReposUpdateBody;
+#[cfg(feature = "github-git")]
+use generated::types::read::GitRef;
+#[cfg(feature = "github-pulls")]
+use generated::types::read::PullRequest;
+#[cfg(feature = "github-git")]
+use generated::types::{GitUpdateRefBody, PullRequestStackBase};
+#[cfg(feature = "github-pulls")]
+use generated::types::{IssuesListState, PullsCreateBody, PullsUpdateBody};
 
 #[cfg(any(
     feature = "github-git",
@@ -10,6 +31,18 @@ use bon::Builder;
     feature = "github-pulls"
 ))]
 use super::{GitHubClient, GitHubError, generated};
+
+/// Whether [`GitHubClient::update_ref`] requires a fast-forward update or
+/// forces the reference to point at the new commit SHA.
+#[cfg(feature = "github-git")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum RefUpdateMode {
+    /// Reject non-fast-forward updates (`force: false`).
+    #[default]
+    FastForward,
+    /// Allow non-fast-forward updates (`force: true`).
+    Force,
+}
 
 #[cfg(feature = "github-git")]
 impl GitHubClient {
@@ -27,18 +60,17 @@ impl GitHubClient {
         repo: &str,
         sha: &str,
     ) -> Result<bool, GitHubError> {
-        let params = generated::client::GitGetCommitParams {
+        let params = GitGetCommitParams {
             owner: owner.to_owned(),
             repo: repo.to_owned(),
             commit_sha: sha.to_owned(),
         };
         match self.rest.git_get_commit(params).send().await {
             Ok(_) => Ok(true),
-            Err(generated::client::Error::Declared(resp))
+            Err(RestError::Declared(resp))
                 if matches!(
                     resp.value(),
-                    generated::client::GitGetCommitError::NotFound(_)
-                        | generated::client::GitGetCommitError::Conflict(_)
+                    GitGetCommitError::NotFound(_) | GitGetCommitError::Conflict(_)
                 ) =>
             {
                 Ok(false)
@@ -61,10 +93,10 @@ impl GitHubClient {
         ref_name: &str,
         sha: &str,
     ) -> Result<String, GitHubError> {
-        let params = generated::client::GitCreateRefParams {
+        let params = GitCreateRefParams {
             owner: owner.to_owned(),
             repo: repo.to_owned(),
-            body: generated::types::PullRequestStackBase {
+            body: PullRequestStackBase {
                 ref_: ref_name.to_owned(),
                 sha: sha.to_owned(),
             },
@@ -78,6 +110,174 @@ impl GitHubClient {
             Err(err) => Err(self.map_rest_error("git_create_ref", err).await),
         }
     }
+
+    /// Reads a Git reference (`tags/<tag>` or `heads/<branch>`) via
+    /// `GET /repos/{owner}/{repo}/git/ref/{ref_path}`, preserving `/`
+    /// separators between encoded path segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] when any path segment is empty or a dot
+    /// traversal segment (`.` or `..`), or on API, decode, or transport
+    /// failure.
+    pub async fn get_ref(
+        &self,
+        owner: &str,
+        repo: &str,
+        ref_path: &str,
+    ) -> Result<GitRef, GitHubError> {
+        let url = self.git_ref_url("git_get_ref", "ref", owner, repo, ref_path)?;
+        let response =
+            self.http
+                .get(&url)
+                .send()
+                .await
+                .map_err(|source| GitHubError::Transport {
+                    operation: "git_get_ref",
+                    source: source.without_url(),
+                })?;
+        let bytes = self.read_response_bytes("git_get_ref", response).await?;
+        serde_json::from_slice(&bytes).map_err(|err| GitHubError::Decode {
+            operation: "git_get_ref",
+            message: self.redact_str(&err.to_string()),
+        })
+    }
+
+    /// Updates an existing Git reference (`heads/<branch>` or `tags/<tag>`) to
+    /// `sha` via `PATCH /repos/{owner}/{repo}/git/refs/{ref_path}`, preserving
+    /// `/` separators between encoded path segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] when any path segment is empty or a dot
+    /// traversal segment (`.` or `..`), or on API or transport failure.
+    pub async fn update_ref(
+        &self,
+        owner: &str,
+        repo: &str,
+        ref_path: &str,
+        sha: &str,
+        mode: RefUpdateMode,
+    ) -> Result<(), GitHubError> {
+        let url = self.git_ref_url("git_update_ref", "refs", owner, repo, ref_path)?;
+        let body = GitUpdateRefBody {
+            sha: sha.to_owned(),
+            force: Some(matches!(mode, RefUpdateMode::Force)),
+        };
+        let response = self
+            .http
+            .patch(&url)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|source| GitHubError::Transport {
+                operation: "git_update_ref",
+                source: source.without_url(),
+            })?;
+        let _ = self.read_response_bytes("git_update_ref", response).await?;
+        Ok(())
+    }
+
+    /// Deletes a Git reference (`heads/<branch>` or `tags/<tag>`) via
+    /// `DELETE /repos/{owner}/{repo}/git/refs/{ref_path}`, preserving `/`
+    /// separators between encoded path segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitHubError`] when any path segment is empty or a dot
+    /// traversal segment (`.` or `..`), or on API or transport failure.
+    pub async fn delete_ref(
+        &self,
+        owner: &str,
+        repo: &str,
+        ref_path: &str,
+    ) -> Result<(), GitHubError> {
+        let url = self.git_ref_url("git_delete_ref", "refs", owner, repo, ref_path)?;
+        let response =
+            self.http
+                .delete(&url)
+                .send()
+                .await
+                .map_err(|source| GitHubError::Transport {
+                    operation: "git_delete_ref",
+                    source: source.without_url(),
+                })?;
+        let _ = self.read_response_bytes("git_delete_ref", response).await?;
+        Ok(())
+    }
+
+    fn git_ref_url(
+        &self,
+        operation: &'static str,
+        resource: &str,
+        owner: &str,
+        repo: &str,
+        ref_path: &str,
+    ) -> Result<String, GitHubError> {
+        let base = &self.api_base_url;
+        let owner = encode_single_segment(operation, "owner", owner)?;
+        let repo = encode_single_segment(operation, "repo", repo)?;
+        let encoded_ref = encode_ref_path(operation, ref_path)?;
+        Ok(format!(
+            "{base}/repos/{owner}/{repo}/git/{resource}/{encoded_ref}"
+        ))
+    }
+}
+
+#[cfg(feature = "github-git")]
+fn is_unsafe_path_segment(segment: &str) -> bool {
+    segment.is_empty()
+        || segment == "."
+        || segment == ".."
+        || segment.contains('/')
+        || segment.contains('\\')
+}
+
+#[cfg(feature = "github-git")]
+fn encode_single_segment(
+    operation: &'static str,
+    field: &str,
+    segment: &str,
+) -> Result<String, GitHubError> {
+    if is_unsafe_path_segment(segment) {
+        return Err(GitHubError::Decode {
+            operation,
+            message: format!("invalid URL path segment for `{field}`"),
+        });
+    }
+    Ok(percent_encode_segment(segment))
+}
+
+#[cfg(feature = "github-git")]
+fn percent_encode_segment(segment: &str) -> String {
+    let mut out = String::with_capacity(segment.len());
+    for byte in segment.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
+#[cfg(feature = "github-git")]
+fn encode_ref_path(operation: &'static str, ref_path: &str) -> Result<String, GitHubError> {
+    let segments: Vec<&str> = ref_path.split('/').collect();
+    if segments
+        .iter()
+        .any(|segment| is_unsafe_path_segment(segment))
+    {
+        return Err(GitHubError::Decode {
+            operation,
+            message: "invalid URL path segment in `ref_path`".to_owned(),
+        });
+    }
+    Ok(segments
+        .into_iter()
+        .map(percent_encode_segment)
+        .collect::<Vec<_>>()
+        .join("/"))
 }
 
 #[cfg(feature = "github-repos")]
@@ -93,7 +293,7 @@ impl GitHubClient {
         owner: &str,
         repo: &str,
     ) -> Result<Option<String>, GitHubError> {
-        let params = generated::client::ReposGetParams {
+        let params = ReposGetParams {
             owner: owner.to_owned(),
             repo: repo.to_owned(),
         };
@@ -116,11 +316,11 @@ impl GitHubClient {
         repo: &str,
         default_branch: &str,
     ) -> Result<(), GitHubError> {
-        let body = generated::types::ReposUpdateBody {
+        let body = ReposUpdateBody {
             default_branch: Some(default_branch.to_owned()),
             ..Default::default()
         };
-        let params = generated::client::ReposUpdateParams {
+        let params = ReposUpdateParams {
             owner: owner.to_owned(),
             repo: repo.to_owned(),
             body: Some(body),
@@ -233,10 +433,10 @@ impl GitHubClient {
         base_branch: Option<&str>,
     ) -> Result<Option<PullRequestSummary>, GitHubError> {
         let target_full_name = format!("{owner}/{repo}");
-        let params = generated::client::PullsListParams {
+        let params = PullsListParams {
             owner: owner.to_owned(),
             repo: repo.to_owned(),
-            state: Some(generated::types::IssuesListState::Open),
+            state: Some(IssuesListState::Open),
             head: Some(format!("{owner}:{head_branch}")),
             base: base_branch.map(ToOwned::to_owned),
             sort: None,
@@ -288,10 +488,10 @@ impl GitHubClient {
         &self,
         request: &CreatePullRequest<'_>,
     ) -> Result<PullRequestSummary, GitHubError> {
-        let params = generated::client::PullsCreateParams {
+        let params = PullsCreateParams {
             owner: request.owner.to_owned(),
             repo: request.repo.to_owned(),
-            body: generated::types::PullsCreateBody {
+            body: PullsCreateBody {
                 title: Some(request.title.to_owned()),
                 head: request.head.to_owned(),
                 base: request.base.to_owned(),
@@ -326,11 +526,11 @@ impl GitHubClient {
                 request.number
             ),
         })?;
-        let params = generated::client::PullsUpdateParams {
+        let params = PullsUpdateParams {
             owner: request.owner.to_owned(),
             repo: request.repo.to_owned(),
             pull_number,
-            body: Some(generated::types::PullsUpdateBody {
+            body: Some(PullsUpdateBody {
                 title: request.title.map(ToOwned::to_owned),
                 body: request.body.map(ToOwned::to_owned),
                 base: request.base.map(ToOwned::to_owned),
@@ -361,7 +561,7 @@ impl GitHubClient {
             operation: "pulls_get",
             message: format!("pull request number {number} exceeds i64::MAX: {err}"),
         })?;
-        let params = generated::client::PullsGetParams {
+        let params = PullsGetParams {
             owner: owner.to_owned(),
             repo: repo.to_owned(),
             pull_number,
@@ -391,7 +591,7 @@ impl GitHubClient {
 #[cfg(feature = "github-pulls")]
 fn pr_summary_from_full(
     operation: &'static str,
-    pr: generated::types::read::PullRequest,
+    pr: PullRequest,
 ) -> Result<PullRequestSummary, GitHubError> {
     let number = pr
         .number

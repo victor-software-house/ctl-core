@@ -5,7 +5,8 @@ mod edge_cases;
 mod graphql_ops;
 
 use ctl_forge::github::{DEFAULT_API_VERSION, GitHubClient, GitHubConfig, GitHubError};
-use ctl_forge::{AllowedHosts, AuthError, HostError, Token, TokenResolver};
+use ctl_forge::{AllowedHosts, AuthError, HostError, Token, TokenResolver, run_token_command};
+use rstest::rstest;
 
 #[test]
 fn token_resolver_precedence_url_and_redaction() {
@@ -47,6 +48,47 @@ fn token_resolver_precedence_url_and_redaction() {
         secret.redact("failed with ghp_super_secret_123 in body"),
         "failed with <redacted> in body"
     );
+}
+
+#[test]
+fn token_resolver_separates_env_lookup_from_command_runner() {
+    let resolver = TokenResolver::builder()
+        .env_vars(vec!["GITHUB_TOKEN".to_owned()])
+        .command("  printf %s tok-from-cmd  ")
+        .build();
+
+    assert_eq!(resolver.command(), Some("printf %s tok-from-cmd"));
+    assert_eq!(
+        resolver
+            .resolve_env_with(|key| (key == "GITHUB_TOKEN").then(|| "tok-env".to_owned()))
+            .as_ref()
+            .map(Token::expose),
+        Some("tok-env")
+    );
+    assert_eq!(resolver.resolve_env_with(|_| None), None);
+
+    // When env is present, custom command runner is never called.
+    let from_env = resolver
+        .resolve_with_command(
+            |key| (key == "GITHUB_TOKEN").then(|| "tok-env".to_owned()),
+            |_| panic!("command runner must not run when env supplies a token"),
+        )
+        .expect("env wins over command");
+    assert_eq!(from_env.expose(), "tok-env");
+
+    // When env is absent, custom runner receives the trimmed command string.
+    let mut seen = String::new();
+    let from_runner = resolver
+        .resolve_with_command(
+            |_| None,
+            |cmd| {
+                seen = cmd.to_owned();
+                run_token_command(cmd)
+            },
+        )
+        .expect("command fallback");
+    assert_eq!(seen, "printf %s tok-from-cmd");
+    assert_eq!(from_runner.expose(), "tok-from-cmd");
 }
 
 #[test]
@@ -103,6 +145,54 @@ fn derives_enterprise_api_v3_and_graphql_urls() {
     assert_eq!(client.api_base_url(), "https://git.corp.example/api/v3");
     assert_eq!(client.graphql_url(), "https://git.corp.example/api/graphql");
     assert!(!format!("{client:?}").contains("ghp_enterprise_tok"));
+}
+
+#[test]
+fn allowed_hosts_with_url_and_loopback_graphql_isolation() {
+    let hosts = AllowedHosts::github_default()
+        .with_url("https://git.corp.example/api/v3")
+        .with_url("http://127.0.0.1:4567")
+        .with_url("http://attacker.example.test");
+    hosts
+        .validate_url("https://git.corp.example/api/v3")
+        .expect("enterprise HTTPS allowed");
+    hosts
+        .validate_url("http://127.0.0.1:4567/graphql")
+        .expect("loopback HTTP allowed");
+    let err = hosts
+        .validate_url("http://attacker.example.test")
+        .expect_err("non-loopback HTTP rejected");
+    assert!(matches!(err, HostError::InsecureScheme { url: _ }), "{err}");
+
+    // Explicit loopback api_base_url must derive loopback graphql_url even when
+    // GITHUB_GRAPHQL_URL is set to https://api.github.com/graphql in Actions.
+    let cfg = GitHubConfig::builder()
+        .api_base_url("http://127.0.0.1:4567")
+        .allowed_hosts(AllowedHosts::github_default().with_url("http://127.0.0.1:4567"))
+        .token_resolver(TokenResolver::fixed("ghp_test"))
+        .build();
+    let client =
+        GitHubClient::new_with_env_urls(&cfg, None, Some("https://api.github.com/graphql"))
+            .expect("loopback client");
+    assert_eq!(client.graphql_url(), "http://127.0.0.1:4567/graphql");
+}
+
+#[test]
+fn github_error_status_predicates_classify_responses() {
+    let make = |status| GitHubError::HttpStatus {
+        operation: "op",
+        status,
+        rate_limit_remaining: None,
+        retry_after: None,
+        body: String::new(),
+    };
+    assert!(make(404).is_not_found());
+    assert!(!make(404).is_transient());
+    assert!(make(403).is_forbidden());
+    assert!(make(422).is_validation_failed());
+    assert!(make(502).is_transient());
+    assert!(make(429).is_transient());
+    assert_eq!(make(404).status(), Some(404));
 }
 
 #[cfg(all(
@@ -344,6 +434,177 @@ mod rest_endpoints {
         let runner = ctl_forge::BlockingRunner::new().expect("runner");
         let ok = runner.block_on(async { 2 + 2 });
         assert_eq!(ok, 4);
+    }
+
+    #[tokio::test]
+    async fn git_ref_helpers_preserve_slashes_in_multi_segment_paths() {
+        use ctl_forge::github::RefUpdateMode;
+
+        let server = MockServer::start().await;
+        let sha = "1111111111111111111111111111111111111111";
+
+        Mock::given(method("GET"))
+            .and(path("/repos/acme/app/git/ref/tags/v1.0.0"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "ref": "refs/tags/v1.0.0",
+                "node_id": "R",
+                "url": "https://api.github.com/repos/acme/app/git/refs/tags/v1.0.0",
+                "object": {
+                    "type": "commit",
+                    "sha": sha,
+                    "url": "https://api.github.com/repos/acme/app/git/commits/1111"
+                }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path("/repos/acme/app/git/refs/heads/verctl/release/main"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "ref": "refs/heads/verctl/release/main"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path("/repos/acme/app/git/refs/heads/verctl/release/main"))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let cfg = GitHubConfig::builder()
+            .api_base_url(server.uri())
+            .allowed_hosts(AllowedHosts::github_default().with_url(&server.uri()))
+            .token_resolver(TokenResolver::fixed("ghp_test"))
+            .build();
+        let client = GitHubClient::new(&cfg).expect("client");
+
+        let got = client
+            .get_ref("acme", "app", "tags/v1.0.0")
+            .await
+            .expect("get_ref");
+        assert_eq!(got.ref_.as_deref(), Some("refs/tags/v1.0.0"));
+        assert_eq!(got.object.and_then(|o| o.sha).as_deref(), Some(sha));
+
+        client
+            .update_ref(
+                "acme",
+                "app",
+                "heads/verctl/release/main",
+                sha,
+                RefUpdateMode::Force,
+            )
+            .await
+            .expect("update_ref");
+        client
+            .delete_ref("acme", "app", "heads/verctl/release/main")
+            .await
+            .expect("delete_ref");
+    }
+
+    #[rstest]
+    #[case::owner_dot_dot("..", "app", "heads/main")]
+    #[case::owner_slash("a/b", "app", "heads/main")]
+    #[case::repo_dot("acme", ".", "heads/main")]
+    #[case::ref_traversal("acme", "app", "heads/../../../../hooks/1")]
+    #[case::ref_leading_slash("acme", "app", "/heads/main")]
+    #[case::ref_empty_segment("acme", "app", "heads//main")]
+    #[case::ref_empty("acme", "app", "")]
+    #[case::ref_backslash("acme", "app", "heads\\main")]
+    #[tokio::test]
+    async fn git_ref_helpers_reject_traversal_and_malformed_segments(
+        #[case] owner: &str,
+        #[case] repo: &str,
+        #[case] ref_path: &str,
+    ) {
+        use ctl_forge::github::RefUpdateMode;
+
+        let server = MockServer::start().await;
+        let cfg = GitHubConfig::builder()
+            .api_base_url(server.uri())
+            .allowed_hosts(AllowedHosts::github_default().with_url(&server.uri()))
+            .token_resolver(TokenResolver::fixed("ghp_test"))
+            .build();
+        let client = GitHubClient::new(&cfg).expect("client");
+
+        let get_err = client
+            .get_ref(owner, repo, ref_path)
+            .await
+            .expect_err("get_ref must reject unsafe path segment");
+        assert!(get_err.is_decode(), "{get_err:?}");
+        assert_eq!(get_err.response_body(), None);
+
+        let update_err = client
+            .update_ref(
+                owner,
+                repo,
+                ref_path,
+                "1111111111111111111111111111111111111111",
+                RefUpdateMode::Force,
+            )
+            .await
+            .expect_err("update_ref must reject unsafe path segment");
+        assert!(update_err.is_decode(), "{update_err:?}");
+
+        let delete_err = client
+            .delete_ref(owner, repo, ref_path)
+            .await
+            .expect_err("delete_ref must reject unsafe path segment");
+        assert!(delete_err.is_decode(), "{delete_err:?}");
+
+        assert!(
+            server
+                .received_requests()
+                .await
+                .expect("requests")
+                .is_empty(),
+            "rejected traversal must never issue an HTTP request"
+        );
+    }
+
+    #[rstest]
+    #[case::not_found(404, (false, true, false, false, false))]
+    #[case::forbidden(403, (false, false, true, false, false))]
+    #[case::validation(422, (false, false, false, true, false))]
+    #[case::server_error(502, (false, false, false, false, true))]
+    #[case::rate_limit(429, (true, false, false, false, true))]
+    fn github_error_status_predicates_and_headers(
+        #[case] status: u16,
+        #[case] expected: (bool, bool, bool, bool, bool),
+    ) {
+        let (rate_limited, not_found, forbidden, validation_failed, transient) = expected;
+        let err = GitHubError::HttpStatus {
+            operation: "op",
+            status,
+            rate_limit_remaining: None,
+            retry_after: None,
+            body: "detail".to_owned(),
+        };
+        assert_eq!(err.status(), Some(status));
+        assert_eq!(err.response_body(), Some("detail"));
+        assert!(!err.is_decode());
+        assert_eq!(err.is_rate_limited(), rate_limited);
+        assert_eq!(err.is_not_found(), not_found);
+        assert_eq!(err.is_forbidden(), forbidden);
+        assert_eq!(err.is_validation_failed(), validation_failed);
+        assert_eq!(err.is_transient(), transient);
+    }
+
+    #[test]
+    fn rate_limit_header_parsers_extract_valid_values() {
+        use ctl_forge::github::{parse_rate_limit_remaining, parse_retry_after};
+        use reqwest::header::{HeaderMap, HeaderValue, RETRY_AFTER};
+
+        let mut headers = HeaderMap::new();
+        headers.insert("x-ratelimit-remaining", HeaderValue::from_static(" 0 "));
+        headers.insert(RETRY_AFTER, HeaderValue::from_static(" 60 "));
+        assert_eq!(parse_rate_limit_remaining(&headers), Some(0));
+        assert_eq!(parse_retry_after(&headers).as_deref(), Some("60"));
+
+        let empty = HeaderMap::new();
+        assert_eq!(parse_rate_limit_remaining(&empty), None);
+        assert_eq!(parse_retry_after(&empty), None);
     }
 }
 
