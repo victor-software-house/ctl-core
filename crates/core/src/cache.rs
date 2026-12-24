@@ -545,7 +545,7 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
                     entry.is_expired(now, self.policy),
                 )
             });
-        if expired_for_cache {
+        if expired_for_cache && expired_for_call {
             state.entries.remove(key);
             return None;
         }

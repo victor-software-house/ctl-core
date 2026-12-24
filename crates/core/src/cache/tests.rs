@@ -325,4 +325,16 @@ fn policy_override_preserves_cache_capacity_and_other_entries() {
         .expect_err("loader error must propagate");
     assert_eq!(err, "loader failed");
     assert_eq!(cache.get("keep").as_deref(), Some("v1"));
+
+    // A looser override (e.g. Lifetime::Process) can still read an unswept
+    // entry past the cache's default TTL without evicting it.
+    cache.clock.advance(Duration::from_secs(60));
+    let extended = cache
+        .get_or_try_insert_with_policy::<&str, _>(
+            "keep".to_owned(),
+            CachePolicy::process_lifetime(),
+            || Ok("reloaded".to_owned()),
+        )
+        .expect("looser override reads unswept entry");
+    assert_eq!(extended, "v1");
 }
