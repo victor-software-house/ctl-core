@@ -131,6 +131,33 @@ impl AllowedHosts {
         self
     }
 
+    /// Extends the allowlist from a configured URL: `https://` URLs allow
+    /// their host, and loopback `http://` URLs (`127.0.0.1`, `localhost`,
+    /// `::1`) allow their host and enable loopback HTTP. Non-loopback
+    /// cleartext or unparsable URLs are ignored so [`Self::validate_url`]
+    /// still rejects them.
+    #[must_use]
+    pub fn with_url(mut self, url: &str) -> Self {
+        let Ok(parsed) = Url::parse(url.trim()) else {
+            return self;
+        };
+        let Some(raw_host) = parsed.host_str() else {
+            return self;
+        };
+        let host = normalize_github_host(raw_host);
+        if host.is_empty() {
+            return self;
+        }
+        match parsed.scheme() {
+            "https" => self.with_extra(host),
+            "http" if is_loopback_host(&host) => {
+                self.allow_loopback_http = true;
+                self.with_extra(host)
+            }
+            _ => self,
+        }
+    }
+
     /// Returns whether `host` (after normalization) is permitted.
     ///
     /// Whenever `github.com` is allowed, `api.github.com` is also permitted.
@@ -187,6 +214,20 @@ impl AllowedHosts {
         }
         Ok(parsed)
     }
+}
+
+/// Returns `true` when `url` is a plain `http://` URL targeting a loopback
+/// host (`127.0.0.1`, `localhost`, or `::1`).
+#[must_use]
+pub fn is_loopback_http_url(url: &str) -> bool {
+    let Ok(parsed) = Url::parse(url.trim()) else {
+        return false;
+    };
+    parsed.scheme() == "http"
+        && parsed
+            .host_str()
+            .map(normalize_github_host)
+            .is_some_and(|host| is_loopback_host(&host))
 }
 
 fn is_loopback_host(host: &str) -> bool {

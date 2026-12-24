@@ -440,6 +440,7 @@ name = "ctl-forge"
 version = "0.9.0-rc.12"
 dependencies = [
  "bon",
+ "ctl-text",
  "cynic",
  "cynic-codegen",
  "indoc",

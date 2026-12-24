@@ -17,11 +17,22 @@ rustdoc-args = ["--cap-lints", "warn"]
 [lints]
 workspace = true
 
+[features]
+default = ["styled"]
+
+## Styled terminal spans, Unicode cell width measurement, and wrapping.
+styled = [
+  "dep:anstyle",
+  "dep:unicode-bidi",
+  "dep:unicode-segmentation",
+  "dep:unicode-width",
+]
+
 [dependencies]
-anstyle.workspace = true
-unicode-bidi.workspace = true
-unicode-segmentation.workspace = true
-unicode-width.workspace = true
+anstyle = { workspace = true, optional = true }
+unicode-bidi = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+unicode-width = { workspace = true, optional = true }
 
 [dev-dependencies]
 indoc.workspace = true
@@ -31,3 +42,4 @@ rstest.workspace = true
 [[test]]
 name = "it"
 path = "tests/it/main.rs"
+required-features = ["styled"]

@@ -108,32 +108,75 @@
 //!
 //! ## Cargo features
 //!
-//! This crate has no optional features.
+//! - `styled` (default): styled spans, terminal cell width measurement,
+//!   unsafe-character stripping, and line wrapping. Disable default features
+//!   for zero-dependency string utilities such as [`StrExt`].
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(
+    not(feature = "styled"),
+    doc = "",
+    doc = "[`Span`]: crate#cargo-features",
+    doc = "[`Span::new`]: crate#cargo-features",
+    doc = "[`Style`]: crate#cargo-features",
+    doc = "[`Line`]: crate#cargo-features",
+    doc = "[`Text`]: crate#cargo-features",
+    doc = "[`Link`]: crate#cargo-features",
+    doc = "[`Overflow`]: crate#cargo-features",
+    doc = "[`Renderable`]: crate#cargo-features",
+    doc = "[`Context`]: crate#cargo-features",
+    doc = "[`Measurement`]: crate#cargo-features",
+    doc = "[`text_width`]: crate#cargo-features",
+    doc = "[`cluster_width`]: crate#cargo-features",
+    doc = "[`prefix_len`]: crate#cargo-features",
+    doc = "[`overlay`]: crate#cargo-features",
+    doc = "[`UNICODE_VERSIONS`]: crate#cargo-features",
+    doc = "[`unsafe_chars::is_unsafe`]: crate#cargo-features",
+    doc = "[`unsafe_chars::strip_unsafe`]: crate#cargo-features"
+)]
 
+#[cfg(feature = "styled")]
 mod cells;
+#[cfg(feature = "styled")]
 mod protocol;
+#[cfg(feature = "styled")]
 mod sanitize;
+mod str_ext;
+#[cfg(feature = "styled")]
 mod text;
+#[cfg(feature = "styled")]
 pub mod unsafe_chars;
+#[cfg(feature = "styled")]
 mod wrap;
 
+#[cfg(feature = "styled")]
 #[doc(no_inline)]
 pub use anstyle;
+#[cfg(feature = "styled")]
 #[doc(no_inline)]
 pub use anstyle::Style;
+#[cfg(feature = "styled")]
 pub use cells::{
     TAB_WIDTH, UNICODE_VERSIONS, UnicodeVersion, UnicodeVersions, cluster_width, prefix_len,
     text_width,
 };
+#[cfg(feature = "styled")]
 pub use protocol::{BoxChars, Context, Measurement, Renderable};
+pub use str_ext::StrExt;
+#[cfg(feature = "styled")]
 pub use text::Text;
+#[cfg(feature = "styled")]
 pub use text::line::Line;
+#[cfg(feature = "styled")]
 pub use text::link::{Link, LinkError, MAX_LINK_LEN};
+#[cfg(feature = "styled")]
 pub use text::span::Span;
+#[cfg(feature = "styled")]
 pub use text::style::overlay;
+#[cfg(feature = "styled")]
 pub use wrap::{ELLIPSIS, Overflow};
 
 /// The README's examples, compiled and run as doctests.
 #[doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))]
 #[cfg(doctest)]
+#[cfg(feature = "styled")]
 pub struct ReadmeDoctests;

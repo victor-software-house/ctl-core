@@ -1,5 +1,7 @@
 //! Remote Git URL parsing, host normalization, and credential redaction.
 
+use std::fmt;
+
 use thiserror::Error;
 
 /// A parsed `owner/name` repository slug.
@@ -15,7 +17,25 @@ impl RepoSlug {
     /// Formats the slug as `owner/name`.
     #[must_use]
     pub fn as_slug(&self) -> String {
-        format!("{}/{}", self.owner, self.name)
+        self.to_string()
+    }
+}
+
+impl fmt::Display for RepoSlug {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { owner, name } = self;
+        write!(f, "{owner}/{name}")
+    }
+}
+
+impl From<RemoteRepo> for RepoSlug {
+    fn from(remote: RemoteRepo) -> Self {
+        let RemoteRepo {
+            host: _,
+            owner,
+            name,
+        } = remote;
+        Self { owner, name }
     }
 }
 
@@ -34,13 +54,19 @@ impl RemoteRepo {
     /// Formats the repository slug as `owner/name`.
     #[must_use]
     pub fn slug(&self) -> String {
-        format!("{}/{}", self.owner, self.name)
+        let Self {
+            host: _,
+            owner,
+            name,
+        } = self;
+        format!("{owner}/{name}")
     }
 
     /// Formats the canonical HTTPS Smart HTTP clone/push URL for this remote.
     #[must_use]
     pub fn https_url(&self) -> String {
-        format!("https://{}/{}/{}.git", self.host, self.owner, self.name)
+        let Self { host, owner, name } = self;
+        format!("https://{host}/{owner}/{name}.git")
     }
 }
 
