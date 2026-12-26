@@ -687,3 +687,12 @@ fn an_unregistered_format_variable_is_a_usage_error_that_names_the_variable() {
         "{stderr}"
     );
 }
+
+#[test]
+fn format_args_and_format_long_build_views() {
+    use ctl_core::{ColorMode, FormatArgs, FormatLong};
+
+    let short = FormatArgs::default().view(ColorMode::Never);
+    let long = FormatLong::default().view(ColorMode::Never);
+    assert_eq!(short.format(), long.format());
+}

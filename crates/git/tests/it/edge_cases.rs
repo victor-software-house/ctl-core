@@ -479,6 +479,7 @@ mod push_edge_cases {
     #[derive(Clone, Copy)]
     enum ProtocolCase {
         BadHeader,
+        BadRemoteOid,
         UnpackNgWithProgress,
         MissingRefOk,
         UnknownSideband,
@@ -489,6 +490,10 @@ mod push_edge_cases {
     #[case::bad_header(
         ProtocolCase::BadHeader,
         "git push protocol error: unexpected git-receive-pack header:"
+    )]
+    #[case::bad_remote_oid(
+        ProtocolCase::BadRemoteOid,
+        "git push protocol error: invalid remote oid \"not-hex\" for refs/heads/main:"
     )]
     #[case::unpack_ng_with_progress(
         ProtocolCase::UnpackNgWithProgress,
@@ -529,6 +534,16 @@ mod push_edge_cases {
                     .mount(&server)
                     .await;
             }
+            ProtocolCase::BadRemoteOid => {
+                Mock::given(method("GET"))
+                    .and(path("/acme/app.git/info/refs"))
+                    .respond_with(ResponseTemplate::new(200).set_body_bytes(info_refs_body(
+                        &[("not-hex", "refs/heads/main")],
+                        "report-status side-band-64k",
+                    )))
+                    .mount(&server)
+                    .await;
+            }
             ProtocolCase::UnpackNgWithProgress => {
                 Mock::given(method("GET"))
                     .and(path("/acme/app.git/info/refs"))
@@ -559,8 +574,10 @@ mod push_edge_cases {
                 Mock::given(method("POST"))
                     .and(path("/acme/app.git/git-receive-pack"))
                     .respond_with(
-                        ResponseTemplate::new(200)
-                            .set_body_bytes(sideband_report(&["unpack ok\n"], None)),
+                        ResponseTemplate::new(200).set_body_bytes(sideband_report(
+                            &["unpack ok\n", "notice extra\n"],
+                            None,
+                        )),
                     )
                     .mount(&server)
                     .await;
@@ -622,10 +639,10 @@ mod push_edge_cases {
         .expect("join");
 
         let rendered = err.to_string();
-        if matches!(case, ProtocolCase::BadHeader) {
+        if matches!(case, ProtocolCase::BadHeader | ProtocolCase::BadRemoteOid) {
             assert!(
                 rendered.starts_with(expected_prefix),
-                "unexpected header message: {rendered}"
+                "unexpected protocol message: {rendered}"
             );
         } else {
             assert_eq!(rendered, expected_prefix);
@@ -660,5 +677,15 @@ fn allowed_hosts_with_url_permits_https_and_loopback_only() {
     assert!(
         matches!(err, PushError::InsecureScheme { url: _ }),
         "{err:?}"
+    );
+
+    let advanced = PushError::RemoteAdvanced {
+        ref_name: "refs/heads/main".into(),
+        expected: None,
+        actual: None,
+    };
+    assert_snapshot!(
+        advanced.to_string(),
+        @"remote ref refs/heads/main moved: expected <absent>, found <absent>"
     );
 }
