@@ -1,5 +1,6 @@
 use std::{io, mem};
 
+use ctl_text::StrExt;
 use indoc::indoc;
 
 use crate::document::{
@@ -226,7 +227,7 @@ fn write_inline_code(out: &mut Buffer, raw: &str, escaping: CellEscaping) {
     let ticks = longest + 1;
     let needs_pad = cleaned.starts_with('`')
         || cleaned.ends_with('`')
-        || (cleaned.starts_with(' ') && cleaned.ends_with(' ') && !cleaned.trim().is_empty());
+        || (cleaned.starts_with(' ') && cleaned.ends_with(' ') && !cleaned.is_blank());
     out.repeat('`', ticks);
     if needs_pad {
         out.push(' ');

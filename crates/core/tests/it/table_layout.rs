@@ -7,9 +7,9 @@ use std::num::NonZeroU16;
 
 use ctl_core::prelude::*;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_TABLE_LAYOUT_CHILD", "table_layout");
+const CHILD: Scope = Scope::new("CTL_CORE_TABLE_LAYOUT_CHILD", "table_layout");
 
 #[expect(
     clippy::expect_used,

@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use ctl_text::StrExt;
 use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 
 use crate::catalog::{
@@ -375,7 +376,7 @@ fn write_options_section(out: &mut String, heading: &str, args: &[&CommandArgume
         let _ = writeln!(out, ".TP");
         let _ = writeln!(out, "{}", format_arg_spec(arg));
         let body = arg.long_help.as_deref().unwrap_or(arg.help.as_str());
-        if !body.trim().is_empty() {
+        if !body.is_blank() {
             write_body_paragraphs(out, body);
         }
         let mut annotations = Vec::new();
@@ -395,7 +396,7 @@ fn write_options_section(out: &mut String, heading: &str, args: &[&CommandArgume
             annotations.push(format!("[env: {}]", escape_inline(env_name)));
         }
         if !annotations.is_empty() {
-            if !body.trim().is_empty() {
+            if !body.is_blank() {
                 let _ = writeln!(out, ".IP");
             }
             let _ = writeln!(out, "{}", annotations.join(" "));
@@ -438,7 +439,7 @@ fn write_environment_section(out: &mut String, args: &[&CommandArgument]) {
     let mut envs = BTreeMap::new();
     for arg in args {
         if let Some(name) = &arg.env {
-            let desc = if arg.help.trim().is_empty() {
+            let desc = if arg.help.is_blank() {
                 format!("Sets {}.", arg.long.as_deref().unwrap_or(arg.id.as_str()))
             } else {
                 arg.help.clone()
@@ -464,7 +465,7 @@ fn write_examples_section(out: &mut String, entry: &CommandEntry) {
     let _ = writeln!(out, ".SH EXAMPLES");
     for example in &entry.examples {
         let summary = example.summary.plain_text();
-        if !summary.trim().is_empty() {
+        if !summary.is_blank() {
             let _ = writeln!(out, ".PP");
             write_body_paragraph(out, &summary);
         }

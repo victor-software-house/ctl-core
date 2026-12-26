@@ -11,10 +11,11 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bon::Builder;
-use reqwest::StatusCode;
+use gix::ObjectId;
 use reqwest::blocking::Client;
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue, USER_AGENT};
 use reqwest::redirect::Policy;
+use reqwest::{StatusCode, Url};
 use thiserror::Error;
 
 use self::pkt::{PktLine, encode_pkt_line, parse_pkt_lines};
@@ -146,7 +147,7 @@ impl AllowedHosts {
     /// ignored so [`Self::validate_url`] continues to reject them.
     #[must_use]
     pub fn with_url(self, url: &str) -> Self {
-        let Ok(parsed) = reqwest::Url::parse(url.trim()) else {
+        let Ok(parsed) = Url::parse(url.trim()) else {
             return self;
         };
         let Some(raw_host) = parsed.host_str() else {
@@ -181,9 +182,9 @@ impl AllowedHosts {
     ///
     /// Returns [`PushError::InvalidUrl`], [`PushError::InsecureScheme`], or
     /// [`PushError::HostNotAllowed`] before any network I/O occurs.
-    pub fn validate_url(&self, url: &str) -> Result<reqwest::Url, PushError> {
+    pub fn validate_url(&self, url: &str) -> Result<Url, PushError> {
         let redacted = redact_userinfo(url.trim());
-        let parsed = reqwest::Url::parse(url.trim()).map_err(|err| PushError::InvalidUrl {
+        let parsed = Url::parse(url.trim()).map_err(|err| PushError::InvalidUrl {
             url: redacted.clone(),
             reason: err.to_string(),
         })?;
@@ -221,7 +222,7 @@ pub enum Lease {
     ExpectAbsent,
     /// Require the remote ref to match the given OID exactly; abort before
     /// upload if absent or at another OID.
-    ExpectOid(gix::ObjectId),
+    ExpectOid(ObjectId),
 }
 
 /// Result of a completed Smart HTTP push.
@@ -230,14 +231,14 @@ pub enum PushOutcome {
     /// The remote ref was created or moved from `old_oid` to `new_oid`.
     Updated {
         /// Previous remote OID (null OID when the ref was newly created).
-        old_oid: gix::ObjectId,
+        old_oid: ObjectId,
         /// New remote OID.
-        new_oid: gix::ObjectId,
+        new_oid: ObjectId,
     },
     /// The remote ref already pointed at `oid`; no packfile was uploaded.
     AlreadyUpToDate {
         /// Matching OID already on the remote.
-        oid: gix::ObjectId,
+        oid: ObjectId,
     },
 }
 
@@ -253,7 +254,7 @@ pub struct PushRequest<'a> {
     /// Full Git ref name (for example `refs/heads/downstream`).
     pub ref_name: &'a str,
     /// Target commit object ID to push.
-    pub new_oid: gix::ObjectId,
+    pub new_oid: ObjectId,
     /// Exact ref lease checked against ref discovery and sent as `old_oid`.
     pub lease: Lease,
     /// HTTP authentication header credentials.
@@ -304,9 +305,9 @@ pub enum PushError {
         /// Ref name whose lease failed.
         ref_name: String,
         /// Expected OID (`None` for [`Lease::ExpectAbsent`]).
-        expected: Option<gix::ObjectId>,
+        expected: Option<ObjectId>,
         /// Advertised OID (`None` when the ref was absent).
-        actual: Option<gix::ObjectId>,
+        actual: Option<ObjectId>,
     },
     /// Building the blocking HTTP client failed.
     #[error("build HTTP client for git push: {source}")]
@@ -355,7 +356,7 @@ pub enum PushError {
     },
 }
 
-fn format_opt_oid(oid: Option<gix::ObjectId>) -> String {
+fn format_opt_oid(oid: Option<ObjectId>) -> String {
     oid.map_or_else(|| "<absent>".to_owned(), |id| id.to_string())
 }
 
@@ -386,7 +387,7 @@ pub fn push_ref(request: &PushRequest<'_>) -> Result<PushOutcome, PushError> {
         .map_err(|source| PushError::HttpClient { source })?;
 
     let advertisement = discover_refs(&client, base, &auth_header, &request.user_agent, secret)?;
-    let null_oid = gix::ObjectId::null(request.repo.object_hash());
+    let null_oid = ObjectId::null(request.repo.object_hash());
     let actual_oid = advertisement
         .refs
         .get(request.ref_name)
@@ -465,9 +466,9 @@ pub fn push_ref(request: &PushRequest<'_>) -> Result<PushOutcome, PushError> {
 fn resolve_lease(
     lease: Lease,
     ref_name: &str,
-    actual_oid: Option<gix::ObjectId>,
-    null_oid: gix::ObjectId,
-) -> Result<gix::ObjectId, PushError> {
+    actual_oid: Option<ObjectId>,
+    null_oid: ObjectId,
+) -> Result<ObjectId, PushError> {
     match lease {
         Lease::Unconditional => Ok(actual_oid.unwrap_or(null_oid)),
         Lease::ExpectAbsent => {
@@ -507,8 +508,8 @@ struct ReceiveCaps {
 
 #[derive(Debug)]
 struct RefAdvertisement {
-    refs: BTreeMap<String, gix::ObjectId>,
-    have_oids: BTreeSet<gix::ObjectId>,
+    refs: BTreeMap<String, ObjectId>,
+    have_oids: BTreeSet<ObjectId>,
     capabilities: BTreeSet<String>,
 }
 
@@ -599,13 +600,12 @@ fn parse_ref_advertisement(body: &[u8], secret: &str) -> Result<RefAdvertisement
         if ref_name == "capabilities^{}" {
             continue;
         }
-        let oid =
-            gix::ObjectId::from_hex(hex_oid.as_bytes()).map_err(|err| PushError::Protocol {
-                message: sanitize_text(
-                    &format!("invalid remote oid {hex_oid:?} for {ref_name}: {err}"),
-                    secret,
-                ),
-            })?;
+        let oid = ObjectId::from_hex(hex_oid.as_bytes()).map_err(|err| PushError::Protocol {
+            message: sanitize_text(
+                &format!("invalid remote oid {hex_oid:?} for {ref_name}: {err}"),
+                secret,
+            ),
+        })?;
         if !oid.is_null() {
             have_oids.insert(oid);
         }
@@ -622,8 +622,8 @@ fn parse_ref_advertisement(body: &[u8], secret: &str) -> Result<RefAdvertisement
 }
 
 fn build_receive_pack_body(
-    old_oid: gix::ObjectId,
-    new_oid: gix::ObjectId,
+    old_oid: ObjectId,
+    new_oid: ObjectId,
     ref_name: &str,
     receive_caps: ReceiveCaps,
     user_agent: &str,
@@ -695,22 +695,22 @@ fn parse_receive_status(
             continue;
         };
         let line = sanitize_error_body(raw.strip_suffix(b"\n").unwrap_or(&raw), secret);
-        if line == "unpack ok" {
-            unpack_ok = true;
-        } else if let Some(reason) = line.strip_prefix("unpack ") {
-            let extra = format_remote_messages(&remote_messages);
-            return Err(PushError::RemoteRejected {
-                message: format!("unpack failed: {reason}{extra}"),
-            });
-        } else if let Some(ok_ref) = line.strip_prefix("ok ") {
-            if ok_ref == ref_name {
-                ref_ok = true;
+        match line.split_once(' ') {
+            Some(("unpack", "ok")) => unpack_ok = true,
+            Some(("unpack", reason)) => {
+                let extra = format_remote_messages(&remote_messages);
+                return Err(PushError::RemoteRejected {
+                    message: format!("unpack failed: {reason}{extra}"),
+                });
             }
-        } else if let Some(ng) = line.strip_prefix("ng ") {
-            let extra = format_remote_messages(&remote_messages);
-            return Err(PushError::RemoteRejected {
-                message: format!("{ng}{extra}"),
-            });
+            Some(("ok", ok_ref)) if ok_ref == ref_name => ref_ok = true,
+            Some(("ng", ng)) => {
+                let extra = format_remote_messages(&remote_messages);
+                return Err(PushError::RemoteRejected {
+                    message: format!("{ng}{extra}"),
+                });
+            }
+            _ => {}
         }
     }
 

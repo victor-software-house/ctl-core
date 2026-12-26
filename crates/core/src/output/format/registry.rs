@@ -1,6 +1,7 @@
+use std::fmt;
+use std::io::{self, Error as IoError, ErrorKind};
 #[cfg(feature = "app")]
 use std::iter;
-use std::{fmt, io};
 
 #[cfg(feature = "cli")]
 use clap::{Arg, ArgAction, Command};
@@ -282,8 +283,8 @@ pub(crate) fn declares(command: &Command, name: &str) -> bool {
 
 /// The error for a name that is not registered.
 pub(crate) fn unregistered(what: &str, name: FormatName) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidInput,
+    IoError::new(
+        ErrorKind::InvalidInput,
         format!("{what} `{name}` is not a registered format"),
     )
 }

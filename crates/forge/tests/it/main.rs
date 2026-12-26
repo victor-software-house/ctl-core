@@ -431,7 +431,9 @@ mod rest_endpoints {
     #[cfg(feature = "blocking")]
     #[test]
     fn blocking_runner_executes_async_client() {
-        let runner = ctl_forge::BlockingRunner::new().expect("runner");
+        use ctl_forge::BlockingRunner;
+
+        let runner = BlockingRunner::new().expect("runner");
         let ok = runner.block_on(async { 2 + 2 });
         assert_eq!(ok, 4);
     }
@@ -561,6 +563,29 @@ mod rest_endpoints {
                 .is_empty(),
             "rejected traversal must never issue an HTTP request"
         );
+    }
+
+    #[tokio::test]
+    async fn git_ref_helpers_encode_percent_encoded_dot_segments_literally() {
+        let server = MockServer::start().await;
+        Mock::given(method("DELETE"))
+            .and(path("/repos/acme/app/git/refs/heads/%252e%252e/hooks"))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let cfg = GitHubConfig::builder()
+            .api_base_url(server.uri())
+            .allowed_hosts(AllowedHosts::github_default().with_url(&server.uri()))
+            .token_resolver(TokenResolver::fixed("ghp_test"))
+            .build();
+        let client = GitHubClient::new(&cfg).expect("client");
+
+        client
+            .delete_ref("acme", "app", "heads/%2e%2e/hooks")
+            .await
+            .expect("percent signs are encoded to %25");
     }
 
     #[rstest]

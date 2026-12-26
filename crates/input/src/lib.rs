@@ -132,6 +132,7 @@
     doc = "[`Keyed`]: crate#cargo-features",
     doc = "[`VariantKey::KEY`]: crate#cargo-features"
 )]
+// ast-grep-ignore: no-stuttering-call
 #![doc = document_features::document_features!()]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg(any(

@@ -21,6 +21,7 @@ mod tagged;
 
 use std::marker::PhantomData;
 
+use error::Error;
 pub use keyed::{Keyed, VariantKey};
 use node::{NodeDe, Parent};
 use serde::de::DeserializeOwned;
@@ -71,5 +72,5 @@ pub fn deserialize<T: DeserializeOwned>(
 ) -> Result<T, Refusal> {
     NodeDe::new(node, format, Parent::Root)
         .seeded(PhantomData::<T>)
-        .map_err(error::Error::into_refusal)
+        .map_err(Error::into_refusal)
 }

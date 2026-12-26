@@ -9,6 +9,7 @@ use std::{env, thread};
 
 use ctl_core::color::ColorMode;
 use ctl_core::prompt::{Choice, Confirm, Input, PromptOptions, PromptSession, Select};
+use pty_process::blocking::Command as PtyCommand;
 use pty_process::{Size, blocking};
 
 const CHILD_ENV: &str = "CTL_CORE_PROMPT_PTY_CHILD";
@@ -25,7 +26,7 @@ fn real_pty_runs_raw_stdin_select_and_confirm_on_stderr() {
     controller.resize(Size::new(24, 72)).expect("resize pty");
 
     let exact = format!("prompt_pty::{CASE}");
-    let mut command = blocking::Command::new(env::current_exe().expect("test binary"))
+    let mut command = PtyCommand::new(env::current_exe().expect("test binary"))
         .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
         .env(CHILD_ENV, CASE)
         .env("TERM", "xterm-256color")
@@ -127,7 +128,7 @@ fn real_pty_handles_bracketed_paste_word_editing_and_live_resize() {
     controller.resize(Size::new(9, 44)).expect("resize pty");
 
     let exact = format!("prompt_pty::{CASE}");
-    let mut command = blocking::Command::new(env::current_exe().expect("test binary"))
+    let mut command = PtyCommand::new(env::current_exe().expect("test binary"))
         .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
         .env(CHILD_ENV, CASE)
         .env("TERM", "xterm-256color")

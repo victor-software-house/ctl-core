@@ -5,7 +5,7 @@
 
 use ctl_term::{ColorDepth, ColorMode, Console, DetectOptions, Error, RESET, Stream, Terminal};
 use ctl_text::anstyle::{AnsiColor, RgbColor};
-use ctl_text::{Line, Text};
+use ctl_text::{Line, Style, Text};
 use rstest::rstest;
 
 use crate::common::{ESC, PIPE, Rows, TERMINAL, console, fg, line, red, widest};
@@ -18,7 +18,7 @@ fn coloured_rows() -> Rows {
         .map(|row| {
             line(&[
                 (format!("QCTL-{row:03}").as_str(), red()),
-                ("  a row title", ctl_text::Style::new()),
+                ("  a row title", Style::new()),
             ])
         })
         .collect();
@@ -188,13 +188,13 @@ fn a_stream_with_no_width_renders_at_the_natural_width() {
 
 #[test]
 fn a_closed_pipe_is_its_own_error() {
-    use std::io::{self, ErrorKind, Write};
+    use std::io::{self, Error as IoError, ErrorKind, Write};
 
     struct Failing(ErrorKind);
 
     impl Write for Failing {
         fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-            Err(io::Error::from(self.0))
+            Err(IoError::from(self.0))
         }
 
         fn flush(&mut self) -> io::Result<()> {
@@ -212,25 +212,25 @@ fn a_closed_pipe_is_its_own_error() {
 
 #[test]
 fn an_error_becomes_an_io_error_of_the_same_kind() {
-    use std::io::{self, ErrorKind};
+    use std::io::{Error as IoError, ErrorKind};
 
-    let held = io::Error::from(Error::from(io::Error::new(ErrorKind::BrokenPipe, "held")));
+    let held = IoError::from(Error::from(IoError::new(ErrorKind::BrokenPipe, "held")));
     assert_eq!(held.kind(), ErrorKind::BrokenPipe);
     assert_eq!(held.to_string(), "held");
     #[cfg(unix)]
     {
         const EPIPE: i32 = 32;
-        let os = io::Error::from(Error::from(io::Error::from_raw_os_error(EPIPE)));
+        let os = IoError::from(Error::from(IoError::from_raw_os_error(EPIPE)));
         assert_eq!(os.kind(), ErrorKind::BrokenPipe);
         assert_eq!(os.raw_os_error(), Some(EPIPE));
     }
-    let built = io::Error::from(Error::BrokenPipe(io::Error::other("not a pipe")));
+    let built = IoError::from(Error::BrokenPipe(IoError::other("not a pipe")));
     assert_eq!(built.kind(), ErrorKind::BrokenPipe);
     assert_eq!(
         built.to_string(),
-        io::Error::from(ErrorKind::BrokenPipe).to_string()
+        IoError::from(ErrorKind::BrokenPipe).to_string()
     );
-    let full = io::Error::from(Error::Io(io::Error::other("disk full")));
+    let full = IoError::from(Error::Io(IoError::other("disk full")));
     assert_eq!(full.kind(), ErrorKind::Other);
     assert_eq!(full.to_string(), "disk full");
 }

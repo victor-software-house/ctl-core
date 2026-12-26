@@ -1,8 +1,8 @@
 use std::num::NonZeroU16;
 
 use super::{
-    Block, CodeBlock, Column, Document, Fields, List, ListEntry, ListMarker, Notice, NoticeLevel,
-    Role, Span, Table, Text,
+    Block, CodeBlock, Column, Document, Fields, Link, List, ListEntry, ListMarker, Notice,
+    NoticeLevel, Role, Span, Table, Text,
 };
 
 #[test]
@@ -174,7 +174,7 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
     };
     insta::assert_snapshot!("doc_macro_gfm_store", store.to_markdown());
 
-    let edge_url = super::Link::new("https://example.test/a(b)|c").expect("valid link");
+    let edge_url = Link::new("https://example.test/a(b)|c").expect("valid link");
     let table_edges = doc! {
         table {
             head { code("Command"), "Docs" }
@@ -189,7 +189,8 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
 
 #[test]
 fn document_ast_constructors_and_conversions_work() {
-    use super::{Link, Section, doc, text};
+    use super::dsl::inline;
+    use super::{Section, doc, text};
 
     let url = Link::new("https://example.com").expect("valid link");
     let spans = [
@@ -237,19 +238,19 @@ fn document_ast_constructors_and_conversions_work() {
         warning("w") " " error("e") " " heading("h") br;
         "next line"
     };
-    super::dsl::inline::plain();
-    super::dsl::inline::code();
-    super::dsl::inline::id();
-    super::dsl::inline::metavar();
-    super::dsl::inline::muted();
-    super::dsl::inline::strong();
-    super::dsl::inline::em();
-    super::dsl::inline::success();
-    super::dsl::inline::warning();
-    super::dsl::inline::error();
-    super::dsl::inline::heading();
-    super::dsl::inline::link();
-    super::dsl::inline::br();
+    inline::plain();
+    inline::code();
+    inline::id();
+    inline::metavar();
+    inline::muted();
+    inline::strong();
+    inline::em();
+    inline::success();
+    inline::warning();
+    inline::error();
+    inline::heading();
+    inline::link();
+    inline::br();
     assert_eq!(
         Link::from_static("https://agentskills.io").as_str(),
         "https://agentskills.io"

@@ -40,6 +40,7 @@ fn a_reason_is_claps_kind_in_snake_case() {
 /// a row here and a field, or a reason.
 #[cfg(feature = "error-context")]
 mod context {
+    use clap::Error as ClapError;
     use clap::error::{ContextKind, ContextValue, ErrorKind};
 
     use super::super::parse_failure;
@@ -88,7 +89,7 @@ mod context {
             | ContextKind::MinValues => ContextValue::Number(3),
             _ => ContextValue::Strings(vec!["one".to_owned(), "two".to_owned()]),
         };
-        let mut error = clap::Error::new(ErrorKind::UnknownArgument);
+        let mut error = ClapError::new(ErrorKind::UnknownArgument);
         error.insert(kind, value);
         let parse = serde_json::to_value(parse_failure(&error)).unwrap();
         match home {
@@ -106,7 +107,7 @@ mod context {
 
     #[test]
     fn a_missing_required_argument_lists_the_arguments_left_out() {
-        let mut error = clap::Error::new(ErrorKind::MissingRequiredArgument);
+        let mut error = ClapError::new(ErrorKind::MissingRequiredArgument);
         error.insert(
             ContextKind::InvalidArg,
             ContextValue::Strings(vec!["<TO>".to_owned()]),

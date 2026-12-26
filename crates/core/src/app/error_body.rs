@@ -1,10 +1,13 @@
 //! The [`ErrorBody`] of a parse error and of a handler error: one field per
 //! part, so a caller that reads the JSON envelope never parses prose.
 
+#[cfg(feature = "input-document")]
+use anyhow::Error as AnyhowError;
 use clap::error::ErrorKind;
 #[cfg(feature = "error-context")]
 use clap::error::{ContextKind, ContextValue};
 use clap::{ArgMatches, Command};
+use ctl_text::StrExt;
 
 use crate::help;
 #[cfg(any(
@@ -62,7 +65,7 @@ fn replace_usage_line(text: &str, usage: &str) -> String {
     let mut in_usage = false;
     let mut wrote_any = false;
     for line in text.lines() {
-        if in_usage && line.starts_with(' ') && !line.trim().is_empty() {
+        if in_usage && line.starts_with(' ') && !line.is_blank() {
             continue;
         }
         if wrote_any {
@@ -141,7 +144,7 @@ pub(crate) fn handler_error(bin: &str, error: &anyhow::Error) -> ErrorBody {
 /// text is the `InputError`'s own display, one problem per line.
 #[cfg(feature = "input-document")]
 pub(crate) fn refused_document(bin: &str, refused: InputError) -> ErrorBody {
-    handler_error(bin, &anyhow::Error::new(refused))
+    handler_error(bin, &AnyhowError::new(refused))
 }
 
 /// The body of a clap error that `refused` places on a key of the document:

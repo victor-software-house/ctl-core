@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
+use ctl_text::StrExt;
+
 use super::{SkillDoc, SkillPart};
 use crate::catalog::CommandCatalog;
 use crate::document::{Block, Document, Span};
@@ -123,7 +125,7 @@ pub(crate) fn check_doc(
     check_topics(doc, &mut violations);
 
     for reference in &doc.stub.references {
-        if reference.path.trim().is_empty() || reference.title.trim().is_empty() {
+        if reference.path.is_blank() || reference.title.is_blank() {
             violations.push(SkillViolation {
                 check: "reference",
                 message: "offline reference path and title must not be empty".to_owned(),
@@ -178,7 +180,7 @@ fn check_sections(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
                 .title()
                 .spans()
                 .iter()
-                .all(|span| span.text().trim().is_empty());
+                .all(|span| span.text().is_blank());
             if title_empty {
                 violations.push(SkillViolation {
                     check: "section",
@@ -205,7 +207,7 @@ fn check_topics(doc: &SkillDoc, violations: &mut Vec<SkillViolation>) {
                 message: format!("duplicate topic slug `{}`", topic.slug),
             });
         }
-        if topic.summary.trim().is_empty() {
+        if topic.summary.is_blank() {
             violations.push(SkillViolation {
                 check: "topic",
                 message: format!("topic `{}` summary must not be empty", topic.slug),

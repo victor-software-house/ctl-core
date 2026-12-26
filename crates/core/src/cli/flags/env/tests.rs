@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 
-use clap::{Args, CommandFactory, Parser, Subcommand};
+use clap::{Arg, ArgAction, ArgGroup, Args, Command, CommandFactory, Parser, Subcommand};
 
 use super::{EnvPrefix, env_name, env_under_flags};
 
@@ -43,7 +43,7 @@ enum Nested {
     },
 }
 
-fn env_of(command: &clap::Command, id: &str) -> Option<String> {
+fn env_of(command: &Command, id: &str) -> Option<String> {
     command
         .get_arguments()
         .find(|arg| arg.get_id() == id)
@@ -91,20 +91,20 @@ fn negations_hidden_positional_and_declared_options_keep_their_shape() {
 
 #[test]
 fn a_global_option_that_conflicts_with_a_group_parses() {
-    let command = clap::Command::new("toy")
+    let command = Command::new("toy")
         .arg(
-            clap::Arg::new("quiet")
+            Arg::new("quiet")
                 .long("quiet")
                 .global(true)
-                .action(clap::ArgAction::SetTrue)
+                .action(ArgAction::SetTrue)
                 .conflicts_with("loud"),
         )
         .arg(
-            clap::Arg::new("verbose")
+            Arg::new("verbose")
                 .long("verbose")
-                .action(clap::ArgAction::SetTrue),
+                .action(ArgAction::SetTrue),
         )
-        .group(clap::ArgGroup::new("loud").arg("verbose"))
+        .group(ArgGroup::new("loud").arg("verbose"))
         .env_prefix("TOYCTL_GROUP_UNIT");
     let raw = ["toy", "--quiet"].map(OsString::from);
     let matches = env_under_flags(command, &raw)
@@ -116,7 +116,7 @@ fn a_global_option_that_conflicts_with_a_group_parses() {
 
 #[test]
 fn a_command_without_the_attribute_binds_nothing() {
-    let command = clap::Command::new("bare").arg(clap::Arg::new("format").long("format"));
+    let command = Command::new("bare").arg(Arg::new("format").long("format"));
     assert_eq!(env_of(&command, "format"), None);
     let bound = command.env_prefix("BARE");
     assert_eq!(env_of(&bound, "format").as_deref(), Some("BARE_FORMAT"));

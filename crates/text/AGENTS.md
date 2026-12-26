@@ -6,7 +6,8 @@ The repository's root [`AGENTS.md`](../../AGENTS.md) holds the workspace rules, 
 
 ## What it owns
 
-- `Span`, `Line`, and `Text`, and `overlay` for combining two `anstyle::Style` values.
+- `StrExt` (`is_blank`, `non_blank`): always-available zero-dependency whitespace helpers on `str` (`default = ["styled"]`).
+- `Span`, `Line`, and `Text`, and `overlay` for combining two `anstyle::Style` values (behind the default `styled` feature).
 - `Link`, the validated target of a hyperlink, with `LinkError` and `MAX_LINK_LEN`.
   A `Span` carries an optional link, and so does each piece of a `Text`.
   The crate validates a link and never writes it: the OSC 8 sequence belongs to `ctl-term`.
@@ -15,7 +16,7 @@ The repository's root [`AGENTS.md`](../../AGENTS.md) holds the workspace rules, 
 - The `Renderable` protocol with `Context` and `Measurement`.
 - The `unsafe_chars` module, the one rule for which characters never reach a terminal, with `strip_unsafe` to apply it.
 
-It depends on `anstyle`, `unicode-width`, `unicode-segmentation`, and `unicode-bidi`, and on nothing else in this repository.
+With `default-features = false`, the crate has zero dependencies (`StrExt` only); the default `styled` feature pulls in `anstyle`, `unicode-width`, `unicode-segmentation`, and `unicode-bidi`, and nothing else in this repository.
 
 ## What it must not own
 

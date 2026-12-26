@@ -3,7 +3,7 @@
 //! Uses `rustix`'s safe `termios`, `event::poll`, and `stdio` wrappers so the
 //! crate stays completely free of `unsafe` code.
 
-use std::io::{self, IsTerminal, Read};
+use std::io::{self, Error, ErrorKind, IsTerminal, Read};
 use std::time::Duration;
 
 #[cfg(unix)]
@@ -130,17 +130,17 @@ impl RawGuard {
         #[cfg(unix)]
         {
             let fd = raw_stdin_fd();
-            let saved = tcgetattr(fd).map_err(io::Error::from)?;
+            let saved = tcgetattr(fd).map_err(Error::from)?;
             let mut raw = saved.clone();
             raw.make_raw();
             raw.output_modes.insert(OutputModes::OPOST);
-            tcsetattr(fd, OptionalActions::Now, &raw).map_err(io::Error::from)?;
+            tcsetattr(fd, OptionalActions::Now, &raw).map_err(Error::from)?;
             Ok(Self { saved })
         }
         #[cfg(not(unix))]
         {
-            Err(io::Error::new(
-                io::ErrorKind::Unsupported,
+            Err(Error::new(
+                ErrorKind::Unsupported,
                 "raw terminal mode requires a Unix terminal",
             ))
         }
@@ -178,15 +178,15 @@ impl Read for RawStdin {
                 match unix_io::read(fd, &mut *buf) {
                     Ok(count) => return Ok(count),
                     Err(Errno::INTR) => {}
-                    Err(err) => return Err(io::Error::from(err)),
+                    Err(err) => return Err(Error::from(err)),
                 }
             }
         }
         #[cfg(not(unix))]
         {
             let _ = buf;
-            Err(io::Error::new(
-                io::ErrorKind::Unsupported,
+            Err(Error::new(
+                ErrorKind::Unsupported,
                 "unbuffered raw stdin requires a Unix terminal",
             ))
         }
@@ -262,7 +262,7 @@ impl<R: Read> KeyReader<R> {
             match self.reader.read(&mut buf) {
                 Ok(0) => return Ok(None),
                 Ok(_) => return Ok(Some(buf[0])),
-                Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+                Err(err) if err.kind() == ErrorKind::Interrupted => {}
                 Err(err) => return Err(err),
             }
         }

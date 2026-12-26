@@ -1,13 +1,13 @@
 //! Built-in `<cli> mcp` command parser and dispatcher for `feature =
 //! "mcp-unixd"`.
 
+use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
-use std::{env, result};
 
-use anyhow::Result;
+use anyhow::{Error as AnyhowError, Result};
 use clap::{
     Arg, ArgAction, ArgMatches, Args as _, Command, CommandFactory, FromArgMatches, Parser,
 };
@@ -18,8 +18,9 @@ use super::unixd::{
 use crate::app::{App, CommandError, error_body, requested_format};
 use crate::flags::OutputArgs;
 use crate::format::{FormatName, PRETTY};
+use crate::help::{self, HelpExtras};
+use crate::parser;
 use crate::view::{Present, Respond, View};
-use crate::{help, parser};
 
 pub(crate) fn run_mcp_dispatch<C, F, T>(app: App<C>, raw: Vec<OsString>, execute: F) -> ExitCode
 where
@@ -55,7 +56,7 @@ where
         &mcp_cmd,
         &sub_words,
         &raw_view.render_options(),
-        &help::HelpExtras::empty(),
+        &HelpExtras::empty(),
     ) {
         Ok(true) => return ExitCode::SUCCESS,
         Ok(false) => {}
@@ -228,7 +229,7 @@ where
 fn render_service_result<C, R>(
     app: &App<C>,
     view: &View,
-    result: result::Result<R, McpTransportError>,
+    result: Result<R, McpTransportError>,
 ) -> ExitCode
 where
     C: Parser + CommandFactory,
@@ -261,7 +262,7 @@ where
         .map_err(|error| app.clap_error(&error, error_view, sub_words, mcp_cmd, selected))?;
     let view = app.configured_view(output_args.view().with_request(requested));
     app.resolve(&view)
-        .map_err(|error| app.failed(raw_view, &anyhow::Error::new(error)))
+        .map_err(|error| app.failed(raw_view, &AnyhowError::new(error)))
 }
 
 fn apply_path_overrides(base: &McpDaemonConfig, matches: &ArgMatches) -> McpDaemonConfig {
@@ -298,7 +299,7 @@ fn transport_anyhow(error: &McpTransportError) -> anyhow::Error {
         } => "transport",
     };
     let wrapped = CommandError::new(error.to_string()).code(kind);
-    anyhow::Error::new(wrapped)
+    AnyhowError::new(wrapped)
 }
 
 fn report_transport_error(bin: &str, view: &View, error: &McpTransportError) -> ExitCode {

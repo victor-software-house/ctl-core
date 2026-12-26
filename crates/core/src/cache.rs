@@ -654,17 +654,21 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
         }
     }
 
-    /// Evicts every entry matching `predicate`, invoking `predicate` outside
-    /// the internal lock and returning the number of removed entries.
+    /// Evicts every live entry matching `predicate`, invoking `predicate`
+    /// outside the internal lock and returning the number of removed entries.
     ///
+    /// Expired entries are purged before evaluating `predicate` so they are
+    /// neither passed to `predicate` nor counted in the returned total.
     /// Entries replaced concurrently while `predicate` runs are preserved so a
     /// freshly inserted value is never evicted without being evaluated.
     pub fn invalidate_if<P>(&self, mut predicate: P) -> usize
     where
         P: FnMut(&K, &V) -> bool,
     {
+        let now = self.clock.now();
         let snapshot: Vec<(K, u64, V)> = {
-            let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            state.purge_expired(now, self.policy);
             state
                 .entries
                 .iter()

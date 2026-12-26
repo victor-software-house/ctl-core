@@ -1,3 +1,6 @@
+#[cfg(feature = "validate")]
+use garde::error::{NoKey, Path};
+
 use super::*;
 
 #[test]
@@ -15,7 +18,7 @@ fn a_path_prints_as_garde_prints_a_field() {
 #[cfg(feature = "validate")]
 #[test]
 fn a_garde_path_converts_from_its_parts() {
-    let path = error::Path::new("files")
+    let path = Path::new("files")
         .join("docs/**/*.md")
         .join("vocab")
         .join(0_usize);
@@ -34,9 +37,9 @@ fn a_garde_path_converts_from_its_parts() {
 #[cfg(feature = "validate")]
 #[test]
 fn a_numeric_key_stays_a_key_and_a_keyless_part_is_dropped() {
-    let path = error::Path::new("files")
+    let path = Path::new("files")
         .join("2")
-        .join(error::NoKey::default())
+        .join(NoKey::default())
         .join("label");
     assert_eq!(
         FieldPath::from(&path).steps(),

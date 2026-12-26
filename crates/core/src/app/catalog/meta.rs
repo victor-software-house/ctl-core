@@ -4,6 +4,7 @@
 
 use std::fmt::Write as _;
 
+use ctl_text::StrExt;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
@@ -314,7 +315,7 @@ pub(crate) fn examples_section(
             let mut body = Document::new();
             for example in examples {
                 let code = CodeBlock::new("sh", example.invocation.trim());
-                if example.summary.plain_text().trim().is_empty() {
+                if example.summary.plain_text().is_blank() {
                     body = body.code(code);
                 } else {
                     body = body.section(Section::new(example.summary.clone(), code));

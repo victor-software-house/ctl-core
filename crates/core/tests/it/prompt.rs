@@ -2,7 +2,7 @@
 //! embedded documents, forms, presets, colour/plain parity, custom widgets,
 //! cursor recovery, and error handling.
 
-use std::io::{self, Cursor, ErrorKind, Write};
+use std::io::{self, Cursor, Error as IoError, ErrorKind, Write};
 
 use ctl_core::Theme;
 use ctl_core::color::ColorMode;
@@ -71,11 +71,11 @@ struct FailingWriter(ErrorKind);
 
 impl Write for FailingWriter {
     fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
-        Err(io::Error::new(self.0, "broken writer"))
+        Err(IoError::new(self.0, "broken writer"))
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        Err(io::Error::new(self.0, "broken flush"))
+        Err(IoError::new(self.0, "broken flush"))
     }
 }
 
@@ -90,7 +90,7 @@ impl Write for FailOnWrite {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.writes += 1;
         if self.writes == self.fail_on {
-            return Err(io::Error::new(ErrorKind::BrokenPipe, "write failed"));
+            return Err(IoError::new(ErrorKind::BrokenPipe, "write failed"));
         }
         self.captured.extend_from_slice(buf);
         Ok(buf.len())

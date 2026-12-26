@@ -5,14 +5,16 @@ mod split;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::{env, fs};
+use std::{env, fs, io, mem};
 
 use progeny::{
     Config as ProgenyConfig, DateTimeCrate, Decoding, Derive, Docs, Emit, Packaging, SerdeImpl,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use split::split_github_output;
 use thiserror::Error;
+use toml::de::Error as TomlError;
 
 /// Fixed operation keys of an OpenAPI 3.1.0 Path Item Object (section 4.7.9).
 ///
@@ -41,17 +43,17 @@ pub(crate) enum CodegenError {
     #[error("read {path}: {source}")]
     Read {
         path: PathBuf,
-        source: std::io::Error,
+        source: io::Error,
     },
     #[error("write {path}: {source}")]
     Write {
         path: PathBuf,
-        source: std::io::Error,
+        source: io::Error,
     },
     #[error("parse manifest {path}: {source}")]
     Manifest {
         path: PathBuf,
-        source: toml::de::Error,
+        source: TomlError,
     },
     #[error("parse OpenAPI JSON {path}: {source}")]
     OpenApiJson {
@@ -131,7 +133,7 @@ fn run() -> Result<(), CodegenError> {
 
     let output = progeny::generate(&sliced_bytes, &cfg)?;
     let spec_display = manifest.github.spec.to_string_lossy();
-    let generated = split::split_github_output(
+    let generated = split_github_output(
         &output.files,
         &op_tags,
         &manifest.github.tags,
@@ -250,14 +252,14 @@ fn slice_openapi_by_tags(
     let mut kept_paths = Map::new();
     let mut op_tags = BTreeMap::new();
 
-    for (path_key, path_item) in std::mem::take(paths) {
+    for (path_key, path_item) in mem::take(paths) {
         let Some(mut item_obj) = path_item.as_object().cloned() else {
             continue;
         };
         let mut kept_any_op = false;
         let mut new_item = Map::new();
 
-        for (k, v) in std::mem::take(&mut item_obj) {
+        for (k, v) in mem::take(&mut item_obj) {
             if OPENAPI_PATH_ITEM_OPERATIONS.contains(&k.as_str()) {
                 let matched_tag = v
                     .get("tags")

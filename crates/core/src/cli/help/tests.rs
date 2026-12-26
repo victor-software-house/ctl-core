@@ -1,4 +1,4 @@
-use clap::{CommandFactory, Parser};
+use clap::{Arg, ArgAction, Command, CommandFactory, Parser};
 
 use super::{Detail, detail, document, help_command, try_emit_from};
 use crate::color::ColorMode;
@@ -62,14 +62,14 @@ fn colorless_help_has_no_ansi() {
 
 #[test]
 fn long_usage_wraps_to_the_render_width() {
-    let command = clap::Command::new("refresh")
+    let command = Command::new("refresh")
         .bin_name("forkctl patch refresh")
         .arg(
-            clap::Arg::new("rewrite")
+            Arg::new("rewrite")
                 .long("rewrite-below")
-                .action(clap::ArgAction::SetTrue),
+                .action(ArgAction::SetTrue),
         )
-        .arg(clap::Arg::new("name").value_name("NAME"));
+        .arg(Arg::new("name").value_name("NAME"));
     let text = document(command).render(RenderOptions::new(ColorMode::Never).width(40));
     assert!(text.lines().all(|line| line.chars().count() <= 40));
     assert_eq!(
@@ -80,10 +80,10 @@ fn long_usage_wraps_to_the_render_width() {
 
 #[test]
 fn help_names_a_variable_unless_it_is_hidden() {
-    let command = clap::Command::new("toy")
-        .arg(clap::Arg::new("config").long("config").env("TOY_CONFIG"))
+    let command = Command::new("toy")
+        .arg(Arg::new("config").long("config").env("TOY_CONFIG"))
         .arg(
-            clap::Arg::new("token")
+            Arg::new("token")
                 .long("token")
                 .env("TOY_TOKEN")
                 .hide_env(true),

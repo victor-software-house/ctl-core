@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
 use super::error::input_error::read_text;
-use super::format::Format;
+use super::format::{self, Format};
 use super::{Input, InputError};
 
 /// Directory under a repository root where CLI configuration files live.
@@ -52,13 +52,13 @@ impl Formats {
     pub fn builtin() -> Self {
         let formats = Self::empty();
         #[cfg(feature = "toml")]
-        let formats = formats.add(&super::format::TOML);
+        let formats = formats.add(&format::TOML);
         #[cfg(feature = "yaml")]
-        let formats = formats.add(&super::format::YAML);
+        let formats = formats.add(&format::YAML);
         #[cfg(feature = "jsonc")]
-        let formats = formats.add(&super::format::JSONC);
+        let formats = formats.add(&format::JSONC);
         #[cfg(feature = "json")]
-        let formats = formats.add(&super::format::JSON);
+        let formats = formats.add(&format::JSON);
         formats
     }
 

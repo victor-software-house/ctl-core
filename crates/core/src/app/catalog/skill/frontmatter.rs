@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{self, Write as _};
 
+use ctl_text::StrExt;
+
 /// Maximum length of a valid `agentskills.io` skill name or topic slug.
 pub const MAX_SKILL_NAME_LEN: usize = 64;
 
@@ -510,7 +512,7 @@ impl SkillFrontmatter {
             errors.push(error);
         }
         if let Some(license) = &self.license
-            && license.trim().is_empty()
+            && license.is_blank()
         {
             errors.push(FrontmatterError::new("license", "must not be empty"));
         }
@@ -521,13 +523,13 @@ impl SkillFrontmatter {
             errors.push(error);
         }
         for (key, val) in &self.metadata {
-            if key.trim().is_empty() {
+            if key.is_blank() {
                 errors.push(FrontmatterError::new(
                     "metadata",
                     "metadata keys must not be empty",
                 ));
             }
-            if val.trim().is_empty() {
+            if val.is_blank() {
                 errors.push(FrontmatterError::new(
                     "metadata",
                     format!("metadata value for `{key}` must not be empty"),
@@ -535,7 +537,7 @@ impl SkillFrontmatter {
             }
         }
         for tool in &self.allowed_tools {
-            if tool.trim().is_empty() {
+            if tool.is_blank() {
                 errors.push(FrontmatterError::new(
                     "allowed-tools",
                     "allowed tool names must not be empty",

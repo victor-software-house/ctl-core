@@ -10,9 +10,12 @@ use askama::Template;
 use camino::Utf8Path;
 use models::{Ns, partition_models};
 use operations::{OpIndex, build_op_index, transform_operations};
-use syn::visit::{self, Visit};
+use quote::ToTokens;
+use syn::visit::{Visit, visit_path};
 use syn::visit_mut::{self, VisitMut};
-use syn::{Attribute, File, Ident, ImplItem, Item, ItemImpl, Path, PathSegment, Type, parse_quote};
+use syn::{
+    Attribute, Fields, File, Ident, ImplItem, Item, ItemImpl, Path, PathSegment, Type, parse_quote,
+};
 
 use crate::CodegenError;
 
@@ -235,7 +238,7 @@ fn strip_client_feature_cfgs(file: &mut File) {
                 if !attr.path().is_ident("cfg") {
                     return true;
                 }
-                let rendered = quote::ToTokens::to_token_stream(attr).to_string();
+                let rendered = ToTokens::to_token_stream(attr).to_string();
                 !rendered.contains(r#""client""#)
             });
             for attr in attrs {
@@ -265,7 +268,7 @@ fn split_client(
         match item {
             Item::Use(_) => core_items.push(item),
             Item::Struct(mut item_struct) if item_struct.ident == "Client" => {
-                if let syn::Fields::Named(ref mut fields) = item_struct.fields {
+                if let Fields::Named(ref mut fields) = item_struct.fields {
                     for field in &mut fields.named {
                         field.vis = parse_quote!(pub(super));
                     }
@@ -417,7 +420,7 @@ impl<'ast> Visit<'ast> for ClientTypeSeedCollector {
                 self.seeds.insert((Ns::Strict, segs[2].clone()));
             }
         }
-        visit::visit_path(self, path);
+        visit_path(self, path);
     }
 }
 

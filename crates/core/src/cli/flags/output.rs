@@ -2,13 +2,13 @@ use std::mem;
 
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
-use clap::{Arg, ArgAction, ArgMatches, Args, Command, FromArgMatches, Id};
+use clap::{Arg, ArgAction, ArgMatches, Args, Command, Error as ClapError, FromArgMatches, Id};
 
 use crate::color::ColorMode;
 use crate::flags::resolve_color;
 use crate::format::{FormatName, FormatParser};
 #[cfg(feature = "view")]
-use crate::view;
+use crate::view::View;
 
 /// Output flags for the root parser: format, colour, and quiet. Flatten it with
 /// `#[command(flatten)]`.
@@ -63,13 +63,13 @@ impl OutputArgs {
         resolve_color(self.color, self.no_color)
     }
 
-    /// Build the [`View`](view::View) for these flags: the format they
+    /// Build the [`View`] for these flags: the format they
     /// request, the quiet and stream settings, and the colour mode in force.
     /// Without a requested format the view takes the default when it resolves:
     /// the stream default under `--stream`.
     #[cfg(feature = "view")]
     #[must_use]
-    pub fn view(&self) -> view::View {
+    pub fn view(&self) -> View {
         build_view(ViewSpec {
             format: self.format,
             color: self.color(),
@@ -104,11 +104,11 @@ pub struct FormatArgs {
 }
 
 impl FormatArgs {
-    /// Build the [`View`](view::View) for these flags, with `color` as
+    /// Build the [`View`] for these flags, with `color` as
     /// the colour mode and the parsed format, quiet, and stream settings.
     #[cfg(feature = "view")]
     #[must_use]
-    pub fn view(&self, color: ColorMode) -> view::View {
+    pub fn view(&self, color: ColorMode) -> View {
         build_view(ViewSpec {
             format: self.format,
             color,
@@ -135,11 +135,11 @@ pub struct FormatLong {
 }
 
 impl FormatLong {
-    /// Build the [`View`](view::View) for these flags, with `color` as
+    /// Build the [`View`] for these flags, with `color` as
     /// the colour mode and the parsed format, quiet, and stream settings.
     #[cfg(feature = "view")]
     #[must_use]
-    pub fn view(&self, color: ColorMode) -> view::View {
+    pub fn view(&self, color: ColorMode) -> View {
         build_view(ViewSpec {
             format: self.format,
             color,
@@ -160,11 +160,11 @@ struct ViewSpec {
     stream: bool,
 }
 
-/// Shared [`view::View`] builder used by [`OutputArgs`], [`FormatArgs`], and
+/// Shared [`View`] builder used by [`OutputArgs`], [`FormatArgs`], and
 /// [`FormatLong`].
 #[cfg(feature = "view")]
-fn build_view(spec: ViewSpec) -> view::View {
-    view::View::requested(spec.format, spec.color)
+fn build_view(spec: ViewSpec) -> View {
+    View::requested(spec.format, spec.color)
         .quiet(spec.quiet)
         .stream(spec.stream)
 }
@@ -219,13 +219,13 @@ fn resolved_format(
     }
     let source = |id: &str| matches.value_source(id);
     match (source("format"), source("json")) {
-        (Some(ValueSource::CommandLine), Some(ValueSource::CommandLine)) => Err(clap::Error::raw(
+        (Some(ValueSource::CommandLine), Some(ValueSource::CommandLine)) => Err(ClapError::raw(
             ErrorKind::ArgumentConflict,
             "the argument '--json' cannot be used with '--format <FORMAT>'\n",
         )),
         (Some(ValueSource::CommandLine), _) => Ok(Some(format)),
         (_, Some(ValueSource::CommandLine)) => Ok(Some(FormatName::JSON)),
-        _ => Err(clap::Error::raw(
+        _ => Err(ClapError::raw(
             ErrorKind::ArgumentConflict,
             "the variables for --format and --json name different formats\n",
         )),

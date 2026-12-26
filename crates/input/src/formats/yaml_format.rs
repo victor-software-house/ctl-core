@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::sync::OnceLock;
 
 use serde_saphyr::granit_parser::ScalarStyle as Written;
-use serde_saphyr::located::{self, MappingNode, ScalarNode, SequenceNode};
+use serde_saphyr::located::{self, MappingNode, Node as LocatedNode, ScalarNode, SequenceNode};
 use serde_saphyr::scalars::{Inferred, Rules, Scalar as Spelled};
 use serde_saphyr::{
     DefaultMessageFormatter, DuplicateKeyPolicy, Error, Localizer, Location, MergeKeyPolicy,
@@ -176,24 +176,24 @@ fn placed(text: &str, location: Location) -> Range<usize> {
 
 /// The tree for a located node, with each replayed node marked by the alias
 /// that brought it.
-fn convert(text: &str, node: &located::Node) -> Node {
+fn convert(text: &str, node: &LocatedNode) -> Node {
     let locations = node.locations();
     let span = placed(text, locations.defined_location);
     let built = match node {
-        located::Node::Scalar(ScalarNode {
+        LocatedNode::Scalar(ScalarNode {
             value,
             style: written,
             locations: _,
             tag: _,
             ..
         }) => Node::scalar(span, Scalar::new(value.as_str(), style(*written))),
-        located::Node::Sequence(SequenceNode {
+        LocatedNode::Sequence(SequenceNode {
             items,
             locations: _,
             tag: _,
             ..
         }) => Node::sequence(span, items.iter().map(|item| convert(text, item)).collect()),
-        located::Node::Mapping(MappingNode {
+        LocatedNode::Mapping(MappingNode {
             entries,
             locations: _,
             tag: _,

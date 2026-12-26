@@ -271,6 +271,7 @@
     doc = "[`input::FieldPath`]: crate#cargo-features",
     doc = "[`input::Input::place`]: crate#cargo-features"
 )]
+// ast-grep-ignore: no-stuttering-call -- inner attribute cannot follow a use import
 #![doc = document_features::document_features!()]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 

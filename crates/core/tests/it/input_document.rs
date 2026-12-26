@@ -17,11 +17,11 @@ use ctl_core::fixture::Suite;
 use ctl_core::prelude::*;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 mod refusals;
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_INPUT_DOCUMENT_CHILD", "input_document");
+const CHILD: Scope = Scope::new("CTL_CORE_INPUT_DOCUMENT_CHILD", "input_document");
 const ROOT: &str = "CTL_CORE_INPUT_DOCUMENT_ROOT";
 const FAIL: &str = "CTL_CORE_INPUT_DOCUMENT_FAIL";
 const WITHOUT: &str = "CTL_CORE_INPUT_DOCUMENT_WITHOUT";
@@ -210,7 +210,7 @@ fn test_name<F>(_here: &F) -> &'static str {
     clippy::expect_used,
     reason = "a test helper: a failure here is the calling test failing"
 )]
-fn run_in<F: Fn()>(scope: child::Scope, here: &F, case: &Case<'_>) -> Option<Outcome> {
+fn run_in<F: Fn()>(scope: Scope, here: &F, case: &Case<'_>) -> Option<Outcome> {
     let test = test_name(here);
     if scope.is_child(test) {
         if env::var_os(LABEL).as_deref() != Some(case.label.as_ref()) {

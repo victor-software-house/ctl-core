@@ -3,6 +3,7 @@
 use std::io::Cursor;
 use std::num::NonZeroU8;
 
+use anyhow::Error as AnyhowError;
 use clap::ValueEnum;
 use ctl_core::catalog::{CommandHints, CommandMeta};
 use ctl_core::mcp::{McpPolicy, PROTOCOL_VERSION};
@@ -126,7 +127,7 @@ fn handle(cli: DemoCli) -> anyhow::Result<Reply<'static>> {
         } => {
             if title == "duplicate" {
                 let code = NonZeroU8::MIN.saturating_add(2);
-                return Err(anyhow::Error::new(
+                return Err(AnyhowError::new(
                     CommandError::new("task `duplicate` already exists")
                         .code("conflict")
                         .exit_code(code),
@@ -604,7 +605,7 @@ fn stream_failure_and_envelope_cap_clear_queued_progress_notifications() {
             StreamEvent::Started { total: 2 },
             [
                 Ok(StreamEvent::Tick { step: 1 }),
-                Err(anyhow::Error::msg("stream interrupted")),
+                Err(AnyhowError::msg("stream interrupted")),
             ]
             .into_iter(),
         ))),

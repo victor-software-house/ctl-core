@@ -20,6 +20,8 @@ use ctl_core::man::{render_all, render_command, render_group, render_root};
 use ctl_core::prelude::*;
 use indoc::indoc;
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
+use pty_process::blocking::Command as PtyCommand;
+#[cfg(all(unix, feature = "describe", feature = "skill"))]
 use pty_process::{Size, blocking};
 use serde::Serialize;
 
@@ -287,7 +289,7 @@ fn spawn_on_pty(test: &str, vars: &[(&str, &str)]) -> (ExitStatus, String) {
     let (pty, pts) = blocking::open().expect("open pty");
     pty.resize(Size::new(24, 100)).expect("resize pty");
     let exact = format!("man_and_pager::{test}");
-    let mut cmd = blocking::Command::new(env::current_exe().expect("test binary"))
+    let mut cmd = PtyCommand::new(env::current_exe().expect("test binary"))
         .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
         .env(CHILD, test)
         .env("TERM", "xterm")

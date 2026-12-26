@@ -5,7 +5,9 @@ use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
+use anyhow::Error as AnyhowError;
 use clap::{Arg, ArgAction, Command, CommandFactory, Parser};
+use ctl_term::Stream;
 
 use super::{USAGE_EXIT, copy_version, parse_plain_builtin};
 use crate::app::error_body::similarity;
@@ -14,7 +16,7 @@ use crate::catalog::skill::SkillDoc;
 use crate::color::ColorMode;
 use crate::document::Document;
 use crate::format::PRETTY;
-use crate::view::{self, View};
+use crate::view::{View, pager};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum SkillRenderFormat {
@@ -49,7 +51,7 @@ where
         Some("markdown") | None => SkillRenderFormat::Markdown,
         Some(_) => {
             let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-            let error = anyhow::Error::new(
+            let error = AnyhowError::new(
                 CommandError::new("unsupported skill format; use `pretty` or `markdown`")
                     .exit_code(USAGE_EXIT)
                     .code("usage"),
@@ -73,7 +75,7 @@ where
         let Some(doc) = app.skill_doc.topic_document(&catalog, topic) else {
             let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
             let message = unknown_topic_message(&app.bin, topic, &app.skill_doc);
-            let error = anyhow::Error::new(
+            let error = AnyhowError::new(
                 CommandError::new(message)
                     .exit_code(USAGE_EXIT)
                     .code("usage"),
@@ -87,18 +89,14 @@ where
         let doc = app.skill_doc.guide_document(&catalog);
         render_skill_doc(app, &doc, skill_format)
     };
-    Some(app.written(
-        view::pager::write_paged(rendered.as_bytes()),
-        ExitCode::SUCCESS,
-    ))
+    Some(app.written(pager::write_paged(rendered.as_bytes()), ExitCode::SUCCESS))
 }
 
 fn render_skill_doc<C>(app: &App<C>, document: &Document, format: SkillRenderFormat) -> String {
     match format {
         SkillRenderFormat::Pretty => {
             let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
-            view.render_options()
-                .render_for(ctl_term::Stream::Stdout, document)
+            view.render_options().render_for(Stream::Stdout, document)
         }
         SkillRenderFormat::Markdown => document.to_markdown_with(app.skill_doc.markdown_options()),
     }

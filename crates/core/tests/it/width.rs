@@ -11,6 +11,7 @@ use std::time::Duration;
 use std::{env, iter, thread};
 
 use ctl_core::prelude::*;
+use pty_process::blocking::Command as PtyCommand;
 use pty_process::{Size, blocking};
 use serde::Serialize;
 
@@ -237,14 +238,13 @@ fn help_on_a_narrow_stderr_fits_stderr() {
     pty.resize(Size::new(24, 50))
         .unwrap_or_else(|error| panic!("size the terminal: {error}"));
     let exact = format!("width::{TEST}");
-    let mut command = blocking::Command::new(
-        env::current_exe().unwrap_or_else(|error| panic!("test binary: {error}")),
-    )
-    .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
-    .env(CHILD, TEST)
-    .env("TERM", "xterm")
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped());
+    let mut command =
+        PtyCommand::new(env::current_exe().unwrap_or_else(|error| panic!("test binary: {error}")))
+            .args(["--exact", &exact, "--nocapture", "--test-threads=1"])
+            .env(CHILD, TEST)
+            .env("TERM", "xterm")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped());
     for name in [
         "CLICOLOR",
         "CLICOLOR_FORCE",

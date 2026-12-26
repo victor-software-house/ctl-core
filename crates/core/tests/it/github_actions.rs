@@ -11,9 +11,9 @@ use ctl_core::prelude::*;
 use indoc::{formatdoc, indoc};
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_GITHUB_ACTIONS_CHILD", "github_actions");
+const CHILD: Scope = Scope::new("CTL_CORE_GITHUB_ACTIONS_CHILD", "github_actions");
 
 #[derive(Parser)]
 #[command(name = "toy", version = "1.0.0", about = "toy")]

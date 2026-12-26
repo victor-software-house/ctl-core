@@ -90,6 +90,9 @@ pub use frontmatter::{
     SkillDescription, SkillFrontmatter, SkillName, TopicSlug, assert_unique_topic_names,
     assert_valid_compatibility,
 };
+use render::{
+    FrontmatterInclusion, render_full, render_guide, render_stub, render_topic, render_topics_index,
+};
 pub use stub::{
     DEFAULT_STUB_DISCOVERY_HEADING, DEFAULT_STUB_GUIDANCE_HEADING, DEFAULT_STUB_MAX_LINES,
     StubConfig,
@@ -677,34 +680,34 @@ impl SkillDoc {
     /// Render Tier 1 portable `SKILL.md` stub (`<cli> skill --stub`).
     #[must_use]
     pub fn render_stub(&self, catalog: &CommandCatalog) -> String {
-        render::render_stub(catalog, self)
+        render_stub(catalog, self)
     }
 
     /// Render Tier 2 compact live guide (`<cli> skill`) as GFM Markdown.
     #[must_use]
     pub fn render_guide(&self, catalog: &CommandCatalog) -> String {
-        render::render_guide(catalog, self, render::FrontmatterInclusion::Omit)
+        render_guide(catalog, self, FrontmatterInclusion::Omit)
     }
 
     /// Render Tier 2 live guide prefixed with `agentskills.io` YAML
     /// frontmatter (`<cli> skill --frontmatter`).
     #[must_use]
     pub fn render_guide_with_frontmatter(&self, catalog: &CommandCatalog) -> String {
-        render::render_guide(catalog, self, render::FrontmatterInclusion::Include)
+        render_guide(catalog, self, FrontmatterInclusion::Include)
     }
 
     /// Render `--full` expanded guide with per-command input tables and every
     /// Tier 3 topic body as GFM Markdown.
     #[must_use]
     pub fn render_full(&self, catalog: &CommandCatalog) -> String {
-        render::render_full(catalog, self, render::FrontmatterInclusion::Omit)
+        render_full(catalog, self, FrontmatterInclusion::Omit)
     }
 
     /// Render `--full` expanded guide prefixed with `agentskills.io` YAML
     /// frontmatter.
     #[must_use]
     pub fn render_full_with_frontmatter(&self, catalog: &CommandCatalog) -> String {
-        render::render_full(catalog, self, render::FrontmatterInclusion::Include)
+        render_full(catalog, self, FrontmatterInclusion::Include)
     }
 
     /// Render one Tier 3 topic guide (`<cli> skill <topic>`) as GFM Markdown,
@@ -712,13 +715,13 @@ impl SkillDoc {
     #[must_use]
     pub fn render_topic(&self, catalog: &CommandCatalog, query: &str) -> Option<String> {
         let topic = self.find_topic(query)?;
-        Some(render::render_topic(catalog, self, topic))
+        Some(render_topic(catalog, self, topic))
     }
 
     /// Render the topic index table (`<cli> skill --topics`) as GFM Markdown.
     #[must_use]
     pub fn render_topics_index(&self, catalog: &CommandCatalog) -> String {
-        render::render_topics_index(catalog, self)
+        render_topics_index(catalog, self)
     }
 
     /// Validate frontmatter, topic slugs, usage examples, stub line limit, and

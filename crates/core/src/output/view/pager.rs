@@ -6,7 +6,7 @@
 //! `$PAGER` is empty, `cat`, or unavailable to spawn, bytes go straight to
 //! stdout without wrapping or shell expansion.
 
-use std::io::{self, IsTerminal as _, Write as _};
+use std::io::{self, ErrorKind, IsTerminal as _, Write as _};
 use std::process::{Command, ExitCode, Stdio};
 use std::{env, mem};
 
@@ -87,7 +87,7 @@ pub(crate) fn write_paged_with(
         let result = stdin.write_all(bytes);
         drop(stdin);
         if let Err(error) = result
-            && error.kind() != io::ErrorKind::BrokenPipe
+            && error.kind() != ErrorKind::BrokenPipe
         {
             let _ = child.wait();
             return Err(error);

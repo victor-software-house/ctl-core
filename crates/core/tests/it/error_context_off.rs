@@ -7,7 +7,7 @@ use std::iter;
 use ctl_core::prelude::*;
 use serde_json::json;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 #[derive(Parser)]
 #[command(name = "toy", version = "1.2.3", about = "toy", env_prefix = "OFFTOY")]
@@ -36,8 +36,7 @@ impl Present for Shown {
     }
 }
 
-const CHILD: child::Scope =
-    child::Scope::new("CTL_CORE_ERROR_CONTEXT_OFF_CHILD", "error_context_off");
+const CHILD: Scope = Scope::new("CTL_CORE_ERROR_CONTEXT_OFF_CHILD", "error_context_off");
 
 #[test]
 fn an_unknown_argument() {

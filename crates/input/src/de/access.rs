@@ -5,7 +5,8 @@ use std::marker::PhantomData;
 use std::slice;
 
 use serde::de::{
-    self, DeserializeSeed, EnumAccess, MapAccess, SeqAccess, Unexpected, VariantAccess, Visitor,
+    DeserializeSeed, Deserializer, EnumAccess, Error as DeError, MapAccess, SeqAccess, Unexpected,
+    VariantAccess, Visitor,
 };
 
 use super::error::Error;
@@ -71,7 +72,7 @@ pub(super) fn next_map_value_seed<'de, V: DeserializeSeed<'de>>(
     seed: V,
 ) -> Result<V::Value, Error> {
     let (Some(key), Some(value)) = (key, value) else {
-        return Err(de::Error::custom("a value was read before its key"));
+        return Err(DeError::custom("a value was read before its key"));
     };
     NodeDe::new(value, format, Parent::Key(key)).seeded(seed)
 }
@@ -107,8 +108,8 @@ impl<'de> Elements<'de> {
             return Ok(());
         }
         Err(self.length.map_or_else(
-            || de::Error::invalid_length(self.total, &"a shorter sequence"),
-            |length| de::Error::invalid_length(self.total, &format!("{length} items").as_str()),
+            || DeError::invalid_length(self.total, &"a shorter sequence"),
+            |length| DeError::invalid_length(self.total, &format!("{length} items").as_str()),
         ))
     }
 }
@@ -183,7 +184,7 @@ impl<'de> VariantAccess<'de> for Content<'de> {
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, Error> {
         self.0.map_or_else(
             || {
-                Err(de::Error::invalid_type(
+                Err(DeError::invalid_type(
                     Unexpected::UnitVariant,
                     &"newtype variant",
                 ))
@@ -195,12 +196,12 @@ impl<'de> VariantAccess<'de> for Content<'de> {
     fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, Error> {
         self.0.map_or_else(
             || {
-                Err(de::Error::invalid_type(
+                Err(DeError::invalid_type(
                     Unexpected::UnitVariant,
                     &"tuple variant",
                 ))
             },
-            |content| de::Deserializer::deserialize_tuple(content, len, visitor),
+            |content| Deserializer::deserialize_tuple(content, len, visitor),
         )
     }
 
@@ -211,12 +212,12 @@ impl<'de> VariantAccess<'de> for Content<'de> {
     ) -> Result<V::Value, Error> {
         self.0.map_or_else(
             || {
-                Err(de::Error::invalid_type(
+                Err(DeError::invalid_type(
                     Unexpected::UnitVariant,
                     &"struct variant",
                 ))
             },
-            |content| de::Deserializer::deserialize_struct(content, "", fields, visitor),
+            |content| Deserializer::deserialize_struct(content, "", fields, visitor),
         )
     }
 }

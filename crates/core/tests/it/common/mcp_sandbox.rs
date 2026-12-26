@@ -6,7 +6,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use indoc::indoc;
-use tempfile::TempDir;
+use tempfile::{Builder, TempDir};
 
 const STUB_SCRIPT: &str = indoc! {"
     #!/bin/sh
@@ -58,7 +58,7 @@ impl ServiceSandbox {
     reason = "test support helper: setup failure fails the calling test"
 )]
 pub(crate) fn short_temp_dir() -> TempDir {
-    tempfile::Builder::new()
+    Builder::new()
         .prefix("cm-")
         .tempdir_in("/tmp")
         .expect("create short tempdir in /tmp")

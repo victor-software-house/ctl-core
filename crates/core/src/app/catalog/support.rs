@@ -20,6 +20,8 @@ use std::num::NonZeroU8;
 ))]
 use std::process::ExitCode;
 
+#[cfg(any(feature = "describe", feature = "man"))]
+use anyhow::Error as AnyhowError;
 #[cfg(feature = "mcp")]
 use anyhow::Result;
 #[cfg(any(feature = "man", feature = "skill"))]
@@ -88,7 +90,7 @@ use crate::format::FormatName;
 ))]
 use crate::format::PRETTY;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
-use crate::help;
+use crate::help::{self, HelpExtras};
 #[cfg(feature = "man")]
 use crate::man;
 #[cfg(feature = "mcp-unixd")]
@@ -462,7 +464,7 @@ where
     let view = app.configured_view(output_args.view().with_request(requested));
     let view = match app.resolve(&view) {
         Ok(view) => view,
-        Err(error) => return Some(app.failed(&raw_view, &anyhow::Error::new(error))),
+        Err(error) => return Some(app.failed(&raw_view, &AnyhowError::new(error))),
     };
 
     let path: Vec<&str> = matches
@@ -479,7 +481,7 @@ where
     } else {
         let joined = path.join(" ");
         let message = unknown_command_message(&joined, &describe_candidates(&catalog));
-        let error = anyhow::Error::new(
+        let error = AnyhowError::new(
             CommandError::new(message)
                 .exit_code(USAGE_EXIT)
                 .code("usage"),
@@ -544,12 +546,7 @@ pub(super) fn try_emit_builtin_help<C>(
     words: &[String],
     view: &View,
 ) -> Option<ExitCode> {
-    match help::try_emit_grouped(
-        cmd,
-        words,
-        &view.render_options(),
-        &help::HelpExtras::empty(),
-    ) {
+    match help::try_emit_grouped(cmd, words, &view.render_options(), &HelpExtras::empty()) {
         Ok(true) => Some(ExitCode::SUCCESS),
         Ok(false) => None,
         Err(error) => Some(app.written(Err(error), ExitCode::SUCCESS)),
@@ -666,7 +663,7 @@ where
         let view = app.configured_view(View::new(&PRETTY, ColorMode::Auto));
         let joined = path.join(" ");
         let message = unknown_command_message(&joined, &man_candidates(&catalog));
-        let error = anyhow::Error::new(
+        let error = AnyhowError::new(
             CommandError::new(message)
                 .exit_code(USAGE_EXIT)
                 .code("usage"),

@@ -2,12 +2,16 @@
 //! each `Result`, written when they are produced or all at once.
 
 use std::cell::RefCell;
-use std::io::{self, Write};
+use std::io::{self, ErrorKind, Write};
 use std::process::ExitCode;
 use std::rc::Rc;
 use std::{fmt, mem};
 
+use ctl_term::Stream;
+use sealed::Sealed;
 use serde::{Serialize, Serializer};
+#[cfg(any(debug_assertions, feature = "mcp"))]
+use serde_json::Value;
 
 use crate::document::{Block, Document};
 use crate::format::{Format, Output, RecordWriter};
@@ -157,7 +161,7 @@ const UNTYPED: &str = "a record of `Records` must serialize as a map with a stri
 #[cfg(debug_assertions)]
 fn typed(record: Box<dyn Record + '_>) -> Box<dyn Record + '_> {
     let typed = serde_json::to_value(record.data()).map_or(true, |value| {
-        matches!(value.get("type"), Some(serde_json::Value::String(_)))
+        matches!(value.get("type"), Some(Value::String(_)))
     });
     assert!(typed, "{UNTYPED}");
     record
@@ -230,7 +234,7 @@ pub struct CapturedMcp {
 #[derive(Debug)]
 pub(crate) enum CapturedMcpState {
     Ready {
-        structured: serde_json::Value,
+        structured: Value,
         text: String,
         outcome: Outcome,
         failure: Option<anyhow::Error>,
@@ -258,7 +262,7 @@ impl Write for ByteCounter {
 }
 
 #[cfg(feature = "mcp")]
-fn json_byte_len(value: &serde_json::Value) -> usize {
+fn json_byte_len(value: &Value) -> usize {
     let mut counter = ByteCounter::default();
     let _ = serde_json::to_writer(&mut counter, value);
     counter.0
@@ -328,7 +332,7 @@ fn capture_records(
     records: Records<'_>,
     options: &RenderOptions,
     max_response_bytes: usize,
-    on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+    on_progress: &mut dyn FnMut(usize, &Value),
 ) -> anyhow::Result<CapturedMcp> {
     let Records { header, rest } = records;
     let first = serde_json::to_value(header.data())?;
@@ -368,7 +372,7 @@ fn capture_records(
     let text = merged(&all).render(*options);
     Ok(CapturedMcp {
         state: CapturedMcpState::Ready {
-            structured: serde_json::Value::Array(items),
+            structured: Value::Array(items),
             text,
             outcome: Outcome::Success,
             failure,
@@ -376,7 +380,7 @@ fn capture_records(
     })
 }
 
-impl<P: Present> sealed::Sealed for P {
+impl<P: Present> Sealed for P {
     fn reply_exit_code(&self) -> u8 {
         Present::exit_code(self)
     }
@@ -390,13 +394,13 @@ impl<P: Present> sealed::Sealed for P {
         self,
         options: &RenderOptions,
         max_response_bytes: usize,
-        _on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+        _on_progress: &mut dyn FnMut(usize, &Value),
     ) -> anyhow::Result<CapturedMcp> {
         capture_one(&self, options, max_response_bytes)
     }
 }
 
-impl sealed::Sealed for Reply<'_> {
+impl Sealed for Reply<'_> {
     fn reply_exit_code(&self) -> u8 {
         self.exit_code()
     }
@@ -413,7 +417,7 @@ impl sealed::Sealed for Reply<'_> {
         self,
         options: &RenderOptions,
         max_response_bytes: usize,
-        on_progress: &mut dyn FnMut(usize, &serde_json::Value),
+        on_progress: &mut dyn FnMut(usize, &Value),
     ) -> anyhow::Result<CapturedMcp> {
         match self.0 {
             Inner::Single(value) => capture_one(&*value, options, max_response_bytes),
@@ -429,7 +433,7 @@ impl sealed::Sealed for Reply<'_> {
 ///
 /// It is sealed. A handler that returns a value compiles as it always did, and
 /// one whose subcommands return a value and records returns [`Reply`].
-pub trait Respond: sealed::Sealed {}
+pub trait Respond: Sealed {}
 
 impl<P: Present> Respond for P {}
 
@@ -552,7 +556,7 @@ fn settle(
 ) -> io::Result<Option<anyhow::Error>> {
     match written {
         Ok(()) => Ok(failure),
-        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {
+        Err(error) if error.kind() == ErrorKind::BrokenPipe => {
             failure.map_or(Err(error), |failure| Ok(Some(failure)))
         }
         Err(error) => Ok(Some(failure.unwrap_or_else(|| error.into()))),
@@ -568,7 +572,7 @@ fn stream_records(
     let Records { header, rest } = records;
     let mut pending = Pending::default();
     let delivery = pending.clone();
-    let mut writer = format.stream(view.sink(&mut pending, ctl_term::Stream::Stdout, format));
+    let mut writer = format.stream(view.sink(&mut pending, Stream::Stdout, format));
     let mut failure = None;
     let mut written = emit(&mut *writer, &delivery, &*header);
     if written.is_ok() {
@@ -616,7 +620,7 @@ fn collect_records(
     let result = format
         .write(
             &output,
-            &mut view.sink(&mut written, ctl_term::Stream::Stdout, format),
+            &mut view.sink(&mut written, Stream::Stdout, format),
         )
         .and_then(|()| write_stdout(&written));
     settle(failure, result)
@@ -673,7 +677,7 @@ impl View {
         }
         let mut pending = Pending::default();
         let delivery = pending.clone();
-        let mut writer = format.stream(view.sink(&mut pending, ctl_term::Stream::Stdout, format));
+        let mut writer = format.stream(view.sink(&mut pending, Stream::Stdout, format));
         emit(&mut *writer, &delivery, value)?;
         finish(writer, &delivery)
     }

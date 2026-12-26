@@ -2,7 +2,7 @@
 
 use std::error::Error as StdError;
 use std::fmt;
-use std::io::{self, Write};
+use std::io::{self, ErrorKind, Write};
 
 use ctl_text::{Context, Renderable};
 
@@ -50,7 +50,7 @@ impl StdError for Error {
 impl From<io::Error> for Error {
     /// Sorts a closed pipe from every other failure.
     fn from(error: io::Error) -> Self {
-        if error.kind() == io::ErrorKind::BrokenPipe {
+        if error.kind() == ErrorKind::BrokenPipe {
             Self::BrokenPipe(error)
         } else {
             Self::Io(error)
@@ -70,8 +70,8 @@ impl From<Error> for io::Error {
     /// pipe apart without carrying this type's formatting code.
     fn from(error: Error) -> Self {
         match error {
-            Error::BrokenPipe(error) if error.kind() == io::ErrorKind::BrokenPipe => error,
-            Error::BrokenPipe(_) => io::ErrorKind::BrokenPipe.into(),
+            Error::BrokenPipe(error) if error.kind() == ErrorKind::BrokenPipe => error,
+            Error::BrokenPipe(_) => ErrorKind::BrokenPipe.into(),
             Error::Io(error) => error,
         }
     }

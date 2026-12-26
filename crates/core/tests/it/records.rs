@@ -20,11 +20,11 @@ use serde::ser::Error as _;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 mod tabular;
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_RECORDS_CHILD", "records");
+const CHILD: Scope = Scope::new("CTL_CORE_RECORDS_CHILD", "records");
 
 const YAML_NAME: FormatName = FormatName::new("yaml");
 
@@ -508,12 +508,7 @@ fn records(mode: &str) -> Records<'static> {
 
 /// The stdout of a child under `scope` that wrote the records of `test` as one
 /// run.
-fn written_in(
-    scope: child::Scope,
-    test: &str,
-    args: &[&str],
-    vars: &[(&str, &str)],
-) -> Option<String> {
+fn written_in(scope: Scope, test: &str, args: &[&str], vars: &[(&str, &str)]) -> Option<String> {
     let Some(output) = child::in_child(scope, test, vars) else {
         assert_eq!(
             child::case(|| run(args)),

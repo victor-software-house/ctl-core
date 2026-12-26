@@ -4,6 +4,7 @@
 use ctl_text::anstyle::Effects;
 use ctl_text::unsafe_chars::is_unsafe;
 use ctl_text::{Context, Line, Overflow, Renderable, Span, Style, Text, text_width};
+use proptest::prelude::prop::{collection, sample};
 use proptest::prelude::*;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -47,7 +48,7 @@ const STYLES: [Style; 3] = [
 type Parts = Vec<(&'static str, usize)>;
 
 fn parts(fragments: Vec<&'static str>) -> impl Strategy<Value = Parts> {
-    prop::collection::vec((prop::sample::select(fragments), 0..STYLES.len()), 0..40)
+    collection::vec((sample::select(fragments), 0..STYLES.len()), 0..40)
 }
 
 fn any_parts() -> impl Strategy<Value = Parts> {
@@ -78,11 +79,11 @@ fn any_width() -> impl Strategy<Value = u16> {
 }
 
 fn wrapping() -> impl Strategy<Value = Overflow> {
-    prop::sample::select(vec![Overflow::KeepWords, Overflow::Fold])
+    sample::select(vec![Overflow::KeepWords, Overflow::Fold])
 }
 
 fn any_overflow() -> impl Strategy<Value = Overflow> {
-    prop::sample::select(vec![
+    sample::select(vec![
         Overflow::KeepWords,
         Overflow::Fold,
         Overflow::Ellipsis,
@@ -318,7 +319,7 @@ proptest! {
     #[test]
     fn truncation_of_a_wide_line_fills_the_width_exactly(
         parts in parts_without_tabs(),
-        cut in any::<prop::sample::Index>(),
+        cut in any::<sample::Index>(),
     ) {
         let line = joined_line(&parts);
         prop_assume!(line.width() > 1);

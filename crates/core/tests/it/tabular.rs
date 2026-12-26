@@ -15,7 +15,7 @@ use ctl_core::prelude::*;
 use ctl_core::unsafe_chars::is_unsafe;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 /// A result that is only its document.
 #[derive(Serialize)]
@@ -449,7 +449,7 @@ enum Cmd {
     Fail,
 }
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_TABULAR_CHILD", "tabular");
+const CHILD: Scope = Scope::new("CTL_CORE_TABULAR_CHILD", "tabular");
 
 fn run(formats: Formats, args: &[&str]) -> ExitCode {
     App::<Toy>::new("toy")

@@ -4,10 +4,10 @@ Generated forge API clients, tool-agnostic credential resolution, host allowlist
 
 ## What it provides
 
-- `AllowedHosts` enforcing HTTPS (with an explicit loopback-only opt-in for local tests) and host allowlists before token lookup or network I/O.
-- `Token`, `SensitiveHeader`, and `TokenResolver` (explicit -> env vars -> optional `shell-words` command, pre-filled GitHub classic token URL, zero secret-manager or `gh` coupling).
+- `AllowedHosts` (including `with_url`) enforcing HTTPS (with an explicit loopback-only opt-in for local tests) and host allowlists before token lookup or network I/O.
+- `Token`, `SensitiveHeader`, `TokenResolver`, and standalone `run_token_command` (explicit -> env vars -> optional `shell-words` command, pre-filled GitHub classic token URL, zero secret-manager or `gh` coupling).
 - Redirect-free `reqwest::Client` builder (`build_redirect_free_client`) and `RetryPolicy`.
-- Opt-in `progeny`-generated GitHub REST (`2026-03-10`) domain modules plus high-level helpers (`commit_exists`, `create_ref`, `set_default_branch`, `find_open_pr`, `create_pr`, `update_pr`, `get_pr_head`).
+- Opt-in `progeny`-generated GitHub REST (`2026-03-10`) domain modules plus high-level helpers (`commit_exists`, `create_ref`, `get_ref`, `update_ref`, `delete_ref`, `set_default_branch`, `find_open_pr`, `create_pr`, `update_pr`, `get_pr_head`, `map_rest_error`, `read_response_bytes`) and typed `GitHubError` predicates.
 - Opt-in `cynic`-checked GitHub GraphQL client (`github-graphql`) and single-threaded Tokio `BlockingRunner` (`blocking`).
 
 ## Example

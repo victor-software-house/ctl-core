@@ -400,6 +400,7 @@ impl GitHubClient {
         #[cfg(not(doc))]
         {
             use cynic::MutationBuilder as _;
+            use ops::CreateCommitOnBranchMutation;
 
             let additions = (!request.additions.is_empty()).then(|| {
                 request
@@ -440,7 +441,7 @@ impl GitHubClient {
                     file_changes,
                 },
             };
-            let op = ops::CreateCommitOnBranchMutation::build(vars);
+            let op = CreateCommitOnBranchMutation::build(vars);
             let payload = self
                 .execute_graphql_checked("createCommitOnBranch", op)
                 .await?;
@@ -482,17 +483,18 @@ impl GitHubClient {
         }
         #[cfg(not(doc))]
         {
-            use cynic::MutationBuilder as _;
+            use cynic::{Id, MutationBuilder as _};
+            use ops::EnablePullRequestAutoMergeMutation;
 
             let vars = ops::EnablePullRequestAutoMergeVars {
                 input: ops::EnablePullRequestAutoMergeInput {
-                    pull_request_id: cynic::Id::new(request.pull_request_id),
+                    pull_request_id: Id::new(request.pull_request_id),
                     merge_method: request.merge_method.map(Into::into),
                     commit_headline: request.commit_headline.map(ToOwned::to_owned),
                     commit_body: request.commit_body.map(ToOwned::to_owned),
                 },
             };
-            let op = ops::EnablePullRequestAutoMergeMutation::build(vars);
+            let op = EnablePullRequestAutoMergeMutation::build(vars);
             let payload = self
                 .execute_graphql_checked("enablePullRequestAutoMerge", op)
                 .await?;
@@ -537,14 +539,15 @@ impl GitHubClient {
         }
         #[cfg(not(doc))]
         {
-            use cynic::MutationBuilder as _;
+            use cynic::{Id, MutationBuilder as _};
+            use ops::DisablePullRequestAutoMergeMutation;
 
             let vars = ops::DisablePullRequestAutoMergeVars {
                 input: ops::DisablePullRequestAutoMergeInput {
-                    pull_request_id: cynic::Id::new(pull_request_id),
+                    pull_request_id: Id::new(pull_request_id),
                 },
             };
-            let op = ops::DisablePullRequestAutoMergeMutation::build(vars);
+            let op = DisablePullRequestAutoMergeMutation::build(vars);
             let payload = self
                 .execute_graphql_checked("disablePullRequestAutoMerge", op)
                 .await?;

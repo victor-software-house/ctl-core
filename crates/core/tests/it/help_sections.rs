@@ -5,9 +5,10 @@
 use std::iter;
 
 use ctl_core::prelude::*;
+use insta::Settings;
 use serde::Serialize;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
 const EXAMPLES: &str = indoc! {"
     toy run --size 8x16 -- make test
@@ -67,12 +68,12 @@ fn run(args: &[&str], width: Option<u16>) -> ExitCode {
         .run_from(iter::once("toy").chain(args.iter().copied()), |_| Ok(Done))
 }
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_HELP_SECTIONS_CHILD", "help_sections");
+const CHILD: Scope = Scope::new("CTL_CORE_HELP_SECTIONS_CHILD", "help_sections");
 
 /// The help of a build with `input-document` lists the two input flags, so its
 /// snapshots are apart from the help of a build without them.
-fn snapshots() -> insta::Settings {
-    let mut settings = insta::Settings::clone_current();
+fn snapshots() -> Settings {
+    let mut settings = Settings::clone_current();
     if cfg!(feature = "input-document") {
         settings.set_snapshot_suffix("input_document");
     }

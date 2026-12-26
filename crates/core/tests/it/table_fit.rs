@@ -8,9 +8,9 @@ use std::io::{self, Write as _};
 
 use ctl_core::prelude::*;
 
-use crate::common::child;
+use crate::common::child::{self, Scope};
 
-const CHILD: child::Scope = child::Scope::new("CTL_CORE_TABLE_FIT_CHILD", "table_fit");
+const CHILD: Scope = Scope::new("CTL_CORE_TABLE_FIT_CHILD", "table_fit");
 
 fn render(table: Table, width: u16, options: &RenderOptions) -> String {
     Document::new()

@@ -4,6 +4,7 @@
 
 use ctl_layout::{Frame, Indent, RecordStyle, RowSeparation, Rule, Stack};
 use ctl_text::{BoxChars, Context, Renderable, Text};
+use insta::Settings;
 
 use crate::common::{flags, ledger, paths, queue, releases};
 
@@ -18,7 +19,7 @@ fn check(name: &str, widget: &dyn Renderable, box_chars: BoxChars) {
             .map(ToString::to_string)
             .collect();
         let rendered = format!("{}\n", lines.join("\n"));
-        let mut settings = insta::Settings::clone_current();
+        let mut settings = Settings::clone_current();
         settings.set_snapshot_path("../snapshots");
         settings.set_prepend_module_to_snapshot(false);
         settings.set_omit_expression(true);

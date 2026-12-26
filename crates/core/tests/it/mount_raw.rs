@@ -1,8 +1,9 @@
 //! A served CLI-proxy task keeps piped output byte for byte what the CLI wrote,
 //! even when the caller forces colour.
+use std::env;
+use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
-use std::{env, fs};
 
 use ctl_core::fixture::Suite;
 use ctl_core::{formatdoc, indoc, mount_directives};
@@ -36,7 +37,7 @@ fn a_mounted_task_pipes_json_without_an_escape_byte() {
             printf '{{"ok":true}}\n'
         "#, directives = mount_directives("demo")},
     );
-    fs::set_permissions(&task, fs::Permissions::from_mode(0o755))
+    fs::set_permissions(&task, Permissions::from_mode(0o755))
         .unwrap_or_else(|error| panic!("chmod the task: {error}"));
     let output = Command::new("mise")
         .args(["run", "demo"])

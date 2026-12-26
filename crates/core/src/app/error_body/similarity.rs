@@ -7,7 +7,7 @@
 
 use clap::error::ErrorKind;
 use clap::{ArgMatches, Command};
-use indoc::formatdoc;
+use indoc::{formatdoc, indoc};
 
 use crate::model::{ErrorBody, ParseFailure};
 
@@ -281,7 +281,7 @@ fn apply_pretty_tip(body: &mut ErrorBody, suggestions: &[String]) {
         return;
     }
     let tip = format!("  tip: did you mean {}?", format_did_you_mean(suggestions));
-    let marker = indoc::indoc! {"
+    let marker = indoc! {"
 
         Usage:"};
     let updated = base.split_once(marker).map_or_else(

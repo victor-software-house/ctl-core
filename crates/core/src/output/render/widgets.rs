@@ -15,7 +15,7 @@ use ctl_text::{
 
 use super::RenderOptions;
 #[cfg(feature = "highlight")]
-use super::highlight;
+use super::highlight::highlight_lines;
 use crate::color::ColorMode;
 use crate::document::{
     Block, CellLineLimit, CodeBlock, Document, Fields, List, ListMarker, Notice, NoticeLevel, Role,
@@ -119,7 +119,7 @@ impl Renderer {
         if self.options.color != ColorMode::Never
             && let Some(language) = code.language()
             && let Some(theme_name) = self.syntax_theme.as_deref()
-            && let Some(lines) = highlight::highlight_lines(language, code.source(), theme_name)
+            && let Some(lines) = highlight_lines(language, code.source(), theme_name)
         {
             return Preformatted { lines };
         }

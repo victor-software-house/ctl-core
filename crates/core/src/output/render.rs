@@ -13,10 +13,12 @@
 //! lines.
 
 #[cfg(feature = "help")]
-use std::io;
+use std::io::{self, Error as IoError};
 use std::num::NonZeroU16;
 
 pub use ctl_layout::{Frame, RecordStyle, RowSeparation, WidthBalance};
+#[cfg(any(feature = "view", feature = "help"))]
+use ctl_term::{Console, DetectOptions};
 #[cfg(feature = "view")]
 use ctl_term::{Encoder, Hyperlinks};
 #[cfg(feature = "view")]
@@ -661,8 +663,8 @@ impl RenderOptions {
     /// The width policy as ctl-term's detection options: the explicit width,
     /// the buffer and its variables, the minimum, and the fallback.
     #[cfg(any(feature = "view", feature = "help"))]
-    const fn detect_options(self) -> ctl_term::DetectOptions {
-        let mut options = ctl_term::DetectOptions::new()
+    const fn detect_options(self) -> DetectOptions {
+        let mut options = DetectOptions::new()
             .column_buffer_envs(self.automatic_width_buffer_envs)
             .minimum_width(self.minimum_automatic_width)
             .fallback_width(self.fallback_width);
@@ -678,8 +680,8 @@ impl RenderOptions {
     /// A writer for `stream` that decides colour and width for that stream:
     /// this colour mode, the process environment, and [`Self::detect_options`].
     #[cfg(any(feature = "view", feature = "help"))]
-    fn console(self, stream: ctl_term::Stream) -> ctl_term::Console {
-        ctl_term::Console::from_process(stream, self.color.into(), self.detect_options())
+    fn console(self, stream: ctl_term::Stream) -> Console {
+        Console::from_process(stream, self.color.into(), self.detect_options())
     }
 
     /// `document` as text in the colour and at the width decided for `stream`.
@@ -717,7 +719,7 @@ impl RenderOptions {
     pub(crate) fn print_for(self, stream: ctl_term::Stream, document: &Document) -> io::Result<()> {
         self.console(stream)
             .print(&Renderer::new(&self).widget(document))
-            .map_err(io::Error::from)
+            .map_err(IoError::from)
     }
 
     /// Build the `ctl-layout` widget tree for `document` under these options.
