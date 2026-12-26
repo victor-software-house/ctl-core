@@ -383,14 +383,14 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "ctl-agents"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "rstest",
 ]
 
 [[package]]
 name = "ctl-core"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "anyhow",
  "bok",
@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-fixture"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "bok",
  "ctl-agents",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-forge"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "bok",
  "ctl-text",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-git"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "base64 0.23.1",
  "bok",
@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-input"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "ctl-fixture",
  "document-features",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-layout"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "ctl-text",
  "insta",
@@ -500,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-macros"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "indoc",
  "insta",
@@ -515,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-term"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "anstyle",
  "ctl-text",
@@ -528,7 +528,7 @@ dependencies = [
 
 [[package]]
 name = "ctl-text"
-version = "0.9.0-rc.15"
+version = "0.9.0-rc.16"
 dependencies = [
  "anstyle",
  "indoc",
