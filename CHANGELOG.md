@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.16](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.15...v0.9.0-rc.16) - 2026-12-26
+
+### Breaking
+
+- Replace `bon` with `bok` `0.0.1` across all workspace builders and drop the `darling` duplicate-version skips from `deny.toml` ([#475](https://github.com/victor-software-house/ctl-core/pull/475)).
+
 ## ctl-core [0.9.0-rc.15](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.14...v0.9.0-rc.15) - 2026-12-26
 
 - Purge expired cache entries before evaluating `Cache::invalidate_if` predicates, simplify Smart HTTP status parsing in `ctl-git`, and adopt the `v0.0.253` template path-depth and prefix-repetition rules across the workspace ([#471](https://github.com/victor-software-house/ctl-core/pull/471)).
