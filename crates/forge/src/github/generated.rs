@@ -16,6 +16,8 @@
     clippy::clone_on_ref_ptr,
     clippy::collection_is_never_read,
     clippy::default_trait_access,
+    clippy::deprecated_attributes_without_note,
+    clippy::deprecated_attributes_without_since,
     clippy::deref_by_slicing,
     clippy::derive_partial_eq_without_eq,
     clippy::doc_markdown,
