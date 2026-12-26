@@ -686,6 +686,6 @@ fn allowed_hosts_with_url_permits_https_and_loopback_only() {
     };
     assert_snapshot!(
         advanced.to_string(),
-        @"remote ref refs/heads/main moved: expected <absent>, found <absent>"
+        @"remote ref `refs/heads/main` changed before push (expected <absent>, found <absent>)"
     );
 }
