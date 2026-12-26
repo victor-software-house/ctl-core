@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 
 #[cfg(feature = "github-pulls")]
-use bon::Builder;
+use bok::Builder;
 #[cfg(feature = "github-git")]
 use generated::client::{
     Error as RestError, GitCreateRefParams, GitGetCommitError, GitGetCommitParams,
@@ -378,7 +378,6 @@ pub enum PullRequestDraft {
 /// Input parameters for [`GitHubClient::create_pr`].
 #[cfg(feature = "github-pulls")]
 #[derive(Debug, Clone, Builder)]
-#[builder(derive(Debug))]
 pub struct CreatePullRequest<'a> {
     /// Repository owner.
     pub owner: &'a str,
@@ -393,14 +392,13 @@ pub struct CreatePullRequest<'a> {
     /// Optional pull request body markdown.
     pub body: Option<&'a str>,
     /// Whether to open as a draft pull request.
-    #[builder(default)]
+    #[bok(default)]
     pub draft: PullRequestDraft,
 }
 
 /// Input parameters for [`GitHubClient::update_pr`].
 #[cfg(feature = "github-pulls")]
 #[derive(Debug, Clone, Builder)]
-#[builder(derive(Debug))]
 pub struct UpdatePullRequest<'a> {
     /// Repository owner.
     pub owner: &'a str,

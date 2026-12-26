@@ -9,7 +9,9 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use bon::Builder;
+use bok::Builder;
+use bok::state::CanAssign;
+use surface_runner_builder::members as runner_members;
 
 use crate::command::{assert_no_ansi_bytes, cli_command};
 
@@ -64,27 +66,25 @@ impl fmt::Debug for SurfaceTarget {
 ///     .build();
 /// ```
 #[derive(Builder)]
-#[builder(state_mod = surface_runner_builder)]
+#[bok(state_mod = "surface_runner_builder")]
 pub struct SurfaceRunner {
-    #[builder(field)]
+    #[bok(field)]
     envs: Vec<(String, String)>,
-    #[builder(field)]
+    #[bok(field)]
     redactors: Vec<OutputRedactor>,
     /// Execution backend (set via `.binary(...)`, `.in_process(...)`, or
     /// `.target(...)`).
     target: SurfaceTarget,
     /// Optional working directory for subprocess invocations.
-    #[builder(into)]
     cwd: Option<PathBuf>,
     /// Optional `COLUMNS` width override for subprocess invocations.
     columns: Option<u16>,
     /// Whether captured stdout must contain zero ANSI escape bytes.
-    #[builder(default)]
+    #[bok(default)]
     ansi: AnsiPolicy,
     /// Optional crate version string (for example `env!("CARGO_PKG_VERSION")`)
     /// normalized to `<VERSION>` in skill sentinels and `describe` JSON so
     /// version bumps do not churn snapshots.
-    #[builder(into)]
     redact_version: Option<String>,
 }
 
@@ -110,7 +110,7 @@ impl<S: surface_runner_builder::State> SurfaceRunnerBuilder<S> {
         path: impl Into<PathBuf>,
     ) -> SurfaceRunnerBuilder<surface_runner_builder::SetTarget<S>>
     where
-        S::Target: surface_runner_builder::IsUnset,
+        S::Target: CanAssign<runner_members::Target>,
     {
         self.target(SurfaceTarget::Binary(path.into()))
     }
@@ -122,7 +122,7 @@ impl<S: surface_runner_builder::State> SurfaceRunnerBuilder<S> {
         handler: impl Fn(&[String]) -> String + 'static,
     ) -> SurfaceRunnerBuilder<surface_runner_builder::SetTarget<S>>
     where
-        S::Target: surface_runner_builder::IsUnset,
+        S::Target: CanAssign<runner_members::Target>,
     {
         self.target(SurfaceTarget::InProcess(Box::new(handler)))
     }

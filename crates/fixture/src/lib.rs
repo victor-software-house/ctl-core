@@ -23,7 +23,7 @@
 //!
 //! ## Cargo features
 //!
-//! Default features are empty and pull only `bon`, `ctl-agents`, and
+//! Default features are empty and pull only `bok`, `ctl-agents`, and
 //! `tempfile`.
 //!
 //! - `git`: adds [`TestRepo`], [`GitScenario`], and [`BuiltRepo`] for isolated

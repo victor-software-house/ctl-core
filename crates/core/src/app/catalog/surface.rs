@@ -5,8 +5,10 @@
 
 use std::collections::BTreeSet;
 
-use bon::Builder;
+use bok::Builder;
+use bok::state::CanAssign;
 use clap::{Command, CommandFactory, Parser};
+use surface_crawl_builder::members as crawl_members;
 
 use super::support;
 use crate::app::App;
@@ -105,61 +107,54 @@ impl SurfaceCase {
 /// tier and topic, and `<cli> describe --format json`. Every toggle, exclusion,
 /// name prefix, and extra case can be customized through [`Self::builder`].
 #[derive(Clone, Debug, Eq, PartialEq, Builder)]
-#[builder(state_mod = surface_crawl_builder, derive(Debug))]
+#[bok(state_mod = "surface_crawl_builder")]
 #[non_exhaustive]
 pub struct SurfaceCrawl {
     /// Crawl root `-h` (`help_root_short`) and `--help` (`help_root_long`).
     /// Enabled by default.
-    #[builder(default = SurfaceToggle::Include)]
+    #[bok(default = SurfaceToggle::Include)]
     pub root_help: SurfaceToggle,
     /// Crawl every visible subcommand group and leaf `--help`
     /// (`help_<path>_long`). Enabled by default.
-    #[builder(default = SurfaceToggle::Include)]
+    #[bok(default = SurfaceToggle::Include)]
     pub subcommand_help: SurfaceToggle,
     /// Crawl every visible subcommand group and leaf `-h`
     /// (`help_<path>_short`). Skipped by default.
-    #[builder(default = SurfaceToggle::Skip)]
+    #[bok(default = SurfaceToggle::Skip)]
     pub subcommand_short_help: SurfaceToggle,
     /// Crawl every built-in `<cli> skill` output when `skill` is enabled:
     /// `--stub`, live guide, `--frontmatter`, `--full`, `--topics`, and every
     /// declared topic `<slug>`. Enabled by default.
-    #[builder(default = SurfaceToggle::Include)]
+    #[bok(default = SurfaceToggle::Include)]
     pub skill: SurfaceToggle,
     /// Crawl root `<cli> describe --format json` when `describe` is enabled.
     /// Enabled by default.
-    #[builder(default = SurfaceToggle::Include)]
+    #[bok(default = SurfaceToggle::Include)]
     pub describe: SurfaceToggle,
     /// Crawl every visible leaf `<cli> describe <path...> --format json`.
     /// Skipped by default.
-    #[builder(default = SurfaceToggle::Skip)]
+    #[bok(default = SurfaceToggle::Skip)]
     pub subcommand_describe: SurfaceToggle,
     /// Crawl `--usage-spec` when `App::mounted_as` is configured. Skipped by
     /// default.
-    #[builder(default = SurfaceToggle::Skip)]
+    #[bok(default = SurfaceToggle::Skip)]
     pub usage_spec: SurfaceToggle,
     /// Crawl `<cli> completion <shell>` for all five shells when a `completion`
     /// subcommand exists. Skipped by default.
-    #[builder(default = SurfaceToggle::Skip)]
+    #[bok(default = SurfaceToggle::Skip)]
     pub completions: SurfaceToggle,
     /// Space-joined subcommand paths (such as `"debug"` or `"queue add"`) to
     /// omit from subcommand help and subcommand describe crawling.
-    #[builder(default, with = |items: impl IntoIterator<Item = impl Into<String>>| {
-        items.into_iter().map(Into::into).collect()
-    })]
+    #[bok(iter_into, default)]
     pub exclude_paths: Vec<String>,
     /// Exact snapshot case names to drop after crawling.
-    #[builder(default, with = |items: impl IntoIterator<Item = impl Into<String>>| {
-        items.into_iter().map(Into::into).collect()
-    })]
+    #[bok(iter_into, default)]
     pub exclude_names: Vec<String>,
     /// Optional prefix prepended to every generated snapshot name
     /// (`<prefix>_<name>`).
-    #[builder(into)]
     pub name_prefix: Option<String>,
     /// Additional custom [`SurfaceCase`] entries appended after crawled cases.
-    #[builder(default, with = |items: impl IntoIterator<Item = SurfaceCase>| {
-        items.into_iter().collect()
-    })]
+    #[bok(iter, default)]
     pub extra: Vec<SurfaceCase>,
 }
 
@@ -223,7 +218,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
     /// Skip root `-h` and `--help`.
     pub fn without_root_help(self) -> SurfaceCrawlBuilder<surface_crawl_builder::SetRootHelp<S>>
     where
-        S::RootHelp: surface_crawl_builder::IsUnset,
+        S::RootHelp: CanAssign<crawl_members::RootHelp>,
     {
         self.root_help(SurfaceToggle::Skip)
     }
@@ -233,7 +228,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
         self,
     ) -> SurfaceCrawlBuilder<surface_crawl_builder::SetSubcommandHelp<S>>
     where
-        S::SubcommandHelp: surface_crawl_builder::IsUnset,
+        S::SubcommandHelp: CanAssign<crawl_members::SubcommandHelp>,
     {
         self.subcommand_help(SurfaceToggle::Skip)
     }
@@ -243,7 +238,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
         self,
     ) -> SurfaceCrawlBuilder<surface_crawl_builder::SetSubcommandShortHelp<S>>
     where
-        S::SubcommandShortHelp: surface_crawl_builder::IsUnset,
+        S::SubcommandShortHelp: CanAssign<crawl_members::SubcommandShortHelp>,
     {
         self.subcommand_short_help(SurfaceToggle::Include)
     }
@@ -251,7 +246,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
     /// Skip built-in `<cli> skill` crawling.
     pub fn without_skill(self) -> SurfaceCrawlBuilder<surface_crawl_builder::SetSkill<S>>
     where
-        S::Skill: surface_crawl_builder::IsUnset,
+        S::Skill: CanAssign<crawl_members::Skill>,
     {
         self.skill(SurfaceToggle::Skip)
     }
@@ -259,7 +254,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
     /// Skip built-in `<cli> describe` crawling.
     pub fn without_describe(self) -> SurfaceCrawlBuilder<surface_crawl_builder::SetDescribe<S>>
     where
-        S::Describe: surface_crawl_builder::IsUnset,
+        S::Describe: CanAssign<crawl_members::Describe>,
     {
         self.describe(SurfaceToggle::Skip)
     }
@@ -269,7 +264,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
         self,
     ) -> SurfaceCrawlBuilder<surface_crawl_builder::SetSubcommandDescribe<S>>
     where
-        S::SubcommandDescribe: surface_crawl_builder::IsUnset,
+        S::SubcommandDescribe: CanAssign<crawl_members::SubcommandDescribe>,
     {
         self.subcommand_describe(SurfaceToggle::Include)
     }
@@ -277,7 +272,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
     /// Also crawl `--usage-spec` when `App::mounted_as` is configured.
     pub fn with_usage_spec(self) -> SurfaceCrawlBuilder<surface_crawl_builder::SetUsageSpec<S>>
     where
-        S::UsageSpec: surface_crawl_builder::IsUnset,
+        S::UsageSpec: CanAssign<crawl_members::UsageSpec>,
     {
         self.usage_spec(SurfaceToggle::Include)
     }
@@ -285,7 +280,7 @@ impl<S: surface_crawl_builder::State> SurfaceCrawlBuilder<S> {
     /// Also crawl `<cli> completion <shell>` for all five shells.
     pub fn with_completions(self) -> SurfaceCrawlBuilder<surface_crawl_builder::SetCompletions<S>>
     where
-        S::Completions: surface_crawl_builder::IsUnset,
+        S::Completions: CanAssign<crawl_members::Completions>,
     {
         self.completions(SurfaceToggle::Include)
     }

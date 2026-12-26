@@ -5,7 +5,7 @@ use std::fmt::{self, Write as _};
 use std::process::Command;
 use std::{env, io};
 
-use bon::Builder;
+use bok::Builder;
 use ctl_text::StrExt;
 use reqwest::header::HeaderValue;
 use thiserror::Error;
@@ -143,25 +143,20 @@ pub enum AuthError {
 ///
 /// Never invokes `gh`, `fnox`, 1Password, or an OS keychain implicitly.
 #[derive(Clone, Builder)]
-#[builder(derive(Debug))]
 pub struct TokenResolver {
     /// Highest-precedence explicit token value.
-    #[builder(into)]
     explicit: Option<String>,
     /// Environment variable names checked in order when `explicit` is unset.
-    #[builder(default)]
+    #[bok(default)]
     env_vars: Vec<String>,
     /// Optional command string parsed with `shell-words` and run directly.
-    #[builder(into)]
     command: Option<String>,
     /// Host used to format a pre-filled token creation URL on missing token.
-    #[builder(into)]
     token_url_host: Option<String>,
     /// Scopes query parameter included in the pre-filled creation URL.
-    #[builder(default)]
+    #[bok(default)]
     token_url_scopes: Vec<String>,
     /// Description query parameter included in the pre-filled creation URL.
-    #[builder(into)]
     token_url_description: Option<String>,
 }
 

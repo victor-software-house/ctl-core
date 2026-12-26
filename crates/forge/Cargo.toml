@@ -77,7 +77,7 @@ github-graphql = [
 ]
 
 [dependencies]
-bon.workspace = true
+bok.workspace = true
 ctl-text = { workspace = true, default-features = false }
 cynic = { workspace = true, optional = true }
 indoc = { workspace = true, optional = true }

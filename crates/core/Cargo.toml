@@ -24,7 +24,7 @@ default = ["app"]
 agent = ["dep:ctl-agents"]
 
 ## Complete typed CLI lifecycle over the shared help and view layers.
-app = ["cli", "view", "help", "agent", "dep:anyhow", "dep:bon"]
+app = ["cli", "view", "help", "agent", "dep:anyhow", "dep:bok"]
 
 ## Clap derive helpers (`OutputArgs`, `DryRunArgs`) and parser defaults.
 ## Turns on only the Clap features ctl-core calls: `std`, `derive`, `env`,
@@ -153,8 +153,8 @@ describe = ["app"]
 
 ## Progressive three-tier `skill` verb (`--stub`, live guide, `<topic>`,
 ## `--frontmatter`, `--full`, `--topics`) backed by `CommandCatalog`,
-## `SkillDoc`, `bon` typestate builders, and the `skill!` / `topic!` macros.
-skill = ["app", "dep:bon", "dep:ctl-macros"]
+## `SkillDoc`, `bok` typestate builders, and the `skill!` / `topic!` macros.
+skill = ["app", "dep:bok", "dep:ctl-macros"]
 
 ## Zero-dependency roff `man(1)` page generator from `CommandCatalog` and the
 ## built-in `man [path...]` verb.
@@ -169,7 +169,7 @@ mcp = ["app", "input-document", "input-json"]
 ## `unixd` (`unixd-mcp` + `unixd-service`): `<cli> mcp` stdio bridge,
 ## `<cli> mcp --in-process` fallback, `<cli> mcp serve` socket-activated
 ## daemon, and `<cli> mcp install` / `uninstall`.
-mcp-unixd = ["mcp", "dep:bon", "dep:thiserror", "dep:unixd"]
+mcp-unixd = ["mcp", "dep:bok", "dep:thiserror", "dep:unixd"]
 
 ## Cursor-managed live terminal regions (`term::LiveRegion`) and rail note
 ## cards (`layout::NoteBox`), without interactive keyboard input.
@@ -238,7 +238,7 @@ forge-github-graphql = ["forge", "ctl-forge/github-graphql"]
 
 [dependencies]
 anyhow = { workspace = true, optional = true }
-bon = { workspace = true, optional = true }
+bok = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
 garde = { workspace = true, optional = true }
 clap_complete = { workspace = true, optional = true }

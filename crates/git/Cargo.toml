@@ -25,14 +25,14 @@ default = []
 ## redaction.
 push = [
   "dep:base64",
-  "dep:bon",
+  "dep:bok",
   "dep:flate2",
   "dep:reqwest",
 ]
 
 [dependencies]
 base64 = { workspace = true, optional = true }
-bon = { workspace = true, optional = true }
+bok = { workspace = true, optional = true }
 flate2 = { workspace = true, optional = true }
 gix.workspace = true
 reqwest = { workspace = true, optional = true, features = ["blocking", "rustls"] }

@@ -25,7 +25,7 @@ use std::thread::{self, Builder as ThreadBuilder};
 use std::time::Duration;
 
 use anyhow::Result;
-use bon::Builder;
+use bok::Builder;
 use clap::{CommandFactory, Parser};
 use serde_json::Value;
 use thiserror::Error;
@@ -83,45 +83,40 @@ pub enum ServeMode {
 /// Construct with [`Self::new`] / [`Self::default`] for defaults or
 /// [`Self::builder`] for typed compile-time-checked overrides.
 #[derive(Clone, Debug, Eq, PartialEq, Builder)]
-#[builder(derive(Debug))]
 pub struct McpDaemonConfig {
     /// Explicit full Unix socket path instead of deriving
     /// `<runtime-dir>/<bin>/<bin>-mcp.sock`.
-    #[builder(into)]
     socket_path: Option<PathBuf>,
     /// Explicit runtime root directory so the socket resolves to
     /// `<runtime_dir>/<bin>/<bin>-mcp.sock` (matching `unixd::mcp::McpRouter`).
-    #[builder(into)]
     runtime_dir: Option<PathBuf>,
     /// Logical socket name used with `launch_activate_socket` and systemd
     /// `FileDescriptorName=` (defaults to [`DEFAULT_MCP_SOCKET_NAME`]).
-    #[builder(into, default = String::from(DEFAULT_MCP_SOCKET_NAME))]
+    #[bok(default = String::from(DEFAULT_MCP_SOCKET_NAME))]
     socket_name: String,
     /// `unixd-service` name override (defaults to `<bin>-mcp`).
-    #[builder(into)]
     service_name: Option<String>,
     /// Protocol version used in the `unixd-service` label.
-    #[builder(default = Protocol::new(1))]
+    #[bok(default = Protocol::new(1))]
     protocol: Protocol,
     /// Underlying [`McpServerConfig`] controlling
     /// [`PeerPolicy`](unixd::PeerPolicy),
     /// [`HttpLimits`](unixd::mcp::HttpLimits), idle timeout, and session caps.
-    #[builder(default = McpServerConfig::new())]
+    #[bok(default = McpServerConfig::new())]
     server: McpServerConfig,
     /// Connect timeout used by [`bridge_stdio`] when contacting the daemon.
-    #[builder(default = DEFAULT_BRIDGE_CONNECT_TIMEOUT)]
+    #[bok(default = DEFAULT_BRIDGE_CONNECT_TIMEOUT)]
     bridge_connect_timeout: Duration,
     /// Maximum concurrent in-flight requests bridged per stdio session
     /// (values below `1` clamp to `1` in [`Self::bridge_config`]).
-    #[builder(default = DEFAULT_BRIDGE_MAX_IN_FLIGHT)]
+    #[bok(default = DEFAULT_BRIDGE_MAX_IN_FLIGHT)]
     bridge_max_in_flight: usize,
     /// `unixd-service` [`InstallOptions`] used by [`install_service`].
-    #[builder(default = InstallOptions::new())]
+    #[bok(default = InstallOptions::new())]
     install_options: InstallOptions,
     /// Bundled agent plist name (`Contents/Library/LaunchAgents/<name>`) for
     /// macOS Developer ID signed `.app` bundles using
     /// `SMAppService.agent(plistName:)`.
-    #[builder(into)]
     bundled_plist_name: Option<String>,
 }
 
