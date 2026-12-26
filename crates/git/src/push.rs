@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use bon::Builder;
+use bok::Builder;
 use gix::ObjectId;
 use reqwest::blocking::Client;
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue, USER_AGENT};
@@ -244,7 +244,6 @@ pub enum PushOutcome {
 
 /// Parameters for [`push_ref`].
 #[derive(Debug, Builder)]
-#[builder(derive(Debug))]
 pub struct PushRequest<'a> {
     /// Local `gix` repository holding `new_oid` and its objects.
     pub repo: &'a gix::Repository,
@@ -262,10 +261,10 @@ pub struct PushRequest<'a> {
     /// Caller-supplied host allowlist and HTTPS scheme policy.
     pub allowed_hosts: &'a AllowedHosts,
     /// HTTP `User-Agent` and `agent=` capability value.
-    #[builder(default = default_user_agent(), into)]
+    #[bok(default = default_user_agent())]
     pub user_agent: String,
     /// Per-request timeout.
-    #[builder(default = DEFAULT_PUSH_TIMEOUT)]
+    #[bok(default = DEFAULT_PUSH_TIMEOUT)]
     pub timeout: Duration,
 }
 

@@ -6,7 +6,7 @@ Zero-`syn`, error-recovering compile-time DSL proc-macros (`skill!`, `topic!`, `
 
 - `text! { ... }`: builds `ctl_core::document::Text` in natural reading order with `IntoSpans` trait dispatch (`code("pm.lock")`, `code(["-c", "-d"])`, `code(["-p", "-P"], "/")`), nested role blocks, static-validated `link(...)`, hard line breaks (`br;`), `@if`, `@for`, and `(expr)` splices.
 - `doc! { ... }`: builds `ctl_core::document::Document` trees with compile-time table arity checks, compile-time auto-dedenting `code_block("lang") { ... }` (plus `code_block(verbatim "lang") { ... }`), sections, lists, fields, notices, and rules.
-- `skill! { ... }` and `topic! { ... }`: build `ctl_core::catalog::skill::{SkillDoc, SkillTopic}` via `bon` typestate builders with compile-time required fields, `agentskills.io` frontmatter validation, duplicate topic slug/alias detection, and zero runtime binary overhead.
+- `skill! { ... }` and `topic! { ... }`: build `ctl_core::catalog::skill::{SkillDoc, SkillTopic}` via `bok` typestate builders with compile-time required fields, `agentskills.io` frontmatter validation, duplicate topic slug/alias detection, and zero runtime binary overhead.
 - Error-recovering token parsing with dead-code completion probes anchored to each token's `Span` so `rust-analyzer` offers live autocomplete, hover docs, and go-to-definition inside every macro block.
 
 ## Example

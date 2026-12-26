@@ -71,7 +71,9 @@
 
 use std::collections::BTreeMap;
 
-use bon::Builder;
+use bok::Builder;
+use bok::state::CanAssign;
+use skill_doc_builder::members as skill_members;
 
 use super::{CommandCatalog, CommandExample, ExamplesLayout};
 use crate::app::error_body::similarity;
@@ -157,27 +159,21 @@ pub enum SkillSentinel {
 
 /// One Tier 3 deep-dive topic served by `<cli> skill <slug>`.
 #[derive(Clone, Debug, Eq, PartialEq, Builder)]
-#[builder(derive(Debug))]
 #[must_use = "attach this SkillTopic to SkillDoc"]
 #[non_exhaustive]
 pub struct SkillTopic {
     /// Validated canonical lowercase slug (`a-z`, `0-9`, `-`).
     pub slug: TopicSlug,
     /// One-line summary shown in the Tier 2 topics table and `--topics`.
-    #[builder(into)]
     pub summary: String,
     /// Structured [`Document`] body rendered for `<cli> skill <slug>`.
-    #[builder(into)]
+    #[bok(into)]
     pub body: Document,
     /// Exact alternative names accepted by `<cli> skill <alias>`.
-    #[builder(default, with = |items: impl IntoIterator<Item = impl Into<String>>| {
-        items.into_iter().map(Into::into).collect()
-    })]
+    #[bok(iter_into, default)]
     pub aliases: Vec<String>,
     /// Extra search keywords considered by typo and similarity matching.
-    #[builder(default, with = |items: impl IntoIterator<Item = impl Into<String>>| {
-        items.into_iter().map(Into::into).collect()
-    })]
+    #[bok(iter_into, default)]
     pub keywords: Vec<String>,
 }
 
@@ -260,7 +256,7 @@ pub struct SkillDoc {
     pub(super) omitted: OmittedSections,
 }
 
-#[bon::bon]
+#[bok::builder]
 impl SkillDoc {
     /// Build a [`SkillDoc`] with compile-time enforcement of the required
     /// `description` field.
@@ -268,38 +264,26 @@ impl SkillDoc {
     /// Supply either `.description(SkillDescription::from_static(...))` or
     /// `.description_from_catalog()`.
     #[builder(
-        builder_type = SkillDocBuilder,
-        state_mod = skill_doc_builder,
-        derive(Debug),
-        start_fn = builder,
-        finish_fn = build,
+        builder_name = "SkillDocBuilder",
+        state_mod = "skill_doc_builder",
+        start_fn = "builder",
+        finish_fn = "build"
     )]
     pub fn from_builder(
-        #[builder(into)] description: DescriptionSource,
+        #[bok(into)] description: DescriptionSource,
         name: Option<SkillName>,
-        #[builder(into)] license: Option<String>,
-        #[builder(into)] compatibility: Option<String>,
-        #[builder(default, with = |items: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>| {
-            items.into_iter().map(|(key, val)| (key.into(), val.into())).collect()
-        })]
-        metadata: BTreeMap<String, String>,
-        #[builder(default, with = |items: impl IntoIterator<Item = impl Into<String>>| {
-            items.into_iter().map(Into::into).collect()
-        })]
-        allowed_tools: Vec<String>,
-        #[builder(default)] stub: StubConfig,
-        #[builder(default, with = |items: impl IntoIterator<Item = SkillPart>| items.into_iter().collect())]
-        parts: Vec<SkillPart>,
-        #[builder(default, with = |items: impl IntoIterator<Item = impl Into<CommandExample>>| {
-            items.into_iter().map(Into::into).collect()
-        })]
-        examples: Vec<CommandExample>,
-        #[builder(default, with = |items: impl IntoIterator<Item = SkillTopic>| items.into_iter().collect())]
-        topics: Vec<SkillTopic>,
-        #[builder(default)] budget: SkillBudget,
-        #[builder(default)] sentinel: SkillSentinel,
-        #[builder(default)] examples_layout: ExamplesLayout,
-        #[builder(default)] markdown: MarkdownOptions,
+        license: Option<String>,
+        compatibility: Option<String>,
+        #[bok(iter_into, default)] metadata: BTreeMap<String, String>,
+        #[bok(iter_into, default)] allowed_tools: Vec<String>,
+        #[bok(default)] stub: StubConfig,
+        #[bok(iter, default)] parts: Vec<SkillPart>,
+        #[bok(iter_into, default)] examples: Vec<CommandExample>,
+        #[bok(iter, default)] topics: Vec<SkillTopic>,
+        #[bok(default)] budget: SkillBudget,
+        #[bok(default)] sentinel: SkillSentinel,
+        #[bok(default)] examples_layout: ExamplesLayout,
+        #[bok(default)] markdown: MarkdownOptions,
     ) -> Self {
         let description = match description {
             DescriptionSource::Explicit(desc) => Some(desc.into_string()),
@@ -331,7 +315,7 @@ impl<S: skill_doc_builder::State> SkillDocBuilder<S> {
     /// Inherit `description` from the root command's Clap `about` field.
     pub fn description_from_catalog(self) -> SkillDocBuilder<skill_doc_builder::SetDescription<S>>
     where
-        S::Description: skill_doc_builder::IsUnset,
+        S::Description: CanAssign<skill_members::Description>,
     {
         self.description(DescriptionSource::FromCatalog)
     }

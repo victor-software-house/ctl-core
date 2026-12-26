@@ -18,7 +18,7 @@ mod rest;
 use std::time::Duration;
 use std::{env, fmt};
 
-use bon::Builder;
+use bok::Builder;
 use ctl_text::StrExt;
 #[cfg(feature = "github-rest")]
 use generated::client::{Client as RestClient, Error as RestError};
@@ -76,40 +76,37 @@ fn default_token_resolver() -> TokenResolver {
 
 /// Configuration for [`GitHubClient`].
 #[derive(Debug, Clone, Builder)]
-#[builder(derive(Debug))]
 pub struct GitHubConfig {
     /// Target GitHub host (defaults to `github.com`; `ssh.github.com`
     /// normalizes to `github.com`).
-    #[builder(default = default_host(), into)]
+    #[bok(default = default_host())]
     pub host: String,
     /// Optional explicit REST API base URL. When unset, falls back to
     /// `GITHUB_API_URL`, then `https://api.github.com` for `github.com` or
     /// `https://<host>/api/v3` for enterprise hosts.
-    #[builder(into)]
     pub api_base_url: Option<String>,
     /// Optional explicit GraphQL endpoint URL. When unset, falls back to
     /// `GITHUB_GRAPHQL_URL`, then derives `https://api.github.com/graphql` for
     /// `github.com`, replaces a trailing `/api/v3` with `/api/graphql` (or
     /// appends `/graphql`) when `api_base_url` is set, or uses
     /// `https://<host>/api/graphql` for enterprise hosts.
-    #[builder(into)]
     pub graphql_url: Option<String>,
     /// Value sent in the `X-GitHub-Api-Version` header (defaults to
     /// [`DEFAULT_API_VERSION`]).
-    #[builder(default = default_api_version(), into)]
+    #[bok(default = default_api_version())]
     pub api_version: String,
     /// Host allowlist and HTTPS policy checked before token resolution or HTTP
     /// traffic.
-    #[builder(default = AllowedHosts::github_default())]
+    #[bok(default = AllowedHosts::github_default())]
     pub allowed_hosts: AllowedHosts,
     /// Credential resolver checked only after host and URL validation succeed.
-    #[builder(default = default_token_resolver())]
+    #[bok(default = default_token_resolver())]
     pub token_resolver: TokenResolver,
     /// HTTP `User-Agent` header value.
-    #[builder(default = default_user_agent(), into)]
+    #[bok(default = default_user_agent())]
     pub user_agent: String,
     /// Per-request HTTP timeout.
-    #[builder(default = DEFAULT_HTTP_TIMEOUT)]
+    #[bok(default = DEFAULT_HTTP_TIMEOUT)]
     pub timeout: Duration,
 }
 

@@ -352,7 +352,7 @@ fn daemon_config_builder_and_socket_resolution_match_router_topology() {
         .bundled_plist_name("com.example.toy.mcp.plist");
     assert!(
         !format!("{builder:?}").is_empty(),
-        "bon::Builder derives Debug for McpDaemonConfigBuilder"
+        "bok::Builder derives Debug for McpDaemonConfigBuilder"
     );
     let config = builder.build();
     assert_eq!(config.socket_name(), DEFAULT_MCP_SOCKET_NAME);

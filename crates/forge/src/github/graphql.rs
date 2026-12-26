@@ -1,7 +1,7 @@
 //! Compile-time checked GitHub GraphQL support powered by `cynic` against
 //! `graphql/schema.docs.graphql`.
 
-use bon::Builder;
+use bok::Builder;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -57,7 +57,6 @@ pub struct GraphQlFileAddition {
 
 /// Inputs for GitHub's `createCommitOnBranch` GraphQL mutation.
 #[derive(Debug, Clone, Builder)]
-#[builder(derive(Debug))]
 pub struct CreateCommitOnBranchRequest<'a> {
     /// Repository slug (`owner/name`).
     pub repository_name_with_owner: &'a str,
@@ -70,10 +69,10 @@ pub struct CreateCommitOnBranchRequest<'a> {
     /// Optional commit body (remaining lines).
     pub body: Option<&'a str>,
     /// Files added or modified in the commit.
-    #[builder(default)]
+    #[bok(default)]
     pub additions: &'a [GraphQlFileAddition],
     /// Repository-relative paths deleted in the commit.
-    #[builder(default)]
+    #[bok(default)]
     pub deletions: &'a [String],
 }
 
@@ -90,7 +89,6 @@ pub enum AutoMergeMethod {
 
 /// Inputs for GitHub's `enablePullRequestAutoMerge` GraphQL mutation.
 #[derive(Debug, Clone, Builder)]
-#[builder(derive(Debug))]
 pub struct EnablePullRequestAutoMergeRequest<'a> {
     /// GraphQL node ID of the pull request.
     pub pull_request_id: &'a str,

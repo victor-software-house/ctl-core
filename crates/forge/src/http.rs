@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use bon::Builder;
+use bok::Builder;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
 use reqwest::redirect::Policy;
 use reqwest::{Client, StatusCode};
@@ -72,17 +72,16 @@ pub fn insert_header(
 
 /// Retry and rate-limit backoff configuration for idempotent forge API calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Builder)]
-#[builder(derive(Debug))]
 pub struct RetryPolicy {
     /// Maximum number of retries after an initial transient failure.
-    #[builder(default = 3)]
+    #[bok(default = 3)]
     pub max_retries: u32,
     /// Initial backoff delay doubled on each attempt when no `Retry-After`
     /// header is present.
-    #[builder(default = Duration::from_millis(250))]
+    #[bok(default = Duration::from_millis(250))]
     pub base_delay: Duration,
     /// Upper bound on any single retry sleep duration.
-    #[builder(default = Duration::from_secs(30))]
+    #[bok(default = Duration::from_secs(30))]
     pub max_delay: Duration,
 }
 
