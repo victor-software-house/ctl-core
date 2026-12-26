@@ -654,6 +654,7 @@ mod push_edge_cases {
 #[test]
 fn allowed_hosts_with_url_permits_https_and_loopback_only() {
     use ctl_git::{AllowedHosts, PushError};
+    use insta::assert_snapshot;
 
     let hosts = AllowedHosts::new(["github.com"])
         .with_url("https://ghe.example.com/acme/demo.git")
