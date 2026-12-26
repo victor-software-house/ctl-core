@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.15](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.14...v0.9.0-rc.15) - 2026-12-26
+
+- Purge expired cache entries before evaluating `Cache::invalidate_if` predicates, simplify Smart HTTP status parsing in `ctl-git`, and adopt the `v0.0.253` template path-depth and prefix-repetition rules across the workspace ([#471](https://github.com/victor-software-house/ctl-core/pull/471)).
+
 ## ctl-core [0.9.0-rc.14](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.13...v0.9.0-rc.14) - 2026-12-24
 
 ### Breaking
