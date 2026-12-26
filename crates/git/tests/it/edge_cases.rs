@@ -493,7 +493,7 @@ mod push_edge_cases {
     )]
     #[case::bad_remote_oid(
         ProtocolCase::BadRemoteOid,
-        "git push protocol error: invalid remote oid \"not-hex\" for refs/heads/main:"
+        r#"git push protocol error: invalid remote oid "not-hex" for refs/heads/main:"#
     )]
     #[case::unpack_ng_with_progress(
         ProtocolCase::UnpackNgWithProgress,
