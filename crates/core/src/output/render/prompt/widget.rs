@@ -3,6 +3,7 @@
 
 use std::mem;
 
+use bok::{Builder, Getters};
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Overflow, Span, Style, text_width};
 
@@ -74,77 +75,30 @@ pub enum WidgetStep<T> {
 ///
 /// Built-in and custom widgets use the helper methods here so active rails,
 /// committed rows, validation warnings, and key hints stay visually uniform.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Builder, Getters)]
+#[bok(builder(const, no_to_builder, vis = pub(crate)))]
 pub struct FrameContext<'a> {
+    /// Active prompt palette.
     theme: &'a PromptTheme,
+    /// Active glyph set.
     glyphs: &'a PromptGlyphs,
+    /// Target width in terminal cells.
     width: u16,
+    /// Box-drawing character set (`Unicode` or `Ascii`).
+    #[bok(getters(copy))]
     box_chars: BoxChars,
+    /// Maximum choice rows displayed before scrolling.
     max_visible: usize,
+    #[bok(getters(skip))]
     hints: HintVisibility,
+    #[bok(getters(skip))]
     navigation: NavigationMode,
+    /// Optional `(current, total)` step counter when running inside a form.
+    #[bok(getters(copy))]
     progress: Option<(usize, usize)>,
 }
 
-impl<'a> FrameContext<'a> {
-    /// Construct a frame context for one render pass.
-    #[must_use]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "internal frame context assembled once per session redraw"
-    )]
-    pub(crate) const fn new(
-        theme: &'a PromptTheme,
-        glyphs: &'a PromptGlyphs,
-        width: u16,
-        box_chars: BoxChars,
-        max_visible: usize,
-        hints: HintVisibility,
-        navigation: NavigationMode,
-        progress: Option<(usize, usize)>,
-    ) -> Self {
-        Self {
-            theme,
-            glyphs,
-            width,
-            box_chars,
-            max_visible,
-            hints,
-            navigation,
-            progress,
-        }
-    }
-
-    /// Active prompt palette.
-    #[must_use]
-    pub const fn theme(&self) -> &'a PromptTheme {
-        self.theme
-    }
-
-    /// Active glyph set.
-    #[must_use]
-    pub const fn glyphs(&self) -> &'a PromptGlyphs {
-        self.glyphs
-    }
-
-    /// Target width in terminal cells.
-    #[must_use]
-    pub const fn width(&self) -> u16 {
-        self.width
-    }
-
-    /// Box-drawing character set (`Unicode` or `Ascii`).
-    #[must_use]
-    pub const fn box_chars(&self) -> BoxChars {
-        self.box_chars
-    }
-
-    /// Maximum choice rows displayed before scrolling.
-    #[must_use]
-    pub const fn max_visible(&self) -> usize {
-        self.max_visible
-    }
-
+impl FrameContext<'_> {
     /// Whether contextual key hints should be rendered.
     #[must_use]
     pub fn show_hints(&self) -> bool {
@@ -155,12 +109,6 @@ impl<'a> FrameContext<'a> {
     #[must_use]
     pub fn allow_back(&self) -> bool {
         self.navigation == NavigationMode::AllowBack
-    }
-
-    /// Optional `(current, total)` step counter when running inside a form.
-    #[must_use]
-    pub const fn progress(&self) -> Option<(usize, usize)> {
-        self.progress
     }
 
     fn active_marker(&self, tone: RailTone) -> (&str, Style) {

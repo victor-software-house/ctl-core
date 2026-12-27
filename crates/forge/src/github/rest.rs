@@ -377,7 +377,7 @@ pub enum PullRequestDraft {
 
 /// Input parameters for [`GitHubClient::create_pr`].
 #[cfg(feature = "github-pulls")]
-#[derive(Debug, Clone, Copy, Builder)]
+#[derive(Debug, Clone, Builder)]
 #[bok(const)]
 pub struct CreatePullRequest<'a> {
     /// Repository owner.
@@ -399,7 +399,7 @@ pub struct CreatePullRequest<'a> {
 
 /// Input parameters for [`GitHubClient::update_pr`].
 #[cfg(feature = "github-pulls")]
-#[derive(Debug, Clone, Copy, Builder)]
+#[derive(Debug, Clone, Builder)]
 #[bok(const)]
 pub struct UpdatePullRequest<'a> {
     /// Repository owner.

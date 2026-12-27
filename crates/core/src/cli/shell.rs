@@ -15,6 +15,7 @@ mod detect;
 
 use std::path::Path;
 
+use bok::EnumStr;
 #[cfg(feature = "view")]
 use serde::Serialize;
 
@@ -40,7 +41,8 @@ use crate::view::{Present, View};
 /// The command-line value is the lowercase name: `bash`, `zsh`, `fish`,
 /// `powershell`, or `elvish`. PowerShell also answers to `pwsh`, the name
 /// its cross-platform builds start as and the one mise passes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum, EnumStr)]
+#[bok(rename_all = "lowercase", copy, case_insensitive)]
 #[cfg_attr(feature = "json", derive(serde::Serialize))]
 #[cfg_attr(feature = "json", serde(rename_all = "lowercase"))]
 #[expect(
@@ -56,6 +58,7 @@ pub enum Shell {
     Fish,
     /// PowerShell, also written `pwsh`.
     #[value(name = "powershell", alias = "pwsh")]
+    #[bok(rename = "powershell", alias = "pwsh")]
     PowerShell,
     /// Elvish.
     Elvish,
@@ -65,13 +68,7 @@ impl Shell {
     /// The canonical lowercase CLI argument name for this shell.
     #[must_use]
     pub const fn cli_name(self) -> &'static str {
-        match self {
-            Self::Bash => "bash",
-            Self::Zsh => "zsh",
-            Self::Fish => "fish",
-            Self::PowerShell => "powershell",
-            Self::Elvish => "elvish",
-        }
+        self.as_str()
     }
 
     /// The conventional startup file where a user loads this shell's

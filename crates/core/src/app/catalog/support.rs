@@ -313,7 +313,7 @@ where
             .configured_view(View::new(&PRETTY, ColorMode::Never))
             .render_options()
             .color(ColorMode::Never);
-        let builder = McpServer::new()
+        let server = McpServer::new()
             .bin(self.bin)
             .command(command)
             .formats(self.formats)
@@ -321,10 +321,11 @@ where
             .render_options(&render_options)
             .catalog(catalog)
             .policy(self.mcp.policy)
-            .execute(execute);
+            .execute(execute)
+            .call();
         #[cfg(feature = "skill")]
-        let builder = builder.skill_doc(self.skill_doc);
-        builder.call()
+        let server = server.with_skill_doc(self.skill_doc);
+        server
     }
 
     /// Run against process argv, dispatching `<cli> mcp` (`--stdio`,

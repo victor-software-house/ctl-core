@@ -93,7 +93,7 @@ pub struct McpDaemonConfig {
     runtime_dir: Option<PathBuf>,
     /// Logical socket name used with `launch_activate_socket` and systemd
     /// `FileDescriptorName=` (defaults to [`DEFAULT_MCP_SOCKET_NAME`]).
-    #[bok(default = String::from(DEFAULT_MCP_SOCKET_NAME))]
+    #[bok(builder(default = String::from(DEFAULT_MCP_SOCKET_NAME)))]
     socket_name: String,
     /// `unixd-service` name override (defaults to `<bin>-mcp`).
     #[bok(getters(skip))]
