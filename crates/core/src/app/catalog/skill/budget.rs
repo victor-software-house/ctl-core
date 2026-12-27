@@ -1,12 +1,14 @@
 //! Complexity-scaled line budget policy for live Tier 2 skill guides.
 
+use bok::With;
 use serde_json::Value;
 
 use crate::catalog::CommandCatalog;
 
 /// Parameters for [`SkillBudget::Scaled`], scaling the allowed Tier 2 line
 /// count with the CLI's command, option, enum-variant, and topic complexity.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, With)]
+#[bok(no_prefix, const_fn)]
 pub struct BudgetFormula {
     /// Baseline lines allowed for any CLI before complexity scaling.
     pub base_lines: usize,
@@ -44,27 +46,6 @@ impl BudgetFormula {
             min_lines: 100,
             max_lines: 320,
         }
-    }
-
-    /// Set the baseline line allowance before complexity terms.
-    #[must_use]
-    pub const fn base_lines(mut self, lines: usize) -> Self {
-        self.base_lines = lines;
-        self
-    }
-
-    /// Set the lower clamp on the computed line budget.
-    #[must_use]
-    pub const fn min_lines(mut self, lines: usize) -> Self {
-        self.min_lines = lines;
-        self
-    }
-
-    /// Set the upper clamp on the computed line budget.
-    #[must_use]
-    pub const fn max_lines(mut self, lines: usize) -> Self {
-        self.max_lines = lines;
-        self
     }
 
     /// Compute the line ceiling for `catalog` and `topic_count`.

@@ -154,7 +154,7 @@ describe = ["app"]
 ## Progressive three-tier `skill` verb (`--stub`, live guide, `<topic>`,
 ## `--frontmatter`, `--full`, `--topics`) backed by `CommandCatalog`,
 ## `SkillDoc`, `bok` typestate builders, and the `skill!` / `topic!` macros.
-skill = ["app", "dep:bok", "dep:ctl-macros"]
+skill = ["app", "dep:ctl-macros"]
 
 ## Zero-dependency roff `man(1)` page generator from `CommandCatalog` and the
 ## built-in `man [path...]` verb.
@@ -169,7 +169,7 @@ mcp = ["app", "input-document", "input-json"]
 ## `unixd` (`unixd-mcp` + `unixd-service`): `<cli> mcp` stdio bridge,
 ## `<cli> mcp --in-process` fallback, `<cli> mcp serve` socket-activated
 ## daemon, and `<cli> mcp install` / `uninstall`.
-mcp-unixd = ["mcp", "dep:bok", "dep:thiserror", "dep:unixd"]
+mcp-unixd = ["mcp", "dep:thiserror", "dep:unixd"]
 
 ## Cursor-managed live terminal regions (`term::LiveRegion`) and rail note
 ## cards (`layout::NoteBox`), without interactive keyboard input.
@@ -238,7 +238,12 @@ forge-github-graphql = ["forge", "ctl-forge/github-graphql"]
 
 [dependencies]
 anyhow = { workspace = true, optional = true }
-bok = { workspace = true, optional = true }
+bok = { workspace = true, optional = true, features = [
+  "builder",
+  "enum-str",
+  "getters",
+  "with",
+] }
 clap = { workspace = true, optional = true }
 garde = { workspace = true, optional = true }
 clap_complete = { workspace = true, optional = true }

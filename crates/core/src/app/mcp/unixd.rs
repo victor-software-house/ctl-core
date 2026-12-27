@@ -25,7 +25,7 @@ use std::thread::{self, Builder as ThreadBuilder};
 use std::time::Duration;
 
 use anyhow::Result;
-use bok::Builder;
+use bok::{Builder, Getters};
 use clap::{CommandFactory, Parser};
 use serde_json::Value;
 use thiserror::Error;
@@ -82,7 +82,8 @@ pub enum ServeMode {
 ///
 /// Construct with [`Self::new`] / [`Self::default`] for defaults or
 /// [`Self::builder`] for typed compile-time-checked overrides.
-#[derive(Clone, Debug, Eq, PartialEq, Builder)]
+#[derive(Clone, Debug, Eq, PartialEq, Builder, Getters)]
+#[bok(builder(default_impl))]
 pub struct McpDaemonConfig {
     /// Explicit full Unix socket path instead of deriving
     /// `<runtime-dir>/<bin>/<bin>-mcp.sock`.
@@ -95,35 +96,30 @@ pub struct McpDaemonConfig {
     #[bok(default = String::from(DEFAULT_MCP_SOCKET_NAME))]
     socket_name: String,
     /// `unixd-service` name override (defaults to `<bin>-mcp`).
+    #[bok(getters(skip))]
     service_name: Option<String>,
     /// Protocol version used in the `unixd-service` label.
-    #[bok(default = Protocol::new(1))]
+    #[bok(builder(default = Protocol::new(1)), getters(skip))]
     protocol: Protocol,
     /// Underlying [`McpServerConfig`] controlling
     /// [`PeerPolicy`](unixd::PeerPolicy),
     /// [`HttpLimits`](unixd::mcp::HttpLimits), idle timeout, and session caps.
-    #[bok(default = McpServerConfig::new())]
+    #[bok(builder(default = McpServerConfig::new()), getters(rename = "server_config"))]
     server: McpServerConfig,
     /// Connect timeout used by [`bridge_stdio`] when contacting the daemon.
-    #[bok(default = DEFAULT_BRIDGE_CONNECT_TIMEOUT)]
+    #[bok(builder(default = DEFAULT_BRIDGE_CONNECT_TIMEOUT), getters(skip))]
     bridge_connect_timeout: Duration,
     /// Maximum concurrent in-flight requests bridged per stdio session
     /// (values below `1` clamp to `1` in [`Self::bridge_config`]).
-    #[bok(default = DEFAULT_BRIDGE_MAX_IN_FLIGHT)]
+    #[bok(builder(default = DEFAULT_BRIDGE_MAX_IN_FLIGHT), getters(skip))]
     bridge_max_in_flight: usize,
     /// `unixd-service` [`InstallOptions`] used by [`install_service`].
-    #[bok(default = InstallOptions::new())]
+    #[bok(builder(default = InstallOptions::new()), getters(skip))]
     install_options: InstallOptions,
     /// Bundled agent plist name (`Contents/Library/LaunchAgents/<name>`) for
     /// macOS Developer ID signed `.app` bundles using
     /// `SMAppService.agent(plistName:)`.
     bundled_plist_name: Option<String>,
-}
-
-impl Default for McpDaemonConfig {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 impl McpDaemonConfig {
@@ -133,37 +129,7 @@ impl McpDaemonConfig {
     /// and [`HttpLimits::default`](unixd::mcp::HttpLimits::default).
     #[must_use]
     pub fn new() -> Self {
-        Self::builder().build()
-    }
-
-    /// Explicit socket path override, if set.
-    #[must_use]
-    pub fn socket_path(&self) -> Option<&Path> {
-        self.socket_path.as_deref()
-    }
-
-    /// Explicit runtime root override, if set.
-    #[must_use]
-    pub fn runtime_dir(&self) -> Option<&Path> {
-        self.runtime_dir.as_deref()
-    }
-
-    /// Logical socket name adopted from the service manager.
-    #[must_use]
-    pub fn socket_name(&self) -> &str {
-        &self.socket_name
-    }
-
-    /// Active [`McpServerConfig`].
-    #[must_use]
-    pub const fn server_config(&self) -> &McpServerConfig {
-        &self.server
-    }
-
-    /// Active bundled macOS plist name, if configured.
-    #[must_use]
-    pub fn bundled_plist_name(&self) -> Option<&str> {
-        self.bundled_plist_name.as_deref()
+        Self::default()
     }
 
     /// Resolve the MCP Unix socket path for `bin`:

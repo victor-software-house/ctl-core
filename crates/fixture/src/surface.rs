@@ -66,7 +66,6 @@ impl fmt::Debug for SurfaceTarget {
 ///     .build();
 /// ```
 #[derive(Builder)]
-#[bok(state_mod = "surface_runner_builder")]
 pub struct SurfaceRunner {
     #[bok(field)]
     envs: Vec<(String, String)>,

@@ -18,7 +18,7 @@ mod rest;
 use std::time::Duration;
 use std::{env, fmt};
 
-use bok::Builder;
+use bok::{Builder, Getters};
 use ctl_text::StrExt;
 #[cfg(feature = "github-rest")]
 use generated::client::{Client as RestClient, Error as RestError};
@@ -76,6 +76,7 @@ fn default_token_resolver() -> TokenResolver {
 
 /// Configuration for [`GitHubClient`].
 #[derive(Debug, Clone, Builder)]
+#[bok(default_impl)]
 pub struct GitHubConfig {
     /// Target GitHub host (defaults to `github.com`; `ssh.github.com`
     /// normalizes to `github.com`).
@@ -108,12 +109,6 @@ pub struct GitHubConfig {
     /// Per-request HTTP timeout.
     #[bok(default = DEFAULT_HTTP_TIMEOUT)]
     pub timeout: Duration,
-}
-
-impl Default for GitHubConfig {
-    fn default() -> Self {
-        Self::builder().build()
-    }
 }
 
 /// Failures returned by [`GitHubClient`] construction and operations.
@@ -349,13 +344,20 @@ impl GitHubError {
 }
 
 /// Authenticated GitHub API client sharing one redirect-free `reqwest::Client`.
-#[derive(Clone)]
+#[derive(Clone, Getters)]
 pub struct GitHubClient {
+    /// Normalized target GitHub hostname.
     host: String,
+    /// Validated REST API base URL.
     api_base_url: String,
+    /// Validated GraphQL endpoint URL.
     graphql_url: String,
+    /// Resolved token (with redacted [`Debug`]).
     token: Token,
+    /// Underlying authenticated, redirect-free `reqwest::Client`.
+    #[bok(rename = "http_client")]
     http: HttpClient,
+    /// Underlying `progeny`-generated typed GitHub REST client.
     #[cfg(feature = "github-rest")]
     rest: RestClient,
 }
@@ -476,43 +478,6 @@ impl GitHubClient {
             #[cfg(feature = "github-rest")]
             rest,
         })
-    }
-
-    /// Normalized target GitHub hostname.
-    #[must_use]
-    pub fn host(&self) -> &str {
-        &self.host
-    }
-
-    /// Validated REST API base URL.
-    #[must_use]
-    pub fn api_base_url(&self) -> &str {
-        &self.api_base_url
-    }
-
-    /// Validated GraphQL endpoint URL.
-    #[must_use]
-    pub fn graphql_url(&self) -> &str {
-        &self.graphql_url
-    }
-
-    /// Resolved token (with redacted [`Debug`]).
-    #[must_use]
-    pub const fn token(&self) -> &Token {
-        &self.token
-    }
-
-    /// Underlying authenticated, redirect-free `reqwest::Client`.
-    #[must_use]
-    pub const fn http_client(&self) -> &HttpClient {
-        &self.http
-    }
-
-    /// Underlying `progeny`-generated typed GitHub REST client.
-    #[cfg(feature = "github-rest")]
-    #[must_use]
-    pub const fn rest(&self) -> &RestClient {
-        &self.rest
     }
 
     pub(crate) fn redact_bytes(&self, bytes: &[u8]) -> String {

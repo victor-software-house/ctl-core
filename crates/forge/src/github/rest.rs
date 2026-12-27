@@ -377,7 +377,8 @@ pub enum PullRequestDraft {
 
 /// Input parameters for [`GitHubClient::create_pr`].
 #[cfg(feature = "github-pulls")]
-#[derive(Debug, Clone, Builder)]
+#[derive(Debug, Clone, Copy, Builder)]
+#[bok(const)]
 pub struct CreatePullRequest<'a> {
     /// Repository owner.
     pub owner: &'a str,
@@ -392,13 +393,14 @@ pub struct CreatePullRequest<'a> {
     /// Optional pull request body markdown.
     pub body: Option<&'a str>,
     /// Whether to open as a draft pull request.
-    #[bok(default)]
+    #[bok(default = PullRequestDraft::Ready)]
     pub draft: PullRequestDraft,
 }
 
 /// Input parameters for [`GitHubClient::update_pr`].
 #[cfg(feature = "github-pulls")]
-#[derive(Debug, Clone, Builder)]
+#[derive(Debug, Clone, Copy, Builder)]
+#[bok(const)]
 pub struct UpdatePullRequest<'a> {
     /// Repository owner.
     pub owner: &'a str,

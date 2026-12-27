@@ -137,16 +137,14 @@ impl<C, F, T> fmt::Debug for McpServer<C, F, T> {
     }
 }
 
+#[bok::builder]
 impl<C, F, T> McpServer<C, F, T>
 where
     C: Parser + CommandFactory,
     F: Fn(C) -> Result<T>,
     T: Respond,
 {
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "internal constructor transferring pre-built App configuration into McpServer"
-    )]
+    #[builder(vis = pub(crate))]
     pub(crate) fn new(
         bin: String,
         command: Command,
@@ -172,7 +170,14 @@ where
             marker: PhantomData,
         }
     }
+}
 
+impl<C, F, T> McpServer<C, F, T>
+where
+    C: Parser + CommandFactory,
+    F: Fn(C) -> Result<T>,
+    T: Respond,
+{
     /// The single-source command catalog backing this server.
     #[must_use]
     pub const fn catalog(&self) -> &CommandCatalog {
