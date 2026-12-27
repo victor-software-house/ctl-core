@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use bok::{Builder, Getters};
+use bok::Builder;
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Overflow, Span, Style, text_width};
 
@@ -75,8 +75,8 @@ pub enum WidgetStep<T> {
 ///
 /// Built-in and custom widgets use the helper methods here so active rails,
 /// committed rows, validation warnings, and key hints stay visually uniform.
-#[derive(Clone, Copy, Debug, Builder, Getters)]
-#[bok(builder(const, no_to_builder, vis = pub(crate)))]
+#[derive(Clone, Copy, Debug, Builder)]
+#[bok(const, no_to_builder, vis = pub(crate))]
 pub struct FrameContext<'a> {
     /// Active prompt palette.
     theme: &'a PromptTheme,
@@ -85,20 +85,46 @@ pub struct FrameContext<'a> {
     /// Target width in terminal cells.
     width: u16,
     /// Box-drawing character set (`Unicode` or `Ascii`).
-    #[bok(getters(copy))]
     box_chars: BoxChars,
     /// Maximum choice rows displayed before scrolling.
     max_visible: usize,
-    #[bok(getters(skip))]
     hints: HintVisibility,
-    #[bok(getters(skip))]
     navigation: NavigationMode,
     /// Optional `(current, total)` step counter when running inside a form.
-    #[bok(getters(copy))]
     progress: Option<(usize, usize)>,
 }
 
-impl FrameContext<'_> {
+impl<'a> FrameContext<'a> {
+    /// Active prompt palette.
+    #[must_use]
+    pub const fn theme(&self) -> &'a PromptTheme {
+        self.theme
+    }
+
+    /// Active glyph set.
+    #[must_use]
+    pub const fn glyphs(&self) -> &'a PromptGlyphs {
+        self.glyphs
+    }
+
+    /// Target width in terminal cells.
+    #[must_use]
+    pub const fn width(&self) -> u16 {
+        self.width
+    }
+
+    /// Box-drawing character set (`Unicode` or `Ascii`).
+    #[must_use]
+    pub const fn box_chars(&self) -> BoxChars {
+        self.box_chars
+    }
+
+    /// Maximum choice rows displayed before scrolling.
+    #[must_use]
+    pub const fn max_visible(&self) -> usize {
+        self.max_visible
+    }
+
     /// Whether contextual key hints should be rendered.
     #[must_use]
     pub fn show_hints(&self) -> bool {
@@ -109,6 +135,12 @@ impl FrameContext<'_> {
     #[must_use]
     pub fn allow_back(&self) -> bool {
         self.navigation == NavigationMode::AllowBack
+    }
+
+    /// Optional `(current, total)` step counter when running inside a form.
+    #[must_use]
+    pub const fn progress(&self) -> Option<(usize, usize)> {
+        self.progress
     }
 
     fn active_marker(&self, tone: RailTone) -> (&str, Style) {

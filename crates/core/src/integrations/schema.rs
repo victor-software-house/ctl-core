@@ -13,8 +13,8 @@ use std::fs;
 use std::io::{self, Error as IoError, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
-pub use bok::{Getters, With};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
+use bok::{Getters, With};
+pub use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
 use serde_json::{Error as JsonError, Serializer, Value};
