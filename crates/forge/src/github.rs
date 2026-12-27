@@ -76,7 +76,7 @@ fn default_token_resolver() -> TokenResolver {
 
 /// Configuration for [`GitHubClient`].
 #[derive(Debug, Clone, Builder)]
-#[bok(default_impl)]
+#[bok(default)]
 pub struct GitHubConfig {
     /// Target GitHub host (defaults to `github.com`; `ssh.github.com`
     /// normalizes to `github.com`).

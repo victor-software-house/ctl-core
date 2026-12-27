@@ -170,10 +170,10 @@ pub struct SkillTopic {
     #[bok(into)]
     pub body: Document,
     /// Exact alternative names accepted by `<cli> skill <alias>`.
-    #[bok(iter_into, push_into = "alias", default)]
+    #[bok(iter, each = "alias", default)]
     pub aliases: Vec<String>,
     /// Extra search keywords considered by typo and similarity matching.
-    #[bok(iter_into, push_into = "keyword", default)]
+    #[bok(iter, each = "keyword", default)]
     pub keywords: Vec<String>,
 }
 
@@ -282,19 +282,19 @@ impl SkillDoc {
         state_mod = "skill_doc_builder",
         start_fn = "builder",
         finish_fn = "build",
-        on(Vec<String>, iter_into)
+        on(Vec<String>, iter)
     )]
     pub fn from_builder(
         #[bok(into)] description: DescriptionSource,
         name: Option<SkillName>,
         license: Option<String>,
         compatibility: Option<String>,
-        #[bok(iter_into, insert_into = "meta", default)] metadata: BTreeMap<String, String>,
-        #[bok(push_into = "allowed_tool", default)] allowed_tools: Vec<String>,
+        #[bok(iter, each = "meta", default)] metadata: BTreeMap<String, String>,
+        #[bok(each = "allowed_tool", default)] allowed_tools: Vec<String>,
         #[bok(default)] stub: StubConfig,
-        #[bok(iter, push = "part", default)] parts: Vec<SkillPart>,
-        #[bok(iter_into, push_into = "example", default)] examples: Vec<CommandExample>,
-        #[bok(iter, push = "topic", default)] topics: Vec<SkillTopic>,
+        #[bok(iter, each = "part", default)] parts: Vec<SkillPart>,
+        #[bok(iter, into, each(name = "example", into), default)] examples: Vec<CommandExample>,
+        #[bok(iter, each = "topic", default)] topics: Vec<SkillTopic>,
         #[bok(default)] budget: SkillBudget,
         #[bok(default)] sentinel: SkillSentinel,
         #[bok(default)] examples_layout: ExamplesLayout,

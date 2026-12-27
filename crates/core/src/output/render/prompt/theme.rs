@@ -12,7 +12,7 @@ use crate::theme::Theme;
 /// [`PromptTheme::from_theme`] derives every slot from `ctl-core`'s semantic
 /// [`Theme`], and each setter replaces one slot without changing the rest.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, With)]
-#[bok(no_prefix, const_fn)]
+#[bok(with(no_prefix), const)]
 pub struct PromptTheme {
     /// Intro pill badge style.
     pill: Style,

@@ -58,7 +58,7 @@ macro_rules! limits {
         /// comparison after scanning, so turning it off saves nothing. It
         /// stays on; its multiplier and minimum alias count are overridable.
         #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, With)]
-        #[bok(const_fn)]
+        #[bok(const)]
         #[serde(deny_unknown_fields, default)]
         pub struct Limits {
             $( $(#[$sdoc])* pub $sfield: Option<usize>, )*

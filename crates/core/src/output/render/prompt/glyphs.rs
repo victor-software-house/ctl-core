@@ -59,7 +59,7 @@ pub struct PromptGlyphs {
 #[bok(
     file = "src/assets/prompt_glyphs.toml",
     section = "ascii",
-    no_default_impl,
+    no_default,
     fn_name = "load",
     allow_unknown
 )]

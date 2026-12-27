@@ -36,7 +36,7 @@ pub enum SearchBoundary {
 
 /// Options controlling how project configuration files are located.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, With)]
-#[bok(const_fn)]
+#[bok(const)]
 pub struct ConfigSearch {
     /// Fallback policy for `<dir>/<stem>.<ext>` outside `.config/`.
     root_fallback: RootFallback,

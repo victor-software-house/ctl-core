@@ -143,19 +143,19 @@ pub enum AuthError {
 ///
 /// Never invokes `gh`, `fnox`, 1Password, or an OS keychain implicitly.
 #[derive(Clone, Builder)]
-#[bok(default_impl)]
+#[bok(default)]
 pub struct TokenResolver {
     /// Highest-precedence explicit token value.
     explicit: Option<String>,
     /// Environment variable names checked in order when `explicit` is unset.
-    #[bok(iter_into, push_into = "env_var", default)]
+    #[bok(iter, each = "env_var", default)]
     env_vars: Vec<String>,
     /// Optional command string parsed with `shell-words` and run directly.
     command: Option<String>,
     /// Host used to format a pre-filled token creation URL on missing token.
     token_url_host: Option<String>,
     /// Scopes query parameter included in the pre-filled creation URL.
-    #[bok(iter_into, push_into = "token_url_scope", default)]
+    #[bok(iter, each = "token_url_scope", default)]
     token_url_scopes: Vec<String>,
     /// Description query parameter included in the pre-filled creation URL.
     token_url_description: Option<String>,
