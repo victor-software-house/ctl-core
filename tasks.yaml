@@ -149,6 +149,23 @@ queue:
     notes:
       - '2026-12-23: research in openspec/changes/git-and-forge-crates/research.md chose progeny (0.3.0) over progenitor/ploidy/openapi-to-rust for REST, cynic (MPL-2.0) for GraphQL, and an excluded nishiki-style codegen/ workspace.'
       - '2026-12-23: before planning or implementing GitLab or Gitea/Forgejo providers in ctl-forge, re-verify their current upstream OpenAPI URLs, versions, and generator support.'
+
+  - id: CTC-097
+    title: Standardize structured Rust errors and annotate-snippets source diagnostics
+    scope: "ctl-core: diagnostic, ctl-input"
+    outcome: >-
+      ctl-core provides an opt-in diagnostics feature backed by annotate-snippets
+      0.12.18, thiserror 2 domain errors, a DiagnosticFormatter i18n hook, and
+      bok::Defaults error catalogs feeding terminal snippets and JSON envelopes
+      with zero duplicate dependencies.
+    blocked_by: []
+    acceptance:
+      - ctl-core adds an opt-in diagnostics feature using annotate-snippets 0.12.18 (anstyle 1 + unicode-width 0.2, zero proc-macros, zero duplicate crate versions under cargo-deny).
+      - Diagnostic, LabeledSpan, DiagnosticFormatter, and InputError source-span bridging render styled and plain terminal excerpts and preserve ErrorBody JSON schema compatibility.
+      - Every user-facing diagnostic is verified with rstest and insta snapshots and its .text delta is measured in check:size.
+    plan: openspec/changes/structured-rust-errors-and-diagnostics/proposal.md
+    notes:
+      - '2026-12-27: ecosystem evaluation rejected miette 7.6.0 (syn 2, unicode-width 0.1, owo-colors), snafu 0.9.2 (syn 2), color-eyre 0.6.5 (owo-colors), ariadne 0.6.0 (yansi), and codespan-reporting 0.13.1 (termcolor) in favor of rustc/cargo official annotate-snippets 0.12.18 + thiserror 2 + bok::Defaults catalogs.'
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
