@@ -104,8 +104,8 @@ Override and disable paths:
 
 ### 4. Bridge `ctl-input` and `CommandError`
 
-Extend [`InputError`][input-error-rs] with an optional source-text snapshot (`source_text: Option<Arc<str>>` or owned `String`, opt-in so non-snippet callers pay zero extra memory) and byte-span tracking alongside existing 1-based line/column fields.
-When `diagnostics` is enabled and source text is present, `ctl-core` renders each [`InputProblem`][model-rs] through `annotate-snippets` with file origin, underlined line span, field breadcrumb, and help note, while keeping `--json` output 100% schema-compatible.
+Extend [`InputError`][input-error-rs] with an optional, bounded source-text snapshot (opt-in so non-snippet callers pay zero extra memory) and byte-span tracking alongside existing 1-based line/column fields.
+When `diagnostics` is enabled and source text is present, `ctl-core` replaces control characters (C0/C1, ESC/OSC sequences, bidi overrides) in excerpts with visible placeholders, masks spans of secret-tagged fields via a redaction hook, and then renders each [`InputProblem`][model-rs] through `annotate-snippets` with file origin, underlined line span, field breadcrumb, and help note, while keeping `--json` output 100% schema-compatible.
 
 Override and disable paths:
 

@@ -17,8 +17,8 @@ Queue row: [CTC-097][tasks].
 
 - [ ] 2.1 Add bounded opt-in source excerpt retention and byte spans to [`InputError`][input-error-rs] and `Problem`, plus `Input::without_source_context()` disable path.
   Verify: `INSTA_UPDATE=no mise run test` passes `rstest` + `insta` snapshots for YAML, TOML, and JSON invalid-input snippets and verifies zero retained buffer when disabled.
-- [ ] 2.2 Bridge `InputError` to `Diagnostic` inside `ctl-core` so malformed config files render underlined source excerpts in human mode and keep existing `problems[]` in JSON mode.
-  Verify: `INSTA_UPDATE=no mise run -c verify` passes with new integration snapshots in `crates/core/tests/it/`.
+- [ ] 2.2 Bridge `InputError` to `Diagnostic` inside `ctl-core` with control/bidi escape sanitization and a secret-field span redaction hook so malformed config files safely render underlined source excerpts in human mode and keep existing `problems[]` in JSON mode.
+  Verify: `INSTA_UPDATE=no mise run -c verify` passes with new integration snapshots in `crates/core/tests/it/` covering escape-sequence neutralization and secret masking.
 
 ## 3. Declarative Error Catalog and Downstream Rollout
 

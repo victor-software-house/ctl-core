@@ -54,12 +54,17 @@ When output format is JSON (`--json`), `ctl-core` SHALL serialize `Diagnostic` m
 
 ### Requirement: InputError Source Bridge
 
-When `diagnostics` is enabled and [`InputError`][input-error-rs] retains source context, `ctl-core` SHALL convert `InputError` into a `Diagnostic` with one `LabeledSpan` per problem.
+When `diagnostics` is enabled and [`InputError`][input-error-rs] retains source context, `ctl-core` SHALL sanitize control and bidi characters in excerpts, redact spans of secret-tagged fields, and convert `InputError` into a `Diagnostic` with one `LabeledSpan` per problem.
 
 #### Scenario: Refused TOML config renders underlined span
 
 - **WHEN** `ctl-input` parses invalid `config.toml` with source context enabled and returns `InputError` at `--color never` width `80`
 - **THEN** `App` renders the failing line excerpt with caret underline, field breadcrumb, and message
+
+#### Scenario: Source excerpt strips control escapes and redacts secrets
+
+- **WHEN** a refused config line contains an ANSI escape sequence (`\x1b[31m`) or a field marked secret
+- **THEN** the rendered excerpt replaces control and bidi characters with visible placeholders, masks secret spans before formatting, and emits zero raw `\x1b` escapes from input text
 
 ### Requirement: Zero Feature-Off Overhead
 
