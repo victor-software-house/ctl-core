@@ -72,7 +72,7 @@
 use std::collections::BTreeMap;
 
 use bok::state::CanAssign;
-use bok::{Builder, Getters};
+use bok::{Builder, Getter};
 use skill_doc_builder::members as skill_members;
 
 use super::{CommandCatalog, CommandExample, ExamplesLayout};
@@ -241,32 +241,28 @@ pub(super) struct OmittedSections {
 
 /// Declarative, type-safe skill document configuration attached to
 /// [`App::skill`](crate::App::skill).
-#[derive(Clone, Debug, Eq, PartialEq, Getters)]
+#[derive(Clone, Debug, Eq, PartialEq, Getter)]
+#[bok(getter(only(stub, examples, topics, examples_layout, markdown)))]
 #[must_use = "attach this SkillDoc to App::skill(...) or render it"]
 pub struct SkillDoc {
-    #[bok(skip)]
     pub(super) frontmatter: SkillFrontmatter,
     /// Configured Tier 1 stub settings.
-    #[bok(rename = "stub_config")]
+    #[bok(getter(rename = "stub_config"))]
     pub(super) stub: StubConfig,
-    #[bok(skip)]
     pub(super) parts: Vec<SkillPart>,
     /// Top-level [`CommandExample`] entries declared on this skill.
-    #[bok(rename = "configured_examples")]
+    #[bok(getter(rename = "configured_examples"))]
     pub(super) examples: Vec<CommandExample>,
     /// Registered Tier 3 deep-dive topics.
     pub(super) topics: Vec<SkillTopic>,
-    #[bok(skip)]
     pub(super) budget: SkillBudget,
-    #[bok(skip)]
     pub(super) sentinel: SkillSentinel,
     /// Configured [`ExamplesLayout`] policy.
-    #[bok(copy, rename = "configured_examples_layout")]
+    #[bok(copy, getter(rename = "configured_examples_layout"))]
     pub(super) examples_layout: ExamplesLayout,
     /// Configured [`MarkdownOptions`] used for Markdown projection.
-    #[bok(copy, rename = "markdown_options")]
+    #[bok(copy, getter(rename = "markdown_options"))]
     pub(super) markdown: MarkdownOptions,
-    #[bok(skip)]
     pub(super) omitted: OmittedSections,
 }
 

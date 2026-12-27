@@ -13,7 +13,7 @@ use std::fs;
 use std::io::{self, Error as IoError, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
-use bok::{Getters, With};
+use bok::{Getter, With};
 pub use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
@@ -50,27 +50,30 @@ pub enum KeyOrder {
 
 /// One registered JSON Schema and its committed path relative to a repository
 /// root.
-#[derive(Clone, With, Getters)]
+#[derive(Clone, With, Getter)]
+#[bok(
+    with(only(id, title, indent, key_order, transform)),
+    getter(except(generator, transform))
+)]
 pub struct SchemaSpec {
     /// Short identifier for this schema registration.
-    #[bok(with(skip))]
     name: String,
     /// Committed path relative to the repository root.
-    #[bok(with(skip))]
     committed_path: PathBuf,
     /// Optional `$id` URI configured on this registration.
     id: Option<String>,
     /// Optional `title` override configured on this registration.
     title: Option<String>,
     /// Configured indentation style.
-    #[bok(with(skip), getters(copy))]
+    #[bok(with(const), getter(copy))]
     indent: Indent,
     /// Configured key ordering strategy.
-    #[bok(with(skip), getters(copy))]
+    #[bok(with(const), getter(copy))]
     key_order: KeyOrder,
-    #[bok(with(skip), getters(skip))]
     generator: fn() -> Schema,
-    #[bok(with(skip), getters(skip))]
+    /// Post-processing hook run on the generated [`Schema`] after `$id` and
+    /// `title` overrides are applied.
+    #[bok(with(const))]
     transform: Option<fn(&mut Schema)>,
 }
 
@@ -116,28 +119,6 @@ impl SchemaSpec {
             generator,
             transform: None,
         }
-    }
-
-    /// Set the indentation used when serializing canonical JSON text.
-    #[must_use]
-    pub const fn with_indent(mut self, indent: Indent) -> Self {
-        self.indent = indent;
-        self
-    }
-
-    /// Set the key ordering strategy used when serializing canonical JSON text.
-    #[must_use]
-    pub const fn with_key_order(mut self, key_order: KeyOrder) -> Self {
-        self.key_order = key_order;
-        self
-    }
-
-    /// Register a post-processing hook run on the generated [`Schema`] after
-    /// `$id` and `title` overrides are applied.
-    #[must_use]
-    pub const fn with_transform(mut self, transform: fn(&mut Schema)) -> Self {
-        self.transform = Some(transform);
-        self
     }
 
     /// Generate the [`Schema`] value with `$id`, `title`, and any configured

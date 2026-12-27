@@ -169,7 +169,7 @@ pub struct RenderOptions {
     /// Floor for automatically detected effective widths.
     #[cfg(any(feature = "view", feature = "help"))]
     minimum_automatic_width: u16,
-    #[bok(skip)]
+    #[bok(with(skip))]
     fallback_width: Option<u16>,
     /// Record framing style.
     record_style: Option<RecordStyle>,
@@ -199,12 +199,12 @@ pub struct RenderOptions {
     column_shares: Option<&'static [NonZeroU16]>,
     /// Ordered environment variable names read for column width shares.
     column_shares_envs: &'static [&'static str],
-    #[bok(skip)]
+    #[bok(with(skip))]
     max_cell_lines: Option<CellLineLimit>,
     /// Ordered environment variable names read for the wrapped-cell line limit.
     max_cell_lines_envs: &'static [&'static str],
     #[cfg(feature = "highlight")]
-    #[bok(skip)]
+    #[bok(with(skip))]
     syntax_theme: SyntaxThemeChoice,
     /// Ordered environment variable names read for the syntax theme.
     #[cfg(feature = "highlight")]

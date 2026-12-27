@@ -46,7 +46,7 @@ jsonc = ["dep:bok", "dep:serde", "dep:rustix"]
 validate = ["dep:garde"]
 
 [dependencies]
-bok = { workspace = true, optional = true, features = ["getters", "with"] }
+bok = { workspace = true, optional = true, features = ["getter", "with"] }
 document-features.workspace = true
 garde = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
