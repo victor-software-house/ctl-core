@@ -166,6 +166,20 @@ queue:
     plan: openspec/changes/structured-rust-errors-and-diagnostics/proposal.md
     notes:
       - '2026-12-27: ecosystem evaluation rejected miette 7.6.0 (syn 2, unicode-width 0.1, owo-colors), snafu 0.9.2 (syn 2), color-eyre 0.6.5 (owo-colors), ariadne 0.6.0 (yansi), and codespan-reporting 0.13.1 (termcolor) in favor of rustc/cargo official annotate-snippets 0.12.18 + thiserror 2 + bok::Defaults catalogs.'
+
+  - id: CTC-098
+    title: Adopt bok 0.0.2 and unixd 0.1.0-rc.2 across ctl-core
+    scope: workspace,ctl-core,ctl-forge,ctl-fixture,ctl-layout,ctl-input
+    outcome: >-
+      Workspace pins bok 0.0.2 and unixd 0.1.0-rc.2, drops all too_many_arguments
+      suppressions, adopts EnumStr/With/Getters/Defaults across eligible crates, stays
+      within all 16 binary-size budgets, and releases 0.9.0-rc.17.
+    blocked_by: []
+    acceptance:
+      - bok 0.0.2 and unixd 0.1.0-rc.2 pinned with scoped features and zero cargo-deny duplicates
+      - 'Zero #[expect(clippy::too_many_arguments)] suppressions remain in crates/'
+      - All 16 binary-size budgets and CI Verify pass; ctl-core 0.9.0-rc.17 published
+    plan: openspec/changes/adopt-bok-0-0-2-and-latest-rcs/proposal.md
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
