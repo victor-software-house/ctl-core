@@ -326,9 +326,16 @@ pub(super) fn join(
             _ => None,
         };
         let (input, format) = source::read(file, format)?;
-        let outcome = join_on_levels(
-            command, &levels, level, raw, &input, format, policy, reserved,
-        )?;
+        let outcome = join_on_levels()
+            .command(command)
+            .levels(&levels)
+            .level(level)
+            .raw(raw)
+            .input(&input)
+            .format(format)
+            .policy(policy)
+            .reserved(reserved)
+            .call()?;
         (input, outcome)
     };
     Ok(Some(Joined {
@@ -366,9 +373,16 @@ pub(crate) fn join_input(
                 "cannot tell which command the document fills",
             ));
         };
-        join_on_levels(
-            command, &levels, level, raw, &input, format, policy, reserved,
-        )?
+        join_on_levels()
+            .command(command)
+            .levels(&levels)
+            .level(level)
+            .raw(raw)
+            .input(&input)
+            .format(format)
+            .policy(policy)
+            .reserved(reserved)
+            .call()?
     };
     Ok(Joined {
         argv: outcome.argv,
@@ -385,10 +399,7 @@ struct JoinOutcome {
     path: Vec<String>,
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "internal helper sharing the pre-parsed Clap probe and level stack between file and MCP inputs"
-)]
+#[bok::builder]
 fn join_on_levels(
     command: &Command,
     levels: &[(&Command, &clap::ArgMatches)],

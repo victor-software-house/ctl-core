@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use bok::EnumStr;
 use serde::Serialize;
 use unixd::os::private::remove_if_present;
 #[cfg(target_os = "macos")]
@@ -16,27 +17,19 @@ use crate::view::Present;
 
 /// Platform service mechanism used by [`install_service`] and
 /// [`uninstall_service`].
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, EnumStr)]
 #[serde(rename_all = "snake_case")]
+#[bok(copy)]
 pub enum ServiceMechanism {
     /// macOS `SMAppService.agent(plistName:)` bundled inside a signed `.app`.
+    #[bok(rename = "sm_app_service")]
     BundledSmAppService,
     /// macOS per-user `~/Library/LaunchAgents/<label>.plist`.
+    #[bok(rename = "launchd")]
     LaunchAgent,
     /// Linux `systemd --user` socket and service units.
+    #[bok(rename = "systemd-user")]
     SystemdUser,
-}
-
-impl ServiceMechanism {
-    /// Short human-readable label for presentation output.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::BundledSmAppService => "sm_app_service",
-            Self::LaunchAgent => "launchd",
-            Self::SystemdUser => "systemd-user",
-        }
-    }
 }
 
 /// Structured result reported by [`install_service`] and `<cli> mcp install`.

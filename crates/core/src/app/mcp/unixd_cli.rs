@@ -73,22 +73,19 @@ where
         }
     };
 
-    dispatch_parsed_mcp(
-        app,
-        &mcp_cmd,
-        &matches,
-        &raw_view,
-        &error_view,
-        &sub_words,
-        selected,
-        execute,
-    )
+    dispatch_parsed_mcp()
+        .app(app)
+        .mcp_cmd(&mcp_cmd)
+        .matches(&matches)
+        .raw_view(&raw_view)
+        .error_view(&error_view)
+        .sub_words(&sub_words)
+        .maybe_selected(selected)
+        .execute(execute)
+        .call()
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "internal dispatch helper forwarding pre-parsed CLI state from run_mcp_dispatch"
-)]
+#[bok::builder]
 fn dispatch_parsed_mcp<C, F, T>(
     app: App<C>,
     mcp_cmd: &Command,

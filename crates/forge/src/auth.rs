@@ -143,18 +143,19 @@ pub enum AuthError {
 ///
 /// Never invokes `gh`, `fnox`, 1Password, or an OS keychain implicitly.
 #[derive(Clone, Builder)]
+#[bok(default_impl)]
 pub struct TokenResolver {
     /// Highest-precedence explicit token value.
     explicit: Option<String>,
     /// Environment variable names checked in order when `explicit` is unset.
-    #[bok(default)]
+    #[bok(iter_into, push_into = "env_var", default)]
     env_vars: Vec<String>,
     /// Optional command string parsed with `shell-words` and run directly.
     command: Option<String>,
     /// Host used to format a pre-filled token creation URL on missing token.
     token_url_host: Option<String>,
     /// Scopes query parameter included in the pre-filled creation URL.
-    #[bok(default)]
+    #[bok(iter_into, push_into = "token_url_scope", default)]
     token_url_scopes: Vec<String>,
     /// Description query parameter included in the pre-filled creation URL.
     token_url_description: Option<String>,
@@ -188,9 +189,7 @@ impl TokenResolver {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        Self::builder()
-            .env_vars(vars.into_iter().map(Into::into).collect())
-            .build()
+        Self::builder().env_vars(vars).build()
     }
 
     /// Creates a resolver with standard GitHub defaults (`GITHUB_TOKEN`, then
@@ -202,9 +201,9 @@ impl TokenResolver {
         description: impl Into<String>,
     ) -> Self {
         Self::builder()
-            .env_vars(vec!["GITHUB_TOKEN".to_owned(), "GH_TOKEN".to_owned()])
+            .env_vars(["GITHUB_TOKEN", "GH_TOKEN"])
             .token_url_host(host)
-            .token_url_scopes(scopes.into_iter().map(Into::into).collect())
+            .token_url_scopes(scopes)
             .token_url_description(description)
             .build()
     }

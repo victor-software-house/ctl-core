@@ -71,8 +71,8 @@
 
 use std::collections::BTreeMap;
 
-use bok::Builder;
 use bok::state::CanAssign;
+use bok::{Builder, Getters};
 use skill_doc_builder::members as skill_members;
 
 use super::{CommandCatalog, CommandExample, ExamplesLayout};
@@ -170,10 +170,10 @@ pub struct SkillTopic {
     #[bok(into)]
     pub body: Document,
     /// Exact alternative names accepted by `<cli> skill <alias>`.
-    #[bok(iter_into, default)]
+    #[bok(iter_into, push_into = "alias", default)]
     pub aliases: Vec<String>,
     /// Extra search keywords considered by typo and similarity matching.
-    #[bok(iter_into, default)]
+    #[bok(iter_into, push_into = "keyword", default)]
     pub keywords: Vec<String>,
 }
 
@@ -241,18 +241,32 @@ pub(super) struct OmittedSections {
 
 /// Declarative, type-safe skill document configuration attached to
 /// [`App::skill`](crate::App::skill).
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Getters)]
 #[must_use = "attach this SkillDoc to App::skill(...) or render it"]
 pub struct SkillDoc {
+    #[bok(skip)]
     pub(super) frontmatter: SkillFrontmatter,
+    /// Configured Tier 1 stub settings.
+    #[bok(rename = "stub_config")]
     pub(super) stub: StubConfig,
+    #[bok(skip)]
     pub(super) parts: Vec<SkillPart>,
+    /// Top-level [`CommandExample`] entries declared on this skill.
+    #[bok(rename = "configured_examples")]
     pub(super) examples: Vec<CommandExample>,
+    /// Registered Tier 3 deep-dive topics.
     pub(super) topics: Vec<SkillTopic>,
+    #[bok(skip)]
     pub(super) budget: SkillBudget,
+    #[bok(skip)]
     pub(super) sentinel: SkillSentinel,
+    /// Configured [`ExamplesLayout`] policy.
+    #[bok(copy, rename = "configured_examples_layout")]
     pub(super) examples_layout: ExamplesLayout,
+    /// Configured [`MarkdownOptions`] used for Markdown projection.
+    #[bok(copy, rename = "markdown_options")]
     pub(super) markdown: MarkdownOptions,
+    #[bok(skip)]
     pub(super) omitted: OmittedSections,
 }
 
@@ -267,19 +281,20 @@ impl SkillDoc {
         builder_name = "SkillDocBuilder",
         state_mod = "skill_doc_builder",
         start_fn = "builder",
-        finish_fn = "build"
+        finish_fn = "build",
+        on(Vec<String>, iter_into)
     )]
     pub fn from_builder(
         #[bok(into)] description: DescriptionSource,
         name: Option<SkillName>,
         license: Option<String>,
         compatibility: Option<String>,
-        #[bok(iter_into, default)] metadata: BTreeMap<String, String>,
-        #[bok(iter_into, default)] allowed_tools: Vec<String>,
+        #[bok(iter_into, insert_into = "meta", default)] metadata: BTreeMap<String, String>,
+        #[bok(push_into = "allowed_tool", default)] allowed_tools: Vec<String>,
         #[bok(default)] stub: StubConfig,
-        #[bok(iter, default)] parts: Vec<SkillPart>,
-        #[bok(iter_into, default)] examples: Vec<CommandExample>,
-        #[bok(iter, default)] topics: Vec<SkillTopic>,
+        #[bok(iter, push = "part", default)] parts: Vec<SkillPart>,
+        #[bok(iter_into, push_into = "example", default)] examples: Vec<CommandExample>,
+        #[bok(iter, push = "topic", default)] topics: Vec<SkillTopic>,
         #[bok(default)] budget: SkillBudget,
         #[bok(default)] sentinel: SkillSentinel,
         #[bok(default)] examples_layout: ExamplesLayout,
@@ -566,36 +581,6 @@ impl SkillDoc {
     pub const fn align_tables(mut self) -> Self {
         self.markdown = self.markdown.aligned_tables();
         self
-    }
-
-    /// Configured [`ExamplesLayout`] policy.
-    #[must_use]
-    pub const fn configured_examples_layout(&self) -> ExamplesLayout {
-        self.examples_layout
-    }
-
-    /// Configured [`MarkdownOptions`] used for Markdown projection.
-    #[must_use]
-    pub const fn markdown_options(&self) -> MarkdownOptions {
-        self.markdown
-    }
-
-    /// Top-level [`CommandExample`] entries declared on this skill.
-    #[must_use]
-    pub fn configured_examples(&self) -> &[CommandExample] {
-        &self.examples
-    }
-
-    /// Registered Tier 3 deep-dive topics.
-    #[must_use]
-    pub fn topics(&self) -> &[SkillTopic] {
-        &self.topics
-    }
-
-    /// Configured Tier 1 stub settings.
-    #[must_use]
-    pub const fn stub_config(&self) -> &StubConfig {
-        &self.stub
     }
 
     /// Look up one registered topic by exact slug or alias (case-insensitive).

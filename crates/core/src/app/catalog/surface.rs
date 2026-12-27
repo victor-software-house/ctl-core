@@ -107,7 +107,7 @@ impl SurfaceCase {
 /// tier and topic, and `<cli> describe --format json`. Every toggle, exclusion,
 /// name prefix, and extra case can be customized through [`Self::builder`].
 #[derive(Clone, Debug, Eq, PartialEq, Builder)]
-#[bok(state_mod = "surface_crawl_builder")]
+#[bok(default_impl)]
 #[non_exhaustive]
 pub struct SurfaceCrawl {
     /// Crawl root `-h` (`help_root_short`) and `--help` (`help_root_long`).
@@ -145,23 +145,17 @@ pub struct SurfaceCrawl {
     pub completions: SurfaceToggle,
     /// Space-joined subcommand paths (such as `"debug"` or `"queue add"`) to
     /// omit from subcommand help and subcommand describe crawling.
-    #[bok(iter_into, default)]
+    #[bok(iter_into, push_into = "exclude_path", default)]
     pub exclude_paths: Vec<String>,
     /// Exact snapshot case names to drop after crawling.
-    #[bok(iter_into, default)]
+    #[bok(iter_into, push_into = "exclude_name", default)]
     pub exclude_names: Vec<String>,
     /// Optional prefix prepended to every generated snapshot name
     /// (`<prefix>_<name>`).
     pub name_prefix: Option<String>,
     /// Additional custom [`SurfaceCase`] entries appended after crawled cases.
-    #[bok(iter, default)]
+    #[bok(iter, push = "extra_case", default)]
     pub extra: Vec<SurfaceCase>,
-}
-
-impl Default for SurfaceCrawl {
-    fn default() -> Self {
-        Self::builder().build()
-    }
 }
 
 impl SurfaceCrawl {

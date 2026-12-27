@@ -32,7 +32,7 @@ push = [
 
 [dependencies]
 base64 = { workspace = true, optional = true }
-bok = { workspace = true, optional = true }
+bok = { workspace = true, optional = true, features = ["builder"] }
 flate2 = { workspace = true, optional = true }
 gix.workspace = true
 reqwest = { workspace = true, optional = true, features = ["blocking", "rustls"] }

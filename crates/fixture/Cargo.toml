@@ -24,7 +24,7 @@ default = []
 git = []
 
 [dependencies]
-bok.workspace = true
+bok = { workspace = true, features = ["builder"] }
 ctl-agents.workspace = true
 tempfile.workspace = true
 

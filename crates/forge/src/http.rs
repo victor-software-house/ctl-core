@@ -72,6 +72,7 @@ pub fn insert_header(
 
 /// Retry and rate-limit backoff configuration for idempotent forge API calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Builder)]
+#[bok(const, default_impl)]
 pub struct RetryPolicy {
     /// Maximum number of retries after an initial transient failure.
     #[bok(default = 3)]
@@ -83,12 +84,6 @@ pub struct RetryPolicy {
     /// Upper bound on any single retry sleep duration.
     #[bok(default = Duration::from_secs(30))]
     pub max_delay: Duration,
-}
-
-impl Default for RetryPolicy {
-    fn default() -> Self {
-        Self::builder().build()
-    }
 }
 
 impl RetryPolicy {

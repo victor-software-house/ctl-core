@@ -313,18 +313,18 @@ where
             .configured_view(View::new(&PRETTY, ColorMode::Never))
             .render_options()
             .color(ColorMode::Never);
-        McpServer::new(
-            self.bin,
-            command,
-            self.formats,
-            self.input_conflicts,
-            &render_options,
-            catalog,
-            self.mcp.policy,
-            #[cfg(feature = "skill")]
-            self.skill_doc,
-            execute,
-        )
+        let builder = McpServer::new()
+            .bin(self.bin)
+            .command(command)
+            .formats(self.formats)
+            .input_conflicts(self.input_conflicts)
+            .render_options(&render_options)
+            .catalog(catalog)
+            .policy(self.mcp.policy)
+            .execute(execute);
+        #[cfg(feature = "skill")]
+        let builder = builder.skill_doc(self.skill_doc);
+        builder.call()
     }
 
     /// Run against process argv, dispatching `<cli> mcp` (`--stdio`,
