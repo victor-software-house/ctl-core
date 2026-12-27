@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.18](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.17...v0.9.0-rc.18) - 2026-12-27
+
+- Upgrade `bok` to `0.0.3` and migrate workspace attributes to the unified `#[bok(...)]` grammar (`default`, `no_default`, `const`, `with(no_prefix)`, `iter`, `each`) ([#485](https://github.com/victor-software-house/ctl-core/pull/485)).
+
 ## ctl-core [0.9.0-rc.17](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.16...v0.9.0-rc.17) - 2026-12-27
 
 - Adopt `bok` `0.0.2` and `unixd` `0.1.0-rc.2` across the workspace ([#483](https://github.com/victor-software-house/ctl-core/pull/483)):
