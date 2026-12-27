@@ -18,7 +18,7 @@ mod rest;
 use std::time::Duration;
 use std::{env, fmt};
 
-use bok::{Builder, Getters};
+use bok::{Builder, Getter};
 use ctl_text::StrExt;
 #[cfg(feature = "github-rest")]
 use generated::client::{Client as RestClient, Error as RestError};
@@ -344,7 +344,7 @@ impl GitHubError {
 }
 
 /// Authenticated GitHub API client sharing one redirect-free `reqwest::Client`.
-#[derive(Clone, Getters)]
+#[derive(Clone, Getter)]
 pub struct GitHubClient {
     /// Normalized target GitHub hostname.
     host: String,
@@ -355,7 +355,7 @@ pub struct GitHubClient {
     /// Resolved token (with redacted [`Debug`]).
     token: Token,
     /// Underlying authenticated, redirect-free `reqwest::Client`.
-    #[bok(rename = "http_client")]
+    #[bok(getter(rename = "http_client"))]
     http: HttpClient,
     /// Underlying `progeny`-generated typed GitHub REST client.
     #[cfg(feature = "github-rest")]

@@ -26,7 +26,7 @@ pub enum AgentHelpPlacement {
 /// [`Self::new`] and install it via `App::agent_help`.
 /// A field can join this struct in a minor release.
 #[derive(Clone, Debug, Eq, PartialEq, With)]
-#[bok(with(no_prefix))]
+#[bok(with(no_prefix, except(placement)))]
 #[non_exhaustive]
 pub struct AgentHelp {
     /// Section heading shown above the agent note (default `"Agent"`).
@@ -37,7 +37,6 @@ pub struct AgentHelp {
     #[bok(iter, each = "line")]
     pub lines: Vec<String>,
     /// Whether the footer appears only on `--help` or on `-h` too.
-    #[bok(skip)]
     pub placement: AgentHelpPlacement,
 }
 

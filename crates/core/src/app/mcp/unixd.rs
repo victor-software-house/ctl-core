@@ -25,7 +25,7 @@ use std::thread::{self, Builder as ThreadBuilder};
 use std::time::Duration;
 
 use anyhow::Result;
-use bok::{Builder, Getters};
+use bok::{Builder, Getter};
 use clap::{CommandFactory, Parser};
 use serde_json::Value;
 use thiserror::Error;
@@ -82,8 +82,11 @@ pub enum ServeMode {
 ///
 /// Construct with [`Self::new`] / [`Self::default`] for defaults or
 /// [`Self::builder`] for typed compile-time-checked overrides.
-#[derive(Clone, Debug, Eq, PartialEq, Builder, Getters)]
-#[bok(builder(default))]
+#[derive(Clone, Debug, Eq, PartialEq, Builder, Getter)]
+#[bok(
+    builder(default),
+    getter(only(socket_path, runtime_dir, socket_name, server, bundled_plist_name))
+)]
 pub struct McpDaemonConfig {
     /// Explicit full Unix socket path instead of deriving
     /// `<runtime-dir>/<bin>/<bin>-mcp.sock`.
@@ -96,25 +99,24 @@ pub struct McpDaemonConfig {
     #[bok(builder(default = String::from(DEFAULT_MCP_SOCKET_NAME)))]
     socket_name: String,
     /// `unixd-service` name override (defaults to `<bin>-mcp`).
-    #[bok(getters(skip))]
     service_name: Option<String>,
     /// Protocol version used in the `unixd-service` label.
-    #[bok(builder(default = Protocol::new(1)), getters(skip))]
+    #[bok(builder(default = Protocol::new(1)))]
     protocol: Protocol,
     /// Underlying [`McpServerConfig`] controlling
     /// [`PeerPolicy`](unixd::PeerPolicy),
     /// [`HttpLimits`](unixd::mcp::HttpLimits), idle timeout, and session caps.
-    #[bok(builder(default = McpServerConfig::new()), getters(rename = "server_config"))]
+    #[bok(builder(default = McpServerConfig::new()), getter(rename = "server_config"))]
     server: McpServerConfig,
     /// Connect timeout used by [`bridge_stdio`] when contacting the daemon.
-    #[bok(builder(default = DEFAULT_BRIDGE_CONNECT_TIMEOUT), getters(skip))]
+    #[bok(builder(default = DEFAULT_BRIDGE_CONNECT_TIMEOUT))]
     bridge_connect_timeout: Duration,
     /// Maximum concurrent in-flight requests bridged per stdio session
     /// (values below `1` clamp to `1` in [`Self::bridge_config`]).
-    #[bok(builder(default = DEFAULT_BRIDGE_MAX_IN_FLIGHT), getters(skip))]
+    #[bok(builder(default = DEFAULT_BRIDGE_MAX_IN_FLIGHT))]
     bridge_max_in_flight: usize,
     /// `unixd-service` [`InstallOptions`] used by [`install_service`].
-    #[bok(builder(default = InstallOptions::new()), getters(skip))]
+    #[bok(builder(default = InstallOptions::new()))]
     install_options: InstallOptions,
     /// Bundled agent plist name (`Contents/Library/LaunchAgents/<name>`) for
     /// macOS Developer ID signed `.app` bundles using

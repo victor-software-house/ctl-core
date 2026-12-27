@@ -78,18 +78,16 @@ mod wire {
     /// it in a minor release, so a struct literal outside ctl-core does not
     /// compile.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(with(no_prefix), on(Vec<String>, iter))]
+    #[bok(with(no_prefix, except(bin, message, text)), on(Vec<String>, iter))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct ErrorBody {
         /// The name of the binary that failed, such as `toy`.
-        #[bok(skip)]
         pub bin: String,
         /// What failed, in one sentence. It never holds a part that has a
         /// field of its own: the further causes of an `anyhow` error are in
         /// `causes`, and the problems of an input in `problems`.
-        #[bok(skip)]
         pub message: String,
         /// A word a script can match on, such as `not_found`, which stays
         /// the same when the message is reworded. The CLI names its values.
@@ -136,7 +134,6 @@ mod wire {
         /// tips and usage, or an `anyhow` chain joined with `: `. JSON carries
         /// the parts in their own fields, so this stays out of JSON and out of
         /// the schema. `None` prints `message`.
-        #[bok(skip)]
         #[cfg_attr(feature = "json", serde(skip))]
         #[cfg_attr(feature = "schema", schemars(skip))]
         pub(super) text: Option<String>,
@@ -148,23 +145,20 @@ mod wire {
     /// Build one with [`InputProblem::new`] and place it with its builders. A
     /// field can join it in a minor release.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(with(no_prefix))]
+    #[bok(with(no_prefix, only(field)))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct InputProblem {
         /// The input's name, usually its path.
-        #[bok(skip)]
         pub input: String,
         /// The 1-based line. JSON leaves the field out when it is `None`.
-        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(default, skip_serializing_if = "Option::is_none")
         )]
         pub line: Option<usize>,
         /// The 1-based column. JSON leaves the field out when it is `None`.
-        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(default, skip_serializing_if = "Option::is_none")
@@ -178,7 +172,6 @@ mod wire {
         )]
         pub field: Option<String>,
         /// What a person changes to fix it.
-        #[bok(skip)]
         pub message: String,
     }
 
@@ -190,13 +183,15 @@ mod wire {
     /// [`ParseFailure::new`] and add the parts with its builders. A field can
     /// join it in a minor release.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(with(no_prefix), on(Vec<String>, iter))]
+    #[bok(
+        with(no_prefix, except(reason, received_count, expected_count, min_count)),
+        on(Vec<String>, iter)
+    )]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct ParseFailure {
         /// Clap's error kind in snake case, such as `unknown_argument`.
-        #[bok(skip)]
         pub reason: String,
         /// The argument the error is about, such as `--bogus`: clap's
         /// `InvalidArg`.
@@ -281,7 +276,6 @@ mod wire {
         pub conflicts_with: Vec<String>,
         /// How many values the argument got: `ActualNumValues`. Serializes as
         /// `actual_values`.
-        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(
@@ -293,7 +287,6 @@ mod wire {
         pub received_count: Option<usize>,
         /// How many values the argument takes: `ExpectedNumValues`. Serializes
         /// as `expected_values`.
-        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(
@@ -305,7 +298,6 @@ mod wire {
         pub expected_count: Option<usize>,
         /// The fewest values the argument takes: `MinValues`. Serializes as
         /// `min_values`.
-        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(
@@ -351,18 +343,16 @@ mod wire {
     /// [`Suggestion::label`] and [`Suggestion::note`]. A field can join it in
     /// a minor release.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(with(no_prefix))]
+    #[bok(with(no_prefix, only(label, note)))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct Suggestion {
         /// The suggested argument value, such as `zsh`. Serializes as `value`.
-        #[bok(skip)]
         #[cfg_attr(feature = "json", serde(rename = "value"))]
         pub candidate: String,
         /// A ready-to-run command line incorporating `candidate`, such as
         /// `toy completion zsh`.
-        #[bok(skip)]
         pub command: String,
         /// Short reason why this value was suggested, such as `running shell`
         /// or `login shell`. JSON leaves the field out when it is `None`.

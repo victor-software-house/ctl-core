@@ -5,7 +5,7 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-use bok::{Getters, With};
+use bok::{Getter, With};
 #[cfg(unix)]
 use rustix::process::geteuid;
 
@@ -88,7 +88,7 @@ impl ConfigSearch {
 }
 
 /// A located configuration file together with the project root that owns it.
-#[derive(Debug, Clone, PartialEq, Eq, Getters)]
+#[derive(Debug, Clone, PartialEq, Eq, Getter)]
 pub struct LocatedConfig {
     /// Path to the located configuration file.
     path: PathBuf,
