@@ -56,7 +56,7 @@ pub struct GraphQlFileAddition {
 }
 
 /// Inputs for GitHub's `createCommitOnBranch` GraphQL mutation.
-#[derive(Debug, Clone, Copy, Builder)]
+#[derive(Debug, Clone, Builder)]
 #[bok(const)]
 pub struct CreateCommitOnBranchRequest<'a> {
     /// Repository slug (`owner/name`).
@@ -89,7 +89,7 @@ pub enum AutoMergeMethod {
 }
 
 /// Inputs for GitHub's `enablePullRequestAutoMerge` GraphQL mutation.
-#[derive(Debug, Clone, Copy, Builder)]
+#[derive(Debug, Clone, Builder)]
 #[bok(const)]
 pub struct EnablePullRequestAutoMergeRequest<'a> {
     /// GraphQL node ID of the pull request.

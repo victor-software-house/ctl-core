@@ -98,7 +98,7 @@ fn github_creation_url_formatting(
 ) {
     let resolver = TokenResolver::builder()
         .maybe_token_url_host(host)
-        .token_url_scopes(scopes.into_iter().map(ToOwned::to_owned).collect())
+        .token_url_scopes(scopes)
         .maybe_token_url_description(desc)
         .build();
     assert_eq!(resolver.github_creation_url().as_deref(), expected);

@@ -5,6 +5,7 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+use bok::{Getters, With};
 #[cfg(unix)]
 use rustix::process::geteuid;
 
@@ -34,9 +35,12 @@ pub enum SearchBoundary {
 }
 
 /// Options controlling how project configuration files are located.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, With)]
+#[bok(const_fn)]
 pub struct ConfigSearch {
+    /// Fallback policy for `<dir>/<stem>.<ext>` outside `.config/`.
     root_fallback: RootFallback,
+    /// Upward traversal boundary.
     boundary: SearchBoundary,
 }
 
@@ -70,21 +74,6 @@ impl ConfigSearch {
         }
     }
 
-    /// Return a copy of these search options using `root_fallback`.
-    #[must_use]
-    pub const fn with_root_fallback(self, root_fallback: RootFallback) -> Self {
-        Self {
-            root_fallback,
-            ..self
-        }
-    }
-
-    /// Return a copy of these search options using `boundary`.
-    #[must_use]
-    pub const fn with_boundary(self, boundary: SearchBoundary) -> Self {
-        Self { boundary, ..self }
-    }
-
     /// The fallback policy for `<dir>/<stem>.<ext>` outside `.config/`.
     #[must_use]
     pub const fn root_fallback(self) -> RootFallback {
@@ -99,25 +88,15 @@ impl ConfigSearch {
 }
 
 /// A located configuration file together with the project root that owns it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Getters)]
 pub struct LocatedConfig {
+    /// Path to the located configuration file.
     path: PathBuf,
+    /// Project root directory owning the configuration file.
     root: PathBuf,
 }
 
 impl LocatedConfig {
-    /// Path to the located configuration file.
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    /// Project root directory owning the configuration file.
-    #[must_use]
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
-
     /// Consume `self`, returning `(path, root)`.
     #[must_use]
     pub fn into_parts(self) -> (PathBuf, PathBuf) {

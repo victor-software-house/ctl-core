@@ -3,6 +3,7 @@
 
 use std::mem;
 
+use bok::Builder;
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Overflow, Span, Style, text_width};
 
@@ -74,47 +75,26 @@ pub enum WidgetStep<T> {
 ///
 /// Built-in and custom widgets use the helper methods here so active rails,
 /// committed rows, validation warnings, and key hints stay visually uniform.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Builder)]
+#[bok(const, no_to_builder, vis = pub(crate))]
 pub struct FrameContext<'a> {
+    /// Active prompt palette.
     theme: &'a PromptTheme,
+    /// Active glyph set.
     glyphs: &'a PromptGlyphs,
+    /// Target width in terminal cells.
     width: u16,
+    /// Box-drawing character set (`Unicode` or `Ascii`).
     box_chars: BoxChars,
+    /// Maximum choice rows displayed before scrolling.
     max_visible: usize,
     hints: HintVisibility,
     navigation: NavigationMode,
+    /// Optional `(current, total)` step counter when running inside a form.
     progress: Option<(usize, usize)>,
 }
 
 impl<'a> FrameContext<'a> {
-    /// Construct a frame context for one render pass.
-    #[must_use]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "internal frame context assembled once per session redraw"
-    )]
-    pub(crate) const fn new(
-        theme: &'a PromptTheme,
-        glyphs: &'a PromptGlyphs,
-        width: u16,
-        box_chars: BoxChars,
-        max_visible: usize,
-        hints: HintVisibility,
-        navigation: NavigationMode,
-        progress: Option<(usize, usize)>,
-    ) -> Self {
-        Self {
-            theme,
-            glyphs,
-            width,
-            box_chars,
-            max_visible,
-            hints,
-            navigation,
-            progress,
-        }
-    }
-
     /// Active prompt palette.
     #[must_use]
     pub const fn theme(&self) -> &'a PromptTheme {

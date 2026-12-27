@@ -38,14 +38,7 @@ pub(super) fn from_path(path: &Path) -> Option<Shell> {
         }
         _ => without_ext,
     };
-    match base {
-        "bash" => Some(Shell::Bash),
-        "zsh" => Some(Shell::Zsh),
-        "fish" => Some(Shell::Fish),
-        "powershell" | "pwsh" => Some(Shell::PowerShell),
-        "elvish" => Some(Shell::Elvish),
-        _ => None,
-    }
+    Shell::parse_str(base)
 }
 
 /// Detect the user's configured login shell from the `SHELL` environment

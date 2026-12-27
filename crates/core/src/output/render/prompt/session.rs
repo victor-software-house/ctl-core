@@ -277,16 +277,16 @@ impl<R: Read, W: Write> PromptSession<R, W> {
         navigation: NavigationMode,
         progress: Option<(usize, usize)>,
     ) -> FrameContext<'_> {
-        FrameContext::new(
-            &self.theme,
-            &self.glyphs,
-            width,
-            self.options.box_chars_mode(),
-            max_visible,
-            self.options.hint_visibility(),
-            navigation,
-            progress,
-        )
+        FrameContext::builder()
+            .theme(&self.theme)
+            .glyphs(&self.glyphs)
+            .width(width)
+            .box_chars(self.options.box_chars_mode())
+            .max_visible(max_visible)
+            .hints(self.options.hint_visibility())
+            .navigation(navigation)
+            .maybe_progress(progress)
+            .build()
     }
 
     fn finish_on_err<T, E: Into<PromptError>>(

@@ -10,44 +10,30 @@ use crate::document::{CellLineLimit, TableFit};
 
 /// A style a user can name in an environment variable.
 pub(crate) trait EnvChoice: Copy + 'static {
-    /// Accepted values, in the order a warning lists them.
-    const VALUES: &'static [(&'static str, Self)];
+    /// Accepted canonical names, in the order a warning lists them.
+    #[cfg(feature = "app")]
+    const NAMES: &'static [&'static str];
+
+    /// Parse a raw environment value, ignoring surrounding ASCII whitespace.
+    fn parse(raw: &str) -> Option<Self>;
 }
 
-impl EnvChoice for RecordStyle {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("keys-right", Self::KeysRight),
-        ("keys-left", Self::KeysLeft),
-        ("boxed", Self::Boxed),
-    ];
+macro_rules! impl_env_choice {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl EnvChoice for $ty {
+                #[cfg(feature = "app")]
+                const NAMES: &'static [&'static str] = Self::NAMES;
+
+                fn parse(raw: &str) -> Option<Self> {
+                    Self::parse_str(raw)
+                }
+            }
+        )+
+    };
 }
 
-impl EnvChoice for Frame {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("grid", Self::Grid),
-        ("header-rule", Self::HeaderRule),
-        ("plain", Self::Plain),
-    ];
-}
-
-impl EnvChoice for TableFit {
-    const VALUES: &'static [(&'static str, Self)] = &[("stack", Self::Stack), ("wrap", Self::Wrap)];
-}
-
-impl EnvChoice for WidthBalance {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("widest-first", Self::WidestFirst),
-        ("proportional", Self::Proportional),
-    ];
-}
-
-impl EnvChoice for RowSeparation {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("none", Self::None),
-        ("rule", Self::Rule),
-        ("blank", Self::Blank),
-    ];
-}
+impl_env_choice!(RecordStyle, Frame, TableFit, WidthBalance, RowSeparation);
 
 /// The first value among the variables in `names` that `accepts`. Every
 /// kind of setting reads its variable through it.
@@ -85,8 +71,7 @@ pub(crate) fn env_choice<T: EnvChoice>(
     names: &[&str],
     value: impl Fn(&str) -> Option<String>,
 ) -> Option<T> {
-    env_accepted(names, &value, &|raw| parse_choice::<T>(raw).is_some())
-        .and_then(|raw| parse_choice(&raw))
+    env_accepted(names, &value, &|raw| T::parse(raw).is_some()).and_then(|raw| T::parse(&raw))
 }
 
 /// One line per variable in `names` whose value is not accepted.
@@ -95,15 +80,9 @@ pub(crate) fn env_choice_warnings<T: EnvChoice>(
     names: &[&str],
     value: impl Fn(&str) -> Option<String>,
 ) -> Vec<String> {
-    env_refused(
-        names,
-        &value,
-        &|raw| parse_choice::<T>(raw).is_some(),
-        &|| {
-            let accepted: Vec<&str> = T::VALUES.iter().map(|(value, _)| *value).collect();
-            ["one of ", &accepted.join(", ")].concat()
-        },
-    )
+    env_refused(names, &value, &|raw| T::parse(raw).is_some(), &|| {
+        format!("one of {}", T::NAMES.join(", "))
+    })
 }
 
 fn parse_cells(raw: &str) -> Option<u16> {
@@ -200,11 +179,4 @@ pub(super) fn env_column_shares_warnings(
 /// A set, non-empty environment variable.
 pub(crate) fn process_env(name: &str) -> Option<String> {
     env::var(name).ok().filter(|value| !value.is_empty())
-}
-
-fn parse_choice<T: EnvChoice>(raw: &str) -> Option<T> {
-    T::VALUES
-        .iter()
-        .find(|(value, _)| *value == raw.trim())
-        .map(|(_, choice)| *choice)
 }

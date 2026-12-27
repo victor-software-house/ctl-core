@@ -1,5 +1,6 @@
 //! Customisable colour styles for interactive prompts derived from [`Theme`].
 
+use bok::With;
 use ctl_text::Style;
 use ctl_text::anstyle::Effects;
 
@@ -10,17 +11,28 @@ use crate::theme::Theme;
 ///
 /// [`PromptTheme::from_theme`] derives every slot from `ctl-core`'s semantic
 /// [`Theme`], and each setter replaces one slot without changing the rest.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, With)]
+#[bok(no_prefix, const_fn)]
 pub struct PromptTheme {
+    /// Intro pill badge style.
     pill: Style,
+    /// Active step marker and active rail style.
     accent: Style,
+    /// Completed step and checked-item style.
     done: Style,
+    /// Inline validation warning style.
     warning: Style,
+    /// Cancelled or error state style.
     error: Style,
+    /// Inactive vertical rail and note-card border style.
     rail: Style,
+    /// Secondary hint, placeholder, and counter text style.
     muted: Style,
+    /// Prompt question and note heading style.
     title: Style,
+    /// Typed input and committed answer value style.
     answer: Style,
+    /// Focused choice label style.
     focused: Style,
 }
 
@@ -51,76 +63,6 @@ impl PromptTheme {
             answer: theme.role_style(Role::Plain),
             focused: accent,
         }
-    }
-
-    /// Replace the intro pill badge style.
-    #[must_use]
-    pub const fn pill(mut self, style: Style) -> Self {
-        self.pill = style;
-        self
-    }
-
-    /// Replace the active step marker and active rail style.
-    #[must_use]
-    pub const fn accent(mut self, style: Style) -> Self {
-        self.accent = style;
-        self
-    }
-
-    /// Replace the completed step and checked-item style.
-    #[must_use]
-    pub const fn done(mut self, style: Style) -> Self {
-        self.done = style;
-        self
-    }
-
-    /// Replace the inline validation warning style.
-    #[must_use]
-    pub const fn warning(mut self, style: Style) -> Self {
-        self.warning = style;
-        self
-    }
-
-    /// Replace the cancelled or error state style.
-    #[must_use]
-    pub const fn error(mut self, style: Style) -> Self {
-        self.error = style;
-        self
-    }
-
-    /// Replace the inactive vertical rail and note-card border style.
-    #[must_use]
-    pub const fn rail(mut self, style: Style) -> Self {
-        self.rail = style;
-        self
-    }
-
-    /// Replace secondary hint, placeholder, and counter text style.
-    #[must_use]
-    pub const fn muted(mut self, style: Style) -> Self {
-        self.muted = style;
-        self
-    }
-
-    /// Replace the prompt question and note heading style.
-    #[must_use]
-    pub const fn title(mut self, style: Style) -> Self {
-        self.title = style;
-        self
-    }
-
-    /// Replace typed input and committed answer value style.
-    #[must_use]
-    pub const fn answer(mut self, style: Style) -> Self {
-        self.answer = style;
-        self
-    }
-
-    /// Replace the focused choice label style.
-    #[must_use]
-    pub const fn focused(mut self, style: Style) -> Self {
-        self.focused = style;
-        self
     }
 
     /// Intro badge style.

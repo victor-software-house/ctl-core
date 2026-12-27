@@ -26,6 +26,7 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 /// Hosts `JsonSchema`.
 mod wire {
+    use bok::With;
 
     /// A JSON envelope: `status` is `ok` with `data`, or `err` with `error`,
     /// and both carry `schema_version`.
@@ -76,16 +77,19 @@ mod wire {
     /// such as [`ErrorBody::code`] and [`ErrorBody::causes`]. A field can join
     /// it in a minor release, so a struct literal outside ctl-core does not
     /// compile.
-    #[derive(Clone, Debug, Eq, PartialEq)]
+    #[derive(Clone, Debug, Eq, PartialEq, With)]
+    #[bok(no_prefix, on(Vec<String>, iter_into))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct ErrorBody {
         /// The name of the binary that failed, such as `toy`.
+        #[bok(skip)]
         pub bin: String,
         /// What failed, in one sentence. It never holds a part that has a
         /// field of its own: the further causes of an `anyhow` error are in
         /// `causes`, and the problems of an input in `problems`.
+        #[bok(skip)]
         pub message: String,
         /// A word a script can match on, such as `not_found`, which stays
         /// the same when the message is reworded. The CLI names its values.
@@ -105,6 +109,7 @@ mod wire {
         pub causes: Vec<String>,
         /// The problems of a refused input, one per problem, in the order
         /// found. JSON leaves the field out when it is empty.
+        #[bok(iter)]
         #[cfg_attr(
             feature = "json",
             serde(default, skip_serializing_if = "Vec::is_empty")
@@ -131,6 +136,7 @@ mod wire {
         /// tips and usage, or an `anyhow` chain joined with `: `. JSON carries
         /// the parts in their own fields, so this stays out of JSON and out of
         /// the schema. `None` prints `message`.
+        #[bok(skip)]
         #[cfg_attr(feature = "json", serde(skip))]
         #[cfg_attr(feature = "schema", schemars(skip))]
         pub(super) text: Option<String>,
@@ -141,20 +147,24 @@ mod wire {
     ///
     /// Build one with [`InputProblem::new`] and place it with its builders. A
     /// field can join it in a minor release.
-    #[derive(Clone, Debug, Eq, PartialEq)]
+    #[derive(Clone, Debug, Eq, PartialEq, With)]
+    #[bok(no_prefix)]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct InputProblem {
         /// The input's name, usually its path.
+        #[bok(skip)]
         pub input: String,
         /// The 1-based line. JSON leaves the field out when it is `None`.
+        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(default, skip_serializing_if = "Option::is_none")
         )]
         pub line: Option<usize>,
         /// The 1-based column. JSON leaves the field out when it is `None`.
+        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(default, skip_serializing_if = "Option::is_none")
@@ -168,6 +178,7 @@ mod wire {
         )]
         pub field: Option<String>,
         /// What a person changes to fix it.
+        #[bok(skip)]
         pub message: String,
     }
 
@@ -178,12 +189,14 @@ mod wire {
     /// and JSON leaves each empty field out. Build one with
     /// [`ParseFailure::new`] and add the parts with its builders. A field can
     /// join it in a minor release.
-    #[derive(Clone, Debug, Eq, PartialEq)]
+    #[derive(Clone, Debug, Eq, PartialEq, With)]
+    #[bok(no_prefix, on(Vec<String>, iter_into))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct ParseFailure {
         /// Clap's error kind in snake case, such as `unknown_argument`.
+        #[bok(skip)]
         pub reason: String,
         /// The argument the error is about, such as `--bogus`: clap's
         /// `InvalidArg`.
@@ -268,6 +281,7 @@ mod wire {
         pub conflicts_with: Vec<String>,
         /// How many values the argument got: `ActualNumValues`. Serializes as
         /// `actual_values`.
+        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(
@@ -279,6 +293,7 @@ mod wire {
         pub received_count: Option<usize>,
         /// How many values the argument takes: `ExpectedNumValues`. Serializes
         /// as `expected_values`.
+        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(
@@ -290,6 +305,7 @@ mod wire {
         pub expected_count: Option<usize>,
         /// The fewest values the argument takes: `MinValues`. Serializes as
         /// `min_values`.
+        #[bok(skip)]
         #[cfg_attr(
             feature = "json",
             serde(
@@ -320,6 +336,7 @@ mod wire {
         pub notes: Vec<String>,
         /// Concrete suggestions for a missing required argument, each pairing
         /// a value with the command line to run.
+        #[bok(iter)]
         #[cfg_attr(
             feature = "json",
             serde(default, skip_serializing_if = "Vec::is_empty")
@@ -333,16 +350,19 @@ mod wire {
     /// Build one with [`Suggestion::new`] and add context with
     /// [`Suggestion::label`] and [`Suggestion::note`]. A field can join it in
     /// a minor release.
-    #[derive(Clone, Debug, Eq, PartialEq)]
+    #[derive(Clone, Debug, Eq, PartialEq, With)]
+    #[bok(no_prefix)]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
     pub struct Suggestion {
         /// The suggested argument value, such as `zsh`. Serializes as `value`.
+        #[bok(skip)]
         #[cfg_attr(feature = "json", serde(rename = "value"))]
         pub candidate: String,
         /// A ready-to-run command line incorporating `candidate`, such as
         /// `toy completion zsh`.
+        #[bok(skip)]
         pub command: String,
         /// Short reason why this value was suggested, such as `running shell`
         /// or `login shell`. JSON leaves the field out when it is `None`.
@@ -400,42 +420,6 @@ impl ErrorBody {
         }
     }
 
-    /// Set `code` (serialized as `kind`), the word that names the failure,
-    /// such as `not_found`.
-    #[must_use]
-    pub fn code(mut self, code: impl Into<String>) -> Self {
-        self.code = Some(code.into());
-        self
-    }
-
-    /// Set `causes`, each further error after `message`, outermost first.
-    #[must_use]
-    pub fn causes(mut self, causes: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.causes = causes.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `problems`, the problems of a refused input in the order found.
-    #[must_use]
-    pub fn problems(mut self, problems: impl IntoIterator<Item = InputProblem>) -> Self {
-        self.problems = problems.into_iter().collect();
-        self
-    }
-
-    /// Set `usage`, the usage line without its `Usage:` label.
-    #[must_use]
-    pub fn usage(mut self, usage: impl Into<String>) -> Self {
-        self.usage = Some(usage.into());
-        self
-    }
-
-    /// Set `parse`, the parts of a parse error.
-    #[must_use]
-    pub fn parse(mut self, parse: ParseFailure) -> Self {
-        self.parse = Some(parse);
-        self
-    }
-
     /// Set the text a person reads, which `pretty` and the other
     /// non-JSON formats write after `{bin}: ` in place of `message`.
     #[must_use]
@@ -479,13 +463,6 @@ impl InputProblem {
         self.column = Some(column);
         self
     }
-
-    /// Set `field`, the field the problem concerns.
-    #[must_use]
-    pub fn field(mut self, field: impl Into<String>) -> Self {
-        self.field = Some(field.into());
-        self
-    }
 }
 
 impl ParseFailure {
@@ -516,113 +493,6 @@ impl ParseFailure {
         }
     }
 
-    /// Set `argument`, the argument the error is about, such as `--bogus`:
-    /// clap's `InvalidArg`.
-    #[must_use]
-    pub fn argument(mut self, argument: impl Into<String>) -> Self {
-        self.argument = Some(argument.into());
-        self
-    }
-
-    /// Set `missing`, the required arguments the command line left out, such as
-    /// `<TO>`: clap's `InvalidArg` of a missing required argument.
-    #[must_use]
-    pub fn missing(mut self, missing: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.missing = missing.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `rejected` (serialized as `value`), the value clap refused:
-    /// `InvalidValue`.
-    #[must_use]
-    pub fn rejected(mut self, rejected: impl Into<String>) -> Self {
-        self.rejected = Some(rejected.into());
-        self
-    }
-
-    /// Set `allowed` (serialized as `valid_values`), the values the argument
-    /// accepts: `ValidValue`.
-    #[must_use]
-    pub fn allowed(mut self, allowed: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.allowed = allowed.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `subcommand`, the subcommand the error is about: the one clap
-    /// refused, or the command that needs a subcommand it was not given. Clap's
-    /// `InvalidSubcommand`.
-    #[must_use]
-    pub fn subcommand(mut self, subcommand: impl Into<String>) -> Self {
-        self.subcommand = Some(subcommand.into());
-        self
-    }
-
-    /// Set `valid_subcommands`, the subcommands the command accepts:
-    /// `ValidSubcommand`.
-    #[must_use]
-    pub fn valid_subcommands(
-        mut self,
-        valid_subcommands: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.valid_subcommands = valid_subcommands.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `suggested_arguments`, the arguments clap found close to the one
-    /// given: `SuggestedArg`.
-    #[must_use]
-    pub fn suggested_arguments(
-        mut self,
-        suggested_arguments: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.suggested_arguments = suggested_arguments.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `suggested_inputs` (serialized as `suggested_values`), the values
-    /// clap found close to the one given: `SuggestedValue`.
-    #[must_use]
-    pub fn suggested_inputs(
-        mut self,
-        suggested_inputs: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.suggested_inputs = suggested_inputs.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `suggested_subcommands`, the subcommands clap found close to the one
-    /// given: `SuggestedSubcommand`.
-    #[must_use]
-    pub fn suggested_subcommands(
-        mut self,
-        suggested_subcommands: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.suggested_subcommands = suggested_subcommands.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `suggested_commands`, the commands clap suggests instead:
-    /// `SuggestedCommand`.
-    #[must_use]
-    pub fn suggested_commands(
-        mut self,
-        suggested_commands: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.suggested_commands = suggested_commands.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `conflicts_with`, the arguments the argument cannot be used with:
-    /// `PriorArg`.
-    #[must_use]
-    pub fn conflicts_with(
-        mut self,
-        conflicts_with: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        self.conflicts_with = conflicts_with.into_iter().map(Into::into).collect();
-        self
-    }
-
     /// Set `received_count` (serialized as `actual_values`), how many values
     /// the argument got: `ActualNumValues`.
     #[must_use]
@@ -646,35 +516,6 @@ impl ParseFailure {
         self.min_count = Some(min_count);
         self
     }
-
-    /// Set `trailing_argument`, the argument that follows `--`: `TrailingArg`.
-    #[must_use]
-    pub fn trailing_argument(mut self, trailing_argument: impl Into<String>) -> Self {
-        self.trailing_argument = Some(trailing_argument.into());
-        self
-    }
-
-    /// Set `tips`, clap's tips, such as how to pass a value that looks like a
-    /// flag: `Suggested`.
-    #[must_use]
-    pub fn tips(mut self, tips: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.tips = tips.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `notes`, messages a CLI's own code attached to the error: `Custom`.
-    #[must_use]
-    pub fn notes(mut self, notes: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.notes = notes.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Set `suggestions`, concrete suggestions for missing required arguments.
-    #[must_use]
-    pub fn suggestions(mut self, suggestions: impl IntoIterator<Item = Suggestion>) -> Self {
-        self.suggestions = suggestions.into_iter().collect();
-        self
-    }
 }
 
 impl Suggestion {
@@ -688,20 +529,6 @@ impl Suggestion {
             label: None,
             note: None,
         }
-    }
-
-    /// Set `label`, a short reason explaining why this value was suggested.
-    #[must_use]
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
-    /// Set `note`, optional follow-up guidance shown beneath the command.
-    #[must_use]
-    pub fn note(mut self, note: impl Into<String>) -> Self {
-        self.note = Some(note.into());
-        self
     }
 }
 

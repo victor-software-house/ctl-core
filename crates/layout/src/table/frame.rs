@@ -1,5 +1,7 @@
 //! How a table or a record is framed.
 
+use bok::EnumStr;
+
 use super::widths::Framing;
 
 /// What a table draws around and between its columns.
@@ -8,7 +10,8 @@ use super::widths::Framing;
 /// [`BoxChars::Ascii`](ctl_text::BoxChars::Ascii). The frame decides how a
 /// table treats a word wider than its column: [`Grid`](Self::Grid) folds it,
 /// and the other two let it run past the width.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
+#[bok(copy, trim)]
 #[non_exhaustive]
 pub enum Frame {
     /// An outer frame, column rules, and a rule under the header. A word
@@ -38,7 +41,8 @@ impl Frame {
 ///
 /// The separator goes between rows only. It is never drawn above the first
 /// row, below the last, or between the header and the first row.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
+#[bok(copy, trim)]
 #[non_exhaustive]
 pub enum RowSeparation {
     /// Rows print on consecutive lines.
@@ -52,7 +56,8 @@ pub enum RowSeparation {
 }
 
 /// How a [`Record`](crate::Record) of key and value rows is drawn.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
+#[bok(copy, trim)]
 #[non_exhaustive]
 pub enum RecordStyle {
     /// No frame. Keys are right-aligned in one column.

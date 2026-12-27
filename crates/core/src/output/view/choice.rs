@@ -2,6 +2,8 @@
 
 use std::io::{self, IsTerminal};
 
+use bok::EnumStr;
+
 use crate::format::{Format, FormatName};
 use crate::render::EnvChoice;
 
@@ -9,25 +11,27 @@ use crate::render::EnvChoice;
 ///
 /// The layout changes only whitespace, so every layout parses to the same
 /// value.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, EnumStr)]
+#[bok(copy, trim)]
 #[non_exhaustive]
 pub enum JsonLayout {
-    /// The whole document on one line.
-    Compact,
     /// One value per line, indented by two spaces.
     #[default]
     Pretty,
+    /// The whole document on one line.
+    Compact,
     /// [`Self::Pretty`] when stdout is a terminal, and [`Self::Compact`]
     /// otherwise.
     PrettyOnTerminal,
 }
 
 impl EnvChoice for JsonLayout {
-    const VALUES: &'static [(&'static str, Self)] = &[
-        ("pretty", Self::Pretty),
-        ("compact", Self::Compact),
-        ("pretty-on-terminal", Self::PrettyOnTerminal),
-    ];
+    #[cfg(feature = "app")]
+    const NAMES: &'static [&'static str] = Self::NAMES;
+
+    fn parse(raw: &str) -> Option<Self> {
+        Self::parse_str(raw)
+    }
 }
 
 impl JsonLayout {

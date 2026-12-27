@@ -13,6 +13,7 @@ use std::fs;
 use std::io::{self, Error as IoError, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
+use bok::{Getters, With};
 pub use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
@@ -49,15 +50,27 @@ pub enum KeyOrder {
 
 /// One registered JSON Schema and its committed path relative to a repository
 /// root.
-#[derive(Clone)]
+#[derive(Clone, With, Getters)]
 pub struct SchemaSpec {
+    /// Short identifier for this schema registration.
+    #[bok(with(skip))]
     name: String,
+    /// Committed path relative to the repository root.
+    #[bok(with(skip))]
     committed_path: PathBuf,
+    /// Optional `$id` URI configured on this registration.
     id: Option<String>,
+    /// Optional `title` override configured on this registration.
     title: Option<String>,
+    /// Configured indentation style.
+    #[bok(with(skip), getters(copy))]
     indent: Indent,
+    /// Configured key ordering strategy.
+    #[bok(with(skip), getters(copy))]
     key_order: KeyOrder,
+    #[bok(with(skip), getters(skip))]
     generator: fn() -> Schema,
+    #[bok(with(skip), getters(skip))]
     transform: Option<fn(&mut Schema)>,
 }
 
@@ -105,20 +118,6 @@ impl SchemaSpec {
         }
     }
 
-    /// Set the published `$id` URI injected onto the generated root object.
-    #[must_use]
-    pub fn with_id(mut self, id: impl Into<String>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Override the root schema's `title` keyword.
-    #[must_use]
-    pub fn with_title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
-        self
-    }
-
     /// Set the indentation used when serializing canonical JSON text.
     #[must_use]
     pub const fn with_indent(mut self, indent: Indent) -> Self {
@@ -139,42 +138,6 @@ impl SchemaSpec {
     pub const fn with_transform(mut self, transform: fn(&mut Schema)) -> Self {
         self.transform = Some(transform);
         self
-    }
-
-    /// Short identifier for this schema registration.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// Committed path relative to the repository root.
-    #[must_use]
-    pub fn committed_path(&self) -> &Path {
-        &self.committed_path
-    }
-
-    /// Optional `$id` URI configured on this registration.
-    #[must_use]
-    pub fn id(&self) -> Option<&str> {
-        self.id.as_deref()
-    }
-
-    /// Optional `title` override configured on this registration.
-    #[must_use]
-    pub fn title(&self) -> Option<&str> {
-        self.title.as_deref()
-    }
-
-    /// Configured indentation style.
-    #[must_use]
-    pub const fn indent(&self) -> Indent {
-        self.indent
-    }
-
-    /// Configured key ordering strategy.
-    #[must_use]
-    pub const fn key_order(&self) -> KeyOrder {
-        self.key_order
     }
 
     /// Generate the [`Schema`] value with `$id`, `title`, and any configured

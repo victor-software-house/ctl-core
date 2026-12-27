@@ -1,5 +1,6 @@
 //! Dedicated agent-guidance footer rendered in help apart from `Examples`.
 
+use bok::With;
 use ctl_text::StrExt;
 
 use super::Detail;
@@ -24,7 +25,8 @@ pub enum AgentHelpPlacement {
 /// never folded into `Examples`. Build one with [`Self::for_bin`] or
 /// [`Self::new`] and install it via `App::agent_help`.
 /// A field can join this struct in a minor release.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, With)]
+#[bok(no_prefix)]
 #[non_exhaustive]
 pub struct AgentHelp {
     /// Section heading shown above the agent note (default `"Agent"`).
@@ -32,8 +34,10 @@ pub struct AgentHelp {
     /// Opening line shown first in the section.
     pub opening: String,
     /// Follow-up guidance lines rendered beneath `opening`.
+    #[bok(iter_into, push_into = "line")]
     pub lines: Vec<String>,
     /// Whether the footer appears only on `--help` or on `-h` too.
+    #[bok(skip)]
     pub placement: AgentHelpPlacement,
 }
 
@@ -80,34 +84,6 @@ impl AgentHelp {
             lines: Vec::new(),
             placement: AgentHelpPlacement::LongOnly,
         }
-    }
-
-    /// Override the section heading (default `"Agent"`).
-    #[must_use]
-    pub fn heading(mut self, heading: impl Into<String>) -> Self {
-        self.heading = heading.into();
-        self
-    }
-
-    /// Replace the opening line.
-    #[must_use]
-    pub fn opening(mut self, opening: impl Into<String>) -> Self {
-        self.opening = opening.into();
-        self
-    }
-
-    /// Append one guidance line beneath the opening line.
-    #[must_use]
-    pub fn line(mut self, text: impl Into<String>) -> Self {
-        self.lines.push(text.into());
-        self
-    }
-
-    /// Replace all guidance lines beneath the opening line.
-    #[must_use]
-    pub fn lines(mut self, lines: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.lines = lines.into_iter().map(Into::into).collect();
-        self
     }
 
     /// Choose whether the footer appears only on `--help` or also on `-h`.

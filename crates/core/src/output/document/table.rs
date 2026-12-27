@@ -4,6 +4,8 @@
 use std::array;
 use std::num::NonZeroU16;
 
+use bok::EnumStr;
+
 use super::{Block, Role, Text};
 
 /// Typed specification for one column of a [`Table`].
@@ -561,7 +563,8 @@ impl CellLineLimit {
 /// options, and a user with `CTL_CORE_TABLE_FIT`, whose values are the names
 /// `stack` and `wrap`. A level that sets nothing leaves it to the next, and
 /// the last default is [`TableFit::Stack`].
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
+#[bok(copy, trim)]
 #[non_exhaustive]
 pub enum TableFit {
     /// Draw each row as a record: its first cell as a title, then one line

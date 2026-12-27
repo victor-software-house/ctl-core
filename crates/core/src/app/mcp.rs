@@ -153,7 +153,6 @@ where
         render_options: &RenderOptions,
         catalog: CommandCatalog,
         policy: McpPolicy,
-        #[cfg(feature = "skill")] skill_doc: SkillDoc,
         execute: F,
     ) -> Self {
         Self {
@@ -165,7 +164,7 @@ where
             catalog,
             policy,
             #[cfg(feature = "skill")]
-            skill_doc,
+            skill_doc: SkillDoc::default(),
             execute,
             marker: PhantomData,
         }
@@ -178,6 +177,12 @@ where
     F: Fn(C) -> Result<T>,
     T: Respond,
 {
+    #[cfg(feature = "skill")]
+    pub(crate) fn with_skill_doc(mut self, skill_doc: SkillDoc) -> Self {
+        self.skill_doc = skill_doc;
+        self
+    }
+
     /// The single-source command catalog backing this server.
     #[must_use]
     pub const fn catalog(&self) -> &CommandCatalog {

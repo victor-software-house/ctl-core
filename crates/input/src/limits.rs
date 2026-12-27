@@ -8,6 +8,7 @@ use std::fmt;
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
 
+use bok::With;
 use serde::Deserialize;
 #[cfg(feature = "yaml")]
 use serde_saphyr::Budget;
@@ -56,7 +57,8 @@ macro_rules! limits {
         /// `enforce_alias_anchor_ratio` is not here: the ratio check is one
         /// comparison after scanning, so turning it off saves nothing. It
         /// stays on; its multiplier and minimum alias count are overridable.
-        #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+        #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, With)]
+        #[bok(const_fn)]
         #[serde(deny_unknown_fields, default)]
         pub struct Limits {
             $( $(#[$sdoc])* pub $sfield: Option<usize>, )*

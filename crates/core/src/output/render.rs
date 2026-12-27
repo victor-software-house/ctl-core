@@ -16,6 +16,7 @@
 use std::io::{self, Error as IoError};
 use std::num::NonZeroU16;
 
+use bok::With;
 pub use ctl_layout::{Frame, RecordStyle, RowSeparation, WidthBalance};
 #[cfg(any(feature = "view", feature = "help"))]
 use ctl_term::{Console, DetectOptions};
@@ -150,36 +151,62 @@ enum SyntaxThemeChoice {
 /// A setter takes the name of its setting and returns the options changed.
 /// The options have no getters, which would need the same names. A method that
 /// reads the environment starts with `resolved_`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, With)]
+#[bok(no_prefix, const_fn)]
 pub struct RenderOptions {
+    /// Colour mode used for rendering.
     color: ColorMode,
+    /// Role theme applied when styling output.
     theme: Theme,
+    /// Explicit render width in terminal cells.
     width: Option<u16>,
+    /// Automatic-width buffer subtracted from detected terminal width.
     #[cfg(any(feature = "view", feature = "help"))]
     automatic_width_buffer: Option<u16>,
+    /// Ordered environment variable names read for the automatic-width buffer.
     #[cfg(any(feature = "view", feature = "help"))]
     automatic_width_buffer_envs: &'static [&'static str],
+    /// Floor for automatically detected effective widths.
     #[cfg(any(feature = "view", feature = "help"))]
     minimum_automatic_width: u16,
+    #[bok(skip)]
     fallback_width: Option<u16>,
+    /// Record framing style.
     record_style: Option<RecordStyle>,
+    /// Ordered environment variable names read for record style.
     record_style_envs: &'static [&'static str],
+    /// Table frame style.
     frame: Option<Frame>,
+    /// Ordered environment variable names read for table frame.
     frame_envs: &'static [&'static str],
+    /// Separator between consecutive table rows.
     row_separation: Option<RowSeparation>,
+    /// Ordered environment variable names read for row separation.
     row_separation_envs: &'static [&'static str],
+    /// Minimum column floor in cells.
     column_floor: Option<u16>,
+    /// Ordered environment variable names read for column floor.
     column_floor_envs: &'static [&'static str],
+    /// Table fit policy when columns at their floors do not fit the width.
     table_fit: Option<TableFit>,
+    /// Ordered environment variable names read for table fit.
     table_fit_envs: &'static [&'static str],
+    /// Column width balancing policy for shrinking tables.
     table_balance: Option<WidthBalance>,
+    /// Ordered environment variable names read for table width balance.
     table_balance_envs: &'static [&'static str],
+    /// Default relative width shares by column index.
     column_shares: Option<&'static [NonZeroU16]>,
+    /// Ordered environment variable names read for column width shares.
     column_shares_envs: &'static [&'static str],
+    #[bok(skip)]
     max_cell_lines: Option<CellLineLimit>,
+    /// Ordered environment variable names read for the wrapped-cell line limit.
     max_cell_lines_envs: &'static [&'static str],
     #[cfg(feature = "highlight")]
+    #[bok(skip)]
     syntax_theme: SyntaxThemeChoice,
+    /// Ordered environment variable names read for the syntax theme.
     #[cfg(feature = "highlight")]
     syntax_theme_envs: &'static [&'static str],
 }
@@ -230,118 +257,6 @@ impl RenderOptions {
         }
     }
 
-    /// Write colour as `color` says, in place of the mode given to
-    /// [`Self::new`].
-    #[must_use]
-    pub const fn color(mut self, color: ColorMode) -> Self {
-        self.color = color;
-        self
-    }
-
-    /// Draw each [`Role`] in the style `theme` gives it, in place of
-    /// [`Theme::default`]. Colour is still the colour mode's choice:
-    /// [`ColorMode::Never`] writes no style.
-    #[must_use]
-    pub const fn theme(mut self, theme: Theme) -> Self {
-        self.theme = theme;
-        self
-    }
-
-    /// Frame [`Fields`] records in `style`. This beats the environment.
-    #[must_use]
-    pub const fn record_style(mut self, style: RecordStyle) -> Self {
-        self.record_style = Some(style);
-        self
-    }
-
-    /// Set the frame every [`Table`] draws to `frame`. This beats the
-    /// environment.
-    #[must_use]
-    pub const fn frame(mut self, frame: Frame) -> Self {
-        self.frame = Some(frame);
-        self
-    }
-
-    /// Separate [`Table`] rows with `separation`. This beats the environment.
-    #[must_use]
-    pub const fn row_separation(mut self, separation: RowSeparation) -> Self {
-        self.row_separation = Some(separation);
-        self
-    }
-
-    /// Set the column floor of every [`Table`] to `cells`: no column narrows
-    /// below the larger of its header width and `cells`, and the floor is
-    /// never more than the column's natural width. `0` turns the floor off, so
-    /// a column goes down to the limit its overflow sets. The default is 8.
-    /// This beats the environment.
-    ///
-    /// A table with [`Table::stacked_below`] has no floor.
-    #[must_use]
-    pub const fn column_floor(mut self, cells: u16) -> Self {
-        self.column_floor = Some(cells);
-        self
-    }
-
-    /// Set what every [`Table`] does when its columns at their floors do not
-    /// fit the width, unless the table sets it with [`Table::stacking`]. This
-    /// beats the environment. The default is [`TableFit::Stack`].
-    #[must_use]
-    pub const fn table_fit(mut self, fit: TableFit) -> Self {
-        self.table_fit = Some(fit);
-        self
-    }
-
-    /// Replace the ordered environment names read for the column floor.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn column_floor_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.column_floor_envs = names;
-        self
-    }
-
-    /// Replace the ordered environment names read for the table fit.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn table_fit_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.table_fit_envs = names;
-        self
-    }
-
-    /// Set how every [`Table`] shares available width across shrinkable
-    /// columns when natural widths exceed the width. This beats the
-    /// environment. The default is [`WidthBalance::WidestFirst`].
-    #[must_use]
-    pub const fn table_balance(mut self, balance: WidthBalance) -> Self {
-        self.table_balance = Some(balance);
-        self
-    }
-
-    /// Replace the ordered environment names read for the table width balance.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn table_balance_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.table_balance_envs = names;
-        self
-    }
-
-    /// Set default relative width shares by column index for every [`Table`],
-    /// unless a table overrides a column with
-    /// [`Column::share`](crate::document::Column::share). This
-    /// beats the environment. Columns beyond the slice default to `1`.
-    #[must_use]
-    pub const fn column_shares(mut self, shares: &'static [NonZeroU16]) -> Self {
-        self.column_shares = Some(shares);
-        self
-    }
-
-    /// Replace the ordered environment names read for column width shares.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn column_shares_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.column_shares_envs = names;
-        self
-    }
-
     /// Limit each wrapped body cell of every [`Table`] to at most `limit`
     /// lines, unless the table overrides it with [`Table::max_cell_lines`].
     /// `None` explicitly disables capping even when `CTL_CORE_MAX_CELL_LINES`
@@ -349,14 +264,6 @@ impl RenderOptions {
     #[must_use]
     pub const fn max_cell_lines(mut self, limit: Option<NonZeroU16>) -> Self {
         self.max_cell_lines = Some(CellLineLimit::from_option(limit));
-        self
-    }
-
-    /// Replace the ordered environment names read for the wrapped-cell line
-    /// limit. An empty slice disables lookup.
-    #[must_use]
-    pub const fn max_cell_lines_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.max_cell_lines_envs = names;
         self
     }
 
@@ -370,73 +277,6 @@ impl RenderOptions {
             Some(name) => SyntaxThemeChoice::Named(name),
             None => SyntaxThemeChoice::Disabled,
         };
-        self
-    }
-
-    /// Replace the ordered environment names read for the syntax theme. An
-    /// empty slice disables lookup.
-    #[cfg(feature = "highlight")]
-    #[must_use]
-    pub const fn syntax_theme_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.syntax_theme_envs = names;
-        self
-    }
-
-    /// Replace the ordered environment names read for the record style.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn record_style_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.record_style_envs = names;
-        self
-    }
-
-    /// Replace the ordered environment names read for the table frame.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn frame_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.frame_envs = names;
-        self
-    }
-
-    /// Replace the ordered environment names read for the row separation.
-    /// An empty slice disables lookup.
-    #[must_use]
-    pub const fn row_separation_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.row_separation_envs = names;
-        self
-    }
-
-    /// Force an explicit width. Use it in tests and wherever no terminal
-    /// decides the width.
-    #[must_use]
-    pub const fn width(mut self, width: u16) -> Self {
-        self.width = Some(width);
-        self
-    }
-
-    /// Override the automatic-width buffer. Zero explicitly disables it.
-    /// Explicit [`Self::width`] remains exact regardless of this value.
-    #[cfg(any(feature = "view", feature = "help"))]
-    #[must_use]
-    pub const fn automatic_width_buffer(mut self, cells: u16) -> Self {
-        self.automatic_width_buffer = Some(cells);
-        self
-    }
-
-    /// Replace the ordered environment names that set the buffer.
-    /// Pass aliases in precedence order or an empty slice to disable lookup.
-    #[cfg(any(feature = "view", feature = "help"))]
-    #[must_use]
-    pub const fn automatic_width_buffer_envs(mut self, names: &'static [&'static str]) -> Self {
-        self.automatic_width_buffer_envs = names;
-        self
-    }
-
-    /// Set the floor for automatically detected effective widths.
-    #[cfg(any(feature = "view", feature = "help"))]
-    #[must_use]
-    pub const fn minimum_automatic_width(mut self, cells: u16) -> Self {
-        self.minimum_automatic_width = cells;
         self
     }
 

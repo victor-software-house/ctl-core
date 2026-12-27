@@ -17,6 +17,7 @@ use std::num::ParseIntError;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use bok::With;
 use ctl_text::StrExt;
 
 /// Monotonic time source used to evaluate cache freshness and eviction.
@@ -172,10 +173,14 @@ impl DurationUnit {
 }
 
 /// Freshness and eviction policy for a [`Cache`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, With)]
+#[bok(const_fn)]
 pub struct CachePolicy {
+    /// Entry freshness lifetime.
     lifetime: Lifetime,
+    /// Sliding time-to-idle expiry window.
     time_to_idle: Option<Duration>,
+    /// Maximum entry count for deterministic LRU eviction.
     max_entries: Option<usize>,
 }
 
@@ -220,45 +225,10 @@ impl CachePolicy {
         Self::new().with_lifetime(Lifetime::Bypass)
     }
 
-    /// Overrides the entry [`Lifetime`].
-    #[must_use]
-    pub const fn with_lifetime(mut self, lifetime: Lifetime) -> Self {
-        self.lifetime = lifetime;
-        self
-    }
-
     /// Overrides the entry time-to-live.
     #[must_use]
     pub const fn with_ttl(mut self, duration: Duration) -> Self {
         self.lifetime = Lifetime::Ttl(duration);
-        self
-    }
-
-    /// Sets a sliding time-to-idle expiry window.
-    #[must_use]
-    pub const fn with_time_to_idle(mut self, duration: Duration) -> Self {
-        self.time_to_idle = Some(duration);
-        self
-    }
-
-    /// Disables sliding time-to-idle expiry.
-    #[must_use]
-    pub const fn without_time_to_idle(mut self) -> Self {
-        self.time_to_idle = None;
-        self
-    }
-
-    /// Caps retained entries with deterministic least-recently-used eviction.
-    #[must_use]
-    pub const fn with_max_entries(mut self, max_entries: usize) -> Self {
-        self.max_entries = Some(max_entries);
-        self
-    }
-
-    /// Removes the entry capacity cap.
-    #[must_use]
-    pub const fn without_max_entries(mut self) -> Self {
-        self.max_entries = None;
         self
     }
 
