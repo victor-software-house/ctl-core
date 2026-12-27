@@ -90,16 +90,16 @@ Add a weekly GitHub Actions workflow (`.github/workflows/forge-schema-freshness.
 Future forge providers (GitLab OpenAPI 3.0 `doc/api/openapi/openapi_v3.yaml`, Gitea/Forgejo OpenAPI 3.0.3 / Swagger 2.0) are intentionally **not** generated in this change.
 Before planning or implementing any future forge provider, operators MUST re-verify its current upstream OpenAPI URL, latest stable API version, dialect, and `progeny` compatibility.
 
-### 7. Public API invariants: `bon 3.x` builders, `thiserror 2.x` errors, and `ctl-macros` DSL rule
+### 7. Public API invariants: `bok` builders, `thiserror 2.x` errors, and `ctl-macros` DSL rule
 
-Follow the workspace Rust API rules established for `ctl-core 0.9.0-rc.10`:
+Follow the workspace Rust API rules established for `ctl-core`:
 
-1. Use `bon` 3.x (`bon = "3.10.3"`, `syn 3`, `#[builder(derive(Debug))]`) layered typestate builders for `GitHubConfig`, `TokenResolver`, `AllowedHosts`, and `PushRequest` so required fields and mutually exclusive modes are enforced at compile time rather than hand-rolled setters.
+1. Use `bok` (`default-features = false`, `features = ["builder"]`, `syn 3`, `#[bok(derive(Debug))]`) layered typestate builders for `GitHubConfig`, `TokenResolver`, `AllowedHosts`, and `PushRequest` so required fields and mutually exclusive modes are enforced at compile time rather than hand-rolled setters.
 2. Derive all public library error types with `thiserror` 2.x (`default-features = false`, `Send + Sync + 'static`, chaining causes via `source()`, never exposing `anyhow::Error` or `String`), and annotate public conversion/extension traits with `#[diagnostic::on_unimplemented]` and internal blanket impls with `#[diagnostic::do_not_recommend]`.
 3. Do not introduce recursive `macro_rules!` TT-munchers for user-facing declarative APIs (such as auth or GraphQL helpers). If a user-facing declarative macro is ever needed, implement it in `ctl-macros` as an error-recovering `proc_macro2` + `quote` proc-macro (no `syn 2`) with span-preserving `CompleteWithBraces` / `const _: fn()` completion probes so `rust-analyzer` retains autocomplete, hover Rustdocs, and go-to-definition.
 
 - **Alternative considered:** Hand-rolled builder structs and `macro_rules!` helper macros (like `lookup-api-auth`'s `define_api_auth!`). Hand-rolled builders miss compile-time required-field checks, and `macro_rules!` breaks IDE completions on partial input.
-- **Override and disable paths:** Callers can construct plain config values directly through `bon` builders with explicit overrides for every default; no macro is required to use `ctl-git` or `ctl-forge`.
+- **Override and disable paths:** Callers can construct plain config values directly through `bok` builders with explicit overrides for every default; no macro is required to use `ctl-git` or `ctl-forge`.
 
 ## Risks and Trade-offs
 

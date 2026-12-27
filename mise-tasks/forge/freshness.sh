@@ -22,8 +22,8 @@ python3 codegen/strip-graphql-docs.py "${tmp_dir}/schema.graphql"
 cp "${tmp_dir}/spec.json" "${SPEC_DEST}"
 cp "${tmp_dir}/schema.graphql" "${GQL_DEST}"
 
-CARGO_TARGET_DIR="target/codegen" cargo run --locked --manifest-path codegen/Cargo.toml
-CARGO_TARGET_DIR="target/codegen" cargo run --locked --manifest-path codegen/Cargo.toml -- --check
+CARGO_TARGET_DIR="codegen/target" cargo run --locked --manifest-path codegen/Cargo.toml
+CARGO_TARGET_DIR="codegen/target" cargo run --locked --manifest-path codegen/Cargo.toml -- --check
 
 if git diff --quiet -- "${SPEC_DEST}" "${GQL_DEST}" crates/forge/src/github/generated.rs crates/forge/src/github/generated/; then
   echo "Forge schemas and generated bindings are up to date."
