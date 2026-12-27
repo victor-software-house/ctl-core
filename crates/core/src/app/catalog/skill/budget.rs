@@ -8,7 +8,7 @@ use crate::catalog::CommandCatalog;
 /// Parameters for [`SkillBudget::Scaled`], scaling the allowed Tier 2 line
 /// count with the CLI's command, option, enum-variant, and topic complexity.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, With)]
-#[bok(no_prefix, const_fn)]
+#[bok(with(no_prefix), const)]
 pub struct BudgetFormula {
     /// Baseline lines allowed for any CLI before complexity scaling.
     pub base_lines: usize,

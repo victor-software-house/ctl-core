@@ -72,7 +72,7 @@ pub fn insert_header(
 
 /// Retry and rate-limit backoff configuration for idempotent forge API calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Builder)]
-#[bok(const, default_impl)]
+#[bok(const, default)]
 pub struct RetryPolicy {
     /// Maximum number of retries after an initial transient failure.
     #[bok(default = 3)]

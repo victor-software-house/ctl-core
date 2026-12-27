@@ -78,7 +78,7 @@ mod wire {
     /// it in a minor release, so a struct literal outside ctl-core does not
     /// compile.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(no_prefix, on(Vec<String>, iter_into))]
+    #[bok(with(no_prefix), on(Vec<String>, iter))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -148,7 +148,7 @@ mod wire {
     /// Build one with [`InputProblem::new`] and place it with its builders. A
     /// field can join it in a minor release.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(no_prefix)]
+    #[bok(with(no_prefix))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -190,7 +190,7 @@ mod wire {
     /// [`ParseFailure::new`] and add the parts with its builders. A field can
     /// join it in a minor release.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(no_prefix, on(Vec<String>, iter_into))]
+    #[bok(with(no_prefix), on(Vec<String>, iter))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -351,7 +351,7 @@ mod wire {
     /// [`Suggestion::label`] and [`Suggestion::note`]. A field can join it in
     /// a minor release.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(no_prefix)]
+    #[bok(with(no_prefix))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

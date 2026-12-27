@@ -174,7 +174,7 @@ impl DurationUnit {
 
 /// Freshness and eviction policy for a [`Cache`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, With)]
-#[bok(const_fn)]
+#[bok(const)]
 pub struct CachePolicy {
     /// Entry freshness lifetime.
     lifetime: Lifetime,

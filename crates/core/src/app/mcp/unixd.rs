@@ -83,7 +83,7 @@ pub enum ServeMode {
 /// Construct with [`Self::new`] / [`Self::default`] for defaults or
 /// [`Self::builder`] for typed compile-time-checked overrides.
 #[derive(Clone, Debug, Eq, PartialEq, Builder, Getters)]
-#[bok(builder(default_impl))]
+#[bok(builder(default))]
 pub struct McpDaemonConfig {
     /// Explicit full Unix socket path instead of deriving
     /// `<runtime-dir>/<bin>/<bin>-mcp.sock`.

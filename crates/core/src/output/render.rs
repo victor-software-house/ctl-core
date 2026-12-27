@@ -152,7 +152,7 @@ enum SyntaxThemeChoice {
 /// The options have no getters, which would need the same names. A method that
 /// reads the environment starts with `resolved_`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, With)]
-#[bok(no_prefix, const_fn)]
+#[bok(with(no_prefix), const)]
 pub struct RenderOptions {
     /// Colour mode used for rendering.
     color: ColorMode,

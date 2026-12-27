@@ -135,22 +135,23 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bok"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48933f3855f3e9def801da03ad12346e6c7dd97730f3482b94b1c5637e74a3ce"
+checksum = "a3a410cfa76305a91427ab16a2e39cf3c33bcca1a0d9773ce95a84bd54cb4da3"
 dependencies = [
  "bok-macros",
 ]
 
 [[package]]
 name = "bok-macros"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ae1780a37e4eaf2779a6a9a69f8d3bb47f3e3d513d585ce3a5d8251ecaa0388"
+checksum = "790f886003cb8d6e776f305800da7855c8264faeaf2ad98600776f285f5055ff"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "thiserror 2.0.21",
  "toml_edit",
 ]
 
