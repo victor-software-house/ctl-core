@@ -26,6 +26,7 @@ pub enum JsonLayout {
 }
 
 impl EnvChoice for JsonLayout {
+    #[cfg(feature = "app")]
     const NAMES: &'static [&'static str] = Self::NAMES;
 
     fn parse(raw: &str) -> Option<Self> {

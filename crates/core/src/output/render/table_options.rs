@@ -11,6 +11,7 @@ use crate::document::{CellLineLimit, TableFit};
 /// A style a user can name in an environment variable.
 pub(crate) trait EnvChoice: Copy + 'static {
     /// Accepted canonical names, in the order a warning lists them.
+    #[cfg(feature = "app")]
     const NAMES: &'static [&'static str];
 
     /// Parse a raw environment value, ignoring surrounding ASCII whitespace.
@@ -21,6 +22,7 @@ macro_rules! impl_env_choice {
     ($($ty:ty),+ $(,)?) => {
         $(
             impl EnvChoice for $ty {
+                #[cfg(feature = "app")]
                 const NAMES: &'static [&'static str] = Self::NAMES;
 
                 fn parse(raw: &str) -> Option<Self> {

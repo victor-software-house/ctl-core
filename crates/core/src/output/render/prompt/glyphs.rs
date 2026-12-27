@@ -58,13 +58,49 @@ pub struct PromptGlyphs {
 #[derive(Defaults)]
 #[bok(
     file = "src/assets/prompt_glyphs.toml",
+    section = "ascii",
     no_default_impl,
     fn_name = "load",
     allow_unknown
 )]
 struct AsciiGlyphs {
-    #[bok(inline)]
-    ascii: PromptGlyphs,
+    intro: String,
+    rail: String,
+    rail_end: String,
+    active: String,
+    done: String,
+    warning: String,
+    error: String,
+    note: String,
+    radio_on: String,
+    radio_off: String,
+    check_on: String,
+    check_off: String,
+    pointer: String,
+    separator: String,
+    mask: char,
+}
+
+impl From<AsciiGlyphs> for PromptGlyphs {
+    fn from(glyphs: AsciiGlyphs) -> Self {
+        Self {
+            intro: glyphs.intro,
+            rail: glyphs.rail,
+            rail_end: glyphs.rail_end,
+            active: glyphs.active,
+            done: glyphs.done,
+            warning: glyphs.warning,
+            error: glyphs.error,
+            note: glyphs.note,
+            radio_on: glyphs.radio_on,
+            radio_off: glyphs.radio_off,
+            check_on: glyphs.check_on,
+            check_off: glyphs.check_off,
+            pointer: glyphs.pointer,
+            separator: glyphs.separator,
+            mask: glyphs.mask,
+        }
+    }
 }
 
 impl PromptGlyphs {
@@ -77,7 +113,7 @@ impl PromptGlyphs {
     /// Plain 7-bit ASCII preset for terminals without Unicode support.
     #[must_use]
     pub fn ascii() -> Self {
-        AsciiGlyphs::load().ascii
+        Self::from(AsciiGlyphs::load())
     }
 
     /// Select the default glyph preset matching `box_chars`.
