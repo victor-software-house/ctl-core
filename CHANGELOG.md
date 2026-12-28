@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.20](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.19...v0.9.0-rc.20) - 2026-12-28
+
+- Emit dedicated compile-time diagnostics in `ctl-macros` when `code_block` or `verbatim` receives an empty body or multiple adjacent/comma-separated string literals, pointing authors to single auto-dedented multiline raw string literals ([#489](https://github.com/victor-software-house/ctl-core/pull/489)).
+
 ## ctl-core [0.9.0-rc.19](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.18...v0.9.0-rc.19) - 2026-12-27
 
 - Upgrade `bok` to `0.0.4`, replace twin `AsciiGlyphs` struct with multi-preset `#[derive(bok::Defaults)]`, and replace repeated `skip` attributes with scoped `only(...)`/`except(...)` field selection and per-field `with(const)` ([#487](https://github.com/victor-software-house/ctl-core/pull/487)).
