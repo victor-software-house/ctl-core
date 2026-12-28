@@ -5,6 +5,8 @@ use std::ops::Range;
 
 use ctl_text::unsafe_chars::is_unsafe;
 
+use super::format::SecretFieldMatcher;
+
 /// Visible mask replacing secret-tagged source spans prior to rendering.
 pub(crate) const REDACTED_MASK: &str = "<redacted>";
 
@@ -170,4 +172,128 @@ fn escape_unsafe_with_map(source: &str) -> (String, Vec<usize>) {
         *last = out.len();
     }
     (out, map)
+}
+
+/// Scan `source` for TOML (`key = val`), YAML (`key: val`), and JSON/JSONC
+/// (`"key": val`, including inline `{ ... }` objects and unterminated strings)
+/// entries whose key matches `secrets`, returning byte ranges of their values.
+pub(crate) fn scan_secret_value_ranges(
+    source: &str,
+    secrets: &SecretFieldMatcher,
+) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut line_start = 0usize;
+
+    for raw_line in source.split('\n') {
+        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+        let trimmed = line.trim_start();
+        let is_comment =
+            trimmed.starts_with('#') || trimmed.starts_with("//") || trimmed.starts_with("/*");
+        if !is_comment {
+            for (entry_start, entry_end) in split_entries_on_line(line) {
+                if let Some(rel_range) =
+                    secret_entry_value_range(line, entry_start..entry_end, secrets)
+                {
+                    ranges.push((line_start + rel_range.start)..(line_start + rel_range.end));
+                }
+            }
+        }
+        line_start = line_start.saturating_add(raw_line.len()).saturating_add(1);
+    }
+    ranges
+}
+
+fn split_entries_on_line(line: &str) -> Vec<(usize, usize)> {
+    let bytes = line.as_bytes();
+    let mut entries = Vec::new();
+    let mut start = 0usize;
+    let mut quote: Option<u8> = None;
+    let mut escaped = false;
+    let mut bracket_depth = 0usize;
+
+    for (idx, &byte) in bytes.iter().enumerate() {
+        match quote {
+            Some(delim) => match (escaped, byte) {
+                (true, _) => escaped = false,
+                (false, b'\\') if delim == b'"' => escaped = true,
+                (false, current) if current == delim => quote = None,
+                (false, _) => {}
+            },
+            None => match byte {
+                b'"' | b'\'' => quote = Some(byte),
+                b'[' => bracket_depth += 1,
+                b']' => bracket_depth = bracket_depth.saturating_sub(1),
+                b'{' | b'}' | b',' if bracket_depth == 0 => {
+                    if idx > start {
+                        entries.push((start, idx));
+                    }
+                    start = idx + 1;
+                }
+                _ => {}
+            },
+        }
+    }
+    if start < bytes.len() {
+        entries.push((start, bytes.len()));
+    }
+    entries
+}
+
+fn secret_entry_value_range(
+    line: &str,
+    entry: Range<usize>,
+    secrets: &SecretFieldMatcher,
+) -> Option<Range<usize>> {
+    let slice = line.get(entry.clone())?;
+    let trimmed_start = entry.start + (slice.len() - slice.trim_start_matches([' ', '\t']).len());
+    let rest = line.get(trimmed_start..entry.end)?;
+    let key_start = rest.strip_prefix("- ").map_or(trimmed_start, |after_dash| {
+        trimmed_start + 2 + (after_dash.len() - after_dash.trim_start_matches([' ', '\t']).len())
+    });
+    let key_slice = line.get(key_start..entry.end)?;
+    let (key, sep_offset) = parse_entry_key(key_slice)?;
+    if !secrets.is_secret(key) {
+        return None;
+    }
+
+    let raw_val_start = key_start + sep_offset + 1;
+    let val_slice = line.get(raw_val_start..entry.end)?;
+    let leading_ws = val_slice.len() - val_slice.trim_start_matches([' ', '\t']).len();
+    let trimmed_val = val_slice.trim_matches([' ', '\t']);
+    let val_start = raw_val_start + leading_ws;
+    let val_end = val_start + trimmed_val.len();
+    (val_end > val_start).then_some(val_start..val_end)
+}
+
+fn parse_entry_key(slice: &str) -> Option<(&str, usize)> {
+    let first = slice.as_bytes().first().copied()?;
+    if first == b'"' || first == b'\'' {
+        let mut escaped = false;
+        let mut close_idx = None;
+        for (idx, &byte) in slice.as_bytes().iter().enumerate().skip(1) {
+            match (escaped, byte) {
+                (true, _) => escaped = false,
+                (false, b'\\') if first == b'"' => escaped = true,
+                (false, current) if current == first => {
+                    close_idx = Some(idx);
+                    break;
+                }
+                (false, _) => {}
+            }
+        }
+        let end_quote = close_idx?;
+        let key = slice.get(1..end_quote)?;
+        let after = slice.get((end_quote + 1)..)?;
+        let ws = after.len() - after.trim_start_matches([' ', '\t']).len();
+        let sep_pos = end_quote + 1 + ws;
+        let sep = slice.as_bytes().get(sep_pos).copied()?;
+        matches!(sep, b'=' | b':').then_some((key, sep_pos))
+    } else {
+        let sep_pos = slice.find(['=', ':'])?;
+        let raw_key = slice.get(..sep_pos)?.trim_end_matches([' ', '\t']);
+        let valid = !raw_key.is_empty()
+            && !raw_key.contains(char::is_whitespace)
+            && !raw_key.contains("//");
+        valid.then_some((raw_key, sep_pos))
+    }
 }

@@ -52,7 +52,7 @@ impl SourceExcerpt {
     ///
     /// Returns `None` when `max_bytes == 0` or `source` is empty.
     #[must_use]
-    pub(crate) fn extract(
+    pub fn extract(
         source: &str,
         lines_before: usize,
         spans: &[Range<usize>],
@@ -209,10 +209,12 @@ fn fit_window_within_budget(
     }
 
     // Single oversized line: slice strictly within `max_bytes` around the
-    // first failing byte on valid UTF-8 boundaries.
+    // earliest failing byte on valid UTF-8 boundaries.
     let focus = spans
-        .first()
-        .map_or(anchor_start, |span| span.start.min(source.len()));
+        .iter()
+        .map(|span| span.start.min(source.len()))
+        .min()
+        .unwrap_or(anchor_start);
     let half = max_bytes / 2;
     let raw_start = focus.saturating_sub(half).max(anchor_start);
     let start = source.ceil_char_boundary(raw_start.min(source.len()));
@@ -244,8 +246,13 @@ pub struct InputError {
 }
 
 /// One thing wrong with an input.
+///
+/// Construct one with [`Problem::new`] or [`Problem::at_place`] and refine
+/// fields through its `bok::With` builders (`.line(...)`, `.column(...)`,
+/// `.span(...)`, `.field(...)`).
 #[derive(Clone, Debug, PartialEq, Eq, With)]
 #[bok(with(no_prefix, except(message)))]
+#[non_exhaustive]
 pub struct Problem {
     /// 1-based line, when known.
     pub line: Option<usize>,

@@ -76,13 +76,11 @@ fn a_cli_reports_its_own_placed_problems_in_ctl_core_s_format() {
     let error = InputError::try_new(
         input.name(),
         [
-            Problem {
-                line: place.map(|place| place.line),
-                column: place.map(|place| place.column),
-                span: place.map(Place::span),
-                field: path.to_string(),
-                message: "this host runs no privileged service".to_owned(),
-            },
+            Problem::at_place(
+                place,
+                path.to_string(),
+                "this host runs no privileged service",
+            ),
             problem(1, 1, "services", "name one service at most"),
         ],
     )

@@ -1,9 +1,11 @@
 //! Diagnostic rendering configuration, pluggable localization formatter trait,
 //! and secret-field redaction matcher.
 
+use std::ops::Range;
+
 use bok::{EnumStr, Getter, With};
 
-use super::{catalog::BuiltinError, model::Diagnostic};
+use super::{catalog::BuiltinError, model::Diagnostic, sanitize::scan_secret_value_ranges};
 use crate::{color::ColorMode, render::DEFAULT_FALLBACK_WIDTH, theme::Theme};
 
 /// Layout verbosity for terminal diagnostic rendering.
@@ -209,5 +211,16 @@ impl SecretFieldMatcher {
                     .iter()
                     .any(|pattern| lower == *pattern || lower.contains(pattern.as_str()))
             })
+    }
+
+    /// Scan `source` for TOML, YAML, or JSON/JSONC key-value entries whose key
+    /// matches [`Self::is_secret`] and return the byte ranges of their values
+    /// so parse errors and unannotated context lines never expose secrets.
+    #[must_use]
+    pub fn redact_value_ranges(&self, source: &str) -> Vec<Range<usize>> {
+        if self.segments.is_empty() || source.is_empty() {
+            return Vec::new();
+        }
+        scan_secret_value_ranges(source, self)
     }
 }

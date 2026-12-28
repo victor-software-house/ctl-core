@@ -60,6 +60,11 @@ pub struct SourceText {
     /// 1-based line number of the first line in `text`.
     #[bok(default = 1)]
     line_start: usize,
+    /// Additional byte ranges within `text` whose contents must be masked as
+    /// `<redacted>` before rendering (such as secret values on unannotated
+    /// context lines or parse errors).
+    #[bok(default, each = "redacted_range")]
+    redacted_ranges: Vec<Range<usize>>,
 }
 
 /// Annotated span pointing into a named [`SourceText`] or standalone origin.

@@ -313,12 +313,14 @@ fn prepare_sources(diagnostic: &Diagnostic) -> (Vec<PreparedSource>, Vec<OrphanO
     let prepared = grouped_indices
         .into_iter()
         .map(|(source, indices)| {
-            let redacted: Vec<_> = indices
-                .iter()
-                .filter_map(|idx| diagnostic.spans().get(*idx))
-                .filter(|span| span.visibility() == SpanVisibility::Redacted)
-                .filter_map(|span| span.range().cloned())
-                .collect();
+            let mut redacted: Vec<_> = source.redacted_ranges().to_vec();
+            redacted.extend(
+                indices
+                    .iter()
+                    .filter_map(|idx| diagnostic.spans().get(*idx))
+                    .filter(|span| span.visibility() == SpanVisibility::Redacted)
+                    .filter_map(|span| span.range().cloned()),
+            );
             let sanitized = SanitizedSource::from_raw(source.text(), &redacted);
             let spans = indices
                 .into_iter()

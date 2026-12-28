@@ -1,14 +1,19 @@
-use std::num::NonZeroU8;
+use std::{num::NonZeroU8, ops::Range};
 
 use indoc::{formatdoc, indoc};
 use insta::assert_snapshot;
 use rstest::rstest;
 
+#[cfg(feature = "app")]
+use super::DiagnosticError;
 use super::{
     BuiltinError, DefaultDiagnosticFormatter, Diagnostic, DiagnosticConfigError, DiagnosticDecor,
-    DiagnosticFormatter, DiagnosticRenderConfig, DiagnosticStyle, LabeledSpan, SecretFieldMatcher,
-    Severity, SourceText, SpanRole, SpanVisibility, render_diagnostic, sanitize_text,
+    DiagnosticFormatter, DiagnosticRenderConfig, DiagnosticStyle, HyperlinkSetting, IntoDiagnostic,
+    LabeledSpan, SecretFieldMatcher, Severity, SourceText, SpanRole, SpanVisibility,
+    render_diagnostic, sanitize_text,
 };
+#[cfg(feature = "app")]
+use crate::app::CommandError;
 use crate::color::ColorMode;
 
 fn sample_diagnostic() -> Diagnostic {
@@ -235,4 +240,174 @@ fn sanitizes_control_bidi_and_redacts_secret_spans() {
     assert!(matcher.is_secret("servers[0].api_key"));
     assert!(matcher.is_secret("tls.signing_cert"));
     assert!(!matcher.is_secret("server.port"));
+    assert!(!matcher.is_secret(""));
+    assert!(!SecretFieldMatcher::empty().is_secret("auth.token"));
+    let empty: [Range<usize>; 0] = [];
+    assert_eq!(
+        SecretFieldMatcher::empty().redact_value_ranges(r#"token = "x""#),
+        empty
+    );
+    assert_eq!(matcher.redact_value_ranges(""), empty);
+}
+
+#[rstest]
+#[case::input_parse("ctl.input.parse", 2)]
+#[case::input_validate("ctl.input.validate", 2)]
+#[case::input_io("ctl.input.io", 1)]
+#[case::usage_parse("ctl.usage.parse", 2)]
+#[case::command_failed("ctl.command.failed", 1)]
+fn builtin_error_catalog_resolves_every_known_code(#[case] code: &str, #[case] expected_exit: u8) {
+    let entry = BuiltinError::by_code(code).expect("known catalog code");
+    assert_eq!(entry.code(), code);
+    assert_eq!(entry.parsed_exit_code().get(), expected_exit);
+    assert_eq!(entry.parsed_severity(), Severity::Error);
+}
+
+#[test]
+fn diagnostic_config_defaults_unknown_formatter_and_into_diagnostic_work() {
+    let default_cfg = DiagnosticRenderConfig::default();
+    assert_eq!(default_cfg, DiagnosticRenderConfig::new());
+    assert_eq!(default_cfg.resolved_width(), 80);
+    assert_eq!(default_cfg.with_width(0).resolved_width(), 80);
+
+    let diag = sample_diagnostic();
+    let cloned = diag.clone().into_diagnostic();
+    assert_eq!(cloned, diag);
+
+    let passthrough = DefaultDiagnosticFormatter.format(diag.clone());
+    assert_eq!(passthrough, diag);
+
+    let auto_rendered = render_diagnostic(
+        &diag,
+        DiagnosticRenderConfig::new()
+            .with_color(ColorMode::Auto)
+            .with_hyperlinks(HyperlinkSetting::Disabled)
+            .with_width(80),
+    );
+    assert_ne!(auto_rendered, "");
+}
+
+#[rstest]
+#[case::warning(Severity::Warning)]
+#[case::note(Severity::Note)]
+#[case::help(Severity::Help)]
+fn renders_all_severities_orphan_spans_causes_and_urls(#[case] severity: Severity) {
+    let diag = Diagnostic::builder()
+        .severity(severity)
+        .code("ctl.demo.sample")
+        .title("sample advisory message")
+        .url("https://example.test/docs/sample")
+        .span(
+            LabeledSpan::builder()
+                .source("missing.toml")
+                .line(4)
+                .column(2)
+                .label("origin without source text")
+                .build(),
+        )
+        .cause("underlying transport reset")
+        .note("checked default profile")
+        .help("retry with explicit config")
+        .build();
+
+    let plain_full = render_diagnostic(
+        &diag,
+        DiagnosticRenderConfig::new()
+            .with_color(ColorMode::Never)
+            .with_width(80),
+    );
+    assert_snapshot!(format!("diagnostic_severity_{severity}_full"), plain_full);
+
+    let styled_full = render_diagnostic(
+        &diag,
+        DiagnosticRenderConfig::new()
+            .with_color(ColorMode::Always)
+            .with_width(80),
+    );
+    assert_ne!(
+        styled_full, plain_full,
+        "styled render must differ from plain"
+    );
+
+    let styled_compact = render_diagnostic(
+        &diag,
+        DiagnosticRenderConfig::compact()
+            .with_color(ColorMode::Always)
+            .with_width(80),
+    );
+    let plain_compact = render_diagnostic(
+        &diag,
+        DiagnosticRenderConfig::compact()
+            .with_color(ColorMode::Never)
+            .with_width(80),
+    );
+    assert_ne!(
+        styled_compact, plain_compact,
+        "styled compact render must differ from plain"
+    );
+    assert_snapshot!(
+        format!("diagnostic_severity_{severity}_compact"),
+        plain_compact
+    );
+
+    let body = diag.to_error_body("toy");
+    assert_eq!(body.causes, ["underlying transport reset"]);
+    assert_eq!(body.problems[0].line, Some(4));
+    assert_eq!(body.problems[0].column, Some(2));
+}
+
+#[cfg(feature = "app")]
+#[test]
+fn diagnostic_bridges_command_error_and_diagnostic_error() {
+    let diag = sample_diagnostic();
+    let wrapped = DiagnosticError::from(diag.clone());
+    assert_eq!(wrapped.to_string(), diag.title());
+    let unwrapped: Diagnostic = wrapped.into();
+    assert_eq!(unwrapped, diag);
+
+    let cmd_err = CommandError::new("remote rejected ref").code("push_rejected");
+    let from_ref = Diagnostic::from(&cmd_err);
+    let from_owned = Diagnostic::from(cmd_err);
+    assert_eq!(from_ref, from_owned);
+    assert_eq!(from_ref.code(), "push_rejected");
+    assert_eq!(from_ref.title(), "remote rejected ref");
+}
+
+#[test]
+fn secret_matcher_redacts_toml_yaml_inline_json_and_unterminated_values() {
+    let matcher = SecretFieldMatcher::default().with_field("custom_secret");
+    let raw = indoc! {r#"
+        # comment token = "ignored"
+        host = "127.0.0.1"
+        token = "ghp_unterminated
+        "api_key": "sk_live_abc", "port": "bad"
+        - custom_secret: yaml_hidden_val
+    "#};
+    let ranges = matcher.redact_value_ranges(raw);
+    assert_eq!(ranges.len(), 3);
+    let diag = Diagnostic::builder()
+        .code("ctl.input.parse")
+        .title("malformed config")
+        .source(
+            SourceText::builder()
+                .name("mixed.cfg")
+                .text(raw)
+                .redacted_ranges(ranges)
+                .build(),
+        )
+        .span(
+            LabeledSpan::builder()
+                .source("mixed.cfg")
+                .range(raw.find("bad").unwrap()..(raw.find("bad").unwrap() + 3))
+                .label("expected integer")
+                .build(),
+        )
+        .build();
+    let rendered = render_diagnostic(
+        &diag,
+        DiagnosticRenderConfig::new()
+            .with_color(ColorMode::Never)
+            .with_width(80),
+    );
+    assert_snapshot!("diagnostic_secret_scan_redacted", rendered);
 }

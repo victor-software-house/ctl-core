@@ -88,6 +88,7 @@ impl Diagnostic {
                     .name(error.name.as_str())
                     .text(excerpt.text())
                     .line_start(excerpt.line_start())
+                    .redacted_ranges(secrets.redact_value_ranges(excerpt.text()))
                     .build(),
             );
         }

@@ -9,7 +9,8 @@ use std::{iter, num::NonZeroU8, process::Output, thread};
 
 use anyhow::Error as AnyhowError;
 use ctl_core::{
-    input::{Input, TOML},
+    diagnostic::DiagnosticError,
+    input::{Input, JSON, TOML},
     prelude::*,
     validate::cannot_be_empty,
 };
@@ -46,6 +47,12 @@ enum Cmd {
     EscapeInput,
     /// Validate a TOML config whose secret fields fail schema checks.
     SecretRedact,
+    /// Parse a malformed TOML secret line with empty problem field.
+    SecretParse,
+    /// Parse a single-line JSON config containing an adjacent secret key.
+    SecretJsonContext,
+    /// Emit a `DiagnosticError` wrapped in `anyhow` with a `CommandError` exit.
+    WrappedError,
 }
 
 #[derive(Debug, Deserialize, Validate)]
@@ -175,6 +182,31 @@ fn run_app(args: &[&str]) -> ExitCode {
                     .load()?;
                 Ok(OkReply { ok: true })
             }
+            Cmd::SecretParse => {
+                let text = indoc! {r#"
+                    token = "ghp_unterminated_secret_999
+                "#};
+                let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
+                    .with_source_context()
+                    .parse()?;
+                Ok(OkReply { ok: true })
+            }
+            Cmd::SecretJsonContext => {
+                let text =
+                    r#"{"host": "127.0.0.1", "api_key": "sk_live_inline_999", "port": "bad"}"#;
+                let _: NetConfig = Input::new_with_format("config.json", text, &JSON)
+                    .with_source_context()
+                    .parse()?;
+                Ok(OkReply { ok: true })
+            }
+            Cmd::WrappedError => {
+                let wrapped = AnyhowError::new(DiagnosticError::from(build_direct_diagnostic()))
+                    .context(
+                        CommandError::new("wrapped diagnostic")
+                            .exit_code(NonZeroU8::MIN.saturating_add(2)),
+                    );
+                Err(wrapped)
+            }
         },
     )
 }
@@ -208,6 +240,9 @@ fn spawn_case(args: &[&str], env: &[(&str, &str)], expected_code: u8) -> Option<
 #[case::bad_toml_plain("bad_toml_plain", &["bad-toml", "--format", "pretty", "--color", "never"], &[], 2)]
 #[case::escape_input_plain("escape_input_plain", &["escape-input", "--format", "pretty", "--color", "never"], &[], 2)]
 #[case::secret_redact_plain("secret_redact_plain", &["secret-redact", "--format", "pretty", "--color", "never"], &[], 2)]
+#[case::secret_parse_plain("secret_parse_plain", &["secret-parse", "--format", "pretty", "--color", "never"], &[], 2)]
+#[case::secret_json_context_plain("secret_json_context_plain", &["secret-json-context", "--format", "pretty", "--color", "never"], &[], 2)]
+#[case::wrapped_error_plain("wrapped_error_plain", &["wrapped-error", "--format", "pretty", "--color", "never"], &[], 3)]
 fn app_renders_plain_diagnostics_and_sanitizes_secrets(
     #[case] name: &str,
     #[case] args: &[&str],

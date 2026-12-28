@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use ctl_input::{Format, Input, JSON, TOML, YAML};
+use ctl_input::{Format, Input, InputError, JSON, Problem, SourceExcerpt, TOML, YAML};
 use indoc::{formatdoc, indoc};
 use insta::assert_snapshot;
 use rstest::rstest;
@@ -134,4 +134,56 @@ fn oversized_input_slices_excerpt_strictly_within_byte_budget() {
         .rebase_span(span)
         .expect("rebased span falls within bounded excerpt");
     assert_eq!(&excerpt.text()[rebased], r#""not-a-port""#);
+}
+
+#[test]
+fn oversized_single_line_uses_earliest_span_and_handles_edge_cases() {
+    let prefix = "a".repeat(200);
+    let middle = "b".repeat(200);
+    let source = formatdoc! {"
+        {prefix}EARLY{middle}
+        LATE
+    "};
+    let early_start = 200;
+    let late_start = source.find("LATE").unwrap();
+
+    // Reverse span order: later line first, earliest line second.
+    let excerpt = SourceExcerpt::extract(
+        &source,
+        0,
+        &[late_start..(late_start + 4), early_start..(early_start + 5)],
+        64,
+    )
+    .expect("non-empty bounded window around earliest span");
+    assert!(
+        excerpt.text().len() <= 64,
+        "excerpt length {} exceeded 64-byte cap",
+        excerpt.text().len()
+    );
+    assert!(
+        excerpt.text().contains("EARLY"),
+        "window must cover earliest span, got: {:?}",
+        excerpt.text()
+    );
+    assert_eq!(excerpt.line_start(), 1);
+    assert_eq!(excerpt.rebase_span(0..1), None);
+    assert_eq!(SourceExcerpt::extract("", 0, &[], 64), None);
+    assert_eq!(SourceExcerpt::extract("abc", 0, &[], 0), None);
+
+    let fallback = SourceExcerpt::extract(
+        indoc! {"
+            line1
+            line2
+        "},
+        2,
+        &[],
+        64,
+    )
+    .expect("empty spans fall back to first line");
+    assert_eq!(fallback.line_start(), 3);
+    assert_eq!(fallback.byte_offset(), 0);
+
+    let attached = InputError::whole("demo.toml", "bad file").with_source_excerpt(fallback.clone());
+    assert_eq!(attached.source_excerpt(), Some(&fallback));
+    assert_eq!(Problem::new("oops").line(2).column(3).line, Some(2));
 }
