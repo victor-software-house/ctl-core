@@ -2,8 +2,7 @@
 
 use std::fmt;
 
-#[doc(inline)]
-pub use ctl_text::{normalize_host, redact_userinfo};
+use ctl_text::{normalize_host, redact_userinfo};
 use thiserror::Error;
 
 /// A parsed `owner/name` repository slug.
@@ -109,21 +108,18 @@ pub enum RemoteError {
 /// two non-empty path segments.
 pub fn parse_slug(slug: &str) -> Result<RepoSlug, RemoteError> {
     let trimmed = slug.trim().trim_matches('/');
-    let Some((owner, raw_name)) = trimmed.split_once('/') else {
-        return Err(RemoteError::InvalidSlug {
+    trimmed
+        .split_once('/')
+        .and_then(|(owner, raw_name)| {
+            let name = raw_name.strip_suffix(".git").unwrap_or(raw_name);
+            (!owner.is_empty() && !name.is_empty() && !raw_name.contains('/')).then(|| RepoSlug {
+                owner: owner.to_owned(),
+                name: name.to_owned(),
+            })
+        })
+        .ok_or_else(|| RemoteError::InvalidSlug {
             input: redact_userinfo(slug),
-        });
-    };
-    let name = raw_name.strip_suffix(".git").unwrap_or(raw_name);
-    if owner.is_empty() || name.is_empty() || raw_name.contains('/') {
-        return Err(RemoteError::InvalidSlug {
-            input: redact_userinfo(slug),
-        });
-    }
-    Ok(RepoSlug {
-        owner: owner.to_owned(),
-        name: name.to_owned(),
-    })
+        })
 }
 
 /// Parses `https://`, `http://`, `ssh://`, and scp-style `[user@]host:owner/repo`

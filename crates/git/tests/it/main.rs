@@ -5,9 +5,7 @@ mod edge_cases;
 
 use std::{fs, path::Path, process::Command};
 
-use ctl_git::{
-    RemoteRepo, discover, head_oid, origin_url, parse_remote, parse_slug, redact_userinfo,
-};
+use ctl_git::{RemoteRepo, discover, head_oid, origin_url, parse_remote, parse_slug};
 use tempfile::TempDir;
 
 #[expect(
@@ -87,14 +85,6 @@ fn parses_and_inspects_local_repo() {
     assert_eq!(
         parse_slug("acme/app.git").expect("slug").as_slug(),
         "acme/app"
-    );
-    assert_eq!(
-        redact_userinfo("https://user:secret@git.example.test/acme/app.git"),
-        "https://git.example.test/acme/app.git"
-    );
-    assert_eq!(
-        redact_userinfo("git@github.com:acme/app.git"),
-        "git@github.com:acme/app.git"
     );
 }
 

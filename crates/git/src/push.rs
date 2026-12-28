@@ -12,6 +12,7 @@ use std::{
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use bok::Builder;
+use ctl_text::{normalize_host, redact_userinfo};
 use gix::ObjectId;
 use reqwest::{
     StatusCode, Url,
@@ -22,7 +23,6 @@ use reqwest::{
 use thiserror::Error;
 
 use self::pkt::{PktLine, encode_pkt_line, parse_pkt_lines};
-use crate::remote::{normalize_host, redact_userinfo};
 
 /// Default per-request timeout for Smart HTTP push operations (5 minutes).
 const DEFAULT_PUSH_TIMEOUT: Duration = Duration::from_secs(300);

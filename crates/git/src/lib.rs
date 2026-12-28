@@ -16,9 +16,7 @@ pub mod push;
 pub use gix;
 #[cfg(feature = "push")]
 pub use push::{AllowedHosts, HttpAuth, Lease, PushError, PushOutcome, PushRequest, push_ref};
-pub use remote::{
-    RemoteError, RemoteRepo, RepoSlug, normalize_host, parse_remote, parse_slug, redact_userinfo,
-};
+pub use remote::{RemoteError, RemoteRepo, RepoSlug, parse_remote, parse_slug};
 pub use repo::{RepoError, discover, head_oid, origin_url, remote_url};
 
 /// Compiles README examples as doctests.
