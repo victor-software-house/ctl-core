@@ -446,7 +446,11 @@ fn secret_matcher_redacts_quoted_key_non_json_plain_scalars_and_keeps_json_flow(
         "password": 123,456
         "token": nullish,tail_secret
         "secret": -abc,def
+        "password": 123, {
         "host": 8080, "api_key": "sk_live_inline", "port": "bad"
+        "id": 1}, "token": "sk_live_after_brace"
+        "id": 1}, {"password": "sk_live_next_obj"}
+        "id": 1], "token": "sk_live_after_bracket"
         "password": 123,
     "#};
     let ranges = matcher.redact_value_ranges(raw);
@@ -457,7 +461,11 @@ fn secret_matcher_redacts_quoted_key_non_json_plain_scalars_and_keeps_json_flow(
             "password": <redacted>
             "token": <redacted>
             "secret": <redacted>
+            "password": <redacted>
             "host": 8080, "api_key": <redacted>, "port": "bad"
+            "id": 1}, "token": <redacted>
+            "id": 1}, {"password": <redacted>}
+            "id": 1], "token": <redacted>
             "password": <redacted>,
         "#}
     );

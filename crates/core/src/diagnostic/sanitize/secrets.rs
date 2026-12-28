@@ -381,13 +381,13 @@ fn secret_entry_value_range(
 
 fn is_json_flow_rhs(val: &str) -> bool {
     val.starts_with(['"', '{', '['])
-        || val.split_once([',', '}']).is_some_and(|(head, tail)| {
+        || val.split_once([',', '}', ']']).is_some_and(|(head, tail)| {
             let head = head.trim_matches([' ', '\t']);
-            let tail = tail.trim_start_matches([' ', '\t']);
+            let after_close = tail.trim_start_matches([' ', '\t', '}', ']', ',']);
+            let after_open = after_close.trim_start_matches([' ', '\t', '{', '[']);
             let valid_primitive = matches!(head, "true" | "false" | "null") || is_json_number(head);
-            let json_tail = tail.is_empty()
-                || tail.starts_with('}')
-                || (tail.starts_with('"') && parse_entry_key(tail).is_some());
+            let json_tail = after_close.is_empty()
+                || (after_open.starts_with('"') && parse_entry_key(after_open).is_some());
             valid_primitive && json_tail
         })
 }
