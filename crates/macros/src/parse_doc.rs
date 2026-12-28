@@ -7,7 +7,8 @@ use quote::quote;
 use unindent::unindent;
 
 use crate::cursor::{
-    Cursor, Diagnostics, as_single_string_lit, probe_glob, probe_struct_variant, probe_symbol,
+    CodeBlockBody, Cursor, Diagnostics, classify_code_block_body, probe_glob, probe_struct_variant,
+    probe_symbol,
 };
 use crate::parse_doc_structured::{parse_fields, parse_table};
 use crate::parse_inline::{InlineStop, parse_control, parse_inline_block, parse_inline_stmts};
@@ -128,9 +129,25 @@ pub(crate) fn parse_known_block(
         "verbatim" => {
             if let Some(group) = cursor.eat_group(Delimiter::Brace) {
                 let expr = group.stream();
-                stmts.extend(quote! {
-                    #doc_ident = #doc_ident.verbatim(#expr);
-                });
+                match classify_code_block_body(&expr) {
+                    CodeBlockBody::Empty => {
+                        diag.error(
+                            group.span(),
+                            r##"empty `verbatim`: expected a single string literal (`r#"..."#`) or string expression"##,
+                        );
+                    }
+                    CodeBlockBody::MultipleLiterals { second_span } => {
+                        diag.error(
+                            second_span,
+                            r##"`verbatim` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`)"##,
+                        );
+                    }
+                    CodeBlockBody::SingleLiteral(_) | CodeBlockBody::Expr => {
+                        stmts.extend(quote! {
+                            #doc_ident = #doc_ident.verbatim(#expr);
+                        });
+                    }
+                }
             } else {
                 diag.error(span, "expected `verbatim { expr }`");
             }
@@ -317,29 +334,52 @@ fn parse_code_block(
         return;
     };
     let src_expr = body_group.stream();
-    let code_expr = match (lang, mode) {
-        (Some(lang_expr), CodeDedent::Dedent) => {
-            if let Some(lit) = as_single_string_lit(&src_expr) {
+    let body = classify_code_block_body(&src_expr);
+    let code_expr = match body {
+        CodeBlockBody::Empty => {
+            diag.error(
+                body_group.span(),
+                r##"empty `code_block`: expected a single multiline string literal (`r#"..."#`) or string expression"##,
+            );
+            return;
+        }
+        CodeBlockBody::MultipleLiterals { second_span } => {
+            diag.error(
+                second_span,
+                r##"`code_block` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`), which `code_block` auto-dedents at compile time"##,
+            );
+            return;
+        }
+        CodeBlockBody::SingleLiteral(lit) => match (lang, mode) {
+            (Some(lang_expr), CodeDedent::Dedent) => {
                 let dedented = unindent(&lit.decoded);
                 quote!(::ctl_core::document::CodeBlock::new(#lang_expr, #dedented))
-            } else {
-                quote!(::ctl_core::document::CodeBlock::dedent(#lang_expr, #src_expr))
             }
-        }
-        (Some(lang_expr), CodeDedent::Verbatim) => {
-            quote!(::ctl_core::document::CodeBlock::new(#lang_expr, #src_expr))
-        }
-        (None, CodeDedent::Dedent) => {
-            if let Some(lit) = as_single_string_lit(&src_expr) {
+            (Some(lang_expr), CodeDedent::Verbatim) => {
+                quote!(::ctl_core::document::CodeBlock::new(#lang_expr, #src_expr))
+            }
+            (None, CodeDedent::Dedent) => {
                 let dedented = unindent(&lit.decoded);
                 quote!(::ctl_core::document::CodeBlock::plain(#dedented))
-            } else {
+            }
+            (None, CodeDedent::Verbatim) => {
+                quote!(::ctl_core::document::CodeBlock::plain(#src_expr))
+            }
+        },
+        CodeBlockBody::Expr => match (lang, mode) {
+            (Some(lang_expr), CodeDedent::Dedent) => {
+                quote!(::ctl_core::document::CodeBlock::dedent(#lang_expr, #src_expr))
+            }
+            (Some(lang_expr), CodeDedent::Verbatim) => {
+                quote!(::ctl_core::document::CodeBlock::new(#lang_expr, #src_expr))
+            }
+            (None, CodeDedent::Dedent) => {
                 quote!(::ctl_core::document::CodeBlock::dedent_plain(#src_expr))
             }
-        }
-        (None, CodeDedent::Verbatim) => {
-            quote!(::ctl_core::document::CodeBlock::plain(#src_expr))
-        }
+            (None, CodeDedent::Verbatim) => {
+                quote!(::ctl_core::document::CodeBlock::plain(#src_expr))
+            }
+        },
     };
     stmts.extend(quote!(#doc_ident = #doc_ident.code(#code_expr);));
 }
