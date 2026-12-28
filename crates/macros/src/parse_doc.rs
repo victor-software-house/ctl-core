@@ -404,7 +404,7 @@ fn parse_notice(
     let level_name = args
         .first()
         .and_then(|tokens| Cursor::new(tokens.clone()).eat_ident())
-        .map(ToString::to_string);
+        .map(|ident| ident.to_string());
     let level_path = match level_name.as_deref() {
         Some("success") => quote!(::ctl_core::document::NoticeLevel::Success),
         Some("warning") => quote!(::ctl_core::document::NoticeLevel::Warning),
