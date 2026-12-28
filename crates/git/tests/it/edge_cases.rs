@@ -170,7 +170,7 @@ mod push_edge_cases {
     use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
-    use super::super::common::init_two_commit_and_tag_repo;
+    use crate::common::init_two_commit_and_tag_repo;
 
     fn pkt(payload: &[u8]) -> Vec<u8> {
         let len = payload.len() + 4;

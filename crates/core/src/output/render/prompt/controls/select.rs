@@ -5,8 +5,10 @@ use std::num::NonZeroUsize;
 use ctl_term::Key;
 use ctl_text::{BoxChars, Line, Span, Style};
 
-use super::super::error::PromptError;
-use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
+use crate::output::render::prompt::error::PromptError;
+use crate::output::render::prompt::widget::{
+    FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep,
+};
 
 /// One selectable option for [`Select`] and
 /// [`MultiSelect`](crate::prompt::MultiSelect).

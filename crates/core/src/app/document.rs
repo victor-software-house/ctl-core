@@ -8,7 +8,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{Arg, Command, Id, value_parser};
+use clap::{Arg, ArgMatches, Command, Id, value_parser};
 
 use self::encode::{Encoded, On, Refusal, encode};
 use super::schema::arg_filter::named;
@@ -301,50 +301,41 @@ pub(super) fn join(
     policy: InputConflicts,
     reserved: &[&str],
 ) -> Result<Option<Joined>, InputError> {
+    let request = JoinRequest {
+        command,
+        raw,
+        policy,
+        reserved,
+    };
     let mut probe = command
         .clone()
         .mut_arg(flags::INPUT_FORMAT, |arg| {
             arg.value_parser(value_parser!(String))
         })
         .ignore_errors(true);
-    let (input, outcome) = {
-        let Ok(matches) = probe.try_get_matches_from_mut(raw) else {
-            return Ok(None);
-        };
-        let levels = levels(&probe, &matches, command);
-        let Some(&(level, at_level)) = levels.last() else {
-            return Ok(None);
-        };
-        let Ok(Some(file)) = at_level.try_get_one::<PathBuf>(flags::INPUT) else {
-            return Ok(None);
-        };
-        let format = match at_level.try_get_one::<String>(flags::INPUT_FORMAT) {
-            Ok(Some(name)) => match input::default_formats().get(name) {
-                Some(format) => Some(format),
-                None => return Ok(None),
-            },
-            _ => None,
-        };
-        let (input, format) = source::read(file, format)?;
-        let outcome = join_on_levels()
-            .command(command)
-            .levels(&levels)
-            .level(level)
-            .raw(raw)
-            .input(&input)
-            .format(format)
-            .policy(policy)
-            .reserved(reserved)
-            .call()?;
-        (input, outcome)
+    let joined = probe
+        .try_get_matches_from_mut(raw)
+        .ok()
+        .and_then(|matches| {
+            let levels = levels(&probe, &matches, command);
+            let &(level, at_level) = levels.last()?;
+            let (file, format) = resolve_input_args(at_level)?;
+            Some(source::read(file, format).and_then(|(input, format)| {
+                join_on_levels(request, &levels, level, &input, format)
+                    .map(|outcome| (input, outcome))
+            }))
+        })
+        .transpose()?;
+    Ok(joined.map(|(input, outcome)| finish_joined(outcome, input, probe)))
+}
+
+fn resolve_input_args(at_level: &ArgMatches) -> Option<(&PathBuf, Option<&'static dyn Format>)> {
+    let file = at_level.try_get_one::<PathBuf>(flags::INPUT).ok()??;
+    let format = match at_level.try_get_one::<String>(flags::INPUT_FORMAT) {
+        Ok(Some(name)) => Some(input::default_formats().get(name)?),
+        Ok(None) | Err(_) => None,
     };
-    Ok(Some(Joined {
-        argv: outcome.argv,
-        input,
-        built: probe,
-        path: outcome.path,
-        supplied: outcome.supplied,
-    }))
+    Some((file, format))
 }
 
 /// Join an already-loaded in-memory [`Input`] into `raw` for the command
@@ -358,39 +349,51 @@ pub(crate) fn join_input(
     policy: InputConflicts,
     reserved: &[&str],
 ) -> Result<Joined, InputError> {
-    let mut probe = command.clone().ignore_errors(true);
-    let outcome = {
-        let Ok(matches) = probe.try_get_matches_from_mut(raw) else {
-            return Err(InputError::whole(
-                input.name(),
-                "cannot tell which command the document fills",
-            ));
-        };
-        let levels = levels(&probe, &matches, command);
-        let Some(&(level, _)) = levels.last() else {
-            return Err(InputError::whole(
-                input.name(),
-                "cannot tell which command the document fills",
-            ));
-        };
-        join_on_levels()
-            .command(command)
-            .levels(&levels)
-            .level(level)
-            .raw(raw)
-            .input(&input)
-            .format(format)
-            .policy(policy)
-            .reserved(reserved)
-            .call()?
+    let request = JoinRequest {
+        command,
+        raw,
+        policy,
+        reserved,
     };
-    Ok(Joined {
-        argv: outcome.argv,
+    let mut probe = command.clone().ignore_errors(true);
+    let outcome = probe
+        .try_get_matches_from_mut(raw)
+        .ok()
+        .and_then(|matches| {
+            let levels = levels(&probe, &matches, command);
+            let &(level, _) = levels.last()?;
+            Some(join_on_levels(request, &levels, level, &input, format))
+        })
+        .unwrap_or_else(|| {
+            Err(InputError::whole(
+                input.name(),
+                "cannot tell which command the document fills",
+            ))
+        })?;
+    Ok(finish_joined(outcome, input, probe))
+}
+
+#[derive(Clone, Copy)]
+struct JoinRequest<'a> {
+    command: &'a Command,
+    raw: &'a [OsString],
+    policy: InputConflicts,
+    reserved: &'a [&'a str],
+}
+
+fn finish_joined(outcome: JoinOutcome, input: Input, built: Command) -> Joined {
+    let JoinOutcome {
+        argv,
+        supplied,
+        path,
+    } = outcome;
+    Joined {
+        argv,
         input,
-        built: probe,
-        path: outcome.path,
-        supplied: outcome.supplied,
-    })
+        built,
+        path,
+        supplied,
+    }
 }
 
 struct JoinOutcome {
@@ -399,17 +402,19 @@ struct JoinOutcome {
     path: Vec<String>,
 }
 
-#[bok::builder]
 fn join_on_levels(
-    command: &Command,
-    levels: &[(&Command, &clap::ArgMatches)],
+    request: JoinRequest<'_>,
+    levels: &[(&Command, &ArgMatches)],
     level: &Command,
-    raw: &[OsString],
     input: &Input,
     format: &'static dyn Format,
-    policy: InputConflicts,
-    reserved: &[&str],
 ) -> Result<JoinOutcome, InputError> {
+    let JoinRequest {
+        command,
+        raw,
+        policy,
+        reserved,
+    } = request;
     let placed = placed(levels);
     let reading = Reading {
         input,

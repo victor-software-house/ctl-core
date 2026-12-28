@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+pub use ctl_text::normalize_host;
+use ctl_text::redact_userinfo;
 use reqwest::Url;
 use thiserror::Error;
 
@@ -29,27 +31,6 @@ pub enum HostError {
         /// Normalized host that was rejected.
         host: String,
     },
-}
-
-/// Normalizes a forge hostname: trims whitespace, strips brackets/port and
-/// trailing dots, and lowercases ASCII characters.
-#[must_use]
-pub fn normalize_host(raw: &str) -> String {
-    let trimmed = raw.trim();
-    let without_port = trimmed.strip_prefix('[').map_or_else(
-        || {
-            if trimmed.matches(':').count() == 1 {
-                trimmed.split_once(':').map_or(trimmed, |(host, _)| host)
-            } else {
-                trimmed
-            }
-        },
-        |rest| {
-            rest.split_once(']')
-                .map_or(trimmed, |(bracketed, _)| bracketed)
-        },
-    );
-    without_port.trim_end_matches('.').to_ascii_lowercase()
 }
 
 /// Normalizes GitHub SSH aliases (`ssh.github.com`) to `github.com`.
@@ -192,7 +173,7 @@ impl AllowedHosts {
     /// Returns [`HostError::InvalidUrl`], [`HostError::InsecureScheme`], or
     /// [`HostError::HostNotAllowed`] without issuing any network traffic.
     pub fn validate_url(&self, url: &str) -> Result<Url, HostError> {
-        let redacted = redact_url_userinfo(url.trim());
+        let redacted = redact_userinfo(url.trim());
         let parsed = Url::parse(url.trim()).map_err(|err| HostError::InvalidUrl {
             url: redacted.clone(),
             reason: err.to_string(),
@@ -232,30 +213,6 @@ pub fn is_loopback_http_url(url: &str) -> bool {
 
 fn is_loopback_host(host: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "::1")
-}
-
-fn redact_url_userinfo(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
-    };
-    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    if let Some((authority, suffix)) = rest.split_at_checked(authority_end) {
-        if let Some((_, host_port)) = authority.rsplit_once('@') {
-            return format!("{scheme}://{host_port}{suffix}");
-        }
-        let has_non_port_colon_in_authority = !authority.starts_with('[')
-            && authority
-                .split_once(':')
-                .is_some_and(|(user, pass_prefix)| {
-                    !user.is_empty()
-                        && (pass_prefix.is_empty()
-                            || !pass_prefix.bytes().all(|b| b.is_ascii_digit()))
-                });
-        if has_non_port_colon_in_authority && let Some((_, after)) = rest.rsplit_once('@') {
-            return format!("{scheme}://{after}");
-        }
-    }
-    url.to_owned()
 }
 
 #[cfg(test)]

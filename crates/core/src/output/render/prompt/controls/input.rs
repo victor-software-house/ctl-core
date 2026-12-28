@@ -6,7 +6,9 @@ use std::fmt;
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Span, Style};
 
-use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
+use crate::output::render::prompt::widget::{
+    FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep,
+};
 
 /// Validation callback returning `Ok(())` when input is acceptable or an
 /// actionable error message otherwise.

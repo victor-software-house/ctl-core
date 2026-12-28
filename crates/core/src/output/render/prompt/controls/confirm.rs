@@ -3,7 +3,9 @@
 use ctl_term::Key;
 use ctl_text::{BoxChars, Line, Span, Style};
 
-use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
+use crate::output::render::prompt::widget::{
+    FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep,
+};
 
 /// Interactive confirmation prompt (`Yes` / `No` by default).
 #[derive(Clone, Debug, Eq, PartialEq)]

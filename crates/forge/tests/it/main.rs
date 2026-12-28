@@ -4,9 +4,8 @@
 mod edge_cases;
 mod graphql_ops;
 
-use ctl_forge::github::{DEFAULT_API_VERSION, GitHubClient, GitHubConfig, GitHubError};
+use ctl_forge::github::{GitHubClient, GitHubConfig, GitHubError};
 use ctl_forge::{AllowedHosts, AuthError, HostError, Token, TokenResolver, run_token_command};
-use rstest::rstest;
 
 #[test]
 fn token_resolver_precedence_url_and_redaction() {
@@ -201,7 +200,8 @@ fn github_error_status_predicates_classify_responses() {
     feature = "github-pulls"
 ))]
 mod rest_endpoints {
-    use ctl_forge::github::{CreatePullRequest, UpdatePullRequest};
+    use ctl_forge::github::{CreatePullRequest, DEFAULT_API_VERSION, UpdatePullRequest};
+    use rstest::rstest;
     use serde_json::json;
     use wiremock::matchers::{header, method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};

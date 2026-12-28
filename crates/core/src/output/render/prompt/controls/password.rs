@@ -5,8 +5,10 @@ use std::fmt;
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line};
 
-use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 use super::input::{LineBuffer, Validator};
+use crate::output::render::prompt::widget::{
+    FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep,
+};
 
 /// Interactive masked secret input prompt.
 ///

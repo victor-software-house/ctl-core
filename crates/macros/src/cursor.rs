@@ -285,39 +285,35 @@ pub(crate) enum CodeBlockBody {
 /// Classify the token stream inside `code_block { ... }` or `verbatim { ... }`.
 pub(crate) fn classify_code_block_body(stream: &TokenStream) -> CodeBlockBody {
     let mut iter = stream.clone().into_iter();
-    let Some(first) = iter.next() else {
-        return CodeBlockBody::Empty;
-    };
-    if let TokenTree::Literal(lit) = first
-        && let Some(decoded) = decode_string_literal(&lit)
-    {
-        match iter.next() {
-            None => {
-                return CodeBlockBody::SingleLiteral(StringLit {
+    match iter.next() {
+        None => CodeBlockBody::Empty,
+        Some(TokenTree::Literal(lit)) => match decode_string_literal(&lit) {
+            None => CodeBlockBody::Expr,
+            Some(decoded) => match (iter.next(), iter.next()) {
+                (None, _) => CodeBlockBody::SingleLiteral(StringLit {
                     decoded,
                     span: lit.span(),
                     raw: lit,
-                });
-            }
-            Some(TokenTree::Literal(second)) if decode_string_literal(&second).is_some() => {
-                return CodeBlockBody::MultipleLiterals {
-                    second_span: second.span(),
-                };
-            }
-            Some(TokenTree::Punct(comma)) if comma.as_char() == ',' => {
-                if let Some(TokenTree::Literal(second)) = iter.next()
-                    && decode_string_literal(&second).is_some()
+                }),
+                (Some(TokenTree::Literal(second)), _)
+                    if decode_string_literal(&second).is_some() =>
                 {
-                    return CodeBlockBody::MultipleLiterals {
+                    CodeBlockBody::MultipleLiterals {
                         second_span: second.span(),
-                    };
+                    }
                 }
-                return CodeBlockBody::Expr;
-            }
-            Some(_) => return CodeBlockBody::Expr,
-        }
+                (Some(TokenTree::Punct(comma)), Some(TokenTree::Literal(second)))
+                    if comma.as_char() == ',' && decode_string_literal(&second).is_some() =>
+                {
+                    CodeBlockBody::MultipleLiterals {
+                        second_span: second.span(),
+                    }
+                }
+                (Some(_), _) => CodeBlockBody::Expr,
+            },
+        },
+        Some(_) => CodeBlockBody::Expr,
     }
-    CodeBlockBody::Expr
 }
 
 /// Emit a dead-code probe referencing one documented symbol at its token

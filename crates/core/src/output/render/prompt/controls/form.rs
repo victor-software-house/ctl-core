@@ -4,9 +4,9 @@
 use std::fmt;
 use std::io::{Read, Write};
 
-use super::super::error::PromptError;
-use super::super::session::PromptSession;
-use super::super::widget::{NavigationMode, StepOutcome, Widget};
+use crate::output::render::prompt::error::PromptError;
+use crate::output::render::prompt::session::PromptSession;
+use crate::output::render::prompt::widget::{NavigationMode, StepOutcome, Widget};
 
 /// Navigation directive returned by a custom form step.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
