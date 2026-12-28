@@ -8,7 +8,7 @@ use std::{
     collections::{BTreeSet, HashMap},
 };
 
-use clap::{Arg, ArgAction, Command, Id};
+use clap::{Arg, ArgAction, Command, Id, builder::AnyValueId};
 use serde_json::{Map, Number, Value};
 
 pub(in crate::app) mod arg_filter;
@@ -188,7 +188,7 @@ fn value_schema(arg: &Arg) -> (ScalarShape, Map<String, Value>) {
     }
 }
 
-fn numeric_value_schema(type_id: TypeId) -> (ScalarShape, Map<String, Value>) {
+fn numeric_value_schema(type_id: AnyValueId) -> (ScalarShape, Map<String, Value>) {
     match type_id {
         id if id == TypeId::of::<f32>() || id == TypeId::of::<f64>() => {
             (ScalarShape::Number, typed("number"))
