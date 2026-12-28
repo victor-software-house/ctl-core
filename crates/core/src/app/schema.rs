@@ -8,7 +8,7 @@ use std::{
     collections::{BTreeSet, HashMap},
 };
 
-use clap::{Arg, ArgAction, Command, Id, builder::AnyValueId};
+use clap::{Arg, ArgAction, Command, Id};
 use serde_json::{Map, Number, Value};
 
 pub(in crate::app) mod arg_filter;
@@ -180,56 +180,52 @@ fn value_schema(arg: &Arg) -> (ScalarShape, Map<String, Value>) {
         .map(|possible| Value::String(possible.get_name().to_owned()))
         .collect();
     if choices.is_empty() {
-        numeric_value_schema(type_id)
+        match type_id {
+            id if id == TypeId::of::<f32>() || id == TypeId::of::<f64>() => {
+                (ScalarShape::Number, typed("number"))
+            }
+            id if id == TypeId::of::<u8>() => (
+                ScalarShape::Integer,
+                integer_bounds(Some(0), Some(i64::from(u8::MAX))),
+            ),
+            id if id == TypeId::of::<i8>() => (
+                ScalarShape::Integer,
+                integer_bounds(Some(i64::from(i8::MIN)), Some(i64::from(i8::MAX))),
+            ),
+            id if id == TypeId::of::<u16>() => (
+                ScalarShape::Integer,
+                integer_bounds(Some(0), Some(i64::from(u16::MAX))),
+            ),
+            id if id == TypeId::of::<i16>() => (
+                ScalarShape::Integer,
+                integer_bounds(Some(i64::from(i16::MIN)), Some(i64::from(i16::MAX))),
+            ),
+            id if id == TypeId::of::<u32>() => (
+                ScalarShape::Integer,
+                integer_bounds(Some(0), Some(i64::from(u32::MAX))),
+            ),
+            id if id == TypeId::of::<i32>() => (
+                ScalarShape::Integer,
+                integer_bounds(Some(i64::from(i32::MIN)), Some(i64::from(i32::MAX))),
+            ),
+            id if id == TypeId::of::<u64>()
+                || id == TypeId::of::<usize>()
+                || id == TypeId::of::<u128>() =>
+            {
+                (ScalarShape::Integer, integer_bounds(Some(0), None))
+            }
+            id if id == TypeId::of::<i64>()
+                || id == TypeId::of::<isize>()
+                || id == TypeId::of::<i128>() =>
+            {
+                (ScalarShape::Integer, integer_bounds(None, None))
+            }
+            _ => (ScalarShape::String, typed("string")),
+        }
     } else {
         let mut schema = typed("string");
         schema.insert("enum".to_owned(), Value::Array(choices));
         (ScalarShape::String, schema)
-    }
-}
-
-fn numeric_value_schema(type_id: AnyValueId) -> (ScalarShape, Map<String, Value>) {
-    match type_id {
-        id if id == TypeId::of::<f32>() || id == TypeId::of::<f64>() => {
-            (ScalarShape::Number, typed("number"))
-        }
-        id if id == TypeId::of::<u8>() => (
-            ScalarShape::Integer,
-            integer_bounds(Some(0), Some(i64::from(u8::MAX))),
-        ),
-        id if id == TypeId::of::<i8>() => (
-            ScalarShape::Integer,
-            integer_bounds(Some(i64::from(i8::MIN)), Some(i64::from(i8::MAX))),
-        ),
-        id if id == TypeId::of::<u16>() => (
-            ScalarShape::Integer,
-            integer_bounds(Some(0), Some(i64::from(u16::MAX))),
-        ),
-        id if id == TypeId::of::<i16>() => (
-            ScalarShape::Integer,
-            integer_bounds(Some(i64::from(i16::MIN)), Some(i64::from(i16::MAX))),
-        ),
-        id if id == TypeId::of::<u32>() => (
-            ScalarShape::Integer,
-            integer_bounds(Some(0), Some(i64::from(u32::MAX))),
-        ),
-        id if id == TypeId::of::<i32>() => (
-            ScalarShape::Integer,
-            integer_bounds(Some(i64::from(i32::MIN)), Some(i64::from(i32::MAX))),
-        ),
-        id if id == TypeId::of::<u64>()
-            || id == TypeId::of::<usize>()
-            || id == TypeId::of::<u128>() =>
-        {
-            (ScalarShape::Integer, integer_bounds(Some(0), None))
-        }
-        id if id == TypeId::of::<i64>()
-            || id == TypeId::of::<isize>()
-            || id == TypeId::of::<i128>() =>
-        {
-            (ScalarShape::Integer, integer_bounds(None, None))
-        }
-        _ => (ScalarShape::String, typed("string")),
     }
 }
 
