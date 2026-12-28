@@ -1,14 +1,15 @@
 //! Zero-subprocess integration tests for `ctl-core`'s transport-agnostic MCP
 //! server (`feature = "mcp"`).
-use std::io::Cursor;
-use std::num::NonZeroU8;
+use std::{io::Cursor, num::NonZeroU8};
 
 use anyhow::Error as AnyhowError;
 use clap::{Args, ValueEnum};
-use ctl_core::catalog::{CommandHints, CommandMeta};
-use ctl_core::mcp::{McpPolicy, PROTOCOL_VERSION};
-use ctl_core::prelude::*;
-use ctl_core::view::{Records, Reply};
+use ctl_core::{
+    catalog::{CommandHints, CommandMeta},
+    mcp::{McpPolicy, PROTOCOL_VERSION},
+    prelude::*,
+    view::{Records, Reply},
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 

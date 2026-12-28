@@ -116,27 +116,23 @@ fn parse_inline_ident(
     stmts: &mut TokenStream,
 ) {
     let name = ident.to_string();
-
-    if name == "br" {
-        let _ = cursor.eat_punct(';');
-        stmts.extend(probe_symbol(&quote!(::ctl_core::__dsl::inline::#ident)));
-        stmts.extend(quote! {
-            #out_ident = #out_ident.hard_break();
-        });
-        return;
+    match name.as_str() {
+        "br" => {
+            let _ = cursor.eat_punct(';');
+            stmts.extend(probe_symbol(&quote!(::ctl_core::__dsl::inline::#ident)));
+            stmts.extend(quote! {
+                #out_ident = #out_ident.hard_break();
+            });
+        }
+        "link" => parse_link(ident, cursor, out_ident, diag, stmts),
+        _ => {
+            if let Some(role_tokens) = role_variant_tokens(&name) {
+                emit_inline_role(ident, &name, &role_tokens, cursor, out_ident, diag, stmts);
+            } else {
+                stmts.extend(probe_glob(&quote!(::ctl_core::__dsl::inline), ident));
+            }
+        }
     }
-
-    if name == "link" {
-        parse_link(ident, cursor, out_ident, diag, stmts);
-        return;
-    }
-
-    if let Some(role_tokens) = role_variant_tokens(&name) {
-        emit_inline_role(ident, &name, &role_tokens, cursor, out_ident, diag, stmts);
-        return;
-    }
-
-    stmts.extend(probe_glob(&quote!(::ctl_core::__dsl::inline), ident));
 }
 
 fn emit_inline_role(

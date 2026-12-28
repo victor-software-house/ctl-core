@@ -4,8 +4,10 @@
 //! variables.
 
 use ctl_term::{ColorDepth, ColorMode, Console, DetectOptions, Error, RESET, Stream, Terminal};
-use ctl_text::anstyle::{AnsiColor, RgbColor};
-use ctl_text::{Line, Style, Text};
+use ctl_text::{
+    Line, Style, Text,
+    anstyle::{AnsiColor, RgbColor},
+};
 use rstest::rstest;
 
 use crate::common::{ESC, PIPE, Rows, TERMINAL, console, fg, line, red, widest};

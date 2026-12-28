@@ -1,16 +1,23 @@
 //! Real pseudo-terminal integration test exercising `PromptSession::stderr`,
 //! `RawGuard`, `RawStdin`, escape probing, and in-place `LiveRegion` redraws.
 
-use std::io::{Read as _, Write as _};
-use std::process::Stdio;
-use std::sync::{Arc, mpsc};
-use std::time::Duration;
-use std::{env, thread};
+use std::{
+    env,
+    io::{Read as _, Write as _},
+    process::Stdio,
+    sync::{Arc, mpsc},
+    thread,
+    time::Duration,
+};
 
-use ctl_core::color::ColorMode;
-use ctl_core::prompt::{Choice, Confirm, Input, PromptOptions, PromptSession, Select};
-use pty_process::blocking::Command as PtyCommand;
-use pty_process::{Size, blocking};
+use ctl_core::{
+    color::ColorMode,
+    prompt::{Choice, Confirm, Input, PromptOptions, PromptSession, Select},
+};
+use pty_process::{
+    Size,
+    blocking::{self, Command as PtyCommand},
+};
 
 const CHILD_ENV: &str = "CTL_CORE_PROMPT_PTY_CHILD";
 

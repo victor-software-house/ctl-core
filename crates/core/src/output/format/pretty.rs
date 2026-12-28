@@ -1,5 +1,7 @@
-use std::io::{self, Write as _};
-use std::mem;
+use std::{
+    io::{self, Write as _},
+    mem,
+};
 
 use crate::format::{Format, FormatName, Output, PRETTY_ABOUT, RecordWriter, Sink};
 

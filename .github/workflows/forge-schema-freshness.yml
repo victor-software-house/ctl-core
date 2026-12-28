@@ -32,11 +32,10 @@ jobs:
           persist-credentials: false
       - name: Install tools
         timeout-minutes: 5
-        uses: victor-software-house/actions/mise@040a173f989911d074b8e8d2d63754fe82cb30d5 # main, 2026-12-18
+        uses: victor-software-house/actions/mise@dccfcba38ddad18ee005b183a036db4a214e5a26 # main, 2026-12-28
         with:
           mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
           mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
-          version: 2026.12.18
       - name: Refresh schemas and verify bindings
         timeout-minutes: 10
         env:

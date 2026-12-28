@@ -2,11 +2,8 @@
 
 use ctl_text::BoxChars;
 
-use super::glyphs::PromptGlyphs;
-use super::theme::PromptTheme;
-use crate::color::ColorMode;
-use crate::render::RenderOptions;
-use crate::theme::Theme;
+use super::{glyphs::PromptGlyphs, theme::PromptTheme};
+use crate::{color::ColorMode, render::RenderOptions, theme::Theme};
 
 /// Default maximum visible choice rows before scrolling a selection viewport.
 pub const DEFAULT_MAX_VISIBLE: usize = 8;

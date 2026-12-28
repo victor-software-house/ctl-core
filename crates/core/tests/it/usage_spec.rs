@@ -13,8 +13,7 @@
 //! tier is held to the same bytes. The toy needs `app`.
 use std::fmt::Write as _;
 
-use clap::builder::PossibleValue;
-use clap::{Arg, ArgAction, ArgGroup, Command, ValueHint};
+use clap::{Arg, ArgAction, ArgGroup, Command, ValueHint, builder::PossibleValue};
 use ctl_core::{formatdoc, indoc, usage};
 use kdl::{KdlDocument, KdlNode, KdlValue};
 
@@ -361,9 +360,7 @@ fn every_subcommands(command: Command) -> Command {
 /// A toy [`App`](ctl_core::App) mounted as the mise task `toy`.
 #[cfg(feature = "app")]
 mod toy {
-    use std::cell::RefCell;
-    use std::path::PathBuf;
-    use std::rc::Rc;
+    use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
     use ctl_core::prelude::*;
     use insta::Settings;

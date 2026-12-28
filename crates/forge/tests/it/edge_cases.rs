@@ -5,14 +5,18 @@
 
 use std::time::Duration;
 
-use ctl_forge::auth::SensitiveHeader;
-use ctl_forge::github::{GitHubClient, GitHubConfig, GitHubError, git_http_credentials};
-use ctl_forge::hosts::{normalize_github_host, normalize_host};
-use ctl_forge::http::insert_header;
-use ctl_forge::{AllowedHosts, AuthError, HostError, HttpError, RetryPolicy, Token, TokenResolver};
+use ctl_forge::{
+    AllowedHosts, AuthError, HostError, HttpError, RetryPolicy, Token, TokenResolver,
+    auth::SensitiveHeader,
+    github::{GitHubClient, GitHubConfig, GitHubError, git_http_credentials},
+    hosts::{normalize_github_host, normalize_host},
+    http::insert_header,
+};
 use insta::assert_snapshot;
-use reqwest::StatusCode;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
+use reqwest::{
+    StatusCode,
+    header::{HeaderMap, HeaderName, HeaderValue, RETRY_AFTER},
+};
 use rstest::rstest;
 
 #[test]
@@ -293,8 +297,10 @@ mod rest_error_paths {
     use ctl_forge::github::{CreatePullRequest, PullRequestDraft, UpdatePullRequest};
     use insta::assert_snapshot;
     use serde_json::json;
-    use wiremock::matchers::{method, path};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{method, path},
+    };
 
     use super::*;
 

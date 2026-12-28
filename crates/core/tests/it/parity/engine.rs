@@ -6,10 +6,7 @@
 //! directories shows every change from the comfy-table renderer. The
 //! baselines in `baseline/` are frozen: nothing here writes them.
 
-use std::fmt::Write as _;
-use std::io::ErrorKind;
-use std::path::PathBuf;
-use std::{env, fs};
+use std::{env, fmt::Write as _, fs, io::ErrorKind, path::PathBuf};
 
 use ctl_core::formatdoc;
 

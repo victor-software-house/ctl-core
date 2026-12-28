@@ -8,16 +8,17 @@
 
 mod scan;
 
-use std::collections::HashSet;
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
 pub(super) use scan::Dialect;
 use scan::{Failure, Lexeme, Scanner, Token};
 
-use crate::error::exceeded::Exceeded;
-use crate::format::{Fault, Raise, Reading, Refusal};
-use crate::limits::Bounds;
-use crate::tree::{Node, Scalar, ScalarStyle};
+use crate::{
+    error::exceeded::Exceeded,
+    format::{Fault, Raise, Reading, Refusal},
+    limits::Bounds,
+    tree::{Node, Scalar, ScalarStyle},
+};
 
 /// Reads `text` into the tree it writes, under `bounds` and `dialect`. A
 /// strict `reading` refuses a key written twice in one object.

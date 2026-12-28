@@ -1,16 +1,17 @@
 //! Single-source `CommandCatalog`, built-in `describe`, `skill`,
 //! `App::command_metas`, `--help` examples projection, `--usage-spec`
 //! visibility alignment, and composable surface snapshot tests.
-use std::collections::BTreeSet;
-use std::iter;
+use std::{collections::BTreeSet, iter};
 
 use clap::{ArgAction, ValueEnum};
-use ctl_core::catalog::{
-    ArgumentRequirement, ArgumentScope, CatalogReport, CommandExample, CommandHints, CommandMeta,
-    ErrorKindDoc, Exposure,
+use ctl_core::{
+    catalog::{
+        ArgumentRequirement, ArgumentScope, CatalogReport, CommandExample, CommandHints,
+        CommandMeta, ErrorKindDoc, Exposure,
+    },
+    format::{JSON, PRETTY},
+    prelude::*,
 };
-use ctl_core::format::{JSON, PRETTY};
-use ctl_core::prelude::*;
 use ctl_fixture::{SurfaceRunner, surface_snapshot_tests};
 use rstest::rstest;
 use serde::Serialize;
@@ -503,8 +504,7 @@ fn disabling_builtin_describe_and_skill_returns_usage_exit() {
 #[cfg(feature = "usage")]
 #[test]
 fn usage_spec_hides_commands_excluded_by_exposure() {
-    use std::cell::Cell;
-    use std::rc::Rc;
+    use std::{cell::Cell, rc::Rc};
 
     let internal_hidden = Rc::new(Cell::new(false));
     let status_hidden = Rc::new(Cell::new(true));

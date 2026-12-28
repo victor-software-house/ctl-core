@@ -3,9 +3,11 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use ctl_input::format::{Mismatch, Reading, Refusal, Resolved, Wanted, YAML};
-use ctl_input::tree::{Node, Scalar, Tag};
-use ctl_input::{FieldPath, Format, Input, Limits};
+use ctl_input::{
+    FieldPath, Format, Input, Limits,
+    format::{Mismatch, Reading, Refusal, Resolved, Wanted, YAML},
+    tree::{Node, Scalar, Tag},
+};
 use indoc::indoc;
 use serde::de::IgnoredAny;
 

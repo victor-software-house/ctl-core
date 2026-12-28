@@ -2,23 +2,22 @@
 //! serde-saphyr's scalar rules resolve each scalar. No YAML rule is written
 //! here.
 
-use std::borrow::Cow;
-use std::ops::Range;
-use std::sync::OnceLock;
+use std::{borrow::Cow, ops::Range, sync::OnceLock};
 
-use serde_saphyr::granit_parser::ScalarStyle as Written;
-use serde_saphyr::located::{self, MappingNode, Node as LocatedNode, ScalarNode, SequenceNode};
-use serde_saphyr::scalars::{Inferred, Rules, Scalar as Spelled};
 use serde_saphyr::{
     DefaultMessageFormatter, DuplicateKeyPolicy, Error, Localizer, Location, MergeKeyPolicy,
     MessageFormatter, NonFiniteFloatPolicy, Options,
+    granit_parser::ScalarStyle as Written,
+    located::{self, MappingNode, Node as LocatedNode, ScalarNode, SequenceNode},
+    scalars::{Inferred, Rules, Scalar as Spelled},
 };
 
-use crate::error::exceeded::Exceeded;
-use crate::error::messages::printable;
-use crate::format::{Fault, Format, Mismatch, Raise, Reading, Refusal, Resolved, Wanted};
-use crate::limits::Limits;
-use crate::tree::{Node, Scalar, ScalarStyle, Tag};
+use crate::{
+    error::{exceeded::Exceeded, messages::printable},
+    format::{Fault, Format, Mismatch, Raise, Reading, Refusal, Resolved, Wanted},
+    limits::Limits,
+    tree::{Node, Scalar, ScalarStyle, Tag},
+};
 
 /// YAML, read by serde-saphyr's located reader. Its extensions are `yaml` and
 /// `yml`.

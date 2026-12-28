@@ -135,41 +135,37 @@ pub fn parse_slug(slug: &str) -> Result<RepoSlug, RemoteError> {
 /// host or path, or does not end in a valid `owner/name` path.
 pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
     let trimmed = url.trim();
-    let redacted = redact_userinfo(trimmed);
-
-    if let Some(rest) = trimmed
+    trimmed
         .strip_prefix("https://")
         .or_else(|| trimmed.strip_prefix("http://"))
         .or_else(|| trimmed.strip_prefix("ssh://"))
-    {
-        let Some((authority, path)) = rest.split_once('/') else {
-            return Err(RemoteError::MissingPath { url: redacted });
-        };
-        let host_port = authority
-            .rsplit_once('@')
-            .map_or(authority, |(_, host)| host);
-        let host = normalize_host(host_port);
-        if host.is_empty() {
-            return Err(RemoteError::MissingHost { url: redacted });
-        }
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "report the redacted full URL rather than an unredacted path slice"
-        )]
-        let slug = parse_slug(path).map_err(|_| RemoteError::InvalidSlug {
-            input: redacted.clone(),
+        .map_or_else(
+            || {
+                if trimmed.contains("://") {
+                    Err(RemoteError::UnsupportedUrl {
+                        url: redact_userinfo(trimmed),
+                    })
+                } else {
+                    parse_scp_remote(trimmed)
+                }
+            },
+            |rest| parse_scheme_remote(rest, &redact_userinfo(trimmed)),
+        )
+}
+
+fn parse_scheme_remote(rest: &str, redacted: &str) -> Result<RemoteRepo, RemoteError> {
+    let (authority, path) = rest
+        .split_once('/')
+        .ok_or_else(|| RemoteError::MissingPath {
+            url: redacted.to_owned(),
         })?;
-        return Ok(RemoteRepo {
-            host,
-            owner: slug.owner,
-            name: slug.name,
-        });
-    }
+    let host_port = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    finish_remote(host_port, path, redacted)
+}
 
-    if trimmed.contains("://") {
-        return Err(RemoteError::UnsupportedUrl { url: redacted });
-    }
-
+fn parse_scp_remote(trimmed: &str) -> Result<RemoteRepo, RemoteError> {
     // Scp-style `[user@]host:owner/repo[.git]`. Restrict the `@` strip to the
     // portion before the first `/` so `user:secret@host:bad` never leaks
     // `secret`, while `git@host:acme/app@v2.git` keeps its repository name.
@@ -179,23 +175,28 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
         .and_then(|(head, _)| head.rfind('@'))
         .and_then(|idx| trimmed.get(idx + 1..))
         .unwrap_or(trimmed);
-    let Some((host_part, path)) = scp_redacted.split_once(':') else {
-        return Err(RemoteError::UnsupportedUrl {
-            url: scp_redacted.to_owned(),
-        });
-    };
+    let (host_part, path) =
+        scp_redacted
+            .split_once(':')
+            .ok_or_else(|| RemoteError::UnsupportedUrl {
+                url: scp_redacted.to_owned(),
+            })?;
+    finish_remote(host_part, path, scp_redacted)
+}
+
+fn finish_remote(host_part: &str, path: &str, redacted: &str) -> Result<RemoteRepo, RemoteError> {
     let host = normalize_host(host_part);
     if host.is_empty() {
         return Err(RemoteError::MissingHost {
-            url: scp_redacted.to_owned(),
+            url: redacted.to_owned(),
         });
     }
     #[expect(
         clippy::map_err_ignore,
-        reason = "report the redacted scp URL rather than an unredacted path slice"
+        reason = "report the redacted full URL rather than an unredacted path slice"
     )]
     let slug = parse_slug(path).map_err(|_| RemoteError::InvalidSlug {
-        input: scp_redacted.to_owned(),
+        input: redacted.to_owned(),
     })?;
     Ok(RemoteRepo {
         host,

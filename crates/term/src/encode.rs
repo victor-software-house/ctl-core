@@ -36,9 +36,10 @@ pub const RESET: &str = "\u{1b}[0m";
 /// renders to a string or to bytes builds one from a depth it chose.
 ///
 /// ```
-/// use ctl_term::ctl_text::anstyle::AnsiColor;
-/// use ctl_term::ctl_text::{Line, Span, Style};
-/// use ctl_term::{ColorDepth, Encoder};
+/// use ctl_term::{
+///     ColorDepth, Encoder,
+///     ctl_text::{Line, Span, Style, anstyle::AnsiColor},
+/// };
 ///
 /// let red = Style::new().fg_color(Some(AnsiColor::Red.into()));
 /// let lines = [Line::from(Span::new("failed", red))];

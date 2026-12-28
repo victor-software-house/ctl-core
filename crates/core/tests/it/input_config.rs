@@ -1,11 +1,12 @@
 //! Uniform `.config/<stem>.<ext>` discovery across TOML, YAML, JSONC, and JSON.
 use std::io::ErrorKind;
 
-use ctl_core::fixture::Suite;
-use ctl_core::indoc;
-use ctl_core::input::{CONFIG_DIR, Formats, Input, Limits, Loosened, use_repo_limits};
-use serde::Deserialize;
-use serde::de::IgnoredAny;
+use ctl_core::{
+    fixture::Suite,
+    indoc,
+    input::{CONFIG_DIR, Formats, Input, Limits, Loosened, use_repo_limits},
+};
+use serde::{Deserialize, de::IgnoredAny};
 
 use crate::common::child::{self, Scope};
 

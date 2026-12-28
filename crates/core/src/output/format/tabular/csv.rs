@@ -1,7 +1,9 @@
 use std::io;
 
-use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
-use crate::format::{CSV_ABOUT, Format, FormatName, Output, RecordWriter, Sink};
+use crate::format::{
+    CSV_ABOUT, Format, FormatName, Output, RecordWriter, Sink,
+    tabular::{self, Buffer, Dialect, Place, Source},
+};
 
 /// The `csv` format: the result's tables and fields as comma-separated values,
 /// as RFC 4180 writes them.

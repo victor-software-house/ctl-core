@@ -88,8 +88,10 @@ fn a_view_writes_what_render_writes(
     #[values(20, 40, 80, 120)] width: u16,
     #[values((ColorMode::Never, "plain"), (ColorMode::Always, "color"))] mode: (ColorMode, &str),
 ) {
-    use ctl_core::format::PRETTY;
-    use ctl_core::prelude::{Document, Present, View};
+    use ctl_core::{
+        format::PRETTY,
+        prelude::{Document, Present, View},
+    };
     use serde::Serialize;
 
     #[derive(Serialize)]

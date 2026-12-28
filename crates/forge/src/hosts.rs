@@ -119,22 +119,17 @@ impl AllowedHosts {
     /// cleartext or unparsable URLs are ignored so [`Self::validate_url`]
     /// still rejects them.
     #[must_use]
-    pub fn with_url(mut self, url: &str) -> Self {
-        let Ok(parsed) = Url::parse(url.trim()) else {
+    pub fn with_url(self, url: &str) -> Self {
+        let Some((parsed, host)) = Url::parse(url.trim()).ok().and_then(|parsed| {
+            let host = normalize_github_host(parsed.host_str()?);
+            (!host.is_empty()).then_some((parsed, host))
+        }) else {
             return self;
         };
-        let Some(raw_host) = parsed.host_str() else {
-            return self;
-        };
-        let host = normalize_github_host(raw_host);
-        if host.is_empty() {
-            return self;
-        }
         match parsed.scheme() {
             "https" => self.with_extra(host),
             "http" if is_loopback_host(&host) => {
-                self.allow_loopback_http = true;
-                self.with_extra(host)
+                self.allow_insecure_loopback_http().with_extra(host)
             }
             _ => self,
         }

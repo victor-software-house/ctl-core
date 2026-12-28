@@ -1,7 +1,9 @@
 //! Choosing the width of each column of a table.
 
-use std::cmp::Ordering;
-use std::num::{NonZeroU16, NonZeroU64};
+use std::{
+    cmp::Ordering,
+    num::{NonZeroU16, NonZeroU64},
+};
 
 use bok::EnumStr;
 

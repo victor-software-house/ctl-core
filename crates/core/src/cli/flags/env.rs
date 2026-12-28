@@ -5,12 +5,12 @@
 //! A CLI uses the first through `#[command(env_prefix = "...")]` and gets the
 //! second from [`App`](crate::App).
 
-use std::env;
-use std::ffi::OsString;
+use std::{env, ffi::OsString};
 
-use clap::error::ErrorKind;
-use clap::parser::ValueSource;
-use clap::{Arg, ArgAction, ArgMatches, Command, Error as ClapError, Id};
+use clap::{
+    Arg, ArgAction, ArgMatches, Command, Error as ClapError, Id, error::ErrorKind,
+    parser::ValueSource,
+};
 use sealed::Sealed;
 
 /// Binds each long option of a [`Command`] and of every subcommand to

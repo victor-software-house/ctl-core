@@ -1,14 +1,14 @@
 //! The error a read of the tree raises, and where it sits.
 
-use std::error::Error as StdError;
-use std::fmt;
-use std::ops::Range;
+use std::{error::Error as StdError, fmt, ops::Range};
 
 use serde::de::{self, Expected, Unexpected};
 
-use crate::error::messages::messages;
-use crate::format::{Fault, Refusal};
-use crate::tree::Node;
+use crate::{
+    error::messages::messages,
+    format::{Fault, Refusal},
+    tree::Node,
+};
 
 /// Where an error sits: the bytes, and for a node an alias replayed, where its
 /// value is defined.

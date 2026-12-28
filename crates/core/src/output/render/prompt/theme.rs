@@ -1,11 +1,9 @@
 //! Customisable colour styles for interactive prompts derived from [`Theme`].
 
 use bok::With;
-use ctl_text::Style;
-use ctl_text::anstyle::Effects;
+use ctl_text::{Style, anstyle::Effects};
 
-use crate::document::Role;
-use crate::theme::Theme;
+use crate::{document::Role, theme::Theme};
 
 /// Colour palette for interactive rail prompts, note boxes, and widgets.
 ///

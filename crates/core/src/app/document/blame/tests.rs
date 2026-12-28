@@ -1,7 +1,10 @@
 use std::iter;
 
-use clap::error::{ContextKind, ErrorKind};
-use clap::{Arg, ArgAction, Command, value_parser};
+use clap::{
+    Arg, ArgAction, Command,
+    error::{ContextKind, ErrorKind},
+    value_parser,
+};
 
 use super::{blamed, named};
 

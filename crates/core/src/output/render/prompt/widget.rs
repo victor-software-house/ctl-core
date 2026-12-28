@@ -7,10 +7,9 @@ use bok::{Builder, Getter};
 use ctl_term::{CursorPosition, Key};
 use ctl_text::{BoxChars, Line, Overflow, Span, Style, text_width};
 
-use super::error::PromptError;
-use super::glyphs::PromptGlyphs;
-use super::options::HintVisibility;
-use super::theme::PromptTheme;
+use super::{
+    error::PromptError, glyphs::PromptGlyphs, options::HintVisibility, theme::PromptTheme,
+};
 
 /// Whether a prompt step allows `Shift+Tab` navigation back to an earlier step.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]

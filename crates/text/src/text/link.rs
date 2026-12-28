@@ -1,9 +1,6 @@
 //! The target of a hyperlink.
 
-use std::error::Error;
-use std::fmt;
-use std::path::Path;
-use std::sync::Arc;
+use std::{error::Error, fmt, path::Path, sync::Arc};
 
 use crate::unsafe_chars::is_unsafe;
 
@@ -104,19 +101,20 @@ impl Link {
     /// ASCII.
     pub fn new(url: impl AsRef<str>) -> Result<Self, LinkError> {
         let url = url.as_ref();
-        if url.len() > MAX_LINK_LEN {
-            return Err(LinkError::TooLong { length: url.len() });
-        }
-        if !has_scheme(url.as_bytes()) {
-            return Err(LinkError::Scheme);
-        }
-        if let Some(character) = url.chars().find(|character| is_unsafe(*character)) {
-            return Err(LinkError::Unsafe(character));
-        }
-        if let Some(character) = url.chars().find(|character| !character.is_ascii_graphic()) {
-            return Err(LinkError::Unencoded(character));
-        }
-        Ok(Self { url: url.into() })
+        let error = (url.len() > MAX_LINK_LEN)
+            .then_some(LinkError::TooLong { length: url.len() })
+            .or_else(|| (!has_scheme(url.as_bytes())).then_some(LinkError::Scheme))
+            .or_else(|| {
+                url.chars()
+                    .find(|character| is_unsafe(*character))
+                    .map(LinkError::Unsafe)
+            })
+            .or_else(|| {
+                url.chars()
+                    .find(|character| !character.is_ascii_graphic())
+                    .map(LinkError::Unencoded)
+            });
+        error.map_or_else(|| Ok(Self { url: url.into() }), Err)
     }
 
     /// A `file://` link to the absolute `path`, with an empty host.

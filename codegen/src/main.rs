@@ -2,10 +2,12 @@
 
 mod split;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
-use std::{env, fs, io, mem};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env, fs, io, mem,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use progeny::{
     Config as ProgenyConfig, DateTimeCrate, Decoding, Derive, Docs, Emit, Packaging, SerdeImpl,
@@ -41,20 +43,11 @@ struct GitHubSchema {
 #[derive(Debug, Error)]
 pub(crate) enum CodegenError {
     #[error("read {path}: {source}")]
-    Read {
-        path: PathBuf,
-        source: io::Error,
-    },
+    Read { path: PathBuf, source: io::Error },
     #[error("write {path}: {source}")]
-    Write {
-        path: PathBuf,
-        source: io::Error,
-    },
+    Write { path: PathBuf, source: io::Error },
     #[error("parse manifest {path}: {source}")]
-    Manifest {
-        path: PathBuf,
-        source: TomlError,
-    },
+    Manifest { path: PathBuf, source: TomlError },
     #[error("parse OpenAPI JSON {path}: {source}")]
     OpenApiJson {
         path: PathBuf,

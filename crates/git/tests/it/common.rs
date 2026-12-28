@@ -7,8 +7,7 @@
 
 #[cfg(feature = "push")]
 use std::fs;
-use std::path::Path;
-use std::process::Command;
+use std::{path::Path, process::Command};
 
 use ctl_git::discover;
 #[cfg(feature = "push")]

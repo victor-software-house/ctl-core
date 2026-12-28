@@ -3,9 +3,11 @@
 
 use std::sync::{PoisonError, RwLock};
 
-use crate::format::{Fault, Raise};
-use crate::formats::CONFIG_DIR;
-use crate::limits;
+use crate::{
+    format::{Fault, Raise},
+    formats::CONFIG_DIR,
+    limits,
+};
 
 /// The words of every [`Fault`], so a CLI can write them in another language
 /// or another voice.
@@ -17,8 +19,7 @@ use crate::limits;
 /// ```
 /// # #[cfg(any(feature = "yaml", feature = "toml"))]
 /// # {
-/// use ctl_input::format::Fault;
-/// use ctl_input::{EnglishMessages, Messages};
+/// use ctl_input::{EnglishMessages, Messages, format::Fault};
 ///
 /// let fault = Fault::MissingField { field: "port" };
 /// assert_eq!(EnglishMessages.message(&fault), "missing field `port`");
@@ -116,8 +117,11 @@ static PROCESS: RwLock<Option<&'static dyn Messages>> = RwLock::new(None);
 /// ```
 /// # #[cfg(feature = "yaml")]
 /// # {
-/// use ctl_input::format::{Fault, Refusal};
-/// use ctl_input::{EnglishMessages, Input, Limits, Messages, set_messages};
+/// use ctl_input::{
+///     EnglishMessages, Input, Limits, Messages,
+///     format::{Fault, Refusal},
+///     set_messages,
+/// };
 /// use serde::de::IgnoredAny;
 ///
 /// struct Shout;

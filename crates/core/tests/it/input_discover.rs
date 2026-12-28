@@ -1,13 +1,15 @@
 //! Upward project config discovery, `.config/` vs root fallback, boundaries,
 //! and explicit path resolution.
-use std::fs;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::fixture::Suite;
-use ctl_core::indoc;
-use ctl_core::input::{
-    ConfigSearch, Formats, Input, RootFallback, SearchBoundary, project_root_of,
+use ctl_core::{
+    fixture::Suite,
+    indoc,
+    input::{ConfigSearch, Formats, Input, RootFallback, SearchBoundary, project_root_of},
 };
 use serde::Deserialize;
 
@@ -332,8 +334,7 @@ fn resolve_config_handles_explicit_paths_and_rejects_bad_extensions() {
 #[cfg(unix)]
 #[test]
 fn upward_discovery_refuses_sticky_ancestor_but_probes_start_dir() {
-    use std::fs::Permissions;
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::{fs::Permissions, os::unix::fs::PermissionsExt as _};
 
     let suite = Suite::new("input-discover-sticky");
     let shared = suite.scenario("shared");

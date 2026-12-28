@@ -1,10 +1,9 @@
 //! Integration tests for [`LiveRegion`] in both in-place and append modes.
 
-use ctl_term::ctl_text::anstyle::AnsiColor;
-use ctl_term::ctl_text::{Line, Span, Style};
 use ctl_term::{
     ColorDepth, ColorMode, CursorPosition, DetectOptions, Encoder, LiveRegion, Probe, RedrawMode,
     Terminal,
+    ctl_text::{Line, Span, Style, anstyle::AnsiColor},
 };
 
 fn line(text: &str) -> Line {

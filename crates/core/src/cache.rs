@@ -8,14 +8,16 @@
 //! expiration and idle-window edges are tested deterministically without
 //! sleeping.
 
-use std::borrow::Borrow;
-use std::collections::BTreeMap;
-use std::convert::Infallible;
-use std::error::Error;
-use std::fmt;
-use std::num::ParseIntError;
-use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::{
+    borrow::Borrow,
+    collections::BTreeMap,
+    convert::Infallible,
+    error::Error,
+    fmt,
+    num::ParseIntError,
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use bok::With;
 use ctl_text::StrExt;
@@ -515,24 +517,22 @@ impl<K: Ord + Clone, V: Clone, C: Clock> Cache<K, V, C> {
                     entry.is_expired(now, self.policy),
                 )
             });
-        if expired_for_cache && expired_for_call {
-            state.entries.remove(key);
-            return None;
-        }
-        if expired_for_call {
-            return None;
-        }
-        if expired_for_cache {
-            let value = state.entries.get(key).map(|entry| entry.stored.clone());
-            drop(state);
-            return value;
-        }
-        let seq = state.bump_seq();
-        let value = state.entries.get_mut(key).map(|entry| {
-            entry.last_accessed = now;
-            entry.access_seq = seq;
-            entry.stored.clone()
-        });
+        let value = match (expired_for_call, expired_for_cache) {
+            (true, true) => {
+                state.entries.remove(key);
+                None
+            }
+            (true, false) => None,
+            (false, true) => state.entries.get(key).map(|entry| entry.stored.clone()),
+            (false, false) => {
+                let seq = state.bump_seq();
+                state.entries.get_mut(key).map(|entry| {
+                    entry.last_accessed = now;
+                    entry.access_seq = seq;
+                    entry.stored.clone()
+                })
+            }
+        };
         drop(state);
         value
     }

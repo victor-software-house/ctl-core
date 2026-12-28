@@ -4,13 +4,12 @@
 //! The repository and process tiers are global, so every test that sets one
 //! runs in this binary's single sequence test, and the other tests set every
 //! field they depend on through the call tier.
-use std::iter;
-use std::path::Path;
+use std::{iter, path::Path};
 
-use ctl_core::fixture::Suite;
-use ctl_core::indoc;
-use ctl_core::input::{
-    FieldPath, Input, Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits,
+use ctl_core::{
+    fixture::Suite,
+    indoc,
+    input::{FieldPath, Input, Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits},
 };
 use serde::de::IgnoredAny;
 

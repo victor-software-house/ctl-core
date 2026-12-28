@@ -12,8 +12,10 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::Node;
-use crate::format::{Fault, Format, Reading, Refusal};
-use crate::limits::Limits;
+use crate::{
+    format::{Fault, Format, Reading, Refusal},
+    limits::Limits,
+};
 
 /// What reading a text gave: its tree, or why the format refused it.
 pub(crate) type Read = Result<Node, Refusal>;

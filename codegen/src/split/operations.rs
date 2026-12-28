@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use quote::format_ident;
-use syn::visit_mut::{self, VisitMut};
 use syn::{
     Arm, Expr, ExprArray, ExprIndex, ExprMatch, File, ImplItem, Item, ItemEnum, ItemImpl, Lit,
     Member, Pat, parse_quote,
+    visit_mut::{self, VisitMut},
 };
 
 use super::{SplitError, cfg_tag, impl_target_name};
@@ -143,7 +143,10 @@ pub(super) fn transform_operations(
     Ok(())
 }
 
-fn extract_enum_variants(file: &File, enum_name: &'static str) -> Result<Vec<String>, CodegenError> {
+fn extract_enum_variants(
+    file: &File,
+    enum_name: &'static str,
+) -> Result<Vec<String>, CodegenError> {
     for item in &file.items {
         if let Item::Enum(item_enum) = item
             && item_enum.ident == enum_name

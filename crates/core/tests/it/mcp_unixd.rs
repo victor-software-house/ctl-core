@@ -1,36 +1,48 @@
 //! Integration tests for single-daemon MCP transport over `unixd`
 //! (`feature = "mcp-unixd"`).
 
-use std::io::{self, Cursor, Write};
-use std::os::unix::fs::symlink;
-use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
-use std::{str, thread};
+use std::{
+    io::{self, Cursor, Write},
+    os::unix::{fs::symlink, net::UnixListener},
+    path::{Path, PathBuf},
+    str,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context as _, Result};
-use ctl_core::mcp::PROTOCOL_VERSION;
 #[cfg(target_os = "macos")]
 use ctl_core::mcp::unixd::render_launchd_plist;
 #[cfg(target_os = "linux")]
 use ctl_core::mcp::unixd::render_systemd_unit_set;
-use ctl_core::mcp::unixd::{
-    DEFAULT_MCP_SOCKET_NAME, McpDaemonConfig, McpTransportError, ServeMode, bridge_stdio_io,
+use ctl_core::{
+    mcp::{
+        PROTOCOL_VERSION,
+        unixd::{
+            DEFAULT_MCP_SOCKET_NAME, McpDaemonConfig, McpTransportError, ServeMode, bridge_stdio_io,
+        },
+    },
+    prelude::*,
+    view::{Records, Reply},
 };
-use ctl_core::prelude::*;
-use ctl_core::view::{Records, Reply};
 use ctl_text::StrExt;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tempfile::{Builder, TempDir};
-use unixd::Shutdown;
-use unixd::os::private::ensure_private_dir;
-use unixd::os::runtime::MAX_SOCKET_PATH;
-use unixd::os::socket::{SocketProbe, probe_socket};
 #[cfg(target_os = "linux")]
 use unixd::service::InstallOptions;
+use unixd::{
+    Shutdown,
+    os::{
+        private::ensure_private_dir,
+        runtime::MAX_SOCKET_PATH,
+        socket::{SocketProbe, probe_socket},
+    },
+};
 
 #[derive(Clone, Default)]
 struct SharedBuf(Arc<Mutex<Vec<u8>>>);

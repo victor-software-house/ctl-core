@@ -22,10 +22,12 @@ use std::process::ExitCode;
 
 #[cfg(unix)]
 mod unix {
-    use std::env;
-    use std::io::{self, BufRead, BufReader, Write};
-    use std::path::PathBuf;
-    use std::process::{Child, Command, Stdio};
+    use std::{
+        env,
+        io::{self, BufRead, BufReader, Write},
+        path::PathBuf,
+        process::{Child, Command, Stdio},
+    };
 
     use anyhow::anyhow;
     use ctl_core::prelude::*;
@@ -230,24 +232,24 @@ mod unix {
         };
         let other = String::from_utf8_lossy(other);
         let expected = case.expected(policy);
-        if output.status.code() != Some(expected) {
-            return Err(format!(
+        match (
+            output.status.code() == Some(expected),
+            other.is_empty(),
+            first.ends_with('\n'),
+        ) {
+            (false, _, _) => Err(format!(
                 "{label}: the writer exited with {:?}, not {expected}; other stream: {other}",
                 output.status
-            ));
-        }
-        if !other.is_empty() {
-            return Err(format!(
+            )),
+            (true, false, _) => Err(format!(
                 "{label}: the writer wrote to its other stream: {other}"
-            ));
-        }
-        if !first.ends_with('\n') {
-            return Err(format!(
+            )),
+            (true, true, false) => Err(format!(
                 "{label}: the parent read no whole line, only {} bytes",
                 first.len()
-            ));
+            )),
+            (true, true, true) => Ok(()),
         }
-        Ok(())
     }
 }
 

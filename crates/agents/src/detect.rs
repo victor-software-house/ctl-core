@@ -166,27 +166,19 @@ pub(crate) fn detect_in_env(
         return None;
     }
 
-    let mut generic_ai_agent = false;
-    if let Some(raw) = lookup(vars, "AI_AGENT") {
-        let trimmed = raw.trim();
-        if is_truthy(trimmed) {
-            if is_generic_truthy(trimmed) {
-                generic_ai_agent = true;
-            } else {
-                return Some(AgentDetection::new(parse_agent_name(trimmed), "AI_AGENT"));
-            }
-        }
-    }
+    let ai_agent = lookup(vars, "AI_AGENT")
+        .map(str::trim)
+        .filter(|trimmed| is_truthy(trimmed));
+    let named_ai_agent = ai_agent
+        .filter(|trimmed| !is_generic_truthy(trimmed))
+        .map(|trimmed| AgentDetection::new(parse_agent_name(trimmed), "AI_AGENT"));
 
-    if let Some(hit) = detect_exact_marker(vars) {
-        return Some(hit);
-    }
-
-    if let Some(hit) = detect_compound_signal(vars, attachment) {
-        return Some(hit);
-    }
-
-    generic_ai_agent.then(|| AgentDetection::new(Agent::Custom("ai-agent".to_owned()), "AI_AGENT"))
+    named_ai_agent
+        .or_else(|| detect_exact_marker(vars))
+        .or_else(|| detect_compound_signal(vars, attachment))
+        .or_else(|| {
+            ai_agent.map(|_| AgentDetection::new(Agent::Custom("ai-agent".to_owned()), "AI_AGENT"))
+        })
 }
 
 fn is_opted_out(vars: &[(&str, &str)], env_prefix: Option<&str>) -> bool {
@@ -212,59 +204,51 @@ fn detect_compound_signal(
     vars: &[(&str, &str)],
     attachment: TerminalAttachment,
 ) -> Option<AgentDetection> {
-    if lookup(vars, "CURSOR_EXTENSION_HOST_ROLE")
+    lookup(vars, "CURSOR_EXTENSION_HOST_ROLE")
         .is_some_and(|val| val.trim().eq_ignore_ascii_case("agent-exec"))
-    {
-        return Some(AgentDetection::new(
-            Agent::Cursor,
-            "CURSOR_EXTENSION_HOST_ROLE",
-        ));
-    }
-
-    if lookup(vars, "CURSOR_TRACE_ID").is_some_and(is_non_empty)
-        && lookup(vars, "PAGER").is_some_and(|val| val.trim() == CURSOR_AGENT_PAGER)
-    {
-        return Some(AgentDetection::new(Agent::Cursor, "CURSOR_TRACE_ID+PAGER"));
-    }
-
-    if lookup(vars, "AGENT_CONTEXT_OUT").is_some_and(is_non_empty)
-        && lookup(vars, "AGENT_DISPLAY_OUT").is_some_and(is_non_empty)
-    {
-        return Some(AgentDetection::new(
-            Agent::Kiro,
-            "AGENT_CONTEXT_OUT+AGENT_DISPLAY_OUT",
-        ));
-    }
-
-    if attachment == TerminalAttachment::NonInteractive
-        && lookup(vars, "TERM_PROGRAM").is_some_and(|val| val.trim().eq_ignore_ascii_case("kiro"))
-    {
-        return Some(AgentDetection::new(Agent::Kiro, "TERM_PROGRAM"));
-    }
-
-    if lookup(vars, "REPLIT_MODE").is_some_and(|val| val.trim().eq_ignore_ascii_case("assistant"))
-        && lookup(vars, "REPL_ID").is_some_and(is_non_empty)
-    {
-        return Some(AgentDetection::new(Agent::Replit, "REPLIT_MODE+REPL_ID"));
-    }
-
-    if lookup(vars, "AWS_EXECUTION_ENV").is_some_and(|val| val.contains("AmazonQ-For-CLI")) {
-        return Some(AgentDetection::new(Agent::AmazonQ, "AWS_EXECUTION_ENV"));
-    }
-
-    if lookup(vars, "PS1").is_some_and(|val| val.contains(OPENHANDS_PROMPT_MARKER)) {
-        return Some(AgentDetection::new(Agent::OpenHands, "PS1"));
-    }
-
-    if lookup(vars, "PROMPT_COMMAND").is_some_and(|val| val.contains(OPENHANDS_PROMPT_MARKER)) {
-        return Some(AgentDetection::new(Agent::OpenHands, "PROMPT_COMMAND"));
-    }
-
-    if lookup(vars, "EDITOR").is_some_and(|val| val.to_ascii_lowercase().contains("devin")) {
-        return Some(AgentDetection::new(Agent::Devin, "EDITOR"));
-    }
-
-    None
+        .then(|| AgentDetection::new(Agent::Cursor, "CURSOR_EXTENSION_HOST_ROLE"))
+        .or_else(|| {
+            (lookup(vars, "CURSOR_TRACE_ID").is_some_and(is_non_empty)
+                && lookup(vars, "PAGER").is_some_and(|val| val.trim() == CURSOR_AGENT_PAGER))
+            .then(|| AgentDetection::new(Agent::Cursor, "CURSOR_TRACE_ID+PAGER"))
+        })
+        .or_else(|| {
+            (lookup(vars, "AGENT_CONTEXT_OUT").is_some_and(is_non_empty)
+                && lookup(vars, "AGENT_DISPLAY_OUT").is_some_and(is_non_empty))
+            .then(|| AgentDetection::new(Agent::Kiro, "AGENT_CONTEXT_OUT+AGENT_DISPLAY_OUT"))
+        })
+        .or_else(|| {
+            (attachment == TerminalAttachment::NonInteractive
+                && lookup(vars, "TERM_PROGRAM")
+                    .is_some_and(|val| val.trim().eq_ignore_ascii_case("kiro")))
+            .then(|| AgentDetection::new(Agent::Kiro, "TERM_PROGRAM"))
+        })
+        .or_else(|| {
+            (lookup(vars, "REPLIT_MODE")
+                .is_some_and(|val| val.trim().eq_ignore_ascii_case("assistant"))
+                && lookup(vars, "REPL_ID").is_some_and(is_non_empty))
+            .then(|| AgentDetection::new(Agent::Replit, "REPLIT_MODE+REPL_ID"))
+        })
+        .or_else(|| {
+            lookup(vars, "AWS_EXECUTION_ENV")
+                .is_some_and(|val| val.contains("AmazonQ-For-CLI"))
+                .then(|| AgentDetection::new(Agent::AmazonQ, "AWS_EXECUTION_ENV"))
+        })
+        .or_else(|| {
+            lookup(vars, "PS1")
+                .is_some_and(|val| val.contains(OPENHANDS_PROMPT_MARKER))
+                .then(|| AgentDetection::new(Agent::OpenHands, "PS1"))
+        })
+        .or_else(|| {
+            lookup(vars, "PROMPT_COMMAND")
+                .is_some_and(|val| val.contains(OPENHANDS_PROMPT_MARKER))
+                .then(|| AgentDetection::new(Agent::OpenHands, "PROMPT_COMMAND"))
+        })
+        .or_else(|| {
+            lookup(vars, "EDITOR")
+                .is_some_and(|val| val.to_ascii_lowercase().contains("devin"))
+                .then(|| AgentDetection::new(Agent::Devin, "EDITOR"))
+        })
 }
 
 fn lookup<'a>(vars: &'a [(&'a str, &'a str)], target: &str) -> Option<&'a str> {

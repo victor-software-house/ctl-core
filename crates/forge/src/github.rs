@@ -15,15 +15,16 @@ pub mod graphql;
 ))]
 mod rest;
 
-use std::time::Duration;
-use std::{env, fmt};
+use std::{env, fmt, time::Duration};
 
 use bok::{Builder, Getter};
 use ctl_text::StrExt;
 #[cfg(feature = "github-rest")]
 use generated::client::{Client as RestClient, Error as RestError};
-use reqwest::Client as HttpClient;
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, RETRY_AFTER};
+use reqwest::{
+    Client as HttpClient,
+    header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, RETRY_AFTER},
+};
 #[cfg(feature = "github-git")]
 pub use rest::RefUpdateMode;
 #[cfg(feature = "github-pulls")]
@@ -32,9 +33,11 @@ pub use rest::{
 };
 use thiserror::Error;
 
-use crate::auth::{AuthError, SensitiveHeader, Token, TokenResolver};
-use crate::hosts::{AllowedHosts, HostError, is_loopback_http_url, normalize_github_host};
-use crate::http::{DEFAULT_HTTP_TIMEOUT, HttpError, build_redirect_free_client, insert_header};
+use crate::{
+    auth::{AuthError, SensitiveHeader, Token, TokenResolver},
+    hosts::{AllowedHosts, HostError, is_loopback_http_url, normalize_github_host},
+    http::{DEFAULT_HTTP_TIMEOUT, HttpError, build_redirect_free_client, insert_header},
+};
 
 /// Default pinned GitHub REST API version header (`X-GitHub-Api-Version`).
 pub const DEFAULT_API_VERSION: &str = "2026-03-10";

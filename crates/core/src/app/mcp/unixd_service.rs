@@ -1,19 +1,25 @@
 //! Platform socket-activated service installation, removal, and unit rendering
 //! for [`super::unixd`].
 
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+};
 
 use bok::EnumStr;
 use serde::Serialize;
-use unixd::os::private::remove_if_present;
 #[cfg(target_os = "macos")]
 use unixd::service::ServiceStatus;
-use unixd::service::{self, InstallError, Service};
+use unixd::{
+    os::private::remove_if_present,
+    service::{self, InstallError, Service},
+};
 
 use super::unixd::{McpDaemonConfig, McpTransportError};
-use crate::document::{Document, Fields};
-use crate::view::Present;
+use crate::{
+    document::{Document, Fields},
+    view::Present,
+};
 
 /// Platform service mechanism used by [`install_service`] and
 /// [`uninstall_service`].

@@ -1,9 +1,12 @@
 //! Tool-agnostic token resolution, secret redaction, and sensitive HTTP
 //! headers.
 
-use std::fmt::{self, Write as _};
-use std::process::Command;
-use std::{env, io};
+use std::{
+    env,
+    fmt::{self, Write as _},
+    io,
+    process::Command,
+};
 
 use bok::Builder;
 use ctl_text::StrExt;
@@ -354,11 +357,11 @@ pub fn run_token_command(command: &str) -> Result<Token, AuthError> {
     let words = shell_words::split(command).map_err(|err| AuthError::InvalidCommand {
         reason: err.to_string(),
     })?;
-    let Some((program, args)) = words.split_first() else {
-        return Err(AuthError::InvalidCommand {
+    let (program, args) = words
+        .split_first()
+        .ok_or_else(|| AuthError::InvalidCommand {
             reason: "token command is empty".to_owned(),
-        });
-    };
+        })?;
     let output = Command::new(program)
         .args(args)
         .output()
@@ -373,13 +376,13 @@ pub fn run_token_command(command: &str) -> Result<Token, AuthError> {
         });
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let first_line = stdout.lines().next().map_or("", str::trim);
-    if first_line.is_empty() {
-        return Err(AuthError::EmptyCommandOutput {
+    stdout
+        .lines()
+        .next()
+        .and_then(Token::from_non_blank)
+        .ok_or_else(|| AuthError::EmptyCommandOutput {
             program: program.clone(),
-        });
-    }
-    Ok(Token::new(first_line))
+        })
 }
 
 /// Percent-encodes query values while preserving unreserved characters and

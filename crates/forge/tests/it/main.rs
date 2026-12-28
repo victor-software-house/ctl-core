@@ -4,8 +4,11 @@
 mod edge_cases;
 mod graphql_ops;
 
-use ctl_forge::github::{GitHubClient, GitHubConfig, GitHubError};
-use ctl_forge::{AllowedHosts, AuthError, HostError, Token, TokenResolver, run_token_command};
+use ctl_forge::{
+    AllowedHosts, AuthError, HostError, Token, TokenResolver,
+    github::{GitHubClient, GitHubConfig, GitHubError},
+    run_token_command,
+};
 
 #[test]
 fn token_resolver_precedence_url_and_redaction() {
@@ -203,8 +206,10 @@ mod rest_endpoints {
     use ctl_forge::github::{CreatePullRequest, DEFAULT_API_VERSION, UpdatePullRequest};
     use rstest::rstest;
     use serde_json::json;
-    use wiremock::matchers::{header, method, path, query_param};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{header, method, path, query_param},
+    };
 
     use super::*;
 
@@ -638,8 +643,10 @@ mod graphql_tests {
     use ctl_forge::github::graphql::schema;
     use cynic::QueryBuilder as _;
     use serde_json::json;
-    use wiremock::matchers::{header, method, path};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{header, method, path},
+    };
 
     use super::*;
 

@@ -29,8 +29,7 @@
 //! line of its own and runs past the width instead of breaking:
 //!
 //! ```rust
-//! use ctl_text::anstyle::AnsiColor;
-//! use ctl_text::{Context, Renderable, Style, Text};
+//! use ctl_text::{Context, Renderable, Style, Text, anstyle::AnsiColor};
 //!
 //! let green = Style::new().fg_color(Some(AnsiColor::Green.into()));
 //! let text = Text::styled("see example.test/releases/tag/pkg@1.2.3/notes", green);
@@ -74,8 +73,7 @@
 //! same over its children.
 //!
 //! ```rust
-//! use ctl_text::anstyle::Effects;
-//! use ctl_text::{Context, Line, Measurement, Renderable, Span, Style};
+//! use ctl_text::{Context, Line, Measurement, Renderable, Span, Style, anstyle::Effects};
 //!
 //! /// A bar of up to 12 cells, filled in proportion to `done / total`.
 //! struct Meter {

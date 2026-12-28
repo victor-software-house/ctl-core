@@ -3,8 +3,10 @@
 //! Uses `rustix`'s safe `termios`, `event::poll`, and `stdio` wrappers so the
 //! crate stays completely free of `unsafe` code.
 
-use std::io::{self, Error, ErrorKind, IsTerminal, Read};
-use std::time::Duration;
+use std::{
+    io::{self, Error, ErrorKind, IsTerminal, Read},
+    time::Duration,
+};
 
 #[cfg(unix)]
 use rustix::event::{PollFd, PollFlags, Timespec, poll};

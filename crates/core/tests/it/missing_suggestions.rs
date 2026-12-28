@@ -203,9 +203,11 @@ mod completion_suggestions {
     use std::iter;
 
     use clap::{Parser, Subcommand};
-    use ctl_core::completion::CompletionCommand;
-    use ctl_core::prelude::*;
-    use ctl_core::shell::{self, Script};
+    use ctl_core::{
+        completion::CompletionCommand,
+        prelude::*,
+        shell::{self, Script},
+    };
 
     use crate::common::child::{self, Scope};
 
@@ -313,8 +315,7 @@ mod completion_suggestions {
     #[cfg(unix)]
     #[test]
     fn completion_missing_shell_reports_both_running_and_login_in_nested_shell() {
-        use std::env;
-        use std::process::Command;
+        use std::{env, process::Command};
 
         let test = "completion_missing_shell_reports_both_running_and_login_in_nested_shell";
         if COMP_SCOPE.is_child(test) {

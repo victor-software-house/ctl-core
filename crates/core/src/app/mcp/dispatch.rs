@@ -8,14 +8,14 @@ use clap::{CommandFactory, Parser};
 use serde_json::{Map, Value, json};
 
 use super::{ERR_INTERNAL, McpServer};
-use crate::app::{CommandError, document, error_body};
-use crate::catalog::CommandEntry;
-use crate::input::Input;
-use crate::input::format::JSON as INPUT_JSON;
-use crate::model::ErrorBody;
-use crate::parser;
-use crate::view::records::CapturedMcpState;
-use crate::view::{Outcome, Respond};
+use crate::{
+    app::{CommandError, document, error_body},
+    catalog::CommandEntry,
+    input::{Input, format::JSON as INPUT_JSON},
+    model::ErrorBody,
+    parser,
+    view::{Outcome, Respond, records::CapturedMcpState},
+};
 
 const USAGE_KIND: &str = "usage";
 

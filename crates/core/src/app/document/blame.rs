@@ -1,7 +1,9 @@
 //! The argument a Clap error is about, read from the error's context.
 
-use clap::Arg;
-use clap::error::{ContextKind, ContextValue, ErrorKind};
+use clap::{
+    Arg,
+    error::{ContextKind, ContextValue, ErrorKind},
+};
 
 /// The argument a Clap error names, and whether the fault is its value.
 #[derive(Debug)]

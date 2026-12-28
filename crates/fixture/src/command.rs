@@ -6,9 +6,11 @@
 //! variables before spawning a CLI binary so integration tests see a clean,
 //! deterministic environment unless they explicitly opt a variable back in.
 
-use std::env;
-use std::ffi::OsStr;
-use std::process::{Command, Output};
+use std::{
+    env,
+    ffi::OsStr,
+    process::{Command, Output},
+};
 
 use ctl_agents::{AGENT_ENV_VARS, DEFAULT_DISABLE_AGENT_MODE_ENV, is_scrubbed_env};
 

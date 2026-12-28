@@ -4,10 +4,12 @@
 use std::borrow::Cow;
 
 use super::json::{self, Dialect};
-use crate::error::exceeded::Exceeded;
-use crate::format::{Format, Mismatch, Reading, Refusal, Resolved, Wanted};
-use crate::limits::Limits;
-use crate::tree::{Node, Scalar, ScalarSyntax, Tag};
+use crate::{
+    error::exceeded::Exceeded,
+    format::{Format, Mismatch, Reading, Refusal, Resolved, Wanted},
+    limits::Limits,
+    tree::{Node, Scalar, ScalarSyntax, Tag},
+};
 
 /// JSON by RFC 8259, with no option that loosens it. Its extension is `json`.
 ///

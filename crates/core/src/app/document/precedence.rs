@@ -56,21 +56,21 @@ pub(super) fn find<'p, 'a>(
 /// So a bound variable that holds a value is a kept one.
 pub(super) fn lost(key: &Placed<'_>, placed: &[Placed<'_>]) -> Option<Loss> {
     let named = |other: &Placed<'_>| Loss::Line(encode::name(other.arg));
-    if key.given {
-        return Some(named(key));
-    }
-    if let Some(other) = placed
-        .iter()
-        .find(|other| other.given && (key.negates(other) || key.conflicts(other)))
-    {
-        return Some(named(other));
-    }
     let kept = |other: &Placed<'_>| other.arg.get_env().is_some() && other.is_set();
-    if kept(key) {
-        return Some(Loss::Variable(key.env_name()));
-    }
-    placed
-        .iter()
-        .find(|other| kept(other) && (key.negates(other) || key.conflicts(other)))
-        .map(|other| Loss::Variable(other.env_name()))
+    let clashes = |other: &Placed<'_>| key.negates(other) || key.conflicts(other);
+    key.given
+        .then(|| named(key))
+        .or_else(|| {
+            placed
+                .iter()
+                .find(|other| other.given && clashes(other))
+                .map(named)
+        })
+        .or_else(|| kept(key).then(|| Loss::Variable(key.env_name())))
+        .or_else(|| {
+            placed
+                .iter()
+                .find(|other| kept(other) && clashes(other))
+                .map(|other| Loss::Variable(other.env_name()))
+        })
 }

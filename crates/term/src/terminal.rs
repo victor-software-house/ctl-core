@@ -3,11 +3,13 @@
 #[cfg(feature = "detect")]
 use std::env;
 
-use crate::color::{ColorDepth, ColorMode};
-use crate::encode::hyperlink;
-use crate::stream::Probe;
 #[cfg(feature = "detect")]
 use crate::stream::Stream;
+use crate::{
+    color::{ColorDepth, ColorMode},
+    encode::hyperlink,
+    stream::Probe,
+};
 
 /// The cells reserved from a detected width, so a line never touches the
 /// edge of the window.
@@ -271,22 +273,19 @@ fn color_is_on(probe: Probe, mode: ColorMode, env: &Lookup<'_>) -> bool {
 }
 
 fn auto_color(probe: Probe, env: &Lookup<'_>) -> bool {
-    if env.get("NO_COLOR").is_some() {
-        return false;
-    }
-    if env.get("CLICOLOR_FORCE").is_some_and(|value| value != "0") {
-        return true;
-    }
-    if env
-        .get("FORCE_COLOR")
-        .is_some_and(|value| value != "0" && value != "false")
-    {
-        return true;
-    }
-    if env.is("CLICOLOR", "0") || env.is("TERM", "dumb") {
-        return false;
-    }
-    probe.is_terminal()
+    env.get("NO_COLOR").is_none()
+        && (color_forced(env) || (!color_suppressed(env) && probe.is_terminal()))
+}
+
+fn color_forced(env: &Lookup<'_>) -> bool {
+    env.get("CLICOLOR_FORCE").is_some_and(|value| value != "0")
+        || env
+            .get("FORCE_COLOR")
+            .is_some_and(|value| value != "0" && value != "false")
+}
+
+fn color_suppressed(env: &Lookup<'_>) -> bool {
+    env.is("CLICOLOR", "0") || env.is("TERM", "dumb")
 }
 
 fn detect_depth(env: &Lookup<'_>) -> ColorDepth {

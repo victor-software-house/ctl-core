@@ -20,17 +20,18 @@
 #![cfg_attr(feature = "app", doc = "", doc = "[`App`]: crate::App")]
 #![cfg_attr(not(feature = "app"), doc = "", doc = "[`App`]: crate#cargo-features")]
 
-use std::ffi::OsString;
-use std::{env, io};
+use std::{env, ffi::OsString, io};
 
 #[cfg(feature = "app")]
 use clap::ArgMatches;
 use clap::{Command, CommandFactory};
 use ctl_term::Stream;
 
-use crate::document::{Column, Document, Role, Section, Table, Text};
-use crate::parser;
-use crate::render::RenderOptions;
+use crate::{
+    document::{Column, Document, Role, Section, Table, Text},
+    parser,
+    render::RenderOptions,
+};
 
 mod agent;
 

@@ -1,14 +1,16 @@
 //! Minimal Git PACK v2 object collector and binary encoder
 //! (`gitformat-pack(5)`).
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::io::Write as _;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Write as _,
+};
 
-use flate2::Compression;
-use flate2::write::ZlibEncoder;
-use gix::hash::{self, Kind as HashKind};
-use gix::objs::Kind as ObjKind;
-use gix::objs::tree::EntryKind;
+use flate2::{Compression, write::ZlibEncoder};
+use gix::{
+    hash::{self, Kind as HashKind},
+    objs::{Kind as ObjKind, tree::EntryKind},
+};
 
 use super::PushError;
 

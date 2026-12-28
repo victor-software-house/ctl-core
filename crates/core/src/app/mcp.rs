@@ -1,21 +1,25 @@
 //! Transport-agnostic Model Context Protocol (MCP) server generated directly
 //! from [`CommandCatalog`] and executed in-process with zero subprocesses.
 
-use std::fmt;
-use std::io::{self, BufRead, Error as IoError, Write};
-use std::marker::PhantomData;
+use std::{
+    fmt,
+    io::{self, BufRead, Error as IoError, Write},
+    marker::PhantomData,
+};
 
 use anyhow::Result;
 use clap::{Command, CommandFactory, Parser};
 use serde_json::{Map, Value, json};
 
-use crate::app::InputConflicts;
 #[cfg(feature = "skill")]
 use crate::catalog::skill::SkillDoc;
-use crate::catalog::{CommandCatalog, CommandEntry, required_names};
-use crate::format::Formats;
-use crate::render::RenderOptions;
-use crate::view::Respond;
+use crate::{
+    app::InputConflicts,
+    catalog::{CommandCatalog, CommandEntry, required_names},
+    format::Formats,
+    render::RenderOptions,
+    view::Respond,
+};
 
 mod dispatch;
 #[cfg(feature = "mcp-unixd")]
@@ -208,39 +212,43 @@ where
                 notifications: Vec::new(),
             };
         };
-        let id = object.get("id").cloned();
-        let Some(method) = object.get("method").and_then(Value::as_str) else {
-            return McpResponse {
-                response: id
-                    .as_ref()
-                    .map(|id| rpc_error(id, ERR_INVALID_REQUEST, "missing string `method` field")),
-                notifications: Vec::new(),
-            };
-        };
-        let Some(id) = id else {
-            return McpResponse {
+        match (
+            object.get("id"),
+            object.get("method").and_then(Value::as_str),
+        ) {
+            (None, Some(_) | None) => McpResponse {
                 response: None,
                 notifications: Vec::new(),
-            };
-        };
-        let params = object.get("params");
-        let mut notifications = Vec::new();
-        let result = match method {
-            "initialize" => Ok(self.handle_initialize()),
-            "ping" => Ok(json!({})),
-            "tools/list" => Ok(self.handle_tools_list()),
-            "tools/call" => self.handle_tools_call(params, &mut notifications),
-            "resources/list" => Ok(self.handle_resources_list()),
-            "resources/read" => self.handle_resources_read(params),
-            other => Err((ERR_METHOD_NOT_FOUND, format!("unknown method `{other}`"))),
-        };
-        let response = match result {
-            Ok(payload) => rpc_result(&id, &payload),
-            Err((code, message)) => rpc_error(&id, code, &message),
-        };
-        McpResponse {
-            response: Some(response),
-            notifications,
+            },
+            (Some(id), None) => McpResponse {
+                response: Some(rpc_error(
+                    id,
+                    ERR_INVALID_REQUEST,
+                    "missing string `method` field",
+                )),
+                notifications: Vec::new(),
+            },
+            (Some(id), Some(method)) => {
+                let params = object.get("params");
+                let mut notifications = Vec::new();
+                let result = match method {
+                    "initialize" => Ok(self.handle_initialize()),
+                    "ping" => Ok(json!({})),
+                    "tools/list" => Ok(self.handle_tools_list()),
+                    "tools/call" => self.handle_tools_call(params, &mut notifications),
+                    "resources/list" => Ok(self.handle_resources_list()),
+                    "resources/read" => self.handle_resources_read(params),
+                    other => Err((ERR_METHOD_NOT_FOUND, format!("unknown method `{other}`"))),
+                };
+                let response = match result {
+                    Ok(payload) => rpc_result(id, &payload),
+                    Err((code, message)) => rpc_error(id, code, &message),
+                };
+                McpResponse {
+                    response: Some(response),
+                    notifications,
+                }
+            }
         }
     }
 
@@ -355,25 +363,23 @@ where
         params: Option<&Value>,
         notifications: &mut Vec<Value>,
     ) -> Result<Value, (i64, String)> {
-        let Some(params) = params.and_then(Value::as_object) else {
-            return Err((
+        let params = params.and_then(Value::as_object).ok_or_else(|| {
+            (
                 ERR_INVALID_PARAMS,
                 "tools/call requires a params object".to_owned(),
-            ));
-        };
-        let Some(name) = params.get("name").and_then(Value::as_str) else {
-            return Err((
+            )
+        })?;
+        let name = params.get("name").and_then(Value::as_str).ok_or_else(|| {
+            (
                 ERR_INVALID_PARAMS,
                 "tools/call requires string `name`".to_owned(),
-            ));
-        };
-        let Some(entry) = self
+            )
+        })?;
+        let entry = self
             .catalog
             .mcp_tools()
             .find(|entry| self.policy.format_tool_name(&entry.mcp_name) == name)
-        else {
-            return Err((ERR_INVALID_PARAMS, format!("unknown tool `{name}`")));
-        };
+            .ok_or_else(|| (ERR_INVALID_PARAMS, format!("unknown tool `{name}`")))?;
         let arguments = params
             .get("arguments")
             .cloned()
@@ -429,41 +435,56 @@ where
     }
 
     fn handle_resources_read(&self, params: Option<&Value>) -> Result<Value, (i64, String)> {
-        let Some(uri) = params
+        let uri = params
             .and_then(Value::as_object)
             .and_then(|obj| obj.get("uri"))
             .and_then(Value::as_str)
-        else {
-            return Err((
-                ERR_INVALID_PARAMS,
-                "resources/read requires string `uri`".to_owned(),
-            ));
-        };
-        if uri == self.resource_uri("catalog") {
-            let text = serde_json::to_string_pretty(&self.catalog.for_mcp())
-                .map_err(|error| (ERR_INTERNAL, error.to_string()))?;
-            return Ok(resource_contents(uri, "application/json", &text));
+            .ok_or_else(|| {
+                (
+                    ERR_INVALID_PARAMS,
+                    "resources/read requires string `uri`".to_owned(),
+                )
+            })?;
+        let prefix = format!("ctl://{}/", self.bin);
+        let suffix = uri
+            .strip_prefix(&prefix)
+            .ok_or_else(|| (ERR_RESOURCE_NOT_FOUND, format!("unknown resource `{uri}`")))?;
+        match suffix {
+            "catalog" => {
+                let text = serde_json::to_string_pretty(&self.catalog.for_mcp())
+                    .map_err(|error| (ERR_INTERNAL, error.to_string()))?;
+                Ok(resource_contents(uri, "application/json", &text))
+            }
+            #[cfg(feature = "skill")]
+            "skill" => {
+                let text = self.skill_doc.render_guide(&self.catalog.for_mcp());
+                Ok(resource_contents(uri, "text/markdown", &text))
+            }
+            other => {
+                #[cfg(feature = "skill")]
+                if let Some(text) = other
+                    .strip_prefix("skill/")
+                    .and_then(|slug| self.skill_doc.render_topic(&self.catalog.for_mcp(), slug))
+                {
+                    return Ok(resource_contents(uri, "text/markdown", &text));
+                }
+                self.read_command_resource(uri, other)
+            }
         }
-        #[cfg(feature = "skill")]
-        if uri == self.resource_uri("skill") {
-            let text = self.skill_doc.render_guide(&self.catalog.for_mcp());
-            return Ok(resource_contents(uri, "text/markdown", &text));
-        }
-        #[cfg(feature = "skill")]
-        if let Some(slug) = uri.strip_prefix(&format!("{}/", self.resource_uri("skill")))
-            && let Some(text) = self.skill_doc.render_topic(&self.catalog.for_mcp(), slug)
-        {
-            return Ok(resource_contents(uri, "text/markdown", &text));
-        }
-        if self.policy.expose_read_only_resources
-            && let Some(entry) = self
-                .resource_commands()
-                .find(|entry| self.resource_uri(&entry.path.join("/")) == uri)
-        {
-            let text = self.dispatch_resource(entry)?;
-            return Ok(resource_contents(uri, "application/json", &text));
-        }
-        Err((ERR_RESOURCE_NOT_FOUND, format!("unknown resource `{uri}`")))
+    }
+
+    fn read_command_resource(&self, uri: &str, suffix: &str) -> Result<Value, (i64, String)> {
+        let entry = self
+            .policy
+            .expose_read_only_resources
+            .then(|| {
+                self.resource_commands()
+                    .find(|entry| entry.path.join("/") == suffix)
+            })
+            .flatten()
+            .ok_or_else(|| (ERR_RESOURCE_NOT_FOUND, format!("unknown resource `{uri}`")))?;
+        let text = self.dispatch_resource(entry)?;
+        Ok(resource_contents(uri, "application/json", &text))
     }
 
     fn resource_uri(&self, suffix: &str) -> String {

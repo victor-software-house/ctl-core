@@ -2,14 +2,18 @@
 //! writes into one `String`, through the [`Dialect`] each format implements,
 //! and the one writer of their stream form.
 
-use std::io::{self, Write as _};
-use std::{mem, str};
-
-use crate::document::{
-    Block, CodeBlock, Document, Fields, List, Notice, NoticeLevel, Role, Span, Table, Text,
+use std::{
+    io::{self, Write as _},
+    mem, str,
 };
-use crate::format::{Output, RecordWriter, Sink};
-use crate::unsafe_chars::is_unsafe;
+
+use crate::{
+    document::{
+        Block, CodeBlock, Document, Fields, List, Notice, NoticeLevel, Role, Span, Table, Text,
+    },
+    format::{Output, RecordWriter, Sink},
+    unsafe_chars::is_unsafe,
+};
 
 pub(super) mod csv;
 pub(super) mod markdown;

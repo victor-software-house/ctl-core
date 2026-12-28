@@ -2,10 +2,9 @@
 
 use std::num::NonZeroU16;
 
-use ctl_text::anstyle::AnsiColor;
 use ctl_text::{
-    Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text, cluster_width,
-    prefix_len, text_width,
+    Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text,
+    anstyle::AnsiColor, cluster_width, prefix_len, text_width,
 };
 use indoc::indoc;
 use rstest::rstest;

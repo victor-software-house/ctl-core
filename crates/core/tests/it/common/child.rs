@@ -2,10 +2,12 @@
 //! what the code under test wrote to stdout and stderr or to isolate tests that
 //! mutate process-global state.
 
-use std::env;
 #[cfg(feature = "app")]
 use std::io::{self, Write as _};
-use std::process::{Command, Output};
+use std::{
+    env,
+    process::{Command, Output},
+};
 
 use ctl_fixture::cli_command;
 

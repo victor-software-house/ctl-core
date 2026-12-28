@@ -9,8 +9,11 @@
 use std::ops::Range;
 
 use super::{Node, NodeBody, ScalarStyle, ScalarSyntax};
-use crate::format::{Format, Raise, Reading, Resolved, Wanted};
-use crate::{Input, InputError, limits};
+use crate::{
+    Input, InputError,
+    format::{Format, Raise, Reading, Resolved, Wanted},
+    limits,
+};
 
 /// How the value of an [`Entry`] is written.
 ///

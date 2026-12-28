@@ -2,11 +2,15 @@
 //! unsafe characters and turn line breaks into something the layout
 //! understands, then expand tabs.
 
-use std::iter;
-use std::num::{NonZeroU16, NonZeroUsize};
+use std::{
+    iter,
+    num::{NonZeroU16, NonZeroUsize},
+};
 
-use crate::cells::{TAB_WIDTH, text_width};
-use crate::unsafe_chars::{LINE_SEPARATOR, PARAGRAPH_SEPARATOR, is_unsafe};
+use crate::{
+    cells::{TAB_WIDTH, text_width},
+    unsafe_chars::{LINE_SEPARATOR, PARAGRAPH_SEPARATOR, is_unsafe},
+};
 
 /// U+0085, the next line control.
 const NEXT_LINE: char = '\u{85}';

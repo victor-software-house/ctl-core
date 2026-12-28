@@ -2,23 +2,35 @@
 //! stdio bridging, service install/uninstall, and `SIGTERM` shutdown
 //! (`feature = "mcp-unixd"`).
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio, exit};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
-use std::{env, str, thread};
+use std::{
+    env,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Child, Command, Output, Stdio, exit},
+    str,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context as _, Result};
-use ctl_core::mcp::PROTOCOL_VERSION;
-use ctl_core::mcp::unixd::{McpDaemonConfig, ServeMode};
-use ctl_core::prelude::*;
-use ctl_core::view::Reply;
+use ctl_core::{
+    mcp::{
+        PROTOCOL_VERSION,
+        unixd::{McpDaemonConfig, ServeMode},
+    },
+    prelude::*,
+    view::Reply,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
-use unixd::Shutdown;
-use unixd::os::socket::{SocketProbe, probe_socket};
+use unixd::{
+    Shutdown,
+    os::socket::{SocketProbe, probe_socket},
+};
 
 use crate::common::mcp_sandbox::{ServiceSandbox, short_temp_dir};
 

@@ -1,7 +1,9 @@
-use std::fmt;
-use std::io::{self, Error as IoError, ErrorKind};
 #[cfg(feature = "app")]
 use std::iter;
+use std::{
+    fmt,
+    io::{self, Error as IoError, ErrorKind},
+};
 
 #[cfg(feature = "cli")]
 use clap::{Arg, ArgAction, Command};

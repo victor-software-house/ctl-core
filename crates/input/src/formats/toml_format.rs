@@ -2,16 +2,19 @@
 //! located tree, each scalar carrying the type its syntax gave it, and each
 //! scalar resolves by that type.
 
-use std::borrow::Cow;
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
 
-use toml::Spanned;
-use toml::de::{DeInteger, DeString, DeTable, DeValue};
+use toml::{
+    Spanned,
+    de::{DeInteger, DeString, DeTable, DeValue},
+};
 
-use crate::error::exceeded::Exceeded;
-use crate::format::{Fault, Format, Mismatch, Raise, Reading, Refusal, Resolved, Wanted};
-use crate::limits::{Bounds, Limits};
-use crate::tree::{Node, NodeBody, Scalar, ScalarStyle, ScalarSyntax, Tag};
+use crate::{
+    error::exceeded::Exceeded,
+    format::{Fault, Format, Mismatch, Raise, Reading, Refusal, Resolved, Wanted},
+    limits::{Bounds, Limits},
+    tree::{Node, NodeBody, Scalar, ScalarStyle, ScalarSyntax, Tag},
+};
 
 /// TOML, read by the `toml` crate. Its extension is `toml`.
 #[derive(Clone, Copy, Debug)]

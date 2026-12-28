@@ -1,18 +1,18 @@
 //! What the Deserializer hands a visitor to walk a mapping, a sequence or an
 //! enum.
 
-use std::marker::PhantomData;
-use std::slice;
+use std::{marker::PhantomData, slice};
 
 use serde::de::{
     DeserializeSeed, Deserializer, EnumAccess, Error as DeError, MapAccess, SeqAccess, Unexpected,
     VariantAccess, Visitor,
 };
 
-use super::error::Error;
-use super::node::{NodeDe, Parent};
-use crate::format::Format;
-use crate::tree::Node;
+use super::{
+    error::Error,
+    node::{NodeDe, Parent},
+};
+use crate::{format::Format, tree::Node};
 
 /// The entries of a mapping, in the order written.
 pub(super) struct Entries<'de> {

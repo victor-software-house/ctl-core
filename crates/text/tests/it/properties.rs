@@ -1,11 +1,14 @@
 //! Properties of wrapping, folding, and truncating, over random text with
 //! wide, combining, emoji, and control characters, and widths from 1 to 200.
 
-use ctl_text::anstyle::Effects;
-use ctl_text::unsafe_chars::is_unsafe;
-use ctl_text::{Context, Line, Overflow, Renderable, Span, Style, Text, text_width};
-use proptest::prelude::prop::{collection, sample};
-use proptest::prelude::*;
+use ctl_text::{
+    Context, Line, Overflow, Renderable, Span, Style, Text, anstyle::Effects, text_width,
+    unsafe_chars::is_unsafe,
+};
+use proptest::prelude::{
+    prop::{collection, sample},
+    *,
+};
 use unicode_segmentation::UnicodeSegmentation;
 
 const FRAGMENTS: &[&str] = &[

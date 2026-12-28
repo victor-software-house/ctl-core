@@ -1,9 +1,11 @@
 //! The error an input is refused with, and the problems it lists.
 
-use std::error::Error;
-use std::io::{self, ErrorKind};
-use std::path::Path;
-use std::{fmt, fs};
+use std::{
+    error::Error,
+    fmt, fs,
+    io::{self, ErrorKind},
+    path::Path,
+};
 
 #[cfg(doc)]
 use crate::Input;

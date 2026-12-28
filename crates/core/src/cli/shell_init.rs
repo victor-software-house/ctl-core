@@ -16,9 +16,11 @@
 //! `derive` feature, as the [crate quick start](crate#quick-start) shows:
 //!
 //! ```no_run
-//! use ctl_core::prelude::*;
-//! use ctl_core::shell;
-//! use ctl_core::shell_init::{Hook, InitCommand};
+//! use ctl_core::{
+//!     prelude::*,
+//!     shell,
+//!     shell_init::{Hook, InitCommand},
+//! };
 //!
 //! #[derive(Parser)]
 //! struct Cli {
@@ -62,12 +64,13 @@
 //!
 //! [`shell::view`]: crate::shell::view
 
-use std::error::Error;
-use std::fmt;
+use std::{error::Error, fmt};
 
-use crate::assets::BASH_INIT_TEMPLATE;
-use crate::formatdoc;
-use crate::shell::{Script, Shell};
+use crate::{
+    assets::BASH_INIT_TEMPLATE,
+    formatdoc,
+    shell::{Script, Shell},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum EnvGuard {
@@ -108,20 +111,20 @@ impl Hook {
     /// - `variable` takes letters, digits, and `_`, and does not start with a
     ///   digit.
     pub fn new(bin: &str, subcommand: &str, variable: &str) -> Result<Self, HookError> {
-        if !is_command_word(bin) {
-            return Err(HookError::Bin(bin.to_owned()));
+        match (
+            is_command_word(bin),
+            is_command_word(subcommand),
+            is_variable_name(variable),
+        ) {
+            (false, _, _) => Err(HookError::Bin(bin.to_owned())),
+            (true, false, _) => Err(HookError::Subcommand(subcommand.to_owned())),
+            (true, true, false) => Err(HookError::Variable(variable.to_owned())),
+            (true, true, true) => Ok(Self {
+                bin: bin.to_owned(),
+                args: vec![subcommand.to_owned()],
+                guards: vec![EnvGuard::Set(variable.to_owned())],
+            }),
         }
-        if !is_command_word(subcommand) {
-            return Err(HookError::Subcommand(subcommand.to_owned()));
-        }
-        if !is_variable_name(variable) {
-            return Err(HookError::Variable(variable.to_owned()));
-        }
-        Ok(Self {
-            bin: bin.to_owned(),
-            args: vec![subcommand.to_owned()],
-            guards: vec![EnvGuard::Set(variable.to_owned())],
-        })
     }
 
     /// Declare a hook for `bin` with plain command-line arguments (including

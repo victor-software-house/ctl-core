@@ -3,7 +3,6 @@
 
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
 use std::io::Read as _;
-use std::process::{Command as Process, Output, exit};
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
 use std::process::{ExitStatus, Stdio};
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
@@ -12,12 +11,17 @@ use std::sync::mpsc;
 use std::thread;
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
 use std::time::Duration;
-use std::{env, iter};
+use std::{
+    env, iter,
+    process::{Command as Process, Output, exit},
+};
 
 use clap::ValueEnum;
-use ctl_core::catalog::{CommandExample, CommandMeta, ErrorKindDoc};
-use ctl_core::man::{render_all, render_command, render_group, render_root};
-use ctl_core::prelude::*;
+use ctl_core::{
+    catalog::{CommandExample, CommandMeta, ErrorKindDoc},
+    man::{render_all, render_command, render_group, render_root},
+    prelude::*,
+};
 use indoc::indoc;
 #[cfg(all(unix, feature = "describe", feature = "skill"))]
 use pty_process::blocking::Command as PtyCommand;

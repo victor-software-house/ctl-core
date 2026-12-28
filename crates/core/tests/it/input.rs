@@ -1,13 +1,16 @@
 //! Declared input: parse, validate once, and place every problem.
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::indoc;
-use ctl_core::input::{FieldPath, Input, InputError, Place, Problem};
-use ctl_core::validate::{at_least_one, cannot_be_empty, inside_the_repo, one_file_name};
+use ctl_core::{
+    indoc,
+    input::{FieldPath, Input, InputError, Place, Problem},
+    validate::{at_least_one, cannot_be_empty, inside_the_repo, one_file_name},
+};
 use garde::Validate;
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, de::DeserializeOwned};
 
 mod entries;
 

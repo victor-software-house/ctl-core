@@ -1,12 +1,13 @@
 //! A served CLI-proxy task keeps piped output byte for byte what the CLI wrote,
 //! even when the caller forces colour.
-use std::env;
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt;
-use std::process::Command;
+use std::{
+    env,
+    fs::{self, Permissions},
+    os::unix::fs::PermissionsExt,
+    process::Command,
+};
 
-use ctl_core::fixture::Suite;
-use ctl_core::{formatdoc, indoc, mount_directives};
+use ctl_core::{fixture::Suite, formatdoc, indoc, mount_directives};
 
 /// In prefix output mode, which mise uses for several tasks at once or when
 /// `MISE_TASK_OUTPUT=prefix` is set, mise relays a task's output itself unless

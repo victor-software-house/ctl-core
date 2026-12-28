@@ -1,11 +1,7 @@
 //! Built-in `<cli> mcp` command parser and dispatcher for `feature =
 //! "mcp-unixd"`.
 
-use std::env;
-use std::ffi::OsString;
-use std::path::PathBuf;
-use std::process::ExitCode;
-use std::time::Duration;
+use std::{env, ffi::OsString, path::PathBuf, process::ExitCode, time::Duration};
 
 use anyhow::{Error as AnyhowError, Result};
 use clap::{
@@ -15,12 +11,14 @@ use clap::{
 use super::unixd::{
     McpDaemonConfig, McpTransportError, ServeMode, bridge_stdio, install_service, uninstall_service,
 };
-use crate::app::{App, CommandError, error_body, requested_format};
-use crate::flags::OutputArgs;
-use crate::format::{FormatName, PRETTY};
-use crate::help::{self, HelpExtras};
-use crate::parser;
-use crate::view::{Present, Respond, View};
+use crate::{
+    app::{App, CommandError, error_body, requested_format},
+    flags::OutputArgs,
+    format::{FormatName, PRETTY},
+    help::{self, HelpExtras},
+    parser,
+    view::{Present, Respond, View},
+};
 
 pub(crate) fn run_mcp_dispatch<C, F, T>(app: App<C>, raw: Vec<OsString>, execute: F) -> ExitCode
 where

@@ -11,11 +11,13 @@
     reason = "harness = false allocation gate prints concise pass/fail diagnostics"
 )]
 
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
-use std::env;
-use std::hint::black_box;
-use std::process::ExitCode;
+use std::{
+    alloc::{GlobalAlloc, Layout, System},
+    cell::Cell,
+    env,
+    hint::black_box,
+    process::ExitCode,
+};
 
 use ctl_text::{prefix_len, text_width};
 

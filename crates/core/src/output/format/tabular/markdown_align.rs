@@ -3,8 +3,7 @@
 
 use ctl_text::text_width;
 
-use super::markdown::render_table_cell;
-use super::{Buffer, FIELDS_HEADER, Source};
+use super::{Buffer, FIELDS_HEADER, Source, markdown::render_table_cell};
 use crate::document::{Fields, Table};
 
 /// Minimum divider width for left-aligned (`---`) columns.

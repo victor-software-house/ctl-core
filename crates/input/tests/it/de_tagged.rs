@@ -2,8 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use ctl_input::de::Tagged;
-use ctl_input::format::{TOML, YAML};
+use ctl_input::{
+    de::Tagged,
+    format::{TOML, YAML},
+};
 use indoc::indoc;
 use serde::Deserialize;
 

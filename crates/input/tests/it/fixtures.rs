@@ -8,17 +8,23 @@
 //! and a file the format refuses. A change to how any is read or placed shows
 //! as a line of the snapshot that moved.
 
-use std::collections::BTreeMap;
-use std::fmt::{self, Debug};
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Debug},
+    fs,
+    path::{Path, PathBuf},
+};
 
-use ctl_input::de::Tagged;
-use ctl_input::format::Reading;
-use ctl_input::tree::{Node, NodeBody};
-use ctl_input::{FieldPath, Format, Formats, Input, Limits};
-use serde::Deserialize;
-use serde::de::{DeserializeOwned, IgnoredAny};
+use ctl_input::{
+    FieldPath, Format, Formats, Input, Limits,
+    de::Tagged,
+    format::Reading,
+    tree::{Node, NodeBody},
+};
+use serde::{
+    Deserialize,
+    de::{DeserializeOwned, IgnoredAny},
+};
 
 use crate::common;
 

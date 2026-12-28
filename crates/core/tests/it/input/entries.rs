@@ -1,10 +1,11 @@
 //! Top-level YAML entries, spans, limits, and tagged values.
 use std::collections::BTreeMap;
 
-use ctl_core::indoc;
-use ctl_core::input::{Input, Limits, Tagged, Written};
-use serde::Deserialize;
-use serde::de::IgnoredAny;
+use ctl_core::{
+    indoc,
+    input::{Input, Limits, Tagged, Written},
+};
+use serde::{Deserialize, de::IgnoredAny};
 
 /// The key, the value as written, how it is written and the string, of each
 /// top-level entry.

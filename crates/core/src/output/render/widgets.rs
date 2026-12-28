@@ -1,25 +1,27 @@
 //! Document-to-widget renderer and leaf renderable widgets.
 
-use std::cell::OnceCell;
-use std::num::NonZeroU16;
+use std::{cell::OnceCell, num::NonZeroU16};
 
 use ctl_layout::{
     Breakpoint, Column, Definitions, Fallback, Indent, Record, Rule as RuleWidget, Stack,
     Table as TableWidget, WidthBalance,
 };
 use ctl_term::{ColorDepth, Encoder, Hyperlinks};
-use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 use ctl_text::{
-    Context, Line, Measurement, Overflow, Renderable, Span as StyledSpan, Style, Text as StyledText,
+    Context, Line, Measurement, Overflow, Renderable, Span as StyledSpan, Style,
+    Text as StyledText,
+    unsafe_chars::{Keep, strip_unsafe},
 };
 
 use super::RenderOptions;
 #[cfg(feature = "highlight")]
 use super::highlight::highlight_lines;
-use crate::color::ColorMode;
-use crate::document::{
-    Block, CellLineLimit, CodeBlock, Document, Fields, List, ListMarker, Notice, NoticeLevel, Role,
-    Section, Table, TableFit, Text,
+use crate::{
+    color::ColorMode,
+    document::{
+        Block, CellLineLimit, CodeBlock, Document, Fields, List, ListMarker, Notice, NoticeLevel,
+        Role, Section, Table, TableFit, Text,
+    },
 };
 
 /// Natural width of a horizontal rule in an unbounded context.

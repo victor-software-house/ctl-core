@@ -3,18 +3,19 @@
 //!
 //! Limits are set through the call tier only: the repository and process
 //! tiers are global, and `tests/input_limits.rs` owns them.
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-
-use ctl_core::fixture::Suite;
-use ctl_core::input::{
-    FieldPath, Format, Formats, Input, Limits, Place, Problem, TOML, Written, YAML,
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
 };
-use ctl_core::validate::{at_least_one, cannot_be_empty, inside_the_repo, one_file_name};
-use ctl_core::{formatdoc, indoc};
+
+use ctl_core::{
+    fixture::Suite,
+    formatdoc, indoc,
+    input::{FieldPath, Format, Formats, Input, Limits, Place, Problem, TOML, Written, YAML},
+    validate::{at_least_one, cannot_be_empty, inside_the_repo, one_file_name},
+};
 use garde::Validate;
-use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::{Deserialize, de::IgnoredAny};
 
 #[derive(Debug, Deserialize, Validate, PartialEq)]
 struct Config {

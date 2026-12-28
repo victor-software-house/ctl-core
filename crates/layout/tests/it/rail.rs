@@ -2,8 +2,7 @@
 //! unbounded, and custom footer/padding settings.
 
 use ctl_layout::{NoteBox, NoteFooter, NotePadding, Record, RecordStyle};
-use ctl_text::anstyle::AnsiColor;
-use ctl_text::{BoxChars, Context, Renderable, Style, Text};
+use ctl_text::{BoxChars, Context, Renderable, Style, Text, anstyle::AnsiColor};
 
 fn render_plain(widget: &dyn Renderable, context: &Context) -> Vec<String> {
     widget

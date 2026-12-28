@@ -11,11 +11,13 @@
     reason = "live child test harness panics on child I/O failure"
 )]
 
-use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
-use std::process::{self, Child, ChildStdin, ChildStdout, ExitCode, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::{
+    io::{self, BufRead as _, BufReader, Read as _, Write as _},
+    process::{self, Child, ChildStdin, ChildStdout, ExitCode, ExitStatus, Stdio},
+    sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    thread::{self, JoinHandle},
+    time::{Duration, Instant},
+};
 
 use super::child::{self, CASE_START};
 

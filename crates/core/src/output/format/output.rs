@@ -1,11 +1,12 @@
-use std::cell::OnceCell;
-use std::{fmt, io};
+use std::{cell::OnceCell, fmt, io};
 
 use super::Format;
-use crate::color::ColorMode;
-use crate::document::Document;
-use crate::render::RenderOptions;
-use crate::view::{JsonLayout, Outcome};
+use crate::{
+    color::ColorMode,
+    document::Document,
+    render::RenderOptions,
+    view::{JsonLayout, Outcome},
+};
 
 /// A result as a [`Format`] reads it: its data, its
 /// document, and whether it succeeded.

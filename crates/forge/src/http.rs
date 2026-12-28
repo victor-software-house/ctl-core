@@ -3,9 +3,11 @@
 use std::time::Duration;
 
 use bok::Builder;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, RETRY_AFTER};
-use reqwest::redirect::Policy;
-use reqwest::{Client, StatusCode};
+use reqwest::{
+    Client, StatusCode,
+    header::{HeaderMap, HeaderName, HeaderValue, RETRY_AFTER},
+    redirect::Policy,
+};
 use thiserror::Error;
 
 /// Default per-request HTTP timeout (30 seconds).

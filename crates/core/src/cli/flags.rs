@@ -12,9 +12,7 @@
 //!
 //! ```
 //! use clap::Parser;
-//! use ctl_core::color::ColorMode;
-//! use ctl_core::flags::OutputArgs;
-//! use ctl_core::format::FormatName;
+//! use ctl_core::{color::ColorMode, flags::OutputArgs, format::FormatName};
 //!
 //! #[derive(Parser)]
 //! struct Cli {

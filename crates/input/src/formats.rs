@@ -10,13 +10,17 @@ pub(crate) mod toml_format;
 #[cfg(feature = "yaml")]
 pub(crate) mod yaml_format;
 
-use std::fmt;
-use std::path::{Path, PathBuf};
-use std::sync::{PoisonError, RwLock};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+    sync::{PoisonError, RwLock},
+};
 
-use super::error::input_error::read_text;
-use super::format::{self, Format};
-use super::{Input, InputError};
+use super::{
+    Input, InputError,
+    error::input_error::read_text,
+    format::{self, Format},
+};
 
 /// Directory under a repository root where CLI configuration files live.
 pub const CONFIG_DIR: &str = ".config";

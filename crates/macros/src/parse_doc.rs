@@ -6,12 +6,14 @@ use proc_macro2::{Delimiter, Ident, Span, TokenStream, TokenTree};
 use quote::quote;
 use unindent::unindent;
 
-use crate::cursor::{
-    CodeBlockBody, Cursor, Diagnostics, classify_code_block_body, probe_glob, probe_struct_variant,
-    probe_symbol,
+use crate::{
+    cursor::{
+        CodeBlockBody, Cursor, Diagnostics, classify_code_block_body, probe_glob,
+        probe_struct_variant, probe_symbol,
+    },
+    parse_doc_structured::{parse_fields, parse_table},
+    parse_inline::{InlineStop, parse_control, parse_inline_block, parse_inline_stmts},
 };
-use crate::parse_doc_structured::{parse_fields, parse_table};
-use crate::parse_inline::{InlineStop, parse_control, parse_inline_block, parse_inline_stmts};
 
 /// Expand `doc! { ... }` into a `ctl_core::document::Document` expression.
 pub(crate) fn expand_doc(input: TokenStream) -> TokenStream {
@@ -399,16 +401,11 @@ fn parse_notice(
         return;
     };
     let args = Cursor::split_comma_exprs(parens.stream());
-    let Some(level_tokens) = args.first() else {
-        diag.error(
-            parens.span(),
-            "expected notice level: `success`, `warning`, or `error`",
-        );
-        return;
-    };
-    let mut lc = Cursor::new(level_tokens.clone());
-    let level_ident = lc.eat_ident();
-    let level_path = match level_ident.as_ref().map(ToString::to_string).as_deref() {
+    let level_name = args
+        .first()
+        .and_then(|tokens| Cursor::new(tokens.clone()).eat_ident())
+        .map(|ident| ident.to_string());
+    let level_path = match level_name.as_deref() {
         Some("success") => quote!(::ctl_core::document::NoticeLevel::Success),
         Some("warning") => quote!(::ctl_core::document::NoticeLevel::Warning),
         Some("error") => quote!(::ctl_core::document::NoticeLevel::Error),
@@ -420,15 +417,14 @@ fn parse_notice(
             return;
         }
     };
-    let Some(inline) = eat_inline_braces(cursor, span, "notice", diag) else {
-        return;
-    };
-    let code_chain = args.get(1).map(|code_expr| quote!(.code(#code_expr)));
-    stmts.extend(quote! {
-        #doc_ident = #doc_ident.notice(
-            ::ctl_core::document::Notice::new(#level_path, #inline)#code_chain
-        );
-    });
+    if let Some(inline) = eat_inline_braces(cursor, span, "notice", diag) {
+        let code_chain = args.get(1).map(|code_expr| quote!(.code(#code_expr)));
+        stmts.extend(quote! {
+            #doc_ident = #doc_ident.notice(
+                ::ctl_core::document::Notice::new(#level_path, #inline)#code_chain
+            );
+        });
+    }
 }
 
 /// True when `token` is a plain `Ident` matching `expected`.

@@ -1,14 +1,15 @@
 //! The Deserializer reads each scalar as the type a field needs, by the rules
 //! of the format that read it.
 
-use std::collections::BTreeMap;
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 use ctl_input::format::{Fault, JSON, TOML, YAML};
 use indoc::indoc;
 use rstest::rstest;
-use serde::Deserialize;
-use serde::de::{self, Deserializer, Visitor};
+use serde::{
+    Deserialize,
+    de::{self, Deserializer, Visitor},
+};
 use serde_json::{Value, json};
 
 use crate::common::{at, refused, typed};

@@ -1,9 +1,11 @@
 use clap::{Arg, ArgAction, Command, CommandFactory, Parser};
 
 use super::{Detail, detail, document, help_command, try_emit_from};
-use crate::color::ColorMode;
-use crate::flags::{DryRunArgs, OutputArgs};
-use crate::render::RenderOptions;
+use crate::{
+    color::ColorMode,
+    flags::{DryRunArgs, OutputArgs},
+    render::RenderOptions,
+};
 
 #[derive(Parser)]
 #[command(version, about = "toy ctl", arg_required_else_help = true)]

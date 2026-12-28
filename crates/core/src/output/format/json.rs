@@ -1,12 +1,16 @@
 use std::io::{self, Write as _};
 
 use serde::Serialize as _;
-use serde_json::Serializer;
-use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter};
+use serde_json::{
+    Serializer,
+    ser::{CompactFormatter, Formatter, PrettyFormatter},
+};
 
-use crate::format::{Format, FormatName, JSON_ABOUT, Output, RecordWriter, Sink};
-use crate::model::{ErrorBody, SCHEMA_VERSION};
-use crate::view::JsonLayout;
+use crate::{
+    format::{Format, FormatName, JSON_ABOUT, Output, RecordWriter, Sink},
+    model::{ErrorBody, SCHEMA_VERSION},
+    view::JsonLayout,
+};
 
 /// The `json` format: the result serialized as one JSON document.
 ///

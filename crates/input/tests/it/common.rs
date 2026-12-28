@@ -1,13 +1,17 @@
 //! Helpers the integration tests share.
 
-use std::borrow::Cow;
-use std::fmt::Debug;
-use std::path::{Path, PathBuf};
+use std::{
+    borrow::Cow,
+    fmt::Debug,
+    path::{Path, PathBuf},
+};
 
-use ctl_input::Limits;
-use ctl_input::de::deserialize;
-use ctl_input::format::{Format, Reading, Refusal, Resolved};
-use ctl_input::tree::{Node, NodeBody};
+use ctl_input::{
+    Limits,
+    de::deserialize,
+    format::{Format, Reading, Refusal, Resolved},
+    tree::{Node, NodeBody},
+};
 use serde::de::DeserializeOwned;
 
 /// The committed fixture directory under `crates/input/tests/fixtures/`.

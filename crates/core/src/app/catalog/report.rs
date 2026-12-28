@@ -4,8 +4,10 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{CommandCatalog, CommandEntry, CommandHints};
-use crate::document::{Column, Document, Fields, Section, Table};
-use crate::view::Present;
+use crate::{
+    document::{Column, Document, Fields, Section, Table},
+    view::Present,
+};
 
 /// Output payload returned by built-in `<cli> describe [path...]`.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]

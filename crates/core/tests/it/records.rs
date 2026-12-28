@@ -7,17 +7,21 @@
 //! `--mode` picks how the records are produced. A case that talks to the
 //! running child, or closes its pipe, goes through `support/live.rs`; the
 //! others run once and read the output, as `formats.rs` does.
-use std::io::{self, BufRead as _};
-use std::num::NonZeroU8;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::{iter, process};
+use std::{
+    io::{self, BufRead as _},
+    iter,
+    num::NonZeroU8,
+    process,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 use anyhow::anyhow;
-use ctl_core::format::{JSON, Output, Sink};
-use ctl_core::prelude::*;
-use ctl_core::view::{Records, Reply};
-use serde::ser::Error as _;
-use serde::{Serialize, Serializer};
+use ctl_core::{
+    format::{JSON, Output, Sink},
+    prelude::*,
+    view::{Records, Reply},
+};
+use serde::{Serialize, Serializer, ser::Error as _};
 use serde_json::Value;
 
 use crate::common::child::{self, Scope};

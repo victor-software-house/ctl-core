@@ -4,9 +4,11 @@
 //! `max_nodes`. The others name YAML syntax and exist only with `yaml`,
 //! the three replay limits of aliases among them.
 
-use std::fmt;
-use std::path::Path;
-use std::sync::{PoisonError, RwLock};
+use std::{
+    fmt,
+    path::Path,
+    sync::{PoisonError, RwLock},
+};
 
 use bok::With;
 use serde::Deserialize;
@@ -15,9 +17,11 @@ use serde_saphyr::Budget;
 #[cfg(feature = "yaml")]
 use serde_saphyr::options::AliasLimits;
 
-use super::InputError;
-use super::format::Raise;
-use super::formats::{CONFIG_DIR, Formats};
+use super::{
+    InputError,
+    format::Raise,
+    formats::{CONFIG_DIR, Formats},
+};
 
 /// Default path where a repository overrides limits, relative to its root.
 ///

@@ -27,8 +27,10 @@ use node::{NodeDe, Parent};
 use serde::de::DeserializeOwned;
 pub use tagged::Tagged;
 
-use crate::format::{Format, Refusal};
-use crate::tree::Node;
+use crate::{
+    format::{Format, Refusal},
+    tree::Node,
+};
 
 /// Reads a `T` from `node`, a tree `format` read, resolving each scalar by
 /// `format`'s rules.
@@ -50,9 +52,11 @@ use crate::tree::Node;
 /// ```
 /// # #[cfg(feature = "yaml")]
 /// # {
-/// use ctl_input::Limits;
-/// use ctl_input::de::deserialize;
-/// use ctl_input::format::{Format, Reading, YAML};
+/// use ctl_input::{
+///     Limits,
+///     de::deserialize,
+///     format::{Format, Reading, YAML},
+/// };
 /// use serde::Deserialize;
 ///
 /// #[derive(Debug, Deserialize, PartialEq)]

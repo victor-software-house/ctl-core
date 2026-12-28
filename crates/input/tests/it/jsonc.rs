@@ -1,12 +1,13 @@
 //! JSONC grammar: line comments, block comments, trailing commas, exact error
 //! positions after comments, and strict JSON rejections preserved.
 
-use ctl_input::format::{JSON, JSONC};
-use ctl_input::{Input, Limits};
+use ctl_input::{
+    Input, Limits,
+    format::{JSON, JSONC},
+};
 use indoc::indoc;
 use rstest::rstest;
-use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::{Deserialize, de::IgnoredAny};
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct Config {

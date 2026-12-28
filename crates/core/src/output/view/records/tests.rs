@@ -1,13 +1,10 @@
-use std::io::Error as IoError;
-use std::iter;
+use std::{io::Error as IoError, iter};
 
 use anyhow::anyhow;
-use serde::ser::SerializeMap as _;
-use serde::{Serialize, Serializer};
+use serde::{Serialize, Serializer, ser::SerializeMap as _};
 
 use super::{Records, drain, settle};
-use crate::document::Document;
-use crate::view::Present;
+use crate::{document::Document, view::Present};
 
 /// An enum with no `tag = "type"`: it serializes as `{"Tick": {...}}`.
 #[derive(Serialize)]

@@ -1,21 +1,27 @@
-use std::cell::Cell;
-use std::ffi::OsString;
-use std::io::{Error as IoError, ErrorKind};
-use std::process::ExitCode;
-use std::rc::Rc;
+use std::{
+    cell::Cell,
+    ffi::OsString,
+    io::{Error as IoError, ErrorKind},
+    process::ExitCode,
+    rc::Rc,
+};
 
 use clap::{CommandFactory, Parser, Subcommand};
-use ctl_text::Style;
-use ctl_text::anstyle::Effects;
+use ctl_text::{Style, anstyle::Effects};
 use serde::Serialize;
 
-use super::format_select::{is_clap_display, requested_format};
-use super::{App, BrokenPipe};
-use crate::document::{Document, Fields};
-use crate::format::{FormatName, Formats, JSON, PRETTY};
-use crate::render::{RecordStyle, RenderOptions};
-use crate::view::{JsonLayout, Present, View};
-use crate::{ColorMode, OutputArgs, Role, Theme, parser};
+use super::{
+    App, BrokenPipe,
+    format_select::{is_clap_display, requested_format},
+};
+use crate::{
+    ColorMode, OutputArgs, Role, Theme,
+    document::{Document, Fields},
+    format::{FormatName, Formats, JSON, PRETTY},
+    parser,
+    render::{RecordStyle, RenderOptions},
+    view::{JsonLayout, Present, View},
+};
 
 #[derive(Parser)]
 #[command(version, about = "toy")]

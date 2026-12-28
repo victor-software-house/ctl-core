@@ -6,15 +6,17 @@
 //! environment tests do: the workspace denies `set_var`, a case may feed
 //! stdin, and the child's stderr is what a person reads. The parent writes
 //! the fixture files and the child reads them from the root the parent names.
-use std::any::type_name;
-use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::{env, iter, panic};
+use std::{
+    any::type_name,
+    env,
+    io::{self, Write as _},
+    iter, panic,
+    path::{Path, PathBuf},
+    process::Stdio,
+};
 
 use clap::ArgAction;
-use ctl_core::fixture::Suite;
-use ctl_core::prelude::*;
+use ctl_core::{fixture::Suite, prelude::*};
 use serde::Serialize;
 
 use crate::common::child::{self, Scope};

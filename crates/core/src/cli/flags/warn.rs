@@ -1,8 +1,10 @@
 //! Warn on repeated or contradictory shared flags. The last value still wins.
 
-use std::fmt;
-use std::io::{self, Write as _};
-use std::iter::Peekable;
+use std::{
+    fmt,
+    io::{self, Write as _},
+    iter::Peekable,
+};
 
 use crate::{formatdoc, writedoc};
 

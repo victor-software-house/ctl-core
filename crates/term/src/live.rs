@@ -4,14 +4,17 @@
 //! callers render [`Line`]s through `ctl-layout` and hand them here to redraw
 //! in place, clear, or commit permanently.
 
-use std::io::{self, Write};
-use std::slice;
+use std::{
+    io::{self, Write},
+    slice,
+};
 
 use ctl_text::{Line, prefix_len, text_width};
 
-use crate::encode::Encoder;
-use crate::encode::hyperlink::Hyperlinks;
-use crate::terminal::Terminal;
+use crate::{
+    encode::{Encoder, hyperlink::Hyperlinks},
+    terminal::Terminal,
+};
 
 /// DECTCEM sequence that hides the terminal cursor during live redraws.
 const HIDE_CURSOR: &str = "\u{1b}[?25l";

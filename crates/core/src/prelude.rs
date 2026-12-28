@@ -75,7 +75,6 @@ pub use crate::catalog::{
     CommandCatalog, ExamplesLayout, SurfaceCase, SurfaceCrawl, SurfaceCrawlBuilder, SurfaceGroup,
     SurfaceToggle,
 };
-pub use crate::color::ColorMode;
 #[cfg(feature = "document")]
 pub use crate::document::{
     CellLineLimit, CodeBlock, Column, DEFAULT_SPAN_SEPARATOR, Document, Fields, IntoRow, IntoSpans,
@@ -87,12 +86,10 @@ pub use crate::flags::{
     ColorLong, DryRunArgs, EnvPrefix, FormatArgs, FormatLong, OutputArgs, chassis_warnings,
     emit_warnings, warn_opposites,
 };
-pub use crate::format::FormatName;
 #[cfg(feature = "view")]
 pub use crate::format::{Format, Formats, MarkdownOptions, MarkdownTableStyle};
 #[cfg(feature = "help")]
 pub use crate::help::{AgentHelp, AgentHelpPlacement, HelpExamples};
-pub use crate::model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion};
 #[cfg(feature = "cli")]
 pub use crate::parser::verify;
 #[cfg(any(feature = "view", feature = "help"))]
@@ -125,6 +122,11 @@ pub use crate::usage::{
 pub use crate::view::{
     Captured, DEFAULT_JSON_LAYOUT_ENV, DEFAULT_JSON_LAYOUT_ENVS, Destination, JsonLayout, Outcome,
     Present, View,
+};
+pub use crate::{
+    color::ColorMode,
+    format::FormatName,
+    model::{Envelope, ErrorBody, SCHEMA_VERSION, Suggestion},
 };
 #[cfg(feature = "skill")]
 pub use crate::{skill, topic};

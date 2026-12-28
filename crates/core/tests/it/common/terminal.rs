@@ -10,16 +10,22 @@
     reason = "interactive pty test helper panics on spawn or I/O failure"
 )]
 
-use std::io::{Read as _, Write as _};
-use std::process::Child;
-use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::{
+    io::{Read as _, Write as _},
+    process::Child,
+    sync::{
+        Arc,
+        mpsc::{self, Receiver},
+    },
+    thread,
+    time::{Duration, Instant},
+};
 
 use ctl_core::formatdoc;
-use pty_process::Size;
-use pty_process::blocking::{self, Command, Pty};
+use pty_process::{
+    Size,
+    blocking::{self, Command, Pty},
+};
 
 /// The end of every prompt a test sets, which no typed line contains.
 pub(crate) const PROMPT: &str = "READY> ";

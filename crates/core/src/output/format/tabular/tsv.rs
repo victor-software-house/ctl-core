@@ -1,8 +1,12 @@
 use std::io;
 
-use crate::document::{CodeBlock, List, Notice};
-use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
-use crate::format::{Format, FormatName, Output, RecordWriter, Sink, TSV_ABOUT};
+use crate::{
+    document::{CodeBlock, List, Notice},
+    format::{
+        Format, FormatName, Output, RecordWriter, Sink, TSV_ABOUT,
+        tabular::{self, Buffer, Dialect, Place, Source},
+    },
+};
 
 /// The `tsv` format: the result's document as tab-separated lines.
 ///

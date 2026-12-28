@@ -1,7 +1,9 @@
 //! Declared input from JSON: `Input::open` reads a `.json` file by its
 //! extension, and a problem is placed on its line and column.
-use ctl_core::fixture::Suite;
-use ctl_core::input::{Formats, Input};
+use ctl_core::{
+    fixture::Suite,
+    input::{Formats, Input},
+};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize, PartialEq)]

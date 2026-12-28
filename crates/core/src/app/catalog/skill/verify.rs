@@ -1,14 +1,14 @@
 //! Contract, frontmatter, budget, and stub verification for [`SkillDoc`].
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::fmt;
+use std::{collections::BTreeSet, error::Error, fmt};
 
 use ctl_text::StrExt;
 
 use super::{SkillDoc, SkillPart};
-use crate::catalog::CommandCatalog;
-use crate::document::{Block, Document, Span};
+use crate::{
+    catalog::CommandCatalog,
+    document::{Block, Document, Span},
+};
 
 /// Policy controlling whether [`SkillDoc::check_with`] requires usage examples.
 ///

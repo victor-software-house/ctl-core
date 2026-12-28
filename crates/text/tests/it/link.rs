@@ -1,12 +1,10 @@
 //! Link validation and `file://` links.
 
-use std::ffi::OsStr;
-use std::os::unix::ffi::OsStrExt;
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
 
-use ctl_text::anstyle::AnsiColor;
 use ctl_text::{
     Context, Line, Link, LinkError, MAX_LINK_LEN, Overflow, Renderable, Span, Style, TAB_WIDTH,
-    Text,
+    Text, anstyle::AnsiColor,
 };
 use indoc::indoc;
 use rstest::rstest;

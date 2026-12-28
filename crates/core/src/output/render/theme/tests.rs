@@ -1,5 +1,7 @@
-use ctl_text::Style;
-use ctl_text::anstyle::{AnsiColor, Color, Effects};
+use ctl_text::{
+    Style,
+    anstyle::{AnsiColor, Color, Effects},
+};
 
 use super::Theme;
 use crate::document::{NoticeLevel, Role};

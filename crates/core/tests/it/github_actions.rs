@@ -4,10 +4,12 @@
 use std::iter;
 
 use anyhow::bail;
-use ctl_core::fixture::Suite;
-use ctl_core::format::CSV;
-use ctl_core::github_actions::{OutputWriter, format_error_annotation, is_github_actions_flag};
-use ctl_core::prelude::*;
+use ctl_core::{
+    fixture::Suite,
+    format::CSV,
+    github_actions::{OutputWriter, format_error_annotation, is_github_actions_flag},
+    prelude::*,
+};
 use indoc::{formatdoc, indoc};
 use serde::Serialize;
 

@@ -1,7 +1,9 @@
 //! The TOML tree: spans, styles, canonical scalar text and source order.
 
-use ctl_input::format::TOML;
-use ctl_input::tree::{Node, NodeBody, ScalarStyle, ScalarSyntax};
+use ctl_input::{
+    format::TOML,
+    tree::{Node, NodeBody, ScalarStyle, ScalarSyntax},
+};
 use indoc::{formatdoc, indoc};
 use rstest::rstest;
 

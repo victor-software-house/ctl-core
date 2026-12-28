@@ -28,13 +28,12 @@
     doc = "[`TOML`]: crate#cargo-features"
 )]
 
-use std::borrow::Cow;
-use std::error::Error;
-use std::fmt;
-use std::ops::Range;
+use std::{borrow::Cow, error::Error, fmt, ops::Range};
 
-use super::Limits;
-use super::tree::{Node, Scalar, Tag};
+use super::{
+    Limits,
+    tree::{Node, Scalar, Tag},
+};
 use crate::error::messages::{EnglishMessages, Messages, messages};
 #[cfg(feature = "json")]
 pub use crate::formats::json_format::{JSON, Json};
@@ -53,8 +52,10 @@ pub use crate::formats::yaml_format::{YAML, Yaml};
 /// ```
 /// # #[cfg(feature = "yaml")]
 /// # {
-/// use ctl_input::Limits;
-/// use ctl_input::format::{Format, Reading, YAML};
+/// use ctl_input::{
+///     Limits,
+///     format::{Format, Reading, YAML},
+/// };
 ///
 /// let formats: Vec<&'static dyn Format> = vec![&YAML];
 /// let tree = formats[0].read("a: 1\n", &Limits::NONE, Reading::Strict)?;

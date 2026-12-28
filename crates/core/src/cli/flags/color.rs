@@ -1,7 +1,6 @@
 use clap::Args;
 
-use crate::color::ColorMode;
-use crate::flags::resolve_color;
+use crate::{color::ColorMode, flags::resolve_color};
 
 /// `--color` and `--no-color` without the `-c` short flag, for CLIs that
 /// already use `-c` for config.

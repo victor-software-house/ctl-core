@@ -3,8 +3,10 @@
 
 use clap::{Arg, ArgAction, Command};
 
-use crate::input::format::{Format, Resolved, Wanted};
-use crate::input::tree::{Node, NodeBody, Scalar};
+use crate::input::{
+    format::{Format, Resolved, Wanted},
+    tree::{Node, NodeBody, Scalar},
+};
 
 /// What a value turns into.
 #[derive(Debug, Eq, PartialEq)]

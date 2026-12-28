@@ -1,8 +1,10 @@
 //! Declarative multi-step [`Form`] runner supporting conditional steps,
 //! progress counters, and `Shift+Tab` back navigation.
 
-use std::fmt;
-use std::io::{Read, Write};
+use std::{
+    fmt,
+    io::{Read, Write},
+};
 
 use crate::prompt::{NavigationMode, PromptError, PromptSession, StepOutcome, Widget};
 

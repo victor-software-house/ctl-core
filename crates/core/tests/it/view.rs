@@ -1,10 +1,11 @@
 //! One typed model across pretty, colorless, and JSON.
 use std::process::ExitCode;
 
-use ctl_core::format::{JSON, PRETTY};
 use ctl_core::{
     ColorMode, Destination, Document, Envelope, ErrorBody, Fields, JsonLayout, Outcome, Present,
-    View, indoc,
+    View,
+    format::{JSON, PRETTY},
+    indoc,
 };
 use serde::Serialize;
 

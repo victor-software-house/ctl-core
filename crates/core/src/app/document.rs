@@ -5,17 +5,20 @@
 //! The command line wins over the environment, the environment over the
 //! document, and the document over the default.
 
-use std::ffi::OsString;
-use std::path::PathBuf;
+use std::{ffi::OsString, path::PathBuf};
 
 use clap::{Arg, ArgMatches, Command, Id, value_parser};
 
 use self::encode::{Encoded, On, Refusal, encode};
 use super::schema::arg_filter::named;
-use crate::flags::{Placed, levels, placed};
-use crate::input::format::Format;
-use crate::input::tree::{Node, NodeBody};
-use crate::input::{self, FieldPath, Input, InputError, Problem};
+use crate::{
+    flags::{Placed, levels, placed},
+    input::{
+        self, FieldPath, Input, InputError, Problem,
+        format::Format,
+        tree::{Node, NodeBody},
+    },
+};
 
 mod blame;
 mod encode;
@@ -436,23 +439,22 @@ fn join_on_levels(
             )
             .unwrap_or_else(|| InputError::whole(input.name(), "the document is not a mapping")));
         };
-        let Some(selected) = position::selected(command, raw) else {
-            return Err(InputError::whole(
-                input.name(),
-                "cannot tell which command the document fills",
-            ));
-        };
+        let selected = position::selected(command, raw).ok_or_else(|| {
+            InputError::whole(input.name(), "cannot tell which command the document fills")
+        })?;
         let mut problems = Vec::new();
         let planned = reading.plan(entries, &mut problems);
         let kept = reading.vet(planned, &mut problems);
-        if let Some(failed) = InputError::try_new(input.name(), problems) {
-            return Err(failed);
-        }
-        let supplied = kept
-            .iter()
-            .map(|entry| (entry.arg.get_id().clone(), entry.name.to_owned()))
-            .collect();
-        Ok((reading.argv(kept, selected.at), supplied, selected.path))
+        InputError::try_new(input.name(), problems).map_or_else(
+            || {
+                let supplied = kept
+                    .iter()
+                    .map(|entry| (entry.arg.get_id().clone(), entry.name.to_owned()))
+                    .collect();
+                Ok((reading.argv(kept, selected.at), supplied, selected.path))
+            },
+            Err,
+        )
     })??;
     Ok(JoinOutcome {
         argv,

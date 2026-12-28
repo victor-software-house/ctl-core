@@ -6,12 +6,16 @@
 //! reading refuses. An `n_` file is refused. An `i_` file has the verdict its
 //! row gives, and a file with none fails the test, as does a row with no file.
 
-use std::collections::BTreeSet;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
-use ctl_input::format::{Fault, JSON, Reading};
-use ctl_input::{Format, Input, Limits};
+use ctl_input::{
+    Format, Input, Limits,
+    format::{Fault, JSON, Reading},
+};
 use rstest::rstest;
 use serde::de::IgnoredAny;
 

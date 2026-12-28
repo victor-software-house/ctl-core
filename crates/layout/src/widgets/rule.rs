@@ -4,8 +4,10 @@ use std::iter;
 
 use ctl_text::{Context, Line, Measurement, Overflow, Renderable, Text};
 
-use crate::table::glyphs::Glyphs;
-use crate::table::lines::{literal, rule_line};
+use crate::table::{
+    glyphs::Glyphs,
+    lines::{literal, rule_line},
+};
 
 /// Cells a titled rule spends besides the title: two rule characters and a
 /// space before it, and a space after it.

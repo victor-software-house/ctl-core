@@ -13,9 +13,7 @@
 //! [crate quick start](crate#quick-start) shows:
 //!
 //! ```no_run
-//! use ctl_core::completion::CompletionCommand;
-//! use ctl_core::prelude::*;
-//! use ctl_core::shell;
+//! use ctl_core::{completion::CompletionCommand, prelude::*, shell};
 //!
 //! #[derive(Parser)]
 //! struct Cli {
@@ -61,22 +59,29 @@
 //! [`App::completion`]: crate::app::App::completion
 //! [`shell::view`]: crate::shell::view
 
-use std::env;
-use std::ffi::{OsStr, OsString};
-use std::io::{self, Error as IoError, ErrorKind, Write as _};
-use std::path::Path;
-use std::process::ExitCode;
+use std::{
+    env,
+    ffi::{OsStr, OsString},
+    io::{self, Error as IoError, ErrorKind, Write as _},
+    path::Path,
+    process::ExitCode,
+};
 
 use clap::{Command, ValueEnum};
-use clap_complete::CompleteEnv;
 pub use clap_complete::engine::{
     ArgValueCandidates, ArgValueCompleter, CompletionCandidate, PathCompleter,
     SubcommandCandidates, ValueCandidates, ValueCompleter,
 };
-use clap_complete::env::{Bash, Elvish, EnvCompleter, Fish, Powershell, Shells, Zsh};
+use clap_complete::{
+    CompleteEnv,
+    env::{Bash, Elvish, EnvCompleter, Fish, Powershell, Shells, Zsh},
+};
 
-use crate::shell::{Script, Shell};
-use crate::{formatdoc, parser, view};
+use crate::{
+    formatdoc, parser,
+    shell::{Script, Shell},
+    view,
+};
 
 /// The environment variable that turns a run into a completion request.
 ///

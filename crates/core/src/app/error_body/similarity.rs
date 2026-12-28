@@ -5,8 +5,7 @@
 //! match, and Damerau-Levenshtein (optimal string alignment) distance without
 //! pulling `strsim` or enabling Clap's `suggestions` feature.
 
-use clap::error::ErrorKind;
-use clap::{ArgMatches, Command};
+use clap::{ArgMatches, Command, error::ErrorKind};
 use indoc::{formatdoc, indoc};
 
 use crate::model::{ErrorBody, ParseFailure};
@@ -157,19 +156,19 @@ fn attach_subcommand_suggestions(
     active_builtins: &[&str],
     body: &mut ErrorBody,
 ) {
-    if body
+    let already_suggested = body
         .parse
         .as_ref()
-        .is_some_and(|parse| !parse.suggested_subcommands.is_empty())
-    {
-        return;
-    }
-    let query = body
-        .parse
-        .as_ref()
-        .and_then(|parse| parse.subcommand.clone())
-        .or_else(|| find_unknown_subcommand_token(active_cmd, depth, args));
-    let Some(query) = query else {
+        .is_some_and(|parse| !parse.suggested_subcommands.is_empty());
+    let Some(query) = (!already_suggested)
+        .then(|| {
+            body.parse
+                .as_ref()
+                .and_then(|parse| parse.subcommand.clone())
+                .or_else(|| find_unknown_subcommand_token(active_cmd, depth, args))
+        })
+        .flatten()
+    else {
         return;
     };
 
@@ -191,37 +190,34 @@ fn attach_subcommand_suggestions(
     }
 
     let suggestions = rank_labeled_candidates(&query, &pairs, MAX_SUGGESTIONS);
-    if suggestions.is_empty() {
-        return;
+    if !suggestions.is_empty() {
+        apply_pretty_tip(body, &suggestions);
+        let parse = body
+            .parse
+            .take()
+            .unwrap_or_else(|| ParseFailure::new("invalid_subcommand"))
+            .suggested_subcommands(suggestions);
+        *body = body.clone().parse(parse);
     }
-    apply_pretty_tip(body, &suggestions);
-    let parse = body
-        .parse
-        .take()
-        .unwrap_or_else(|| ParseFailure::new("invalid_subcommand"))
-        .suggested_subcommands(suggestions);
-    *body = body.clone().parse(parse);
 }
 
 fn attach_argument_suggestions(active_cmd: &Command, args: &[String], body: &mut ErrorBody) {
-    if body
+    let already_suggested = body
         .parse
         .as_ref()
-        .is_some_and(|parse| !parse.suggested_arguments.is_empty())
-    {
-        return;
-    }
-    let query = body
-        .parse
-        .as_ref()
-        .and_then(|parse| parse.argument.clone())
-        .or_else(|| find_unknown_long_flag(active_cmd, args));
-    let Some(query) = query else {
+        .is_some_and(|parse| !parse.suggested_arguments.is_empty());
+    let Some(query) = (!already_suggested)
+        .then(|| {
+            body.parse
+                .as_ref()
+                .and_then(|parse| parse.argument.clone())
+                .or_else(|| find_unknown_long_flag(active_cmd, args))
+        })
+        .flatten()
+        .filter(|query| query.starts_with("--"))
+    else {
         return;
     };
-    if !query.starts_with("--") {
-        return;
-    }
     let token = query.split('=').next().unwrap_or(&query);
 
     let mut candidates: Vec<String> = Vec::new();
@@ -237,42 +233,42 @@ fn attach_argument_suggestions(active_cmd: &Command, args: &[String], body: &mut
     }
     let refs: Vec<&str> = candidates.iter().map(String::as_str).collect();
     let suggestions = rank_flag_candidates(token, &refs, MAX_SUGGESTIONS);
-    if suggestions.is_empty() {
-        return;
+    if !suggestions.is_empty() {
+        apply_pretty_tip(body, &suggestions);
+        let parse = body
+            .parse
+            .take()
+            .unwrap_or_else(|| ParseFailure::new("unknown_argument"))
+            .suggested_arguments(suggestions);
+        *body = body.clone().parse(parse);
     }
-    apply_pretty_tip(body, &suggestions);
-    let parse = body
-        .parse
-        .take()
-        .unwrap_or_else(|| ParseFailure::new("unknown_argument"))
-        .suggested_arguments(suggestions);
-    *body = body.clone().parse(parse);
 }
 
 fn attach_value_suggestions(active_cmd: &Command, args: &[String], body: &mut ErrorBody) {
-    if body
+    let already_suggested = body
         .parse
         .as_ref()
-        .is_some_and(|parse| !parse.suggested_inputs.is_empty())
-    {
-        return;
-    }
-    let (query, choices) = extract_rejected_choice(active_cmd, args, body.parse.as_ref());
-    let Some(query) = query else {
+        .is_some_and(|parse| !parse.suggested_inputs.is_empty());
+    let Some((query, choices)) = (!already_suggested)
+        .then(|| {
+            let (query, choices) = extract_rejected_choice(active_cmd, args, body.parse.as_ref());
+            query.map(|query| (query, choices))
+        })
+        .flatten()
+    else {
         return;
     };
     let refs: Vec<&str> = choices.iter().map(String::as_str).collect();
     let suggestions = rank_candidates(&query, &refs, MAX_SUGGESTIONS);
-    if suggestions.is_empty() {
-        return;
+    if !suggestions.is_empty() {
+        apply_pretty_tip(body, &suggestions);
+        let parse = body
+            .parse
+            .take()
+            .unwrap_or_else(|| ParseFailure::new("invalid_value"))
+            .suggested_inputs(suggestions);
+        *body = body.clone().parse(parse);
     }
-    apply_pretty_tip(body, &suggestions);
-    let parse = body
-        .parse
-        .take()
-        .unwrap_or_else(|| ParseFailure::new("invalid_value"))
-        .suggested_inputs(suggestions);
-    *body = body.clone().parse(parse);
 }
 
 fn apply_pretty_tip(body: &mut ErrorBody, suggestions: &[String]) {
@@ -427,54 +423,59 @@ fn extract_rejected_choice(
 }
 
 fn flag_takes_next_token(cmd: &Command, token: &str) -> bool {
-    if let Some(rest) = token.strip_prefix("--") {
-        if rest.contains('=') {
-            return false;
-        }
-        return cmd
-            .get_arguments()
-            .find(|arg| arg.get_long() == Some(rest))
-            .is_some_and(|arg| arg.get_action().takes_values());
-    }
-    let mut chars = token.chars();
-    if chars.next() != Some('-') {
-        return false;
-    }
-    if let (Some(short), None) = (chars.next(), chars.next()) {
-        return cmd
-            .get_arguments()
-            .find(|arg| arg.get_short() == Some(short))
-            .is_some_and(|arg| arg.get_action().takes_values());
-    }
-    false
+    token.strip_prefix("--").map_or_else(
+        || {
+            token
+                .strip_prefix('-')
+                .and_then(|rest| {
+                    let mut chars = rest.chars();
+                    let short = chars.next()?;
+                    chars.next().is_none().then_some(short)
+                })
+                .and_then(|short| {
+                    cmd.get_arguments()
+                        .find(|arg| arg.get_short() == Some(short))
+                })
+                .is_some_and(|arg| arg.get_action().takes_values())
+        },
+        |rest| {
+            !rest.contains('=')
+                && cmd
+                    .get_arguments()
+                    .find(|arg| arg.get_long() == Some(rest))
+                    .is_some_and(|arg| arg.get_action().takes_values())
+        },
+    )
 }
 
 fn score_term(needle: &str, candidate: &str) -> Option<(MatchTier, usize)> {
     let hay = candidate.trim().to_ascii_lowercase();
-    if hay.is_empty() {
-        return None;
-    }
-    if needle == hay {
-        return Some((MatchTier::Exact, 0));
-    }
     let needle_len = needle.chars().count();
     let hay_len = hay.chars().count();
-    if needle_len >= 2 && (hay.starts_with(needle) || (hay_len >= 2 && needle.starts_with(&hay))) {
-        return Some((MatchTier::Prefix, hay_len.abs_diff(needle_len)));
+    match hay.as_str() {
+        "" => None,
+        hay if needle == hay => Some((MatchTier::Exact, 0)),
+        hay if needle_len >= 2
+            && (hay.starts_with(needle) || (hay_len >= 2 && needle.starts_with(hay))) =>
+        {
+            Some((MatchTier::Prefix, hay_len.abs_diff(needle_len)))
+        }
+        hay if needle_len >= 3 && hay.contains(needle) => {
+            Some((MatchTier::Substring, hay_len.saturating_sub(needle_len)))
+        }
+        hay => {
+            let distance = damerau_levenshtein(needle, hay);
+            let max_distance = match needle_len {
+                0..=1 => 0,
+                2..=3 => 1,
+                4..=7 => 2,
+                _ => 3,
+            };
+            let longest = needle_len.max(hay_len);
+            (distance > 0 && distance <= max_distance && distance * 2 <= longest)
+                .then_some((MatchTier::EditDistance, distance))
+        }
     }
-    if needle_len >= 3 && hay.contains(needle) {
-        return Some((MatchTier::Substring, hay_len.saturating_sub(needle_len)));
-    }
-    let distance = damerau_levenshtein(needle, &hay);
-    let max_distance = match needle_len {
-        0..=1 => 0,
-        2..=3 => 1,
-        4..=7 => 2,
-        _ => 3,
-    };
-    let longest = needle_len.max(hay_len);
-    (distance > 0 && distance <= max_distance && distance * 2 <= longest)
-        .then_some((MatchTier::EditDistance, distance))
 }
 
 /// Optimal string alignment distance (Damerau-Levenshtein with adjacent

@@ -8,11 +8,11 @@ use super::{
     SkillName, SkillTopic, StubConfig, TopicSlug, assert_unique_topic_names,
     assert_valid_compatibility,
 };
-use crate::catalog::{
-    CommandCatalog, CommandExample, ErrorKindDoc, ExamplesLayout, examples_section,
+use crate::{
+    catalog::{CommandCatalog, CommandExample, ErrorKindDoc, ExamplesLayout, examples_section},
+    document::{Block, Document, Section, Text, doc},
+    format::MarkdownOptions,
 };
-use crate::document::{Block, Document, Section, Text, doc};
-use crate::format::MarkdownOptions;
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {

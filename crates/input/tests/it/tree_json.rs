@@ -4,9 +4,11 @@
 
 use std::mem;
 
-use ctl_input::format::{Fault, JSON, Reading};
-use ctl_input::tree::{Node, NodeBody, ScalarStyle, ScalarSyntax};
-use ctl_input::{Format, Limits};
+use ctl_input::{
+    Format, Limits,
+    format::{Fault, JSON, Reading},
+    tree::{Node, NodeBody, ScalarStyle, ScalarSyntax},
+};
 use indoc::indoc;
 use rstest::rstest;
 

@@ -5,8 +5,10 @@ use std::fmt;
 use anstyle::Style;
 
 use super::link::Link;
-use crate::cells::text_width;
-use crate::sanitize::{is_clean, span_text};
+use crate::{
+    cells::text_width,
+    sanitize::{is_clean, span_text},
+};
 
 /// A run of text in one style, on one line.
 ///

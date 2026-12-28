@@ -6,9 +6,12 @@
 //! `$PAGER` is empty, `cat`, or unavailable to spawn, bytes go straight to
 //! stdout without wrapping or shell expansion.
 
-use std::io::{self, ErrorKind, IsTerminal as _, Write as _};
-use std::process::{Command, ExitCode, Stdio};
-use std::{env, mem};
+use std::{
+    env,
+    io::{self, ErrorKind, IsTerminal as _, Write as _},
+    mem,
+    process::{Command, ExitCode, Stdio},
+};
 
 use super::{Destination, Outcome, Present, View, write_stderr, write_stdout};
 use crate::format::Output;
@@ -67,20 +70,18 @@ pub(crate) fn write_paged_with(
     target: OutputTarget,
     pager_env: Option<&str>,
 ) -> io::Result<()> {
-    if target == OutputTarget::Pipe {
-        return write_stdout(bytes);
-    }
-    let Some(command) = parse_pager_command(pager_env) else {
-        return write_stdout(bytes);
+    let spawned = match target {
+        OutputTarget::Pipe => None,
+        OutputTarget::Terminal => parse_pager_command(pager_env).and_then(|command| {
+            let (program, args) = command.split_first()?;
+            Command::new(program)
+                .args(args)
+                .stdin(Stdio::piped())
+                .spawn()
+                .ok()
+        }),
     };
-    let Some((program, args)) = command.split_first() else {
-        return write_stdout(bytes);
-    };
-    let Ok(mut child) = Command::new(program)
-        .args(args)
-        .stdin(Stdio::piped())
-        .spawn()
-    else {
+    let Some(mut child) = spawned else {
         return write_stdout(bytes);
     };
     if let Some(mut stdin) = child.stdin.take() {

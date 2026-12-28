@@ -1,7 +1,9 @@
 use super::View;
-use crate::color::ColorMode;
-use crate::format::{FormatName, JSON, PRETTY};
-use crate::view::JsonLayout;
+use crate::{
+    color::ColorMode,
+    format::{FormatName, JSON, PRETTY},
+    view::JsonLayout,
+};
 
 #[test]
 fn the_environment_picks_the_json_layout_the_owner_left_open() {

@@ -11,11 +11,13 @@ use std::num::{NonZeroU16, NonZeroUsize};
 
 use ctl_text::{Context, ELLIPSIS, Line, Measurement, Overflow, Renderable, Span, Style, Text};
 
-use self::column::Column;
-use self::frame::{Frame, RowSeparation};
-use self::glyphs::Glyphs;
-use self::lines::{literal, push_cell, rule_line};
-use self::widths::{Extent, Framing, WidthBalance, column_floor, solve};
+use self::{
+    column::Column,
+    frame::{Frame, RowSeparation},
+    glyphs::Glyphs,
+    lines::{literal, push_cell, rule_line},
+    widths::{Extent, Framing, WidthBalance, column_floor, solve},
+};
 
 /// Cells between two columns of an unframed table.
 const GAP: u16 = 2;

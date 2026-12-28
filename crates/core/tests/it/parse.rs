@@ -1,8 +1,9 @@
-use clap::error::ErrorKind;
-use clap::{CommandFactory, FromArgMatches, Parser};
-use ctl_core::flags::{DryRunArgs, OutputArgs, switch};
-use ctl_core::parser::apply_defaults;
-use ctl_core::{ColorMode, FormatName};
+use clap::{CommandFactory, FromArgMatches, Parser, error::ErrorKind};
+use ctl_core::{
+    ColorMode, FormatName,
+    flags::{DryRunArgs, OutputArgs, switch},
+    parser::apply_defaults,
+};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "toy", arg_required_else_help = true)]

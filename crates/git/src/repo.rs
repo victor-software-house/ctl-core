@@ -1,10 +1,11 @@
 //! Pure-Rust `gix` local repository inspection helpers.
 
-use std::error::Error as StdError;
-use std::path::{Path, PathBuf};
+use std::{
+    error::Error as StdError,
+    path::{Path, PathBuf},
+};
 
-use gix::bstr::ByteSlice as _;
-use gix::remote::Direction;
+use gix::{bstr::ByteSlice as _, remote::Direction};
 use thiserror::Error;
 
 /// Failures when opening or inspecting a local Git repository with `gix`.

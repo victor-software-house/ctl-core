@@ -1,8 +1,10 @@
 //! TOML scalars resolve by how they are written, as the `toml` crate reads a
 //! field: a string fills only a string field, and a number only a number.
 
-use ctl_input::format::{Format, Mismatch, Resolved, TOML, Wanted};
-use ctl_input::tree::{NodeBody, Scalar, Tag};
+use ctl_input::{
+    format::{Format, Mismatch, Resolved, TOML, Wanted},
+    tree::{NodeBody, Scalar, Tag},
+};
 use indoc::indoc;
 use rstest::rstest;
 

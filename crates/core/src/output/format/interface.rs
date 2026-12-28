@@ -1,9 +1,10 @@
 use std::io::{self, Write as _};
 
-use crate::document::{Document, Text};
-use crate::format::stream::Each;
-use crate::format::{FormatName, Output, RecordWriter, Sink};
-use crate::model::ErrorBody;
+use crate::{
+    document::{Document, Text},
+    format::{FormatName, Output, RecordWriter, Sink, stream::Each},
+    model::ErrorBody,
+};
 
 /// How a result becomes output: one implementation per `--format` name.
 ///

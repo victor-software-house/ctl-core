@@ -1,8 +1,10 @@
 //! Errors returned by interactive prompt sessions and widgets.
 
-use std::error::Error;
-use std::fmt;
-use std::io::{self, ErrorKind};
+use std::{
+    error::Error,
+    fmt,
+    io::{self, ErrorKind},
+};
 
 /// Failure returned when an interactive prompt cannot start, is cancelled, or
 /// encounters an I/O error.
