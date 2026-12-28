@@ -287,31 +287,32 @@ pub(crate) fn classify_code_block_body(stream: &TokenStream) -> CodeBlockBody {
     let mut iter = stream.clone().into_iter();
     match iter.next() {
         None => CodeBlockBody::Empty,
-        Some(TokenTree::Literal(lit)) => match decode_string_literal(&lit) {
-            None => CodeBlockBody::Expr,
-            Some(decoded) => match (iter.next(), iter.next()) {
-                (None, _) => CodeBlockBody::SingleLiteral(StringLit {
-                    decoded,
-                    span: lit.span(),
-                    raw: lit,
-                }),
-                (Some(TokenTree::Literal(second)), _)
-                    if decode_string_literal(&second).is_some() =>
-                {
-                    CodeBlockBody::MultipleLiterals {
-                        second_span: second.span(),
+        Some(TokenTree::Literal(lit)) => {
+            decode_string_literal(&lit).map_or(CodeBlockBody::Expr, |decoded| {
+                match (iter.next(), iter.next()) {
+                    (None, _) => CodeBlockBody::SingleLiteral(StringLit {
+                        decoded,
+                        span: lit.span(),
+                        raw: lit,
+                    }),
+                    (Some(TokenTree::Literal(second)), _)
+                        if decode_string_literal(&second).is_some() =>
+                    {
+                        CodeBlockBody::MultipleLiterals {
+                            second_span: second.span(),
+                        }
                     }
-                }
-                (Some(TokenTree::Punct(comma)), Some(TokenTree::Literal(second)))
-                    if comma.as_char() == ',' && decode_string_literal(&second).is_some() =>
-                {
-                    CodeBlockBody::MultipleLiterals {
-                        second_span: second.span(),
+                    (Some(TokenTree::Punct(comma)), Some(TokenTree::Literal(second)))
+                        if comma.as_char() == ',' && decode_string_literal(&second).is_some() =>
+                    {
+                        CodeBlockBody::MultipleLiterals {
+                            second_span: second.span(),
+                        }
                     }
+                    (Some(_), _) => CodeBlockBody::Expr,
                 }
-                (Some(_), _) => CodeBlockBody::Expr,
-            },
-        },
+            })
+        }
         Some(_) => CodeBlockBody::Expr,
     }
 }
