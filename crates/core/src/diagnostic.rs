@@ -8,7 +8,6 @@
 //! policy, and serialize them into [`ErrorBody`](crate::model::ErrorBody)
 //! without breaking existing JSON envelopes.
 
-#[cfg(feature = "app")]
 mod bridge;
 mod catalog;
 mod format;
@@ -18,7 +17,6 @@ mod sanitize;
 
 use std::num::NonZeroU8;
 
-#[cfg(feature = "app")]
 pub use bridge::DiagnosticError;
 pub use catalog::BuiltinError;
 pub use format::{

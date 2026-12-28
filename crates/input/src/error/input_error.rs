@@ -11,6 +11,7 @@ use std::{
 
 use bok::With;
 
+#[cfg(feature = "source-context")]
 use super::leading_context::{self, LeadingContext};
 #[cfg(doc)]
 use crate::Input;
@@ -18,16 +19,19 @@ use crate::Place;
 
 /// Default maximum byte budget for a retained [`SourceExcerpt`] when source
 /// context is enabled on [`Input`].
+#[cfg(feature = "source-context")]
 pub const DEFAULT_SOURCE_CONTEXT_BYTES: usize = 4096;
 
 /// Lines of surrounding context kept above and below failing spans when slicing
 /// a bounded [`SourceExcerpt`].
+#[cfg(feature = "source-context")]
 const CONTEXT_LINES: usize = 2;
 
 /// Bounded excerpt of a refused input's source text covering its failing spans.
 ///
 /// Built only when source context retention is enabled on [`Input`], so callers
 /// that leave source context disabled retain zero extra buffer bytes.
+#[cfg(feature = "source-context")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SourceExcerpt {
@@ -37,6 +41,7 @@ pub struct SourceExcerpt {
     leading_context: LeadingContext,
 }
 
+#[cfg(feature = "source-context")]
 impl SourceExcerpt {
     /// Construct a source excerpt directly from its text, 1-based starting
     /// line number, and starting byte offset in the original input.
@@ -144,6 +149,7 @@ impl SourceExcerpt {
     }
 }
 
+#[cfg(feature = "source-context")]
 fn line_offsets(source: &str) -> Vec<usize> {
     let mut offsets = vec![0];
     for (idx, byte) in source.bytes().enumerate() {
@@ -154,6 +160,7 @@ fn line_offsets(source: &str) -> Vec<usize> {
     offsets
 }
 
+#[cfg(feature = "source-context")]
 fn line_index_for_offset(line_starts: &[usize], offset: usize) -> usize {
     match line_starts.binary_search(&offset) {
         Ok(idx) => idx,
@@ -161,6 +168,7 @@ fn line_index_for_offset(line_starts: &[usize], offset: usize) -> usize {
     }
 }
 
+#[cfg(feature = "source-context")]
 fn target_line_window(
     line_starts: &[usize],
     source_len: usize,
@@ -182,6 +190,7 @@ fn target_line_window(
     }
 }
 
+#[cfg(feature = "source-context")]
 fn fit_window_within_budget(
     source: &str,
     line_starts: &[usize],
@@ -263,6 +272,7 @@ pub struct InputError {
     /// The I/O failure, for an input that could not be read.
     io_failure: Option<ErrorKind>,
     /// Optional bounded source excerpt retained for snippet diagnostics.
+    #[cfg(feature = "source-context")]
     source_excerpt: Option<Box<SourceExcerpt>>,
 }
 
@@ -365,6 +375,7 @@ impl InputError {
             name: name.into(),
             problems,
             io_failure: None,
+            #[cfg(feature = "source-context")]
             source_excerpt: None,
         })
     }
@@ -392,6 +403,7 @@ impl InputError {
             name,
             problems: vec![problem],
             io_failure: None,
+            #[cfg(feature = "source-context")]
             source_excerpt: None,
         }
     }
@@ -423,18 +435,21 @@ impl InputError {
 
     /// Bounded source excerpt retained when source context was enabled on the
     /// [`Input`], or `None` when disabled or unavailable.
+    #[cfg(feature = "source-context")]
     #[must_use]
     pub fn source_excerpt(&self) -> Option<&SourceExcerpt> {
         self.source_excerpt.as_deref()
     }
 
     /// Attach a bounded [`SourceExcerpt`] to this error for snippet rendering.
+    #[cfg(feature = "source-context")]
     #[must_use]
     pub fn with_source_excerpt(mut self, excerpt: SourceExcerpt) -> Self {
         self.source_excerpt = Some(Box::new(excerpt));
         self
     }
 
+    #[cfg(feature = "source-context")]
     pub(crate) fn attach_excerpt(mut self, excerpt: Option<SourceExcerpt>) -> Self {
         self.source_excerpt = excerpt.map(Box::new);
         self

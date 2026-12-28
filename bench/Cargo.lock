@@ -176,7 +176,6 @@ name = "ctl-input"
 version = "0.9.0-rc.22"
 dependencies = [
  "bok",
- "ctl-text",
  "document-features",
  "garde",
  "rustix",

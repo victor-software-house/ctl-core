@@ -11,7 +11,9 @@ use std::num::NonZeroU8;
 
 use thiserror::Error;
 
-use super::model::{Diagnostic, Severity};
+use super::model::Diagnostic;
+#[cfg(feature = "app")]
+use super::model::Severity;
 #[cfg(any(
     feature = "input-yaml",
     feature = "input-json",
@@ -24,6 +26,7 @@ use super::{
     model::{LabeledSpan, SourceText, SpanRole, SpanVisibility},
     sanitize::LeadingTruncation,
 };
+#[cfg(feature = "app")]
 use crate::app::CommandError;
 #[cfg(any(
     feature = "input-yaml",
@@ -51,6 +54,7 @@ impl From<DiagnosticError> for Diagnostic {
     }
 }
 
+#[cfg(feature = "app")]
 impl From<&CommandError> for Diagnostic {
     fn from(error: &CommandError) -> Self {
         let code = error.code_name().unwrap_or("ctl.command.failed").to_owned();
@@ -63,6 +67,7 @@ impl From<&CommandError> for Diagnostic {
     }
 }
 
+#[cfg(feature = "app")]
 impl From<CommandError> for Diagnostic {
     fn from(error: CommandError) -> Self {
         Self::from(&error)

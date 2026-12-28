@@ -52,7 +52,12 @@ render = ["document", "unsafe-chars", "dep:ctl-layout", "dep:ctl-term"]
 ## Structured CLI diagnostics with source-span breadcrumbs, underlined labels,
 ## notes, help footers, and pluggable formatters rendered through
 ## `annotate-snippets` using ctl-core's active theme, width, and color policy.
-diagnostics = ["render", "dep:annotate-snippets", "dep:thiserror"]
+diagnostics = [
+  "render",
+  "dep:annotate-snippets",
+  "dep:thiserror",
+  "ctl-input?/source-context",
+]
 
 ## Syntax highlighting for `CodeBlock` blocks in pretty terminal output via
 ## `nishiki`, using pre-baked Shiki themes with zero JSON parsing at run time.
