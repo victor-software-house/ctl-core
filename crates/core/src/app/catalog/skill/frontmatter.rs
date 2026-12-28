@@ -453,13 +453,10 @@ pub struct SkillFrontmatter {
 }
 
 /// Resolved, validated frontmatter ready to emit as YAML.
-pub(crate) struct ResolvedFrontmatter {
+pub(crate) struct ResolvedFrontmatter<'a> {
     pub(crate) name: String,
     pub(crate) description: String,
-    pub(crate) license: Option<String>,
-    pub(crate) compatibility: Option<String>,
-    pub(crate) metadata: BTreeMap<String, String>,
-    pub(crate) allowed_tools: Vec<String>,
+    source: &'a SkillFrontmatter,
 }
 
 impl SkillFrontmatter {
@@ -468,7 +465,7 @@ impl SkillFrontmatter {
         &self,
         fallback_name: &str,
         fallback_description: Option<&str>,
-    ) -> ResolvedFrontmatter {
+    ) -> ResolvedFrontmatter<'_> {
         let name = self
             .name
             .as_deref()
@@ -485,10 +482,7 @@ impl SkillFrontmatter {
         ResolvedFrontmatter {
             name,
             description,
-            license: self.license.clone(),
-            compatibility: self.compatibility.clone(),
-            metadata: self.metadata.clone(),
-            allowed_tools: self.allowed_tools.clone(),
+            source: self,
         }
     }
 
@@ -548,26 +542,26 @@ impl SkillFrontmatter {
     }
 }
 
-impl ResolvedFrontmatter {
+impl ResolvedFrontmatter<'_> {
     /// Emit deterministic YAML frontmatter delimited by `---` lines.
     pub(crate) fn write_yaml(&self, out: &mut String) {
         let _ = writeln!(out, "---");
         let _ = writeln!(out, "name: {}", yaml_scalar(&self.name));
         let _ = writeln!(out, "description: {}", yaml_scalar(&self.description));
-        if let Some(license) = &self.license {
+        if let Some(license) = &self.source.license {
             let _ = writeln!(out, "license: {}", yaml_scalar(license.trim()));
         }
-        if let Some(compatibility) = &self.compatibility {
+        if let Some(compatibility) = &self.source.compatibility {
             let _ = writeln!(out, "compatibility: {}", yaml_scalar(compatibility.trim()));
         }
-        if !self.metadata.is_empty() {
+        if !self.source.metadata.is_empty() {
             let _ = writeln!(out, "metadata:");
-            for (key, val) in &self.metadata {
+            for (key, val) in &self.source.metadata {
                 let _ = writeln!(out, "  {}: {}", yaml_key(key), yaml_scalar(val));
             }
         }
-        if !self.allowed_tools.is_empty() {
-            let joined: Vec<&str> = self.allowed_tools.iter().map(|s| s.trim()).collect();
+        if !self.source.allowed_tools.is_empty() {
+            let joined: Vec<&str> = self.source.allowed_tools.iter().map(|s| s.trim()).collect();
             let _ = writeln!(out, "allowed-tools: {}", yaml_scalar(&joined.join(" ")));
         }
         let _ = writeln!(out, "---");

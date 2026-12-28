@@ -15,9 +15,7 @@ use crate::format::{Fault, Raise, Refusal};
 
 /// A limit a text went past: the field and the value in force.
 pub(crate) struct Exceeded {
-    field: &'static str,
-    limit: String,
-    raise: Raise,
+    fault: Fault,
 }
 
 impl Exceeded {
@@ -37,10 +35,12 @@ impl Exceeded {
     /// The [`Limits`](crate::Limits) `field` the text went past, with the value
     /// in force.
     pub(crate) fn new(field: &'static str, limit: usize, raise: Raise) -> Self {
+        Self::from_parts(field, limit.to_string(), raise)
+    }
+
+    fn from_parts(name: &'static str, limit: String, raise: Raise) -> Self {
         Self {
-            field,
-            limit: limit.to_string(),
-            raise,
+            fault: Fault::Limit { name, limit, raise },
         }
     }
 
@@ -96,11 +96,7 @@ impl Exceeded {
     /// The limit as a refusal of a format's read: the [`Limits`](crate::Limits)
     /// field the text went past, and the value in force.
     pub(crate) fn fault(&self) -> Fault {
-        Fault::Limit {
-            name: self.field,
-            limit: self.limit.clone(),
-            raise: self.raise,
-        }
+        self.fault.clone()
     }
 
     /// The field serde-saphyr reports as breached, with its value in `budget`.
@@ -164,11 +160,7 @@ impl Exceeded {
             ),
             _ => return None,
         };
-        Some(Self {
-            field,
-            limit,
-            raise,
-        })
+        Some(Self::from_parts(field, limit, raise))
     }
 }
 

@@ -57,7 +57,9 @@ skip = [
     { crate = "syn@2", reason = "garde_derive 0.23.0 and cynic-codegen 3.14.0 require syn 2" },
     { crate = "thiserror@1", reason = "cynic-codegen 3.14.0 (optional github-graphql) requires thiserror 1 while ctl-core uses thiserror 2" },
     { crate = "thiserror-impl@1", reason = "cynic-codegen 3.14.0 (optional github-graphql) requires thiserror-impl 1 while ctl-core uses thiserror-impl 2" },
-    { crate = "windows-link@0.2", reason = "windows-sys requires windows-link 0.2 while jni 0.22.5 (via rustls-platform-verifier) requires 0.100" },
+    { crate = "windows-link@0.2", reason = "windows-sys requires windows-link 0.2 while tokio 1.55.0 requires 0.101" },
+    { crate = "windows-link@0.100", reason = "jni 0.22.5 (via rustls-platform-verifier 0.7.1) requires windows-link 0.100 while tokio 1.55.0 requires 0.101" },
+    { crate = "windows-sys@0.52", reason = "errno 0.3.15 (via rustix 1.1.7) requires windows-sys 0.52 while socket2 0.6.7, terminal_size 0.4.4, and winreg 0.56.0 require 0.61" },
 ]
 
 # Declarations repeated outside [workspace.dependencies], and unused entries.

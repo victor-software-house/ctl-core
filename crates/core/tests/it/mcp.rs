@@ -4,7 +4,7 @@ use std::io::Cursor;
 use std::num::NonZeroU8;
 
 use anyhow::Error as AnyhowError;
-use clap::ValueEnum;
+use clap::{Args, ValueEnum};
 use ctl_core::catalog::{CommandHints, CommandMeta};
 use ctl_core::mcp::{McpPolicy, PROTOCOL_VERSION};
 use ctl_core::prelude::*;
@@ -51,17 +51,7 @@ enum DemoCommand {
 #[derive(Subcommand)]
 enum TaskCommand {
     /// Create a named task.
-    Create {
-        /// Task title.
-        #[arg(long)]
-        title: String,
-        /// Execution mode.
-        #[arg(long, value_enum, default_value_t = Mode::Fast)]
-        mode: Mode,
-        /// Optional tag list.
-        #[arg(long)]
-        tag: Vec<String>,
-    },
+    Create(CreatedEntry),
 }
 
 #[derive(Serialize)]
@@ -81,10 +71,16 @@ impl Present for StatusReport {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Args, Serialize)]
 struct CreatedEntry {
+    /// Task title.
+    #[arg(long)]
     title: String,
+    /// Execution mode.
+    #[arg(long, value_enum, default_value_t = Mode::Fast)]
     mode: Mode,
+    /// Optional tag list.
+    #[arg(id = "tag", long = "tag")]
     tags: Vec<String>,
 }
 
@@ -123,9 +119,9 @@ fn handle(cli: DemoCli) -> anyhow::Result<Reply<'static>> {
             entries: 4,
         })),
         DemoCommand::Task {
-            action: TaskCommand::Create { title, mode, tag },
+            action: TaskCommand::Create(entry),
         } => {
-            if title == "duplicate" {
+            if entry.title == "duplicate" {
                 let code = NonZeroU8::MIN.saturating_add(2);
                 return Err(AnyhowError::new(
                     CommandError::new("task `duplicate` already exists")
@@ -133,11 +129,7 @@ fn handle(cli: DemoCli) -> anyhow::Result<Reply<'static>> {
                         .exit_code(code),
                 ));
             }
-            Ok(Reply::single(CreatedEntry {
-                title,
-                mode,
-                tags: tag,
-            }))
+            Ok(Reply::single(entry))
         }
         DemoCommand::Stream { count } => {
             let records = Records::new(
