@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.22](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.21...v0.9.0-rc.22) - 2026-12-28
+
+### Breaking
+
+- Move `normalize_host` and `redact_userinfo` into zero-dependency `ctl-text` and re-export them from `ctl-forge::hosts` and `ctl-git::remote` via `#[doc(inline)] pub use` (source-compatible for callers; marked `patch!` because `rustdoc` JSON does not inline cross-crate re-exports for `cargo-semver-checks`) ([#492](https://github.com/victor-software-house/ctl-core/pull/492)).
+
 ## ctl-core [0.9.0-rc.21](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.20...v0.9.0-rc.21) - 2026-12-28
 
 - Update workspace dependencies (`unicode-width` 0.2.3 and `unicode-segmentation` 1.14.0 on Unicode 18.0.0 parity, `clap_complete` 4.6.12, `erased-serde` 0.4.12, `indoc` 2.0.9, `rustix` 1.1.7, `schemars` 1.2.3, `thiserror` 2.0.24, `tokio` 1.55.0, `toml` 1.2.3, `anstyle` 1.0.15) and refactor struct projections and codegen errors for Copier template `v0.0.257` ([#491](https://github.com/victor-software-house/ctl-core/pull/491)).
