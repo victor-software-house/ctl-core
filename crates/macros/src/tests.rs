@@ -4,8 +4,9 @@
 
 use indoc::indoc;
 use insta::assert_snapshot;
+use litrs::StringLit;
 use prettyplease::unparse;
-use proc_macro2::{Span, TokenStream};
+use proc_macro2::{Span, TokenStream, TokenTree};
 use quote::quote;
 use rstest::rstest;
 use syn::{File, parse2};
@@ -290,5 +291,98 @@ fn macro_parsers_recover_cleanly_from_malformed_and_control_edge_cases(
     assert_eq!(
         expanded.to_string().matches("compile_error !").count(),
         expected_errors
+    );
+}
+
+fn collect_compile_errors(stream: &TokenStream, out: &mut Vec<String>) {
+    let tokens: Vec<TokenTree> = stream.clone().into_iter().collect();
+    for (idx, tt) in tokens.iter().enumerate() {
+        if let TokenTree::Ident(ident) = tt
+            && ident == "compile_error"
+            && let Some(TokenTree::Punct(bang)) = tokens.get(idx + 1)
+            && bang.as_char() == '!'
+            && let Some(TokenTree::Group(args)) = tokens.get(idx + 2)
+            && let Some(TokenTree::Literal(lit)) = args.stream().into_iter().next()
+            && let Ok(parsed) = StringLit::parse(lit.to_string())
+        {
+            out.push(parsed.into_value());
+        } else if let TokenTree::Group(group) = tt {
+            collect_compile_errors(&group.stream(), out);
+        }
+    }
+}
+
+fn compile_errors(stream: &TokenStream) -> Vec<String> {
+    let mut out = Vec::new();
+    collect_compile_errors(stream, &mut out);
+    out
+}
+
+#[rstest]
+#[case::adjacent_literals(
+    expand_doc(quote! {
+        code_block("yaml") {
+            "name: demo"
+            "services:"
+        }
+    }),
+    &[
+        r##"`code_block` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`), which `code_block` auto-dedents at compile time"##,
+    ],
+)]
+#[case::comma_separated_literals(
+    expand_doc(quote! {
+        code_block("yaml") { "name: demo", "services:" }
+    }),
+    &[
+        r##"`code_block` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`), which `code_block` auto-dedents at compile time"##,
+    ],
+)]
+#[case::empty_code_block(
+    expand_doc(quote! {
+        code_block("yaml") {}
+    }),
+    &[
+        r##"empty `code_block`: expected a single multiline string literal (`r#"..."#`) or string expression"##,
+    ],
+)]
+#[case::verbatim_empty_and_adjacent(
+    expand_doc(quote! {
+        verbatim {}
+        verbatim { "a" "b" }
+    }),
+    &[
+        r##"empty `verbatim`: expected a single string literal (`r#"..."#`) or string expression"##,
+        r##"`verbatim` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`)"##,
+    ],
+)]
+#[case::skill_example_code_block(
+    expand_skill(quote! {
+        description: "Manage boxes.",
+        examples {
+            "Multi" => code_block("sh") { "a" "b" },
+            "Empty" => code_block("sh") {},
+        }
+    }),
+    &[
+        r##"`code_block` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`), which `code_block` auto-dedents at compile time"##,
+        r##"empty `code_block`: expected a single multiline string literal (`r#"..."#`) or string expression"##,
+    ],
+)]
+#[case::method_call_expression(
+    expand_doc(quote! {
+        code_block("sh") { "echo hi\n".trim() }
+    }),
+    &[],
+)]
+fn code_block_and_verbatim_diagnostics_recover_into_valid_rust(
+    #[case] expanded: TokenStream,
+    #[case] expected: &[&str],
+) {
+    let _formatted = format_tokens(&expanded);
+    assert_eq!(
+        compile_errors(&expanded),
+        expected,
+        "macro should emit exact compile_error diagnostics for malformed code_block/verbatim bodies"
     );
 }

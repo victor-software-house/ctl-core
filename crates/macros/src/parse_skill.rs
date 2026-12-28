@@ -5,7 +5,8 @@ use quote::{quote, quote_spanned};
 use unindent::unindent;
 
 use crate::cursor::{
-    Cursor, Diagnostics, as_single_string_lit, emit_const_static_setter, probe_glob, probe_symbol,
+    CodeBlockBody, Cursor, Diagnostics, as_single_string_lit, classify_code_block_body,
+    emit_const_static_setter, probe_glob, probe_symbol,
 };
 use crate::parse_doc::{is_ident, parse_known_block};
 use crate::parse_inline::{
@@ -489,19 +490,34 @@ fn parse_example_invocation(cursor: &mut Cursor, diag: &mut Diagnostics) -> Toke
         };
         let _ = cursor.eat_punct(',');
         let src_expr = body_group.stream();
-        if let Some(lit) = as_single_string_lit(&src_expr) {
-            let _ = validate_non_empty(lit.span, &lit.decoded, "example invocation", diag);
-            return if verbatim {
-                src_expr
-            } else {
-                let dedented = unindent(&lit.decoded);
-                quote!(#dedented)
-            };
-        }
-        return if verbatim {
-            src_expr
-        } else {
-            quote!(::ctl_core::document::CodeBlock::dedent_plain(#src_expr).source().to_owned())
+        return match classify_code_block_body(&src_expr) {
+            CodeBlockBody::Empty => {
+                diag.error(
+                    body_group.span(),
+                    r##"empty `code_block`: expected a single multiline string literal (`r#"..."#`) or string expression"##,
+                );
+                quote!("")
+            }
+            CodeBlockBody::MultipleLiterals { second_span } => {
+                diag.error(
+                    second_span,
+                    r##"`code_block` takes a single string literal or expression, not multiple string literals; use one multiline raw string literal (`r#"..."#`), which `code_block` auto-dedents at compile time"##,
+                );
+                quote!("")
+            }
+            CodeBlockBody::SingleLiteral(lit) => {
+                let _ = validate_non_empty(lit.span, &lit.decoded, "example invocation", diag);
+                if verbatim {
+                    src_expr
+                } else {
+                    let dedented = unindent(&lit.decoded);
+                    quote!(#dedented)
+                }
+            }
+            CodeBlockBody::Expr if verbatim => src_expr,
+            CodeBlockBody::Expr => {
+                quote!(::ctl_core::document::CodeBlock::dedent_plain(#src_expr).source().to_owned())
+            }
         };
     }
     let invocation = cursor.collect_until_sep();
