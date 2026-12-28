@@ -135,19 +135,22 @@ pub fn parse_slug(slug: &str) -> Result<RepoSlug, RemoteError> {
 /// host or path, or does not end in a valid `owner/name` path.
 pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
     let trimmed = url.trim();
-    if let Some(rest) = trimmed
+    trimmed
         .strip_prefix("https://")
         .or_else(|| trimmed.strip_prefix("http://"))
         .or_else(|| trimmed.strip_prefix("ssh://"))
-    {
-        parse_scheme_remote(rest, &redact_userinfo(trimmed))
-    } else if trimmed.contains("://") {
-        Err(RemoteError::UnsupportedUrl {
-            url: redact_userinfo(trimmed),
-        })
-    } else {
-        parse_scp_remote(trimmed)
-    }
+        .map_or_else(
+            || {
+                if trimmed.contains("://") {
+                    Err(RemoteError::UnsupportedUrl {
+                        url: redact_userinfo(trimmed),
+                    })
+                } else {
+                    parse_scp_remote(trimmed)
+                }
+            },
+            |rest| parse_scheme_remote(rest, &redact_userinfo(trimmed)),
+        )
 }
 
 fn parse_scheme_remote(rest: &str, redacted: &str) -> Result<RemoteRepo, RemoteError> {
