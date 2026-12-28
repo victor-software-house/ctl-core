@@ -122,10 +122,10 @@ Override and disable paths:
 2. **Source retention memory:** Holding full config files inside `InputError` could allocate for large inputs. Cap retained excerpt context around failing lines (for example, 4 KiB window or source-text opt-in) and measure in `ctl-input` tests.
 3. **Incremental adoption:** Existing `anyhow` call sites continue to work unchanged; migration proceeds crate by crate starting with `ctl-core` and `ctl-input`.
 
-[tasks]: ../../../tasks.yaml
-[error-body-rs]: ../../../crates/core/src/app/error_body.rs
-[model-rs]: ../../../crates/core/src/output/model.rs
-[input-error-rs]: ../../../crates/input/src/error/input_error.rs
+[tasks]: ../../../../tasks.yaml
+[error-body-rs]: ../../../../crates/core/src/app/error_body.rs
+[model-rs]: ../../../../crates/core/src/output/model.rs
+[input-error-rs]: ../../../../crates/input/src/error/input_error.rs
 [bok-repo]: https://github.com/victor-software-house/bok
 [annotate-snippets]: https://docs.rs/annotate-snippets
 [rustc-goal]: https://goals.rust-lang.org/2025h1/annotate-snippets.html

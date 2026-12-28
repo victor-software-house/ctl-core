@@ -1,10 +1,10 @@
-# Error Diagnostics Specification
+# error-diagnostics Specification
 
 ## Purpose
 
 Define the opt-in structured diagnostic model, source-span terminal renderer, JSON envelope mapping, and pluggable formatter contract for `ctl-core`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Structured Diagnostic Model
 
@@ -41,7 +41,7 @@ When output format is JSON (`--json`), `ctl-core` SHALL serialize `Diagnostic` m
 #### Scenario: Serialize diagnostic in JSON mode
 
 - **WHEN** a CLI returns a `Diagnostic` with code `"ctl.input.unknown_key"`, one `LabeledSpan`, and one help entry under `--json`
-- **THEN** stdout emits valid JSON where `error.kind` equals `"ctl.input.unknown_key"`, `error.message` holds the plain title, and source problem coordinates populate `error.problems`
+- **THEN** stderr emits valid JSON where `error.kind` equals `"ctl.input.unknown_key"`, `error.message` holds the plain title, and source problem coordinates populate `error.problems`
 
 ### Requirement: Deferred Localization Formatter
 
@@ -75,5 +75,5 @@ When the `diagnostics` Cargo feature is disabled, `ctl-core` SHALL NOT link `ann
 - **WHEN** `cargo tree --locked -p ctl-core --no-default-features` runs
 - **THEN** `annotate-snippets` does not appear in the resolved dependency graph
 
-[model-rs]: ../../../../../crates/core/src/output/model.rs
-[input-error-rs]: ../../../../../crates/input/src/error/input_error.rs
+[model-rs]: ../../../crates/core/src/output/model.rs
+[input-error-rs]: ../../../crates/input/src/error/input_error.rs

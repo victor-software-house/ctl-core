@@ -38,13 +38,13 @@ None. Existing `ctl-core` tiers remain byte-identical when `diagnostics` is disa
 - Extends [`ErrorBody`][error-body] additively (keeping existing JSON fields backward-compatible) and upgrades [`InputError`][input-error] terminal rendering when source text is attached.
 - Establishes the reference architecture for consumer CLIs and workspace rules.
 
-[tasks]: ../../../tasks.yaml
+[tasks]: ../../../../tasks.yaml
 [design]: design.md
 [rfc-tasks]: tasks.md
-[cargo-toml]: ../../../Cargo.toml
-[ctl-core-error]: ../../../crates/core/src/app/error_body.rs
-[command-error]: ../../../crates/core/src/app/error_body/command_error.rs
-[error-body]: ../../../crates/core/src/output/model.rs
-[input-error]: ../../../crates/input/src/error/input_error.rs
+[cargo-toml]: ../../../../Cargo.toml
+[ctl-core-error]: ../../../../crates/core/src/app/error_body.rs
+[command-error]: ../../../../crates/core/src/app/error_body/command_error.rs
+[error-body]: ../../../../crates/core/src/output/model.rs
+[input-error]: ../../../../crates/input/src/error/input_error.rs
 [bok-repo]: https://github.com/victor-software-house/bok
 [annotate-snippets]: https://docs.rs/annotate-snippets

@@ -31,29 +31,34 @@ Queue row: [CTC-097][tasks].
 - [x] 3.1 Add a reference `src/assets/errors.toml` catalog compiled via `#[derive(bok::Defaults)]` for `ctl-core`'s built-in diagnostic codes and document the pattern in `docs/presentation.md`.
   Verify: `mise run doc` and `mise run check:docs` pass with zero warnings.
   Note (2026-12-28T17:45Z): Added [errors.toml][errors-toml], [catalog.rs][catalog-rs], and section in [presentation.md][presentation-md]; `mise run doc`, `mise run test:doc`, and `mise run check:docs` passed with zero warnings.
-- [ ] 3.2 Pilot `diagnostics` in one CLI (`qctl` or `verctl`) on config and manifest validation errors, measuring release binary size before and after.
+- [x] 3.2 Pilot `diagnostics` in one CLI (`qctl` or `verctl`) on config and manifest validation errors, measuring release binary size before and after.
   Verify: consumer `INSTA_UPDATE=no mise run -c verify` passes with reviewed `insta` diagnostic snapshots and `.text` delta recorded in the PR body.
+  Note (2026-12-28T23:05Z): Piloted `diagnostics` in [qctl PR 249][qctl#249] ([d42d5a1][qctl-d42d5a1]) on `ctl-core` `0.9.0-rc.24` (shipped via [PR 502][ctl-core#502] and [PR 503][ctl-core#503]); Linux x86_64 `lint`, `test`, `test:doc`, `doc`, `deny`, and CI `Verify` passed with 5 reviewed `insta` snapshots, and stripped release `.text` measured `4,174,086` B vs `4,027,798` B (`+146,288` B, `+3.63%`; binary `5,979,944` B vs `5,801,144` B, `+178,800` B).
 - [x] 3.3 Add shared workspace `deny.toml` bans for `miette`, `snafu`, `color-eyre`, `ariadne`, and `codespan-reporting` and require `insta` snapshot tests for user-facing diagnostic output.
   Verify: workspace `deny` check rejects banned diagnostic crates and `openspec validate --all --strict` passes here.
   Note (2026-12-28T17:45Z): Synced [deny.toml][deny-toml] to template release `v0.0.262` banning `snafu`, `color-eyre`, `ariadne`, `codespan-reporting`, and scoping `miette` to test-only `kdl`; `mise run deny` and `openspec validate --all --strict` passed.
 
-[tasks]: ../../../tasks.yaml
-[cargo-toml]: ../../../Cargo.toml
-[core-cargo]: ../../../crates/core/Cargo.toml
-[model-rs]: ../../../crates/core/src/output/model.rs
-[input-error-rs]: ../../../crates/input/src/error/input_error.rs
-[input-lib]: ../../../crates/input/src/lib.rs
-[diagnostic-rs]: ../../../crates/core/src/diagnostic.rs
-[bridge-rs]: ../../../crates/core/src/diagnostic/bridge.rs
-[sanitize-rs]: ../../../crates/core/src/diagnostic/sanitize.rs
-[catalog-rs]: ../../../crates/core/src/diagnostic/catalog.rs
-[errors-toml]: ../../../crates/core/src/assets/errors.toml
-[app-run]: ../../../crates/core/src/app/run.rs
-[output-render]: ../../../crates/core/src/output/render.rs
-[size-rs]: ../../../crates/core/examples/size.rs
-[presentation-md]: ../../../docs/presentation.md
-[diag-snaps]: ../../../crates/core/src/diagnostic/snapshots/ctl_core__diagnostic__tests__diagnostic_plain_width_80.snap
-[it-snaps]: ../../../crates/core/tests/it/snapshots/it__diagnostics__app_diag_direct_json.snap
-[it-diag]: ../../../crates/core/tests/it/diagnostics.rs
-[source-context]: ../../../crates/input/tests/it/source_context.rs
-[deny-toml]: ../../../deny.toml
+[tasks]: ../../../../tasks.yaml
+[cargo-toml]: ../../../../Cargo.toml
+[core-cargo]: ../../../../crates/core/Cargo.toml
+[model-rs]: ../../../../crates/core/src/output/model.rs
+[input-error-rs]: ../../../../crates/input/src/error/input_error.rs
+[input-lib]: ../../../../crates/input/src/lib.rs
+[diagnostic-rs]: ../../../../crates/core/src/diagnostic.rs
+[bridge-rs]: ../../../../crates/core/src/diagnostic/bridge.rs
+[sanitize-rs]: ../../../../crates/core/src/diagnostic/sanitize.rs
+[catalog-rs]: ../../../../crates/core/src/diagnostic/catalog.rs
+[errors-toml]: ../../../../crates/core/src/assets/errors.toml
+[app-run]: ../../../../crates/core/src/app/run.rs
+[output-render]: ../../../../crates/core/src/output/render.rs
+[size-rs]: ../../../../crates/core/examples/size.rs
+[presentation-md]: ../../../../docs/presentation.md
+[diag-snaps]: ../../../../crates/core/src/diagnostic/snapshots/ctl_core__diagnostic__tests__diagnostic_plain_width_80.snap
+[it-snaps]: ../../../../crates/core/tests/it/snapshots/it__diagnostics__app_diag_direct_json.snap
+[it-diag]: ../../../../crates/core/tests/it/diagnostics.rs
+[source-context]: ../../../../crates/input/tests/it/source_context.rs
+[deny-toml]: ../../../../deny.toml
+[qctl#249]: https://github.com/victor-software-house/qctl/pull/249
+[qctl-d42d5a1]: https://github.com/victor-software-house/qctl/commit/d42d5a1862dacf24d1fff538257073caa89a9bb5
+[ctl-core#502]: https://github.com/victor-software-house/ctl-core/pull/502
+[ctl-core#503]: https://github.com/victor-software-house/ctl-core/pull/503
