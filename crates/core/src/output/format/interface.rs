@@ -76,9 +76,7 @@ pub trait Format: Sync {
     /// Returns the error from writing it.
     fn write_error(&self, error: &ErrorBody, sink: &mut Sink<'_>) -> io::Result<()> {
         #[cfg(feature = "diagnostics")]
-        if !self.machine()
-            && let Some((diagnostic, config)) = error.diagnostic()
-        {
+        if let Some((diagnostic, config)) = error.diagnostic() {
             let text = sink.render_diagnostic(diagnostic, config);
             return sink.write_all(text.as_bytes());
         }

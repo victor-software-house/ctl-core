@@ -440,6 +440,38 @@ fn secret_matcher_redacts_multiline_yaml_toml_and_unquoted_scalars() {
 }
 
 #[test]
+fn secret_matcher_redacts_quoted_key_non_json_plain_scalars_and_keeps_json_flow() {
+    let matcher = SecretFieldMatcher::default();
+    let raw = indoc! {r#"
+        "password": 123,456
+        "token": nullish,tail_secret
+        "secret": -abc,def
+        "password": 123, {
+        "host": 8080, "api_key": "sk_live_inline", "port": "bad"
+        "id": 1}, "token": "sk_live_after_brace"
+        "id": 1}, {"password": "sk_live_next_obj"}
+        "id": 1], "token": "sk_live_after_bracket"
+        "password": 123,
+    "#};
+    let ranges = matcher.redact_value_ranges(raw);
+    let sanitized = SanitizedSource::from_raw(raw, &ranges).text;
+    assert_eq!(
+        sanitized,
+        indoc! {r#"
+            "password": <redacted>
+            "token": <redacted>
+            "secret": <redacted>
+            "password": <redacted>
+            "host": 8080, "api_key": <redacted>, "port": "bad"
+            "id": 1}, "token": <redacted>
+            "id": 1}, {"password": <redacted>}
+            "id": 1], "token": <redacted>
+            "password": <redacted>,
+        "#}
+    );
+}
+
+#[test]
 fn secret_matcher_redacts_truncated_mid_line_and_mid_document_excerpts() {
     let matcher = SecretFieldMatcher::default();
 
