@@ -43,20 +43,17 @@ pub enum InputConflicts {
 /// A document read and joined into the command line.
 #[derive(Debug)]
 pub(crate) struct Joined {
-    argv: Vec<OsString>,
+    outcome: JoinOutcome,
     input: Input,
     /// The command as Clap built it to read the command line, whose arguments
     /// display as Clap writes them in an error.
     built: Command,
-    path: Vec<String>,
-    /// The arguments the document supplied, with the key each came from.
-    supplied: Vec<(Id, String)>,
 }
 
 impl Joined {
     /// The command line with the document's tokens in it.
     pub(crate) fn argv(&self) -> &[OsString] {
-        &self.argv
+        &self.outcome.argv
     }
 
     /// The problem on the key or value that `error` is about, when Clap's
@@ -64,16 +61,19 @@ impl Joined {
     /// about the command line, or about no argument at all.
     pub(crate) fn blame(&self, error: &clap::Error) -> Option<InputError> {
         let level = self
+            .outcome
             .path
             .iter()
             .try_fold(&self.built, |level, name| level.find_subcommand(name))?;
         let supplied: Vec<&Arg> = self
+            .outcome
             .supplied
             .iter()
             .filter_map(|(id, _)| level.get_arguments().find(|arg| arg.get_id() == id))
             .collect();
         let blamed = blame::blamed(error, &supplied)?;
         let key = &self
+            .outcome
             .supplied
             .iter()
             .find(|(id, _)| id == blamed.arg.get_id())?
@@ -339,11 +339,9 @@ pub(super) fn join(
         (input, outcome)
     };
     Ok(Some(Joined {
-        argv: outcome.argv,
+        outcome,
         input,
         built: probe,
-        path: outcome.path,
-        supplied: outcome.supplied,
     }))
 }
 
@@ -385,14 +383,13 @@ pub(crate) fn join_input(
             .call()?
     };
     Ok(Joined {
-        argv: outcome.argv,
+        outcome,
         input,
         built: probe,
-        path: outcome.path,
-        supplied: outcome.supplied,
     })
 }
 
+#[derive(Debug)]
 struct JoinOutcome {
     argv: Vec<OsString>,
     supplied: Vec<(Id, String)>,

@@ -12,7 +12,7 @@ use progeny::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use split::split_github_output;
+use split::{SplitError, split_github_output};
 use thiserror::Error;
 use toml::de::Error as TomlError;
 
@@ -65,7 +65,7 @@ pub(crate) enum CodegenError {
     #[error("progeny rejected spec: {0}")]
     Progeny(#[from] progeny::RejectError),
     #[error("split generated output: {0}")]
-    Split(String),
+    Split(#[from] SplitError),
     #[error("render template: {0}")]
     Template(String),
     #[error("generated files are out of date: {0}")]

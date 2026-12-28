@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://github.com/victor-software-house/qctl/releases/download/v0.6.0/tasks.schema.json
-schema_version: 5
+schema_version: 6
 prefix: CTC
 
 style:
@@ -10,7 +10,7 @@ active: CTC-042
 queue:
   - id: CTC-042
     title: Measure a non-generic copy of the help subcommand tree
-    scope: "ctl-core: parser"
+    scope: 'ctl-core: parser'
     outcome: The help subcommand ctl-core declares costs no more .text than it needs.
     blocked_by: []
     acceptance:
@@ -50,7 +50,7 @@ queue:
 
   - id: CTC-048
     title: rawr takes ctl-core 0.7.0 with clap's default features off
-    scope: "rawr: Cargo.toml"
+    scope: 'rawr: Cargo.toml'
     outcome: rawr links ctl-core 0.7.0 and only the clap features its own code needs.
     blocked_by: []
     acceptance:
@@ -64,7 +64,7 @@ queue:
 
   - id: CTC-051
     title: Complete bash, zsh, fish, elvish, PowerShell, and Nushell, with run-time candidates
-    scope: "ctl-core: completion, usage"
+    scope: 'ctl-core: completion, usage'
     outcome: >-
       Every ctl CLI takes its whole completion from ctl-core, and forkctl drops its
       own copy.
@@ -120,7 +120,7 @@ queue:
     title: >-
       Add lightweight local BM25 and trigram search across skill topics and command
       catalog
-    scope: "ctl-core: catalog, skill"
+    scope: 'ctl-core: catalog, skill'
     outcome: >-
       Agents and users can query skill topics and command descriptions with
       zero-database local BM25 and trigram ranking when exact or edit-distance matches are not
@@ -152,7 +152,7 @@ queue:
 
   - id: CTC-097
     title: Standardize structured Rust errors and annotate-snippets source diagnostics
-    scope: "ctl-core: diagnostic, ctl-input"
+    scope: 'ctl-core: diagnostic, ctl-input'
     outcome: >-
       ctl-core provides an opt-in diagnostics feature backed by annotate-snippets
       0.12.18, thiserror 2 domain errors, a DiagnosticFormatter i18n hook, and
@@ -187,7 +187,7 @@ horizon:
     outcome: >-
       One design names how decision and research records in openspec/ are checked,
       and where the checker lives.
-    kind: research
+    reason: research
     open: Binary name and repository not chosen.
     notes:
       - The checker reads the openspec/ layout that qctl already reads for its agreement checks. That reader moves into ctl-core when the checker becomes its second user.
@@ -199,7 +199,7 @@ horizon:
     outcome: >-
       One decision says whether ctl owns the OpenSpec spec and delta checks in Rust
       instead of running the upstream OpenSpec CLI.
-    kind: research
+    reason: research
     open: >-
       Reopen only when one of the triggers in the notes holds; a 2026-10-24 review
       found no reason to rewrite now.
@@ -215,7 +215,7 @@ horizon:
     scope: ctl-layout/, ctl-term/
     outcome: >-
       A CLI draws a panel, a tree and side-by-side columns through ctl-core.
-    kind: deferred
+    reason: deferred
     open: Starts after CTC-034 ships the engine.
     notes:
       - Phase 2 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md, decision 14.
@@ -227,7 +227,7 @@ horizon:
     outcome: >-
       verctl, qctl and forkctl show their instructions as rendered Markdown instead
       of raw text, through a ctl-markdown crate on pulldown-cmark.
-    kind: deferred
+    reason: deferred
     open: Starts after CTC-034 ships the engine.
     notes:
       - Phase 4 of openspec/changes/archive/2026-11-10-terminal-render-engine/design.md, decision 14. Its own crate because pulldown-cmark is a dependency no other leaf needs.
@@ -237,7 +237,7 @@ horizon:
     scope: ctl-surface/
     outcome: >-
       MiniJinja sits in a ctl-surface crate that ctl-core re-exports behind its surface and served features.
-    kind: deferred
+    reason: deferred
     open: >-
       Needs a consumer that renders operator documents without the CLI chassis, or a
       measured build gain.
@@ -250,19 +250,19 @@ horizon:
     outcome: >-
       Every ctl operator document stays in headed sections a reader can scan, and a
       check fails one that grows past a set size.
-    kind: research
-    open: "Choose the mechanism: a prose-style Vale rule on section length, the shared operator templates, or instructions held as structured data that ctl-core renders."
+    reason: research
+    open: 'Choose the mechanism: a prose-style Vale rule on section length, the shared operator templates, or instructions held as structured data that ctl-core renders.'
     notes:
       - verctl instructions held a 473-line Version PR section with no subheading, and its skill held 170 lines under one heading, until a hand split into sections of 22 lines or fewer.
       - The operator asked for oversized sections and headless prose blocks to be forbidden in every operator document, and for the mechanism to be analysed first (operator, 2026-11-10).
 
   - id: CTC-058
     title: Set up a ctl CLI in a repository with one command
-    scope: "ctl-core and every ctl CLI: verctl, qctl, forkctl"
+    scope: 'ctl-core and every ctl CLI: verctl, qctl, forkctl'
     outcome: >-
       A spike shows how one command sets up a ctl CLI in a repository and opens the
       pull request that carries the setup.
-    kind: research
+    reason: research
     open: >-
       Nobody has surveyed what each CLI asks a repository to set up by hand, or how
       an installer could do it.
@@ -275,12 +275,12 @@ horizon:
 
   - id: CTC-059
     title: Run the ctl checks wherever a GitHub App is installed
-    scope: "ctl-core and every ctl CLI: verctl, qctl, forkctl"
+    scope: 'ctl-core and every ctl CLI: verctl, qctl, forkctl'
     outcome: >-
       A spike shows whether a GitHub App can run each ctl CLI check on every pull
       request of the repositories it is installed on, with no workflow in those
       repositories.
-    kind: research
+    reason: research
     open: >-
       Nobody has compared an App with a reusable workflow for running the checks, or
       priced where an App would run them.
@@ -296,7 +296,7 @@ horizon:
       Decide whether a dedicated standalone crate should unify compile-time
       structured production assets and declarative test fixtures and eventually supersede
       ctl-fixture.
-    kind: evaluation
+    reason: evaluation
     open: >-
       Whether a dedicated standalone crate with crisp ergonomics should unify
       compile-time structured production assets (Askama/bakelit-style) and declarative test
@@ -309,7 +309,7 @@ archive:
     title: >-
       Replace SkillProse with native progressive skills, agent help, and global
       similarity suggestions
-    scope: "ctl-core: catalog/skill, cli/help, app/agent, app/error_body, ctl-fixture"
+    scope: 'ctl-core: catalog/skill, cli/help, app/agent, app/error_body, ctl-fixture'
     outcome: >-
       CLIs built on ctl-core ship progressive three-tier skills, configurable agent
       help and error recovery, and zero-dep did-you-mean suggestions across commands,
@@ -384,7 +384,7 @@ archive:
 
   - id: CTC-056
     title: Suggest the missing value in a parse error
-    scope: "app: parse errors"
+    scope: 'app: parse errors'
     outcome: >-
       When a required argument is missing, the error names the full command line to
       run with a value the CLI suggests, for any verb of any ctl CLI, in pretty and JSON
@@ -401,7 +401,7 @@ archive:
 
   - id: CTC-052
     title: Let the usage spec leave hidden commands out
-    scope: "ctl-core: usage"
+    scope: 'ctl-core: usage'
     outcome: >-
       A ctl CLI can publish a usage spec that lists only the commands an operator may
       run.
@@ -442,7 +442,7 @@ archive:
 
   - id: CTC-093
     title: Add built-in roff man-page emission and TTY pager support for skill and describe
-    scope: "ctl-core: man, app/catalog, view"
+    scope: 'ctl-core: man, app/catalog, view'
     outcome: >-
       Any ctl CLI emits roff man pages with zero new dependencies (unblocking
       VER-158) and pages long skill or describe output through $PAGER on interactive TTYs.
@@ -455,7 +455,7 @@ archive:
     title: >-
       Unify Surface into CommandCatalog, move served out, and drop MiniJinja from
       ctl-core
-    scope: "ctl-core: app/catalog, surface, served"
+    scope: 'ctl-core: app/catalog, surface, served'
     outcome: >-
       One Clap command walker drives help, usage-spec, completion, describe, skill,
       mcp, and man pages, served moves out of ctl-core, and minijinja leaves ctl-core
@@ -479,7 +479,7 @@ archive:
   - id: CTC-085
     title: GitHub Actions output writer and automatic top-level failure annotations
     scope: ctl-core
-    outcome: "ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true"
+    outcome: 'ctl-core provides a typed GITHUB_OUTPUT writer and automatically emits a GitHub Actions ::error:: annotation on top-level App failure when GITHUB_ACTIONS=true'
     notes:
       - 2026-12-04, pairs with CTC-036 (progress streams and diagnostics) as a lightweight CI chassis primitive usable before live terminal regions land.
     completed: 2026-12-06T22:08:58
@@ -495,7 +495,7 @@ archive:
       a URL, never carries an escape sequence, while agent shells still see colour in
       the decorated output.
     notes:
-      - "2026-11-17, a CLI that creates a sandbox, run under the agent shell's CLICOLOR_FORCE=1, printed the new sandbox's name in bold into a captured variable; the next copy and remove commands named a sandbox that does not exist. The fix belongs in ctl-core (operator, 2026-11-17)."
+      - 2026-11-17, a CLI that creates a sandbox, run under the agent shell's CLICOLOR_FORCE=1, printed the new sandbox's name in bold into a captured variable; the next copy and remove commands named a sandbox that does not exist. The fix belongs in ctl-core (operator, 2026-11-17).
       - 2026-11-25, CTC-062 makes tsv the piped default, so the handle rule applies to whatever format is the piped default, pretty included when a CLI keeps it for pipes (operator, 2026-11-25).
       - 'Detection is not the gap: the CLICOLOR_FORCE convention exists to colour piped output, and agent shells set it on purpose; docker run -d and gh pr create print their id or URL bare.'
     completed: 2026-12-06T21:53:28
@@ -505,7 +505,7 @@ archive:
 
   - id: CTC-090
     title: Stop wrapping non-TTY stderr error lines at 80 columns
-    scope: "ctl-core: format, view"
+    scope: 'ctl-core: format, view'
     outcome: >-
       Piped or redirected stderr errors write unwrapped lines while interactive
       terminals keep wrapping to terminal width.
@@ -516,7 +516,7 @@ archive:
 
   - id: CTC-089
     title: Keep env-populated options out of parse-error Usage lines
-    scope: "ctl-core: app, error_body"
+    scope: 'ctl-core: app, error_body'
     outcome: >-
       A parse error never lists an env-populated global option as required in its
       pretty Usage line; pretty text matches ErrorBody::usage.
@@ -569,7 +569,7 @@ archive:
 
   - id: CTC-074
     title: Support flags and multiple environment guards in shell_init::Hook
-    scope: "ctl-core: shell_init"
+    scope: 'ctl-core: shell_init'
     outcome: >-
       Hook can invoke flag or multi-word arguments and guard execution on set,
       equals, and unset environment checks across bash, zsh, and fish.
@@ -580,7 +580,7 @@ archive:
     disposition: completed
 
   - id: CTC-073
-    title: "Link spans: clickable OSC 8 hyperlinks in the engine"
+    title: 'Link spans: clickable OSC 8 hyperlinks in the engine'
     scope: ctl-text, ctl-term, ctl-core
     outcome: >-
       A CLI on ctl-core prints a path or URL as a link a terminal can click, and
@@ -595,7 +595,7 @@ archive:
 
   - id: CTC-068
     title: Complete PowerShell and elvish in the completion verb
-    scope: "ctl-core: completion, shell"
+    scope: 'ctl-core: completion, shell'
     outcome: >-
       Every ctl CLI prints completion for PowerShell and elvish, beside bash, zsh,
       and fish.
@@ -624,7 +624,7 @@ archive:
   - id: CTC-060
     title: Read a YAML tag through the declared input
     scope: input
-    outcome: "A CLI reads the tag of a config value through ctl_core::input::Tagged, so a value such as `code_span_size: !override 0` keeps its tag beside the value, an untagged enum included."
+    outcome: 'A CLI reads the tag of a config value through ctl_core::input::Tagged, so a value such as `code_span_size: !override 0` keeps its tag beside the value, an untagged enum included.'
     notes:
       - '2026-11-13, hakkiri HKR-069 marks a forced setting with the YAML tag !override; serde-saphyr 0.0.3 read a tagged node into an untagged enum as the map {override: value}, so the fork patch tagged-plain-value fixed it in vsh-serde-saphyr 0.0.4.'
     plan: openspec/changes/archive/2026-12-06-input-tagged/proposal.md
@@ -650,7 +650,7 @@ archive:
 
   - id: CTC-049
     title: Place a problem under a flattened map on its own line
-    scope: "ctl-core: input"
+    scope: 'ctl-core: input'
     outcome: >-
       A garde problem inside a map that serde flattens into its parent names the path
       the file holds and lands on that line.
@@ -704,7 +704,7 @@ archive:
     disposition: completed
 
   - id: CTC-065
-    title: "Open the input layer: formats any CLI adds or replaces"
+    title: 'Open the input layer: formats any CLI adds or replaces'
     scope: src/input.rs, src/input/
     outcome: >-
       A CLI reads declared input and its argument document through an open set of
@@ -734,7 +734,7 @@ archive:
     disposition: completed
 
   - id: CTC-064
-    title: "Fit every table: wrap down to a floor, then stack rows"
+    title: 'Fit every table: wrap down to a floor, then stack rows'
     scope: ctl-layout, ctl-core render
     outcome: >-
       A table that does not fit the width wraps its cells down to a floor per column
@@ -751,7 +751,7 @@ archive:
 
   - id: CTC-063
     title: Stream records as they are produced, in every format
-    scope: "ctl-core: view, format, flags/output, app"
+    scope: 'ctl-core: view, format, flags/output, app'
     outcome: >-
       A command can return a stream of typed records, and --stream writes each one
       when it is produced, in the order produced, in every format.
@@ -767,8 +767,8 @@ archive:
     disposition: completed
 
   - id: CTC-062
-    title: "Open the output layer: formats any CLI adds or replaces"
-    scope: "ctl-core: format, view, flags/output, app"
+    title: 'Open the output layer: formats any CLI adds or replaces'
+    scope: 'ctl-core: format, view, flags/output, app'
     outcome: >-
       ctl-core defines how a result becomes output through a public format interface,
       and ships pretty, json, tsv, csv and markdown as implementations of it.
@@ -787,7 +787,7 @@ archive:
 
   - id: CTC-077
     title: Add JSONC input format and uniform .config/ discovery with TOML default
-    scope: "ctl-input, ctl-core"
+    scope: ctl-input, ctl-core
     outcome: >-
       ctl-input reads TOML, YAML, zero-dependency JSONC, and JSON with TOML
       first and JSONC before JSON in Formats::builtin(), discovers
@@ -924,7 +924,7 @@ archive:
 
   - id: CTC-054
     title: Place a key as well as a value
-    scope: "ctl-core: input"
+    scope: 'ctl-core: input'
     outcome: >-
       A CLI places a fault on the key it is about, and on the item of a list it is
       about, through one public call.
@@ -938,7 +938,7 @@ archive:
 
   - id: CTC-053
     title: Place every problem through one public field path
-    scope: "ctl-core: input"
+    scope: 'ctl-core: input'
     outcome: >-
       A garde problem, and a problem a CLI raises itself, land on the line of the field they name through one public path type, including under a mapping key that holds dots, stars or slashes.
     notes:
@@ -971,7 +971,7 @@ archive:
 
   - id: CTC-045
     title: Lock the public API before 0.7.0
-    scope: "ctl-core: document, format, model, input, served, flags, completion, shell_init, view, surface"
+    scope: 'ctl-core: document, format, model, input, served, flags, completion, shell_init, view, surface'
     outcome: >-
       Every ctl-core type that can grow does so in a minor release, and every set
       that cannot grow says why.
@@ -985,7 +985,7 @@ archive:
 
   - id: CTC-044
     title: Rename the public names that say kind
-    scope: "ctl-core: flags/warn.rs, view.rs, prelude"
+    scope: 'ctl-core: flags/warn.rs, view.rs, prelude'
     outcome: Every public ctl-core name says what its value is, and none of them uses kind.
     notes:
       - "2026-11-09, operator decision: 0.7.0 is ctl-core's one minor, so its public names stop using kind in it."
@@ -996,7 +996,7 @@ archive:
 
   - id: CTC-034
     title: A terminal rendering engine of our own in place of comfy-table
-    scope: "workspace: ctl-core/, ctl-text/, ctl-layout/, ctl-term/"
+    scope: 'workspace: ctl-core/, ctl-text/, ctl-layout/, ctl-term/'
     outcome: >-
       ctl-core draws every view through its own engine, written once by the writer
       after layout; comfy-table, crossterm and anstream leave every ctl CLI.
@@ -1039,7 +1039,7 @@ archive:
 
   - id: CTC-041
     title: Cut usage-lib, clap defaults, and annotate-snippets from the graph
-    scope: "ctl-core: usage, input, manifests, deny.toml, size gates"
+    scope: 'ctl-core: usage, input, manifests, deny.toml, size gates'
     outcome: >-
       A CLI built on ctl-core links no KDL crate and none of clap’s default features,
       and its YAML loader links no snippet renderer unless a problem report would
@@ -1118,7 +1118,7 @@ archive:
   - id: CTC-029
     title: Only the operator merges the Version PR
     scope: .github/workflows/release.yml, AGENTS.md
-    outcome: "No ctl-core release happens on its own: the release workflow never arms auto-merge on the Version PR."
+    outcome: 'No ctl-core release happens on its own: the release workflow never arms auto-merge on the Version PR.'
     notes:
       - Operator decision 2026-11-02, no repository releases on its own.
     completed: 2026-11-02T14:29:14

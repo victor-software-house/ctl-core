@@ -102,23 +102,6 @@ checksum_source = "mise-versions"
 url = "https://github.com/Fission-AI/OpenSpec/releases/download/v2.4.2/openspec-darwin-arm64.tar.gz"
 url_api = "https://api.github.com/repos/Fission-AI/OpenSpec/releases/assets/917356731"
 
-[[tools."github:victor-software-house/qctl"]]
-version = "0.6.0"
-backend = "github:victor-software-house/qctl"
-specifiers = ["0.6.0"]
-
-[tools."github:victor-software-house/qctl"."platforms.linux-x64"]
-checksum = "sha256:1f175c10b26a4f756b837fa781a5bfd06e8d0c3ffce3f05f5513a7b644a5a91d"
-checksum_source = "mise-versions"
-url = "https://github.com/victor-software-house/qctl/releases/download/v0.6.0/qctl_0.6.0_linux_x64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/qctl/releases/assets/671129124"
-
-[tools."github:victor-software-house/qctl"."platforms.macos-arm64"]
-checksum = "sha256:407793b3a811d4d25f0da008bcead5e3ce9eab18c4554002714c6c288bc662f3"
-checksum_source = "mise-versions"
-url = "https://github.com/victor-software-house/qctl/releases/download/v0.6.0/qctl_0.6.0_macos_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/qctl/releases/assets/671129358"
-
 [[tools.nushell]]
 version = "0.118.0"
 backend = "aqua:nushell/nushell"
@@ -136,20 +119,37 @@ checksum_source = "mise-versions"
 url = "https://github.com/nushell/nushell/releases/download/0.118.0/nu-0.118.0-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/nushell/nushell/releases/assets/907856310"
 
+[[tools."packslip:victor-software-house/qctl"]]
+version = "0.8.0-rc.9"
+backend = "packslip:victor-software-house/qctl"
+specifiers = ["0.8.0-rc.9"]
+
+[tools."packslip:victor-software-house/qctl"."platforms.linux-x64"]
+checksum = "sha256:93562aca81d66019ea1a5a05cf3b545e473aa767c6f704a52e09fdf40385c5c2"
+url = "https://github.com/victor-software-house/qctl/releases/download/v0.8.0-rc.9/qctl_0.8.0-rc.9_linux_x64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336353955" }
+
+[tools."packslip:victor-software-house/qctl"."platforms.macos-arm64"]
+checksum = "sha256:6cd09b88485f2c2d0b8fdd98137c42fb0b452f035e2e7117b53ef0cc9f2fc2a4"
+url = "https://github.com/victor-software-house/qctl/releases/download/v0.8.0-rc.9/qctl_0.8.0-rc.9_macos_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336353955" }
+
 [[tools."packslip:victor-software-house/verctl"]]
-version = "0.10.0-rc.15"
+version = "0.10.0-rc.23"
 backend = "packslip:victor-software-house/verctl"
-specifiers = ["0.10.0-rc.15"]
+specifiers = ["0.10.0-rc.23"]
 
 [tools."packslip:victor-software-house/verctl"."platforms.linux-x64"]
-checksum = "sha256:0fac08b25e55f2e58f8a8b6902e4964ad21bdfb079a3d018feb9e223d202248a"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.15/ver_0.10.0-rc.15_linux_x64.tar.gz"
+checksum = "sha256:4fd6cb3fefeb4ab6318e7fc6a493be1c276f4c827d27ce5cf361a2bf1ff63bc2"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.23/ver_0.10.0-rc.23_linux_x64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 
 [tools."packslip:victor-software-house/verctl"."platforms.macos-arm64"]
-checksum = "sha256:2e7b2fedbccf0137c1e610601b7ba2635c38b675bdae0c2a3f2dd0cb1b13418d"
-url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.15/ver_0.10.0-rc.15_macos_arm64.tar.gz"
+checksum = "sha256:10ca4b59c8a8b05a327f53e8dfb4d87a7c55316cfb408aad95b3d3b7273a846f"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.23/ver_0.10.0-rc.23_macos_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
 repository_ids = { repository = "1336420517" }
 

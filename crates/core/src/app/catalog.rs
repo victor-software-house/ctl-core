@@ -341,31 +341,15 @@ impl CommandCatalog {
     }
 
     fn filtered(&self, predicate: impl Fn(&CommandEntry) -> bool) -> Self {
-        let commands: Vec<CommandEntry> = self
-            .commands
-            .iter()
-            .filter(|entry| predicate(entry))
-            .cloned()
-            .collect();
-        let groups: Vec<CommandGroup> = self
-            .groups
-            .iter()
-            .filter(|group| {
-                commands
-                    .iter()
-                    .any(|entry| entry.path.starts_with(&group.path))
-            })
-            .cloned()
-            .collect();
-        Self {
-            name: self.name.clone(),
-            version: self.version.clone(),
-            about: self.about.clone(),
-            long_about: self.long_about.clone(),
-            arguments: self.arguments.clone(),
-            groups,
-            commands,
-        }
+        let mut catalog = self.clone();
+        catalog.commands.retain(predicate);
+        catalog.groups.retain(|group| {
+            catalog
+                .commands
+                .iter()
+                .any(|entry| entry.path.starts_with(&group.path))
+        });
+        catalog
     }
 }
 

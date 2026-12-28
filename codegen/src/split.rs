@@ -16,8 +16,38 @@ use syn::visit_mut::{self, VisitMut};
 use syn::{
     Attribute, Fields, File, Ident, ImplItem, Item, ItemImpl, Path, PathSegment, Type, parse_quote,
 };
+use thiserror::Error;
 
 use crate::CodegenError;
+
+#[derive(Debug, Error)]
+pub(crate) enum SplitError {
+    #[error("progeny output missing `{file}`")]
+    MissingFile { file: &'static str },
+    #[error("parse {file}: {source}")]
+    ParseRust {
+        file: &'static str,
+        source: syn::Error,
+    },
+    #[error("Operation variant count ({variants}) != TABLE len ({entries})")]
+    OperationTableMismatch { variants: usize, entries: usize },
+    #[error("cannot determine OpenAPI tag for operation `{variant}` (`{rust_name}`)")]
+    UnknownOperationTag { variant: String, rust_name: String },
+    #[error("missing tag for {scope}::{variant}")]
+    MissingVariantTag { scope: String, variant: String },
+    #[error("enum `{name}` not found in operations.rs")]
+    MissingEnum { name: &'static str },
+    #[error("static `TABLE` array not found in operations.rs")]
+    MissingTable,
+    #[error("failed to read `rust_name` from operations::TABLE entry")]
+    MissingEntryRustName,
+    #[error("unrecognized impl target in client.rs")]
+    UnrecognizedImplTarget,
+    #[error("unrecognized top-level item in client.rs")]
+    UnrecognizedClientDeclaration,
+    #[error("cannot map client item `{name}` to an OpenAPI tag")]
+    UnknownClientItemTag { name: String },
+}
 
 #[derive(Template)]
 #[template(path = "generated_mod.rs.j2", escape = "none")]
@@ -182,16 +212,18 @@ pub(crate) fn split_github_output(
 
 fn get_file<'a>(
     files: &'a BTreeMap<camino::Utf8PathBuf, String>,
-    key: &str,
+    key: &'static str,
 ) -> Result<&'a str, CodegenError> {
     files
         .get(Utf8Path::new(key))
         .map(String::as_str)
-        .ok_or_else(|| CodegenError::Split(format!("progeny output missing `{key}`")))
+        .ok_or(CodegenError::Split(SplitError::MissingFile { file: key }))
 }
 
-fn parse_rust(name: &str, src: &str) -> Result<File, CodegenError> {
-    syn::parse_file(src).map_err(|err| CodegenError::Split(format!("parse {name}: {err}")))
+fn parse_rust(name: &'static str, src: &str) -> Result<File, CodegenError> {
+    syn::parse_file(src).map_err(|source| {
+        CodegenError::Split(SplitError::ParseRust { file: name, source })
+    })
 }
 
 fn format_generated(file: &File) -> String {
@@ -323,16 +355,13 @@ fn split_client(
                             .push(Item::Impl(item_impl));
                     }
                     None => {
-                        return Err(CodegenError::Split(
-                            "unrecognized impl target in client.rs".to_owned(),
-                        ));
+                        return Err(CodegenError::Split(SplitError::UnrecognizedImplTarget));
                     }
                 }
             }
             other => {
-                let name = item_primary_name(&other).ok_or_else(|| {
-                    CodegenError::Split("unrecognized top-level item in client.rs".to_owned())
-                })?;
+                let name = item_primary_name(&other)
+                    .ok_or(CodegenError::Split(SplitError::UnrecognizedClientDeclaration))?;
                 let tag = match_client_item_tag(&name, op_index)?;
                 tag_items.entry(tag.to_owned()).or_default().push(other);
             }
@@ -401,7 +430,9 @@ fn match_client_item_tag<'a>(name: &str, op_index: &'a OpIndex) -> Result<&'a st
         .find(|(prefix, _)| name.starts_with(prefix.as_str()))
         .map(|(_, tag)| tag.as_str())
         .ok_or_else(|| {
-            CodegenError::Split(format!("cannot map client item `{name}` to an OpenAPI tag"))
+            CodegenError::Split(SplitError::UnknownClientItemTag {
+                name: name.to_owned(),
+            })
         })
 }
 

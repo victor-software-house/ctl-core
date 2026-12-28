@@ -41,18 +41,28 @@ const fn widen(value: u8) -> u64 {
     u64::from_le_bytes([value, 0, 0, 0, 0, 0, 0, 0])
 }
 
+impl UnicodeVersion {
+    const fn from_tuple((major, minor, update): (u64, u64, u64)) -> Self {
+        Self {
+            major,
+            minor,
+            update,
+        }
+    }
+
+    const fn from_u8_tuple((major, minor, update): (u8, u8, u8)) -> Self {
+        Self {
+            major: widen(major),
+            minor: widen(minor),
+            update: widen(update),
+        }
+    }
+}
+
 /// The Unicode versions behind [`cluster_width`] and [`text_width`].
 pub const UNICODE_VERSIONS: UnicodeVersions = UnicodeVersions {
-    width: UnicodeVersion {
-        major: widen(unicode_width::UNICODE_VERSION.0),
-        minor: widen(unicode_width::UNICODE_VERSION.1),
-        update: widen(unicode_width::UNICODE_VERSION.2),
-    },
-    segmentation: UnicodeVersion {
-        major: unicode_segmentation::UNICODE_VERSION.0,
-        minor: unicode_segmentation::UNICODE_VERSION.1,
-        update: unicode_segmentation::UNICODE_VERSION.2,
-    },
+    width: UnicodeVersion::from_u8_tuple(unicode_width::UNICODE_VERSION),
+    segmentation: UnicodeVersion::from_tuple(unicode_segmentation::UNICODE_VERSION),
 };
 
 /// The width in cells of `cluster`, taken as one extended grapheme cluster.

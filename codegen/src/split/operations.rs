@@ -9,7 +9,7 @@ use syn::{
     Member, Pat, parse_quote,
 };
 
-use super::{cfg_tag, impl_target_name};
+use super::{SplitError, cfg_tag, impl_target_name};
 use crate::CodegenError;
 
 /// Metadata extracted from `operations.rs` mapping each generated operation to
@@ -34,11 +34,10 @@ pub(super) fn build_op_index(
     let variants = extract_enum_variants(operations_file, "Operation")?;
     let table_entries = extract_table_entries(operations_file)?;
     if variants.len() != table_entries.len() {
-        return Err(CodegenError::Split(format!(
-            "Operation variant count ({}) != TABLE len ({})",
-            variants.len(),
-            table_entries.len()
-        )));
+        return Err(CodegenError::Split(SplitError::OperationTableMismatch {
+            variants: variants.len(),
+            entries: table_entries.len(),
+        }));
     }
 
     let mut variant_to_tag = BTreeMap::new();
@@ -56,9 +55,10 @@ pub(super) fn build_op_index(
                     .cloned()
             })
             .ok_or_else(|| {
-                CodegenError::Split(format!(
-                    "cannot determine OpenAPI tag for operation `{variant}` (`{rust_name}`)"
-                ))
+                CodegenError::Split(SplitError::UnknownOperationTag {
+                    variant: variant.clone(),
+                    rust_name: rust_name.clone(),
+                })
             })?;
         variant_to_tag.insert(variant.clone(), tag.clone());
         rust_name_to_tag.insert(rust_name, tag);
@@ -87,10 +87,12 @@ pub(super) fn transform_operations(
 
     let mut entry_arms = Vec::with_capacity(variants.len());
     for (variant, entry_expr) in variants.iter().zip(&table_entries) {
-        let tag = op_index
-            .variant_to_tag
-            .get(variant)
-            .ok_or_else(|| CodegenError::Split(format!("missing tag for Operation::{variant}")))?;
+        let tag = op_index.variant_to_tag.get(variant).ok_or_else(|| {
+            CodegenError::Split(SplitError::MissingVariantTag {
+                scope: "Operation".to_owned(),
+                variant: variant.clone(),
+            })
+        })?;
         let attr = cfg_tag(tag);
         let ident = format_ident!("{variant}");
         let arm: Arm = parse_quote!(#attr Self::#ident => #entry_expr);
@@ -99,10 +101,12 @@ pub(super) fn transform_operations(
 
     let mut route_op_arms = Vec::with_capacity(route_variants.len());
     for variant in &route_variants {
-        let tag = op_index
-            .variant_to_tag
-            .get(variant)
-            .ok_or_else(|| CodegenError::Split(format!("missing tag for Route::{variant}")))?;
+        let tag = op_index.variant_to_tag.get(variant).ok_or_else(|| {
+            CodegenError::Split(SplitError::MissingVariantTag {
+                scope: "Route".to_owned(),
+                variant: variant.clone(),
+            })
+        })?;
         let attr = cfg_tag(tag);
         let ident = format_ident!("{variant}");
         let arm: Arm = parse_quote!(#attr Self::#ident => Operation::#ident);
@@ -139,7 +143,7 @@ pub(super) fn transform_operations(
     Ok(())
 }
 
-fn extract_enum_variants(file: &File, enum_name: &str) -> Result<Vec<String>, CodegenError> {
+fn extract_enum_variants(file: &File, enum_name: &'static str) -> Result<Vec<String>, CodegenError> {
     for item in &file.items {
         if let Item::Enum(item_enum) = item
             && item_enum.ident == enum_name
@@ -151,9 +155,9 @@ fn extract_enum_variants(file: &File, enum_name: &str) -> Result<Vec<String>, Co
                 .collect());
         }
     }
-    Err(CodegenError::Split(format!(
-        "enum `{enum_name}` not found in operations.rs"
-    )))
+    Err(CodegenError::Split(SplitError::MissingEnum {
+        name: enum_name,
+    }))
 }
 
 fn extract_table_entries(file: &File) -> Result<Vec<Expr>, CodegenError> {
@@ -165,9 +169,7 @@ fn extract_table_entries(file: &File) -> Result<Vec<Expr>, CodegenError> {
             return Ok(elems.iter().cloned().collect());
         }
     }
-    Err(CodegenError::Split(
-        "static `TABLE` array not found in operations.rs".to_owned(),
-    ))
+    Err(CodegenError::Split(SplitError::MissingTable))
 }
 
 fn extract_entry_rust_name(expr: &Expr) -> Result<String, CodegenError> {
@@ -182,9 +184,7 @@ fn extract_entry_rust_name(expr: &Expr) -> Result<String, CodegenError> {
             }
         }
     }
-    Err(CodegenError::Split(
-        "failed to read `rust_name` from operations::TABLE entry".to_owned(),
-    ))
+    Err(CodegenError::Split(SplitError::MissingEntryRustName))
 }
 
 fn gate_enum_variants(
@@ -194,7 +194,10 @@ fn gate_enum_variants(
     for variant in &mut item_enum.variants {
         let name = variant.ident.to_string();
         let tag = variant_to_tag.get(&name).ok_or_else(|| {
-            CodegenError::Split(format!("missing tag for {}::{name}", item_enum.ident))
+            CodegenError::Split(SplitError::MissingVariantTag {
+                scope: item_enum.ident.to_string(),
+                variant: name,
+            })
         })?;
         variant.attrs.push(cfg_tag(tag));
     }
@@ -317,9 +320,12 @@ fn gate_all_slice(
                 && let Some(seg) = expr_path.path.segments.last()
             {
                 let name = seg.ident.to_string();
-                let tag = variant_to_tag
-                    .get(&name)
-                    .ok_or_else(|| CodegenError::Split(format!("missing tag for ALL::{name}")))?;
+                let tag = variant_to_tag.get(&name).ok_or_else(|| {
+                    CodegenError::Split(SplitError::MissingVariantTag {
+                        scope: "ALL".to_owned(),
+                        variant: name,
+                    })
+                })?;
                 expr_path.attrs.push(cfg_tag(tag));
             }
         }
