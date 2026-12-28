@@ -41,7 +41,7 @@ When output format is JSON (`--json`), `ctl-core` SHALL serialize `Diagnostic` m
 #### Scenario: Serialize diagnostic in JSON mode
 
 - **WHEN** a CLI returns a `Diagnostic` with code `"ctl.input.unknown_key"`, one `LabeledSpan`, and one help entry under `--json`
-- **THEN** stdout emits valid JSON where `error.kind` equals `"ctl.input.unknown_key"`, `error.message` holds the plain title, and source problem coordinates populate `error.problems`
+- **THEN** stderr emits valid JSON where `error.kind` equals `"ctl.input.unknown_key"`, `error.message` holds the plain title, and source problem coordinates populate `error.problems`
 
 ### Requirement: Deferred Localization Formatter
 
