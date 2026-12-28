@@ -43,20 +43,17 @@ pub enum InputConflicts {
 /// A document read and joined into the command line.
 #[derive(Debug)]
 pub(crate) struct Joined {
-    argv: Vec<OsString>,
+    outcome: JoinOutcome,
     input: Input,
     /// The command as Clap built it to read the command line, whose arguments
     /// display as Clap writes them in an error.
     built: Command,
-    path: Vec<String>,
-    /// The arguments the document supplied, with the key each came from.
-    supplied: Vec<(Id, String)>,
 }
 
 impl Joined {
     /// The command line with the document's tokens in it.
     pub(crate) fn argv(&self) -> &[OsString] {
-        &self.argv
+        &self.outcome.argv
     }
 
     /// The problem on the key or value that `error` is about, when Clap's
@@ -64,16 +61,19 @@ impl Joined {
     /// about the command line, or about no argument at all.
     pub(crate) fn blame(&self, error: &clap::Error) -> Option<InputError> {
         let level = self
+            .outcome
             .path
             .iter()
             .try_fold(&self.built, |level, name| level.find_subcommand(name))?;
         let supplied: Vec<&Arg> = self
+            .outcome
             .supplied
             .iter()
             .filter_map(|(id, _)| level.get_arguments().find(|arg| arg.get_id() == id))
             .collect();
         let blamed = blame::blamed(error, &supplied)?;
         let key = &self
+            .outcome
             .supplied
             .iter()
             .find(|(id, _)| id == blamed.arg.get_id())?
@@ -149,17 +149,22 @@ impl<'a> Reading<'a> {
             .placed
             .iter()
             .any(|entry| entry.depth == self.deepest && entry.arg.is_positional() && entry.given);
-        if given {
-            Some("the command line already gives a positional argument, so give them all there")
-        } else if self.raw.iter().any(|arg| arg == "--") {
-            Some("the command line holds `--`, so give the positional arguments there")
-        } else if self.level.is_allow_missing_positional_set()
-            || self.level.get_positionals().any(Arg::is_last_set)
-        {
-            Some("this command has a last or skippable positional argument, so give them there")
-        } else {
-            None
-        }
+        given
+            .then_some(
+                "the command line already gives a positional argument, so give them all there",
+            )
+            .or_else(|| {
+                self.raw.iter().any(|arg| arg == "--").then_some(
+                    "the command line holds `--`, so give the positional arguments there",
+                )
+            })
+            .or_else(|| {
+                (self.level.is_allow_missing_positional_set()
+                    || self.level.get_positionals().any(Arg::is_last_set))
+                .then_some(
+                    "this command has a last or skippable positional argument, so give them there",
+                )
+            })
     }
 
     /// Encode each entry of the document's mapping.
@@ -326,7 +331,11 @@ pub(super) fn join(
             }))
         })
         .transpose()?;
-    Ok(joined.map(|(input, outcome)| finish_joined(outcome, input, probe)))
+    Ok(joined.map(|(input, outcome)| Joined {
+        outcome,
+        input,
+        built: probe,
+    }))
 }
 
 fn resolve_input_args(at_level: &ArgMatches) -> Option<(&PathBuf, Option<&'static dyn Format>)> {
@@ -370,7 +379,11 @@ pub(crate) fn join_input(
                 "cannot tell which command the document fills",
             ))
         })?;
-    Ok(finish_joined(outcome, input, probe))
+    Ok(Joined {
+        outcome,
+        input,
+        built: probe,
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -381,21 +394,7 @@ struct JoinRequest<'a> {
     reserved: &'a [&'a str],
 }
 
-fn finish_joined(outcome: JoinOutcome, input: Input, built: Command) -> Joined {
-    let JoinOutcome {
-        argv,
-        supplied,
-        path,
-    } = outcome;
-    Joined {
-        argv,
-        input,
-        built,
-        path,
-        supplied,
-    }
-}
-
+#[derive(Debug)]
 struct JoinOutcome {
     argv: Vec<OsString>,
     supplied: Vec<(Id, String)>,

@@ -12,7 +12,7 @@ use progeny::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use split::split_github_output;
+use split::{SplitError, split_github_output};
 use thiserror::Error;
 use toml::de::Error as TomlError;
 
@@ -65,7 +65,7 @@ pub(crate) enum CodegenError {
     #[error("progeny rejected spec: {0}")]
     Progeny(#[from] progeny::RejectError),
     #[error("split generated output: {0}")]
-    Split(String),
+    Split(#[from] SplitError),
     #[error("render template: {0}")]
     Template(String),
     #[error("generated files are out of date: {0}")]
@@ -146,7 +146,7 @@ fn run() -> Result<(), CodegenError> {
     let out_dir = root.join(&manifest.github.out_dir);
     let github_dir = out_dir
         .parent()
-        .ok_or_else(|| CodegenError::Split("out_dir has no parent".to_owned()))?;
+        .ok_or(CodegenError::Split(SplitError::MissingOutDirParent))?;
 
     let mut expected_paths: BTreeSet<PathBuf> = BTreeSet::new();
     let mut stale: Vec<String> = Vec::new();

@@ -273,7 +273,6 @@ ctl-text = { workspace = true, default-features = false }
 ctl-fixture.workspace = true
 insta.workspace = true
 garde = { workspace = true, features = ["derive"] }
-indoc.workspace = true
 kdl.workspace = true
 pty-process.workspace = true
 rstest.workspace = true

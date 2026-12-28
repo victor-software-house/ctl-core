@@ -70,12 +70,9 @@ impl OutputArgs {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self) -> View {
-        build_view(ViewSpec {
-            format: self.format,
-            color: self.color(),
-            quiet: self.quiet,
-            stream: self.stream,
-        })
+        View::requested(self.format, self.color())
+            .quiet(self.quiet)
+            .stream(self.stream)
     }
 }
 
@@ -109,12 +106,9 @@ impl FormatArgs {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> View {
-        build_view(ViewSpec {
-            format: self.format,
-            color,
-            quiet: self.quiet,
-            stream: self.stream,
-        })
+        View::requested(self.format, color)
+            .quiet(self.quiet)
+            .stream(self.stream)
     }
 }
 
@@ -140,33 +134,10 @@ impl FormatLong {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn view(&self, color: ColorMode) -> View {
-        build_view(ViewSpec {
-            format: self.format,
-            color,
-            quiet: self.quiet,
-            stream: self.stream,
-        })
+        View::requested(self.format, color)
+            .quiet(self.quiet)
+            .stream(self.stream)
     }
-}
-
-/// Parsed view flag values shared across [`OutputArgs`], [`FormatArgs`], and
-/// [`FormatLong`].
-#[cfg(feature = "view")]
-#[derive(Clone, Copy)]
-struct ViewSpec {
-    format: Option<FormatName>,
-    color: ColorMode,
-    quiet: bool,
-    stream: bool,
-}
-
-/// Shared [`View`] builder used by [`OutputArgs`], [`FormatArgs`], and
-/// [`FormatLong`].
-#[cfg(feature = "view")]
-fn build_view(spec: ViewSpec) -> View {
-    View::requested(spec.format, spec.color)
-        .quiet(spec.quiet)
-        .stream(spec.stream)
 }
 
 /// The `--json` flag: a shorthand for `--format json`.
@@ -265,21 +236,11 @@ macro_rules! through_flags {
     };
 }
 
-/// The Clap shape of [`OutputArgs`]. [`OutputArgs`] is built from it after the
-/// parse, so its `format` reads `--json`, which `augment_args` adds.
+/// Shared `-c/--color` and `--no-color` Clap flags embedded in [`OutputFlags`].
 #[derive(Args, Default)]
 #[command(about = None, long_about = None)]
-#[group(id = "OutputArgs")]
-struct OutputFlags {
-    /// Output representation.
-    #[arg(
-        short = 'f',
-        long,
-        global = true,
-        value_parser = FormatParser::builtin(),
-        help_heading = "Output"
-    )]
-    format: Option<FormatName>,
+#[group(skip)]
+struct ColorShortFlags {
     /// Pretty-output colour policy. JSON never contains ANSI.
     #[arg(
         short = 'c',
@@ -293,6 +254,14 @@ struct OutputFlags {
     /// Force colourless pretty output. Wins over `--color`.
     #[arg(long, global = true, help_heading = "Output")]
     no_color: bool,
+}
+
+/// Shared `-q/--quiet` and `--stream` Clap flags embedded in all output flag
+/// shapes.
+#[derive(Args, Default)]
+#[command(about = None, long_about = None)]
+#[group(skip)]
+struct OutputSwitchFlags {
     /// Suppress successful pretty output.
     #[arg(short = 'q', long, global = true, help_heading = "Output")]
     quiet: bool,
@@ -301,14 +270,40 @@ struct OutputFlags {
     stream: bool,
 }
 
+/// The Clap shape of [`OutputArgs`]. [`OutputArgs`] is built from it after the
+/// parse, so its `format` reads `--json`, which `augment_args` adds.
+#[derive(Args, Default)]
+#[command(about = None, long_about = None)]
+#[group(
+    id = "OutputArgs",
+    args = ["format", "color", "no_color", "quiet", "stream"]
+)]
+struct OutputFlags {
+    /// Output representation.
+    #[arg(
+        short = 'f',
+        long,
+        global = true,
+        value_parser = FormatParser::builtin(),
+        help_heading = "Output"
+    )]
+    format: Option<FormatName>,
+    #[command(flatten)]
+    color: ColorShortFlags,
+    #[command(flatten)]
+    switches: OutputSwitchFlags,
+}
+
 impl OutputFlags {
     fn resolve(self, matches: &ArgMatches) -> Result<OutputArgs, clap::Error> {
+        let ColorShortFlags { color, no_color } = self.color;
+        let OutputSwitchFlags { quiet, stream } = self.switches;
         Ok(OutputArgs {
             format: resolved_format(self.format, matches)?,
-            color: self.color,
-            no_color: self.no_color,
-            quiet: self.quiet,
-            stream: self.stream,
+            color,
+            no_color,
+            quiet,
+            stream,
         })
     }
 }
@@ -317,10 +312,14 @@ impl From<OutputArgs> for OutputFlags {
     fn from(args: OutputArgs) -> Self {
         Self {
             format: args.format,
-            color: args.color,
-            no_color: args.no_color,
-            quiet: args.quiet,
-            stream: args.stream,
+            color: ColorShortFlags {
+                color: args.color,
+                no_color: args.no_color,
+            },
+            switches: OutputSwitchFlags {
+                quiet: args.quiet,
+                stream: args.stream,
+            },
         }
     }
 }
@@ -331,7 +330,7 @@ through_flags!(OutputArgs, OutputFlags);
 /// parse, so its `format` reads `--json`, which `augment_args` adds.
 #[derive(Args, Default)]
 #[command(about = None, long_about = None)]
-#[group(id = "FormatArgs")]
+#[group(id = "FormatArgs", args = ["format", "quiet", "stream"])]
 struct FormatFlags {
     /// Output representation.
     #[arg(
@@ -342,20 +341,17 @@ struct FormatFlags {
         help_heading = "Output"
     )]
     format: Option<FormatName>,
-    /// Suppress successful pretty output.
-    #[arg(short = 'q', long, global = true, help_heading = "Output")]
-    quiet: bool,
-    /// Write each record when the command produces it.
-    #[arg(long, global = true, help_heading = "Output")]
-    stream: bool,
+    #[command(flatten)]
+    switches: OutputSwitchFlags,
 }
 
 impl FormatFlags {
     fn resolve(self, matches: &ArgMatches) -> Result<FormatArgs, clap::Error> {
+        let OutputSwitchFlags { quiet, stream } = self.switches;
         Ok(FormatArgs {
             format: resolved_format(self.format, matches)?,
-            quiet: self.quiet,
-            stream: self.stream,
+            quiet,
+            stream,
         })
     }
 }
@@ -364,8 +360,10 @@ impl From<FormatArgs> for FormatFlags {
     fn from(args: FormatArgs) -> Self {
         Self {
             format: args.format,
-            quiet: args.quiet,
-            stream: args.stream,
+            switches: OutputSwitchFlags {
+                quiet: args.quiet,
+                stream: args.stream,
+            },
         }
     }
 }
@@ -376,7 +374,7 @@ through_flags!(FormatArgs, FormatFlags);
 /// parse, so its `format` reads `--json`, which `augment_args` adds.
 #[derive(Args, Default)]
 #[command(about = None, long_about = None)]
-#[group(id = "FormatLong")]
+#[group(id = "FormatLong", args = ["format", "quiet", "stream"])]
 struct FormatLongFlags {
     /// Output representation.
     #[arg(
@@ -386,20 +384,17 @@ struct FormatLongFlags {
         help_heading = "Output"
     )]
     format: Option<FormatName>,
-    /// Suppress successful pretty output.
-    #[arg(short = 'q', long, global = true, help_heading = "Output")]
-    quiet: bool,
-    /// Write each record when the command produces it.
-    #[arg(long, global = true, help_heading = "Output")]
-    stream: bool,
+    #[command(flatten)]
+    switches: OutputSwitchFlags,
 }
 
 impl FormatLongFlags {
     fn resolve(self, matches: &ArgMatches) -> Result<FormatLong, clap::Error> {
+        let OutputSwitchFlags { quiet, stream } = self.switches;
         Ok(FormatLong {
             format: resolved_format(self.format, matches)?,
-            quiet: self.quiet,
-            stream: self.stream,
+            quiet,
+            stream,
         })
     }
 }
@@ -408,8 +403,10 @@ impl From<FormatLong> for FormatLongFlags {
     fn from(args: FormatLong) -> Self {
         Self {
             format: args.format,
-            quiet: args.quiet,
-            stream: args.stream,
+            switches: OutputSwitchFlags {
+                quiet: args.quiet,
+                stream: args.stream,
+            },
         }
     }
 }

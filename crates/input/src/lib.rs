@@ -404,16 +404,13 @@ impl Input {
         for line in rest.split_inclusive('\n') {
             if line.trim_end() == "---" {
                 let (matter_text, body) = (rest.get(..offset)?, rest.get(offset + line.len()..)?);
-                let matter = Self {
-                    name: self.name.clone(),
-                    text: matter_text.to_owned(),
-                    lines_before: self.lines_before + 1,
-                    limits: self.limits.clone(),
-                    format: &YAML,
-                    #[cfg(feature = "validate")]
-                    flattened: self.flattened.clone(),
-                    kept: Kept::default(),
-                };
+                let mut matter = Self::new_with_format(&self.name, matter_text, &YAML)
+                    .limits(self.limits.clone());
+                matter.lines_before = self.lines_before + 1;
+                #[cfg(feature = "validate")]
+                {
+                    matter.flattened.clone_from(&self.flattened);
+                }
                 return Some((matter, body));
             }
             offset += line.len();

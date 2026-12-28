@@ -47,32 +47,15 @@ conda_deps = [
 ]
 
 [[tools."github:gungraun/gungraun"]]
-version = "0.20.1"
+version = "0.20.2"
 backend = "github:gungraun/gungraun"
-specifiers = ["0.20.1"]
+specifiers = ["0.20.2"]
 
 [tools."github:gungraun/gungraun"."platforms.linux-x64"]
-checksum = "sha256:4acaa0b2ff3fc4ea30270d10f48c5db940986f13677d769efed40da9f0823522"
+checksum = "sha256:4e0e54fded2307d029f44dc55d90228547c8cd7b2f4d819dca92721d2ac5c9ef"
 checksum_source = "mise-versions"
-url = "https://github.com/gungraun/gungraun/releases/download/v0.20.1/gungraun-runner-v0.20.1-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/gungraun/gungraun/releases/assets/804183827"
-
-[[tools."github:victor-software-house/qctl"]]
-version = "0.6.0"
-backend = "github:victor-software-house/qctl"
-specifiers = ["0.6.0"]
-
-[tools."github:victor-software-house/qctl"."platforms.linux-x64"]
-checksum = "sha256:1f175c10b26a4f756b837fa781a5bfd06e8d0c3ffce3f05f5513a7b644a5a91d"
-checksum_source = "mise-versions"
-url = "https://github.com/victor-software-house/qctl/releases/download/v0.6.0/qctl_0.6.0_linux_x64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/qctl/releases/assets/671129124"
-
-[tools."github:victor-software-house/qctl"."platforms.macos-arm64"]
-checksum = "sha256:407793b3a811d4d25f0da008bcead5e3ce9eab18c4554002714c6c288bc662f3"
-checksum_source = "mise-versions"
-url = "https://github.com/victor-software-house/qctl/releases/download/v0.6.0/qctl_0.6.0_macos_arm64.tar.gz"
-url_api = "https://api.github.com/repos/victor-software-house/qctl/releases/assets/671129358"
+url = "https://github.com/gungraun/gungraun/releases/download/v0.20.2/gungraun-runner-v0.20.2-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/gungraun/gungraun/releases/assets/919729976"
 
 [[tools.nushell]]
 version = "0.118.0"
@@ -84,3 +67,20 @@ checksum = "sha256:914a5c3ba77a5c9395400247fd132de523b94026c16ff26921434a7ecd67c
 checksum_source = "mise-versions"
 url = "https://github.com/nushell/nushell/releases/download/0.118.0/nu-0.118.0-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/nushell/nushell/releases/assets/907812292"
+
+[[tools."packslip:victor-software-house/qctl"]]
+version = "0.8.0-rc.9"
+backend = "packslip:victor-software-house/qctl"
+specifiers = ["0.8.0-rc.9"]
+
+[tools."packslip:victor-software-house/qctl"."platforms.linux-x64"]
+checksum = "sha256:93562aca81d66019ea1a5a05cf3b545e473aa767c6f704a52e09fdf40385c5c2"
+url = "https://github.com/victor-software-house/qctl/releases/download/v0.8.0-rc.9/qctl_0.8.0-rc.9_linux_x64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336353955" }
+
+[tools."packslip:victor-software-house/qctl"."platforms.macos-arm64"]
+checksum = "sha256:6cd09b88485f2c2d0b8fdd98137c42fb0b452f035e2e7117b53ef0cc9f2fc2a4"
+url = "https://github.com/victor-software-house/qctl/releases/download/v0.8.0-rc.9/qctl_0.8.0-rc.9_macos_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336353955" }

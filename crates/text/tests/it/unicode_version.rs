@@ -4,7 +4,7 @@
 use ctl_text::{UNICODE_VERSIONS, UnicodeVersion};
 
 const PINNED: UnicodeVersion = UnicodeVersion {
-    major: 17,
+    major: 18,
     minor: 0,
     update: 0,
 };

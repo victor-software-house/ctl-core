@@ -125,11 +125,11 @@ impl<'de> Deserializer<'de> for KeyedDe<'de> {
         let Some(key_index) = find_key(entries, self.node.format(), self.key) else {
             return Err(DeError::missing_field(self.key));
         };
-        visitor.visit_enum(KeyedEnumAccess {
+        visitor.visit_enum(KeyedEnumAccess(KeyedSlice {
             format: self.node.format(),
             entries,
             key_index,
-        })
+        }))
     }
 
     forward_to_deserialize_any! {
@@ -151,11 +151,14 @@ fn find_key(entries: &[(Node, Node)], format: &'static dyn Format, target: &str)
     })
 }
 
-struct KeyedEnumAccess<'de> {
+#[derive(Clone, Copy)]
+struct KeyedSlice<'de> {
     format: &'static dyn Format,
     entries: &'de [(Node, Node)],
     key_index: usize,
 }
+
+struct KeyedEnumAccess<'de>(KeyedSlice<'de>);
 
 impl<'de> EnumAccess<'de> for KeyedEnumAccess<'de> {
     type Error = Error;
@@ -165,39 +168,29 @@ impl<'de> EnumAccess<'de> for KeyedEnumAccess<'de> {
         self,
         seed: V,
     ) -> Result<(V::Value, Self::Variant), Error> {
-        let Some((key_node, value_node)) = self.entries.get(self.key_index) else {
+        let Some((key_node, value_node)) = self.0.entries.get(self.0.key_index) else {
             return Err(Error::expected_shape(
                 "a mapping with the variant key",
                 "missing variant key".to_owned(),
             ));
         };
-        let variant = NodeDe::new(value_node, self.format, Parent::Key(key_node)).seeded(seed)?;
-        Ok((
-            variant,
-            KeyedVariant {
-                format: self.format,
-                entries: self.entries,
-                key_index: self.key_index,
-            },
-        ))
+        let variant = NodeDe::new(value_node, self.0.format, Parent::Key(key_node)).seeded(seed)?;
+        Ok((variant, KeyedVariant(self.0)))
     }
 }
 
-struct KeyedVariant<'de> {
-    format: &'static dyn Format,
-    entries: &'de [(Node, Node)],
-    key_index: usize,
-}
+struct KeyedVariant<'de>(KeyedSlice<'de>);
 
 impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
     type Error = Error;
 
     fn unit_variant(self) -> Result<(), Error> {
         if let Some((_, (key, _))) = self
+            .0
             .entries
             .iter()
             .enumerate()
-            .find(|(index, _)| *index != self.key_index)
+            .find(|(index, _)| *index != self.0.key_index)
         {
             return Err(Error::expected_shape(
                 "no entries besides the variant key",
@@ -209,11 +202,7 @@ impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, Error> {
-        seed.deserialize(RestMappingDe {
-            format: self.format,
-            entries: self.entries,
-            key_index: self.key_index,
-        })
+        seed.deserialize(RestMappingDe(self.0))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _visitor: V) -> Result<V::Value, Error> {
@@ -228,7 +217,7 @@ impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
         _fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        let mut access = RestEntries::new(self.entries, self.key_index, self.format);
+        let mut access = RestEntries::new(self.0);
         visitor
             .visit_map(&mut access)
             .map_err(|error| NodeDe::claim_duplicate(error, access.last_key()))
@@ -237,21 +226,17 @@ impl<'de> VariantAccess<'de> for KeyedVariant<'de> {
 
 /// The remaining entries of a keyed enum mapping, skipping the variant key.
 struct RestEntries<'de> {
-    entries: &'de [(Node, Node)],
+    slice: KeyedSlice<'de>,
     index: usize,
-    skip: usize,
-    format: &'static dyn Format,
     key: Option<&'de Node>,
     node: Option<&'de Node>,
 }
 
 impl<'de> RestEntries<'de> {
-    fn new(entries: &'de [(Node, Node)], skip: usize, format: &'static dyn Format) -> Self {
+    fn new(slice: KeyedSlice<'de>) -> Self {
         Self {
-            entries,
+            slice,
             index: 0,
-            skip,
-            format,
             key: None,
             node: None,
         }
@@ -269,44 +254,42 @@ impl<'de> MapAccess<'de> for RestEntries<'de> {
         &mut self,
         seed: K,
     ) -> Result<Option<K::Value>, Error> {
-        if self.index == self.skip {
+        if self.index == self.slice.key_index {
             self.index += 1;
         }
-        let Some((key, value)) = self.entries.get(self.index) else {
+        let Some((key, value)) = self.slice.entries.get(self.index) else {
             return Ok(None);
         };
         self.index += 1;
         self.key = Some(key);
         self.node = Some(value);
-        NodeDe::new(key, self.format, Parent::Element)
+        NodeDe::new(key, self.slice.format, Parent::Element)
             .seeded(seed)
             .map(Some)
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
-        next_map_value_seed(self.key, self.node.take(), self.format, seed)
+        next_map_value_seed(self.key, self.node.take(), self.slice.format, seed)
     }
 
     fn size_hint(&self) -> Option<usize> {
-        let remaining = self.entries.len().saturating_sub(self.index);
-        let adjust = usize::from(self.index <= self.skip && self.skip < self.entries.len());
+        let remaining = self.slice.entries.len().saturating_sub(self.index);
+        let adjust = usize::from(
+            self.index <= self.slice.key_index && self.slice.key_index < self.slice.entries.len(),
+        );
         Some(remaining.saturating_sub(adjust))
     }
 }
 
 /// Deserializes a newtype variant's payload from the mapping's remaining
 /// entries, rejecting scalar or sequence payloads on the mapping node.
-struct RestMappingDe<'de> {
-    format: &'static dyn Format,
-    entries: &'de [(Node, Node)],
-    key_index: usize,
-}
+struct RestMappingDe<'de>(KeyedSlice<'de>);
 
 impl<'de> Deserializer<'de> for RestMappingDe<'de> {
     type Error = Error;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        let mut access = RestEntries::new(self.entries, self.key_index, self.format);
+        let mut access = RestEntries::new(self.0);
         visitor
             .visit_map(&mut access)
             .map_err(|error| NodeDe::claim_duplicate(error, access.last_key()))

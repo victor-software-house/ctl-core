@@ -41,18 +41,28 @@ const fn widen(value: u8) -> u64 {
     u64::from_le_bytes([value, 0, 0, 0, 0, 0, 0, 0])
 }
 
+impl UnicodeVersion {
+    const fn from_tuple((major, minor, update): (u64, u64, u64)) -> Self {
+        Self {
+            major,
+            minor,
+            update,
+        }
+    }
+
+    const fn from_u8_tuple((major, minor, update): (u8, u8, u8)) -> Self {
+        Self {
+            major: widen(major),
+            minor: widen(minor),
+            update: widen(update),
+        }
+    }
+}
+
 /// The Unicode versions behind [`cluster_width`] and [`text_width`].
 pub const UNICODE_VERSIONS: UnicodeVersions = UnicodeVersions {
-    width: UnicodeVersion {
-        major: widen(unicode_width::UNICODE_VERSION.0),
-        minor: widen(unicode_width::UNICODE_VERSION.1),
-        update: widen(unicode_width::UNICODE_VERSION.2),
-    },
-    segmentation: UnicodeVersion {
-        major: unicode_segmentation::UNICODE_VERSION.0,
-        minor: unicode_segmentation::UNICODE_VERSION.1,
-        update: unicode_segmentation::UNICODE_VERSION.2,
-    },
+    width: UnicodeVersion::from_u8_tuple(unicode_width::UNICODE_VERSION),
+    segmentation: UnicodeVersion::from_tuple(unicode_segmentation::UNICODE_VERSION),
 };
 
 /// The width in cells of `cluster`, taken as one extended grapheme cluster.
@@ -108,4 +118,20 @@ pub(crate) fn is_break_space(character: char) -> bool {
 /// Whether every character of `cluster` may end a word.
 pub(crate) fn is_space(cluster: &str) -> bool {
     cluster.chars().all(is_break_space)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::UnicodeVersion;
+
+    #[test]
+    fn unicode_version_tuple_constructors_match_fields() {
+        let expected = UnicodeVersion {
+            major: 18,
+            minor: 0,
+            update: 0,
+        };
+        assert_eq!(UnicodeVersion::from_tuple((18, 0, 0)), expected);
+        assert_eq!(UnicodeVersion::from_u8_tuple((18, 0, 0)), expected);
+    }
 }
