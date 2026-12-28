@@ -5,15 +5,16 @@
 #[must_use]
 pub fn normalize_host(raw: &str) -> String {
     let trimmed = raw.trim();
-    let without_port = match trimmed.strip_prefix('[') {
-        Some(rest) => rest
-            .split_once(']')
-            .map_or(trimmed, |(bracketed, _)| bracketed),
-        None => match trimmed.split_once(':') {
+    let without_port = trimmed.strip_prefix('[').map_or_else(
+        || match trimmed.split_once(':') {
             Some((host, rest)) if !rest.contains(':') => host,
             Some(_) | None => trimmed,
         },
-    };
+        |rest| {
+            rest.split_once(']')
+                .map_or(trimmed, |(bracketed, _)| bracketed)
+        },
+    );
     without_port.trim_end_matches('.').to_ascii_lowercase()
 }
 

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+#[doc(inline)]
 pub use ctl_text::{normalize_host, redact_userinfo};
 use thiserror::Error;
 

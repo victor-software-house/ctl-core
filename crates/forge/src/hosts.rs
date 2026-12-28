@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+#[doc(inline)]
 pub use ctl_text::normalize_host;
 use ctl_text::redact_userinfo;
 use reqwest::Url;
