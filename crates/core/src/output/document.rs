@@ -69,6 +69,8 @@ pub use list::{List, ListEntry, ListMarker};
 pub use table::{CellLineLimit, Column, IntoRow, Stacked, Table, TableBuilder, TableFit};
 pub use text::{DEFAULT_SPAN_SEPARATOR, IntoSpans, Role, Span, Text};
 
+pub use crate::format::{MarkdownOptions, MarkdownTableStyle};
+
 /// An ordered list of blocks that make up a command's human output.
 ///
 /// Every builder method takes `self` and returns it, so a document reads as

@@ -11,7 +11,7 @@ use super::widths::Framing;
 /// table treats a word wider than its column: [`Grid`](Self::Grid) folds it,
 /// and the other two let it run past the width.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(copy, trim)]
+#[bok(trim)]
 #[non_exhaustive]
 pub enum Frame {
     /// An outer frame, column rules, and a rule under the header. A word
@@ -42,7 +42,7 @@ impl Frame {
 /// The separator goes between rows only. It is never drawn above the first
 /// row, below the last, or between the header and the first row.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(copy, trim)]
+#[bok(trim)]
 #[non_exhaustive]
 pub enum RowSeparation {
     /// Rows print on consecutive lines.
@@ -57,7 +57,7 @@ pub enum RowSeparation {
 
 /// How a [`Record`](crate::Record) of key and value rows is drawn.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(copy, trim)]
+#[bok(trim)]
 #[non_exhaustive]
 pub enum RecordStyle {
     /// No frame. Keys are right-aligned in one column.

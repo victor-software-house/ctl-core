@@ -1,21 +1,25 @@
-use std::{io, mem};
+#[cfg(feature = "view")]
+use std::io;
+#[cfg(all(feature = "view", feature = "diagnostics"))]
+use std::io::Write as _;
+use std::mem;
 
-use ctl_text::StrExt;
+use ctl_text::{StrExt, unsafe_chars::is_unsafe};
 use indoc::indoc;
 
+#[cfg(feature = "view")]
+use crate::format::{Format, FormatName, MARKDOWN_ABOUT, Output, RecordWriter, Sink};
 use crate::{
     document::{
         Block, CodeBlock, Document, Fields, List, ListMarker, Notice, Role, Span, Table, Text,
     },
-    format::{
-        Format, FormatName, MARKDOWN_ABOUT, Output, RecordWriter, Sink,
-        tabular::{
-            self, Buffer, Dialect, Place, Source,
-            markdown_align::{write_aligned_fields, write_aligned_table},
-        },
+    format::tabular::{
+        self, Buffer, Dialect, Place, Source,
+        markdown_align::{write_aligned_fields, write_aligned_table},
     },
-    unsafe_chars::is_unsafe,
 };
+#[cfg(all(feature = "view", feature = "diagnostics"))]
+use crate::{format::interface::write_default_error, model::ErrorBody};
 
 /// Pipe-table formatting style for GFM Markdown projection.
 ///
@@ -31,8 +35,13 @@ pub enum MarkdownTableStyle {
     Aligned,
 }
 
-/// Configuration for GFM Markdown projection via [`Markdown::with_options`] and
-/// [`Document::to_markdown_with`].
+/// Configuration for GFM Markdown projection via [`Document::to_markdown_with`]
+/// (and [`Markdown::with_options`] when the `view` feature is enabled).
+#[cfg_attr(
+    not(feature = "view"),
+    doc = "",
+    doc = "[`Markdown::with_options`]: crate#cargo-features"
+)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct MarkdownOptions {
@@ -86,11 +95,13 @@ impl MarkdownOptions {
 ///
 /// It is a machine format, so it never writes ANSI styling. Its error form is
 /// the default, `{bin}: {message}`.
+#[cfg(feature = "view")]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Markdown {
     options: MarkdownOptions,
 }
 
+#[cfg(feature = "view")]
 impl Markdown {
     /// Build the default compact `markdown` format.
     #[must_use]
@@ -121,17 +132,21 @@ impl Markdown {
 
 /// The built-in `markdown` format, ready to register or to give
 /// [`View::new`](crate::view::View::new).
+#[cfg(feature = "view")]
 pub static MARKDOWN: Markdown = Markdown::new();
 
 /// Built-in `markdown` format configured with vertically aligned pipe tables.
+#[cfg(feature = "view")]
 pub static MARKDOWN_ALIGNED: Markdown = Markdown::aligned();
 
 /// Built-in compact `markdown` format used by
 /// [`Formats::builtin`](crate::format::Formats::builtin) so binaries that never
 /// enable aligned pipe tables pay zero code size for the alignment pass.
+#[cfg(feature = "view")]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct CompactMarkdown;
 
+#[cfg(feature = "view")]
 pub(crate) static COMPACT_MARKDOWN: CompactMarkdown = CompactMarkdown;
 
 #[derive(Clone, Copy, Debug)]
@@ -143,16 +158,31 @@ const SHORTEST_FENCE: usize = 3;
 /// Render `document` directly into a GFM Markdown `String` without ANSI
 /// escapes using `options`.
 pub(crate) fn render_document(document: &Document, options: MarkdownOptions) -> String {
-    let mut out = Buffer::new("\n");
     match options.table_style {
         MarkdownTableStyle::Compact => {
-            tabular::blocks(document, 1, &MarkdownDialect::<false>, &mut out);
+            let dialect = MarkdownDialect::<false>;
+            let mut out = Buffer::new(dialect.eol());
+            tabular::blocks(document, 1, &dialect, &mut out);
+            out.into_string()
         }
         MarkdownTableStyle::Aligned => {
-            tabular::blocks(document, 1, &MarkdownDialect::<true>, &mut out);
+            let dialect = MarkdownDialect::<true>;
+            let mut out = Buffer::new(dialect.eol());
+            tabular::blocks(document, 1, &dialect, &mut out);
+            out.into_string()
         }
     }
-    out.into_string()
+}
+
+impl Text {
+    /// Project this semantic inline text directly into deterministic GFM
+    /// Markdown without ANSI escape sequences.
+    #[must_use]
+    pub fn to_markdown(&self) -> String {
+        let mut out = Buffer::new("\n");
+        write_rich_text(&mut out, self, None, CellEscaping::Plain);
+        out.into_string()
+    }
 }
 
 impl Document {
@@ -160,8 +190,9 @@ impl Document {
     /// without ANSI escape sequences.
     #[must_use]
     pub fn to_markdown(&self) -> String {
-        let mut out = Buffer::new("\n");
-        tabular::blocks(self, 1, &MarkdownDialect::<false>, &mut out);
+        let dialect = MarkdownDialect::<false>;
+        let mut out = Buffer::new(dialect.eol());
+        tabular::blocks(self, 1, &dialect, &mut out);
         out.into_string()
     }
 
@@ -444,14 +475,7 @@ impl<const ALIGNED: bool> Dialect for MarkdownDialect<ALIGNED> {
 
     fn after_header(&self, out: &mut Buffer, width: usize) {
         for index in 0..width {
-            self.cell(
-                out,
-                Place {
-                    index,
-                    count: width,
-                },
-                Source::Str("---"),
-            );
+            self.cell(out, Place::new(index, width), Source::Str("---"));
         }
         self.end_record(out);
     }
@@ -596,6 +620,7 @@ impl<const ALIGNED: bool> Dialect for MarkdownDialect<ALIGNED> {
     }
 }
 
+#[cfg(feature = "view")]
 impl Format for CompactMarkdown {
     fn name(&self) -> FormatName {
         FormatName::MARKDOWN
@@ -612,8 +637,18 @@ impl Format for CompactMarkdown {
     fn stream<'s>(&'s self, sink: Sink<'s>) -> Box<dyn RecordWriter + 's> {
         tabular::stream(&MarkdownDialect::<false>, sink)
     }
+
+    #[cfg(feature = "diagnostics")]
+    fn write_error(&self, error: &ErrorBody, sink: &mut Sink<'_>) -> io::Result<()> {
+        if let Some((diagnostic, _config)) = error.diagnostic() {
+            let text = diagnostic.to_markdown();
+            return sink.write_all(text.as_bytes());
+        }
+        write_default_error(error, sink)
+    }
 }
 
+#[cfg(feature = "view")]
 impl Format for Markdown {
     fn name(&self) -> FormatName {
         FormatName::MARKDOWN
@@ -639,5 +674,14 @@ impl Format for Markdown {
             MarkdownTableStyle::Compact => tabular::stream(&MarkdownDialect::<false>, sink),
             MarkdownTableStyle::Aligned => tabular::stream(&MarkdownDialect::<true>, sink),
         }
+    }
+
+    #[cfg(feature = "diagnostics")]
+    fn write_error(&self, error: &ErrorBody, sink: &mut Sink<'_>) -> io::Result<()> {
+        if let Some((diagnostic, _config)) = error.diagnostic() {
+            let text = diagnostic.to_markdown_with(self.options);
+            return sink.write_all(text.as_bytes());
+        }
+        write_default_error(error, sink)
     }
 }

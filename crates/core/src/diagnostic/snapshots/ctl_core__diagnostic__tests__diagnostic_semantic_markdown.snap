@@ -1,0 +1,18 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: markdown
+---
+**error**[[`rust.no_duplicate_serde_bok`](https://example.test/rules/no-duplicate-serde-bok)]: replace duplicate `#[serde(...)]` with **single-source** `#[bok(serde)]`
+
+`src/mode.rs:2:1`
+
+```
+#[derive(Serialize, bok::EnumStr)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode { Fast, Safe }
+```
+
+- `src/mode.rs:2:1`: remove redundant `#[serde(...)]` attribute
+
+- **note**: see [EnumStr docs](https://example.test/docs/enum-str) for options
+- **help**: derive `bok::EnumStr` with `#[bok(serde)]` instead of *duplicating* serde attributes

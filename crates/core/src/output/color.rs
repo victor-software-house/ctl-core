@@ -13,10 +13,9 @@
 //! assert!("rainbow".parse::<ColorMode>().is_err());
 //! ```
 
-use std::{error::Error, fmt, str::FromStr};
-
 /// Hosts `JsonSchema`.
 mod wire {
+    use bok::EnumStr;
 
     /// The colour policy for styled output. JSON output never holds an escape
     /// sequence.
@@ -38,11 +37,12 @@ mod wire {
         doc = "[`ctl_term::ColorMode`]: crate#cargo-features",
         doc = "[`Console`]: crate#cargo-features"
     )]
-    #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+    #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, EnumStr)]
+    #[bok(rename_all = "lowercase")]
     #[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
-    #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
-    #[cfg_attr(feature = "json", serde(rename_all = "lowercase"))]
+    #[cfg_attr(feature = "json", bok(serde))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+    #[cfg_attr(feature = "schema", serde(rename_all = "lowercase"))]
     pub enum ColorMode {
         #[default]
         /// Colour when the stream is a terminal and the environment allows it.
@@ -75,47 +75,11 @@ impl From<ColorMode> for ctl_term::ColorMode {
     }
 }
 
-impl FromStr for ColorMode {
-    type Err = ParseColorError;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "auto" => Ok(Self::Auto),
-            "always" => Ok(Self::Always),
-            "never" => Ok(Self::Never),
-            _ => Err(ParseColorError),
-        }
-    }
-}
-
-impl fmt::Display for ColorMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Auto => "auto",
-            Self::Always => "always",
-            Self::Never => "never",
-        })
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// The error [`ColorMode`]'s `FromStr` returns for text that is not `auto`,
-/// `always`, or `never`. `Display` prints `expected auto, always, or never`.
-pub struct ParseColorError;
-
-impl fmt::Display for ParseColorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("expected auto, always, or never")
-    }
-}
-
-impl Error for ParseColorError {}
-
 #[cfg(test)]
 mod tests {
     use indoc::indoc;
 
-    use super::{ColorMode, ParseColorError};
+    use super::ColorMode;
 
     #[test]
     fn parse_rejects_junk() {
@@ -128,7 +92,7 @@ mod tests {
             assert!(line.parse::<ColorMode>().is_ok(), "{line}");
         }
         let error = "rainbow".parse::<ColorMode>().unwrap_err();
-        assert_eq!(error, ParseColorError);
-        assert_eq!(error.to_string(), "expected auto, always, or never");
+        assert_eq!(error.input(), Some("rainbow"));
+        assert_eq!(error.expected(), ColorMode::NAMES);
     }
 }

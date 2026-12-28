@@ -439,7 +439,6 @@ impl Table {
 
     /// The number of columns: the cells of the longest row, header row
     /// included.
-    #[cfg(feature = "view")]
     pub(crate) fn width(&self) -> usize {
         self.rows
             .iter()
@@ -563,7 +562,7 @@ impl CellLineLimit {
 /// `stack` and `wrap`. A level that sets nothing leaves it to the next, and
 /// the last default is [`TableFit::Stack`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(copy, trim)]
+#[bok(trim)]
 #[non_exhaustive]
 pub enum TableFit {
     /// Draw each row as a record: its first cell as a title, then one line

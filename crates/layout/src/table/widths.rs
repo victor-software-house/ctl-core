@@ -10,7 +10,7 @@ use bok::EnumStr;
 /// How a [`Table`](crate::Table) distributes width across shrinkable columns
 /// when its natural widths exceed the available width.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(copy, trim)]
+#[bok(trim)]
 #[non_exhaustive]
 pub enum WidthBalance {
     /// Narrow the widest columns first so short columns stay intact.

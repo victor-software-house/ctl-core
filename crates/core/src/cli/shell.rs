@@ -42,9 +42,8 @@ use crate::view::{Present, View};
 /// `powershell`, or `elvish`. PowerShell also answers to `pwsh`, the name
 /// its cross-platform builds start as and the one mise passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum, EnumStr)]
-#[bok(rename_all = "lowercase", copy, case_insensitive)]
-#[cfg_attr(feature = "json", derive(serde::Serialize))]
-#[cfg_attr(feature = "json", serde(rename_all = "lowercase"))]
+#[bok(rename_all = "lowercase", case_insensitive)]
+#[cfg_attr(feature = "json", bok(serialize))]
 #[expect(
     clippy::enum_variant_names,
     reason = "PowerShell is the shell's own name, and the command-line value is `powershell`"
@@ -65,12 +64,6 @@ pub enum Shell {
 }
 
 impl Shell {
-    /// The canonical lowercase CLI argument name for this shell.
-    #[must_use]
-    pub const fn cli_name(self) -> &'static str {
-        self.as_str()
-    }
-
     /// The conventional startup file where a user loads this shell's
     /// completion script.
     #[must_use]

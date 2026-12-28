@@ -15,7 +15,10 @@ use super::{
 };
 #[cfg(feature = "app")]
 use crate::app::CommandError;
-use crate::color::ColorMode;
+use crate::{
+    color::ColorMode,
+    document::{Text, text},
+};
 
 fn sample_diagnostic() -> Diagnostic {
     let source = indoc! {r#"
@@ -60,13 +63,18 @@ fn diagnostic_fields_and_defaults_are_structurally_accessible() {
     let diag = sample_diagnostic();
     assert_eq!(diag.severity(), Severity::Error);
     assert_eq!(diag.code(), "ctl.input.unknown_key");
-    assert_eq!(diag.title(), "unknown configuration key `prot`");
+    assert_eq!(
+        diag.title().plain_text(),
+        "unknown configuration key `prot`"
+    );
     assert_eq!(diag.exit_code(), NonZeroU8::MIN);
     assert_eq!(diag.spans().len(), 2);
-    assert_eq!(diag.notes(), ["allowed keys: host, port"]);
+    assert_eq!(diag.notes(), [Text::plain("allowed keys: host, port")]);
     assert_eq!(
         diag.helps(),
-        ["rename `prot` to `port` or remove the unknown key"]
+        [Text::plain(
+            "rename `prot` to `port` or remove the unknown key"
+        )]
     );
     assert_eq!(
         DiagnosticConfigError::non_zero_exit(0),
@@ -146,10 +154,15 @@ fn builtin_error_catalog_loads_from_declarative_toml() {
         .title("")
         .build();
     let formatted = DefaultDiagnosticFormatter.format(empty_title);
-    assert_eq!(formatted.title(), "input document failed validation");
+    assert_eq!(
+        formatted.title().plain_text(),
+        "input document failed validation"
+    );
     assert_eq!(
         formatted.helps(),
-        ["update the highlighted fields to satisfy the schema"]
+        [Text::plain(
+            "update the highlighted fields to satisfy the schema"
+        )]
     );
 }
 
@@ -160,7 +173,7 @@ impl DiagnosticFormatter for PortugueseFormatter {
         match diagnostic.code() {
             "ctl.input.unknown_key" => diagnostic
                 .with_title("chave de configuração desconhecida `prot`")
-                .with_helps(vec!["renomeie `prot` para `port`".to_owned()]),
+                .with_helps(["renomeie `prot` para `port`"]),
             _ => diagnostic,
         }
     }
@@ -362,7 +375,7 @@ fn renders_all_severities_orphan_spans_causes_and_urls(#[case] severity: Severit
 fn diagnostic_bridges_command_error_and_diagnostic_error() {
     let diag = sample_diagnostic();
     let wrapped = DiagnosticError::from(diag.clone());
-    assert_eq!(wrapped.to_string(), diag.title());
+    assert_eq!(wrapped.to_string(), diag.title().plain_text());
     let unwrapped: Diagnostic = wrapped.into();
     assert_eq!(unwrapped, diag);
 
@@ -371,7 +384,130 @@ fn diagnostic_bridges_command_error_and_diagnostic_error() {
     let from_owned = Diagnostic::from(cmd_err);
     assert_eq!(from_ref, from_owned);
     assert_eq!(from_ref.code(), "push_rejected");
-    assert_eq!(from_ref.title(), "remote rejected ref");
+    assert_eq!(from_ref.title().plain_text(), "remote rejected ref");
+}
+
+fn semantic_sample_diagnostic() -> Diagnostic {
+    let source = indoc! {r#"
+        #[derive(Serialize, bok::EnumStr)]
+        #[serde(rename_all = "kebab-case")]
+        pub enum Mode { Fast, Safe }
+    "#};
+    Diagnostic::builder()
+        .severity(Severity::Error)
+        .code("rust.no_duplicate_serde_bok")
+        .url("https://example.test/rules/no-duplicate-serde-bok")
+        .title(text! {
+            "replace duplicate " code("#[serde(...)]") " with " strong("single-source") " "
+            code("#[bok(serde)]")
+        })
+        .source(
+            SourceText::builder()
+                .name("src/mode.rs")
+                .text(source)
+                .build(),
+        )
+        .span(
+            LabeledSpan::builder()
+                .source("src/mode.rs")
+                .range(35..70)
+                .role(SpanRole::Primary)
+                .label(text! {
+                    "remove redundant " code("#[serde(...)]") " attribute"
+                })
+                .build(),
+        )
+        .note(text! {
+            "see " link("https://example.test/docs/enum-str", "EnumStr docs") " for options"
+        })
+        .help(text! {
+            "derive " code("bok::EnumStr") " with " code("#[bok(serde)]") " instead of "
+            em("duplicating") " serde attributes"
+        })
+        .build()
+}
+
+#[rstest]
+#[case::styled_full(
+    "styled_full",
+    DiagnosticRenderConfig::new()
+        .with_color(ColorMode::Always)
+        .with_width(80),
+    true
+)]
+#[case::styled_compact(
+    "styled_compact",
+    DiagnosticRenderConfig::compact()
+        .with_color(ColorMode::Always)
+        .with_width(80),
+    true
+)]
+#[case::plain(
+    "plain",
+    DiagnosticRenderConfig::new()
+        .with_color(ColorMode::Never)
+        .with_width(80),
+    false
+)]
+fn semantic_text_diagnostic_renders_terminal_modes(
+    #[case] name: &str,
+    #[case] config: DiagnosticRenderConfig,
+    #[case] expect_ansi: bool,
+) {
+    let rendered = render_diagnostic(&semantic_sample_diagnostic(), config);
+    assert_eq!(
+        rendered.contains('\x1b'),
+        expect_ansi,
+        "unexpected ANSI presence for {name}"
+    );
+    assert_snapshot!(format!("diagnostic_semantic_{name}"), rendered);
+}
+
+#[test]
+fn semantic_text_diagnostic_projects_markdown_and_json() {
+    let diag = semantic_sample_diagnostic();
+    let markdown = diag.to_markdown();
+    assert!(
+        !markdown.contains('\x1b'),
+        "markdown diagnostic must emit zero ANSI sequences"
+    );
+    assert_snapshot!("diagnostic_semantic_markdown", markdown);
+
+    let body = diag.to_error_body("toy");
+    assert_eq!(
+        body.message,
+        "replace duplicate #[serde(...)] with single-source #[bok(serde)]"
+    );
+    assert_eq!(
+        body.problems[0].message,
+        "remove redundant #[serde(...)] attribute"
+    );
+}
+
+#[test]
+fn diagnostic_to_markdown_redacts_secrets_and_sanitizes_control_chars() {
+    let esc = '\x1b';
+    let raw = formatdoc! {r#"
+        token = "{esc}[31mghp_live_secret{esc}[0m"
+    "#};
+    let start = raw.find('"').unwrap();
+    let end = raw.rfind('"').unwrap() + 1;
+    let diag = Diagnostic::builder()
+        .code("ctl.input.validate")
+        .title(text! { "invalid " code("auth.token") " value" })
+        .source(SourceText::builder().name("secrets.toml").text(raw).build())
+        .span(
+            LabeledSpan::builder()
+                .source("secrets.toml")
+                .range(start..end)
+                .visibility(SpanVisibility::Redacted)
+                .label(text! { "secret failed " code("min_len") })
+                .build(),
+        )
+        .build();
+    let md = diag.to_markdown();
+    assert!(!md.contains('\x1b'), "ANSI leaked into markdown");
+    assert_snapshot!("diagnostic_secret_redacted_markdown", md);
 }
 
 #[test]

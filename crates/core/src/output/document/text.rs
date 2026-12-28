@@ -3,6 +3,7 @@
 
 use std::{
     borrow::{Borrow, Cow},
+    fmt,
     path::Path,
 };
 
@@ -320,6 +321,15 @@ impl Text {
     }
 }
 
+impl fmt::Display for Text {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for span in &self.spans {
+            f.write_str(&span.text)?;
+        }
+        Ok(())
+    }
+}
+
 impl From<&str> for Text {
     fn from(value: &str) -> Self {
         Self::plain(value)
@@ -329,6 +339,12 @@ impl From<&str> for Text {
 impl From<String> for Text {
     fn from(value: String) -> Self {
         Self::plain(value)
+    }
+}
+
+impl From<Cow<'_, str>> for Text {
+    fn from(value: Cow<'_, str>) -> Self {
+        Self::plain(value.into_owned())
     }
 }
 

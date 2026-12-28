@@ -1,0 +1,12 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: rendered
+---
+error[rust.no_duplicate_serde_bok]: replace duplicate #[serde(...)] with single-source #[bok(serde)]
+  ╭▸ src/mode.rs:2:1
+  │
+2 │ #[serde(rename_all = "kebab-case")]
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ remove redundant #[serde(...)] attribute
+  │
+  ├ note: see EnumStr docs for options
+  ╰ help: derive bok::EnumStr with #[bok(serde)] instead of duplicating serde attributes

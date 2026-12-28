@@ -11,6 +11,7 @@
 mod bridge;
 mod catalog;
 mod format;
+mod markdown;
 mod model;
 mod render;
 mod sanitize;
@@ -27,7 +28,7 @@ pub use model::{Diagnostic, LabeledSpan, Severity, SourceText, SpanRole, SpanVis
 pub use render::render_diagnostic;
 #[cfg(feature = "view")]
 pub(crate) use render::{ColorDecision, render_diagnostic_with_style};
-pub use sanitize::sanitize_text;
+pub use sanitize::{sanitize_rich_text, sanitize_text};
 use thiserror::Error;
 
 /// Convert a domain error into a structured [`Diagnostic`].

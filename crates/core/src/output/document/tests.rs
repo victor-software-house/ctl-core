@@ -145,10 +145,21 @@ fn doc_and_text_macros_build_structured_trees() {
     assert_eq!(inline.spans()[3].role(), Role::Muted);
 }
 
-#[cfg(feature = "view")]
 #[test]
 fn doc_macro_projects_to_clean_gfm_markdown() {
-    use super::doc;
+    use super::{doc, text};
+
+    let inline = text! {
+        "Replace " code("#[serde(...)]") " with " strong("single-source") " " code("#[bok(serde)]")
+    };
+    assert_eq!(
+        inline.to_markdown(),
+        "Replace `#[serde(...)]` with **single-source** `#[bok(serde)]`"
+    );
+    assert_eq!(
+        inline.to_string(),
+        "Replace #[serde(...)] with single-source #[bok(serde)]"
+    );
 
     let projections = doc! {
         table(code) {

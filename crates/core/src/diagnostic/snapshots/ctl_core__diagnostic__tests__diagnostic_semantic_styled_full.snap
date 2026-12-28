@@ -1,0 +1,12 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: rendered
+---
+[1m[31merror[]8;;https://example.test/rules/no-duplicate-serde-bok\rust.no_duplicate_serde_bok]8;;\][0m: [1mreplace duplicate [0m[1m[32m#[serde(...)][0m[1m with [0m[1msingle-source[0m[1m [0m[1m[32m#[bok(serde)][0m
+ [90m ╭▸ [0msrc/mode.rs:2:1
+  [90m│[0m
+[90m2[0m [90m│[0m #[serde(rename_all = "kebab-case")]
+  [90m│[0m [1m[31m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[0m [1m[31mremove redundant [1m[32m#[serde(...)][0m[1m[31m attribute[0m
+  [90m│[0m
+  [90m├ [0m[1mnote[0m: see ]8;;https://example.test/docs/enum-str\EnumStr docs]8;;\ for options
+  [90m╰ [0m[1mhelp[0m: derive [1m[32mbok::EnumStr[0m with [1m[32m#[bok(serde)][0m instead of [3mduplicating[0m serde attributes

@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/it/diagnostics.rs
+expression: stderr
+---
+**error**[`ctl.input.unknown_key`]: unknown key `prot`
+
+`config.toml:3:1`
+
+```
+[server]
+host = "127.0.0.1"
+prot = 8080
+```
+
+- `config.toml:3:1`: not a valid key
+
+- **note**: allowed keys: host, port
+- **help**: rename `prot` to `port`

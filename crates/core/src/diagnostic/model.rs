@@ -1,18 +1,22 @@
-//! Core structured diagnostic types built with `bok` derive macros.
+//! Core structured diagnostic types built with `bok` derive macros and
+//! semantic [`Text`] spans.
 
 use std::{error::Error, fmt, num::NonZeroU8, ops::Range};
 
 use bok::{Builder, EnumStr, Getter, With};
 
-use super::sanitize::sanitize_text;
-use crate::model::{ErrorBody, InputProblem};
+use super::{markdown::diagnostic_to_document, sanitize::sanitize_text};
+use crate::{
+    document::{Document, MarkdownOptions, Text},
+    model::{ErrorBody, InputProblem},
+};
 
 /// Diagnostic severity controlling header prefix and theme role.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(rename_all = "snake_case", copy)]
-#[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
-#[cfg_attr(feature = "json", serde(rename_all = "snake_case"))]
+#[bok(rename_all = "snake_case")]
+#[cfg_attr(feature = "json", bok(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schema", serde(rename_all = "snake_case"))]
 pub enum Severity {
     /// Command failure that prevents completion.
     #[default]
@@ -27,7 +31,7 @@ pub enum Severity {
 
 /// Visual role of an annotated source span inside a [`Diagnostic`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(rename_all = "snake_case", copy)]
+#[bok(rename_all = "snake_case")]
 pub enum SpanRole {
     /// Primary offending source span (highlighted in the diagnostic severity
     /// color).
@@ -40,7 +44,7 @@ pub enum SpanRole {
 /// Whether the characters inside a [`LabeledSpan`] are displayed verbatim
 /// (after control/bidi sanitization) or masked before rendering.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(rename_all = "snake_case", copy)]
+#[bok(rename_all = "snake_case")]
 pub enum SpanVisibility {
     /// Render the sanitized source slice normally.
     #[default]
@@ -69,93 +73,129 @@ pub struct SourceText {
 
 /// Annotated span pointing into a named [`SourceText`] or standalone origin.
 #[derive(Clone, Debug, Eq, PartialEq, Builder, Getter, With)]
-#[bok(builder(on(String, into)))]
+#[bok(
+    on(Option<String>, default, into),
+    on(Option<Text>, default, into),
+    on(Option<_>, default),
+    on(String, into),
+    on(Text, into)
+)]
 pub struct LabeledSpan {
     /// Origin name matching a [`SourceText::name`] or file path.
     source: String,
     /// Byte range within the matching [`SourceText::text`].
-    #[bok(default)]
     range: Option<Range<usize>>,
     /// 1-based line coordinate when already known or when no source text is
     /// attached.
-    #[bok(default)]
     line: Option<usize>,
     /// 1-based column coordinate when already known.
-    #[bok(default)]
     column: Option<usize>,
     /// Structured field breadcrumb (such as `server.port`).
-    #[bok(default)]
     field: Option<String>,
     /// Primary or secondary highlight role.
     #[bok(default, getter(copy))]
     role: SpanRole,
-    /// Human-facing label displayed beneath the underlined span.
-    #[bok(default)]
-    label: Option<String>,
+    /// Human-facing semantic label displayed beneath the underlined span.
+    label: Option<Text>,
     /// Whether this span's source slice should be masked as `<redacted>`.
     #[bok(default, getter(copy))]
     visibility: SpanVisibility,
 }
 
-/// Structured CLI diagnostic carrying a stable machine code, title, exit code,
-/// source excerpts, labeled spans, notes, helps, and causes.
+/// Structured CLI diagnostic carrying a stable machine code, semantic [`Text`]
+/// title, exit code, source excerpts, labeled spans, notes, helps, and causes.
 ///
 /// Implements [`std::error::Error`] so handlers can return a `Diagnostic`
 /// directly through `anyhow::Result` and have [`App`](crate::App) render it as
-/// an underlined terminal snippet in human mode and as a structured
+/// an underlined terminal snippet in pretty mode, as structured GFM Markdown
+/// under `--format markdown`, and as a plain ANSI-free
 /// [`ErrorBody`](crate::model::ErrorBody) in JSON mode.
 #[derive(Clone, Debug, Eq, PartialEq, Builder, Getter, With)]
-#[bok(builder(on(String, into)))]
+#[bok(
+    on(Option<String>, default, into),
+    on(Option<_>, default),
+    on(Vec<Text>, default, iter, into),
+    on(Vec<_>, default),
+    on(String, into),
+    on(Text, into)
+)]
 pub struct Diagnostic {
     /// Diagnostic severity (defaults to [`Severity::Error`]).
     #[bok(default, getter(copy))]
     severity: Severity,
     /// Stable dot-namespaced machine code (`<crate>.<domain>.<reason>`).
     code: String,
-    /// Short lowercase summary without trailing punctuation.
-    title: String,
+    /// Short lowercase semantic summary without trailing punctuation.
+    title: Text,
     /// Non-zero process exit code (defaults to `1`).
     #[bok(default = NonZeroU8::MIN, getter(copy))]
     exit_code: NonZeroU8,
     /// Source excerpts referenced by [`Self::spans`].
-    #[bok(default, each = "source")]
+    #[bok(each = "source")]
     sources: Vec<SourceText>,
     /// Annotated source spans in presentation order.
-    #[bok(default, each = "span")]
+    #[bok(each = "span")]
     spans: Vec<LabeledSpan>,
     /// Factual context breadcrumbs rendered as `note:` lines.
-    #[bok(default, each = "note")]
-    notes: Vec<String>,
+    #[bok(each(name = "note", into))]
+    notes: Vec<Text>,
     /// Concrete recovery steps rendered as `help:` lines.
-    #[bok(default, each = "help")]
-    helps: Vec<String>,
+    #[bok(each(name = "help", into))]
+    helps: Vec<Text>,
     /// Structured cause chain preserved from underlying errors.
-    #[bok(default, each = "cause")]
-    causes: Vec<String>,
+    #[bok(each(name = "cause", into))]
+    causes: Vec<Text>,
     /// Optional documentation link for [`Self::code`].
-    #[bok(default)]
     url: Option<String>,
 }
 
 impl Diagnostic {
+    /// Project this diagnostic into a semantic [`Document`] preserving inline
+    /// span [`Role`](crate::document::Role)s, hyperlinks, redacted source
+    /// excerpts, and footer breadcrumbs.
+    #[must_use]
+    pub fn to_document(&self) -> Document {
+        diagnostic_to_document(self)
+    }
+
+    /// Render this diagnostic as deterministic GFM Markdown without ANSI
+    /// escape sequences.
+    #[must_use]
+    pub fn to_markdown(&self) -> String {
+        self.to_document().to_markdown()
+    }
+
+    /// Render this diagnostic as deterministic GFM Markdown using explicit
+    /// [`MarkdownOptions`].
+    #[must_use]
+    pub fn to_markdown_with(&self, options: MarkdownOptions) -> String {
+        self.to_document().to_markdown_with(options)
+    }
+
     /// Convert this diagnostic into a structured
     /// [`ErrorBody`](crate::model::ErrorBody) for JSON envelopes and non-snippet
     /// error paths, keeping all fields ANSI-free.
     #[must_use]
     pub fn to_error_body(&self, bin: &str) -> ErrorBody {
-        let title = sanitize_text(&self.title);
+        let title = sanitize_text(&self.title.plain_text());
         let mut body = ErrorBody::new(bin, title.clone());
         let code = sanitize_text(&self.code);
         if !code.is_empty() {
             body = body.code(code);
         }
         if !self.causes.is_empty() {
-            body = body.causes(self.causes.iter().map(|cause| sanitize_text(cause)));
+            body = body.causes(
+                self.causes
+                    .iter()
+                    .map(|cause| sanitize_text(&cause.plain_text())),
+            );
         }
         if !self.spans.is_empty() {
             let problems = self.spans.iter().map(|span| {
                 let (line, column) = self.resolve_span_coords(span);
-                let message = span.label().map_or_else(|| title.clone(), sanitize_text);
+                let message = span
+                    .label()
+                    .map_or_else(|| title.clone(), |label| sanitize_text(&label.plain_text()));
                 let mut problem = InputProblem::new(sanitize_text(span.source()), message);
                 if let Some(line) = line {
                     problem = problem.line(line);
@@ -203,7 +243,7 @@ impl Diagnostic {
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.title)
+        write!(f, "{}", self.title)
     }
 }
 

@@ -416,7 +416,7 @@ where
         if let Some(diagnostic) = self.extract_diagnostic(error) {
             let formatted = self.diagnostic_formatter.format(diagnostic);
             let exit = ExitCode::from(formatted.exit_code().get());
-            let plain = formatted.title().to_owned();
+            let plain = formatted.title().plain_text();
             let body = formatted
                 .to_error_body(&self.bin)
                 .with_text(plain)

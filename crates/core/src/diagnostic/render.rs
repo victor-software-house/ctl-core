@@ -13,7 +13,11 @@ use super::{
     model::{Diagnostic, Severity, SourceText, SpanRole, SpanVisibility},
     sanitize::{SanitizedSource, sanitize_text},
 };
-use crate::{color::ColorMode, document::Role, theme::Theme};
+use crate::{
+    color::ColorMode,
+    document::{Link, Role, Text},
+    theme::Theme,
+};
 
 /// Resolved ANSI styling decision for a diagnostic render.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,11 +46,77 @@ pub(crate) fn render_diagnostic_with_style(
     color: ColorDecision,
 ) -> String {
     match config.style() {
-        DiagnosticStyle::Compact => render_compact(diagnostic, config.theme(), color),
+        DiagnosticStyle::Compact => render_compact(diagnostic, config, color),
         DiagnosticStyle::Full | DiagnosticStyle::NoGraphics => {
             render_snippets(diagnostic, config, color)
         }
     }
+}
+
+fn has_rich_styling(text: &Text, hyperlinks: HyperlinkSetting) -> bool {
+    let links_on = hyperlinks == HyperlinkSetting::Enabled;
+    text.spans().iter().any(|span| {
+        !matches!(span.role(), Role::Plain | Role::LineBreak) || (links_on && span.link().is_some())
+    })
+}
+
+fn render_inline_text(
+    text: &Text,
+    theme: Theme,
+    default_role: Option<Role>,
+    base_style: Style,
+    hyperlinks: HyperlinkSetting,
+    color: ColorDecision,
+) -> String {
+    let mut out = String::new();
+    let has_base = base_style != Style::new();
+    let links_on = hyperlinks == HyperlinkSetting::Enabled;
+    let mut in_base = true;
+    for span in text.spans() {
+        if span.role() == Role::LineBreak {
+            out.push('\n');
+            continue;
+        }
+        let clean = sanitize_text(span.text());
+        if clean.is_empty() {
+            continue;
+        }
+        match color {
+            ColorDecision::Plain => out.push_str(&clean),
+            ColorDecision::Styled => {
+                let link_url = links_on.then(|| span.link().map(Link::as_str)).flatten();
+                if let Some(url) = link_url {
+                    let _ = write!(out, "\x1b]8;;{url}\x1b\\");
+                }
+                let effective_role = match (span.role(), default_role) {
+                    (Role::Plain, Some(role)) | (role, _) => role,
+                };
+                if effective_role == Role::Plain {
+                    if !in_base && has_base {
+                        let _ = write!(out, "{base_style}");
+                        in_base = true;
+                    }
+                    out.push_str(&clean);
+                } else {
+                    let span_style = theme.role_style(effective_role);
+                    if span_style == base_style {
+                        if !in_base && has_base {
+                            let _ = write!(out, "{base_style}");
+                            in_base = true;
+                        }
+                        out.push_str(&clean);
+                    } else {
+                        let _ = write!(out, "{span_style}{clean}{span_style:#}");
+                        in_base = false;
+                    }
+                }
+                if link_url.is_some() {
+                    out.push_str("\x1b]8;;\x1b\\");
+                }
+            }
+        }
+    }
+    out
 }
 
 fn resolve_color(mode: ColorMode) -> ColorDecision {
@@ -96,19 +166,40 @@ fn env_color_auto() -> ColorDecision {
     }
 }
 
-fn render_compact(diagnostic: &Diagnostic, theme: Theme, color: ColorDecision) -> String {
+fn render_compact(
+    diagnostic: &Diagnostic,
+    config: DiagnosticRenderConfig,
+    color: ColorDecision,
+) -> String {
+    let theme = config.theme();
+    let hyperlinks = config.hyperlinks();
     let sev = diagnostic.severity();
-    let label = sev.to_string();
+    let label = sev.as_str();
     let code = sanitize_text(diagnostic.code());
-    let title = sanitize_text(diagnostic.title());
+    let title = render_inline_text(
+        diagnostic.title(),
+        theme,
+        None,
+        Style::new(),
+        hyperlinks,
+        color,
+    );
 
     let mut out = String::new();
     let sev_style = severity_style(sev, theme);
+    let url = (hyperlinks == HyperlinkSetting::Enabled)
+        .then(|| diagnostic.url().map(sanitize_text))
+        .flatten()
+        .filter(|value| !value.is_empty());
     match color {
         ColorDecision::Styled => {
             let _ = write!(out, "{sev_style}{label}");
             if !code.is_empty() {
-                let _ = write!(out, "[{code}]");
+                if let Some(href) = url.as_deref() {
+                    let _ = write!(out, "[\x1b]8;;{href}\x1b\\{code}\x1b]8;;\x1b\\]");
+                } else {
+                    let _ = write!(out, "[{code}]");
+                }
             }
             let _ = write!(out, "{sev_style:#}: {title}");
         }
@@ -136,31 +227,28 @@ fn render_compact(diagnostic: &Diagnostic, theme: Theme, color: ColorDecision) -
     out.push('\n');
 
     for cause in diagnostic.causes() {
+        let text = render_inline_text(cause, theme, None, Style::new(), hyperlinks, color);
         push_footer_line(
             &mut out,
             "caused by",
-            &sanitize_text(cause),
+            &text,
             theme.role_style(Role::Muted),
             color,
         );
     }
     for note in diagnostic.notes() {
+        let text = render_inline_text(note, theme, None, Style::new(), hyperlinks, color);
         push_footer_line(
             &mut out,
             "note",
-            &sanitize_text(note),
+            &text,
             theme.role_style(Role::Heading),
             color,
         );
     }
     for help in diagnostic.helps() {
-        push_footer_line(
-            &mut out,
-            "help",
-            &sanitize_text(help),
-            theme.role_style(Role::Code),
-            color,
-        );
+        let text = render_inline_text(help, theme, None, Style::new(), hyperlinks, color);
+        push_footer_line(&mut out, "help", &text, theme.role_style(Role::Code), color);
     }
     out
 }
@@ -176,61 +264,67 @@ fn push_footer_line(out: &mut String, tag: &str, text: &str, style: Style, color
     }
 }
 
-struct PreparedSource {
-    name: String,
-    line_start: usize,
-    sanitized: SanitizedSource,
-    spans: Vec<(usize, SpanRole, Option<String>)>,
+pub(super) struct PreparedSource {
+    pub(super) name: String,
+    pub(super) line_start: usize,
+    pub(super) sanitized: SanitizedSource,
+    pub(super) spans: Vec<(usize, SpanRole)>,
 }
 
-struct OrphanOrigin {
-    path: String,
-    line: Option<usize>,
-    column: Option<usize>,
+pub(super) struct OrphanOrigin {
+    pub(super) span_idx: usize,
+    pub(super) path: String,
+    pub(super) line: Option<usize>,
+    pub(super) column: Option<usize>,
 }
 
-fn render_snippets(
+type RenderedLabels = Vec<Vec<(usize, SpanRole, Option<String>)>>;
+
+fn render_snippet_labels(
     diagnostic: &Diagnostic,
+    sources: &[PreparedSource],
     config: DiagnosticRenderConfig,
     color: ColorDecision,
-) -> String {
-    let title_text = sanitize_text(diagnostic.title());
-    let code_text = sanitize_text(diagnostic.code());
-    let url_text = diagnostic.url().map(sanitize_text);
-
-    let mut title = to_level(diagnostic.severity()).primary_title(title_text.as_str());
-    if !code_text.is_empty() {
-        title = title.id(code_text.as_str());
-        if let Some(url) = url_text.as_deref()
-            && !url.is_empty()
-        {
-            title = title.id_url(url);
-        }
-    }
-
-    let (prepared_sources, orphan_origins) = prepare_sources(diagnostic);
-    let sanitized_causes: Vec<String> = diagnostic
-        .causes()
+) -> RenderedLabels {
+    let theme = config.theme();
+    let hyperlinks = config.hyperlinks();
+    let primary_style = severity_style(diagnostic.severity(), theme);
+    let secondary_style = theme.role_style(Role::Muted);
+    sources
         .iter()
-        .map(|cause| format!("caused by: {}", sanitize_text(cause)))
-        .collect();
-    let sanitized_notes: Vec<String> = diagnostic
-        .notes()
-        .iter()
-        .map(|note| sanitize_text(note))
-        .collect();
-    let sanitized_helps: Vec<String> = diagnostic
-        .helps()
-        .iter()
-        .map(|help| sanitize_text(help))
-        .collect();
+        .map(|prepared| {
+            prepared
+                .spans
+                .iter()
+                .map(|&(span_idx, role)| {
+                    let base = match role {
+                        SpanRole::Primary => primary_style,
+                        SpanRole::Secondary => secondary_style,
+                    };
+                    let label = diagnostic
+                        .spans()
+                        .get(span_idx)
+                        .and_then(|span| span.label())
+                        .map(|text| render_inline_text(text, theme, None, base, hyperlinks, color));
+                    (span_idx, role, label)
+                })
+                .collect()
+        })
+        .collect()
+}
 
-    let mut group = Group::with_title(title);
-    for prepared in &prepared_sources {
+fn append_snippet_sources<'a>(
+    mut group: Group<'a>,
+    diagnostic: &Diagnostic,
+    prepared_sources: &'a [PreparedSource],
+    rendered_labels: &'a [Vec<(usize, SpanRole, Option<String>)>],
+    orphan_origins: &'a [OrphanOrigin],
+) -> Group<'a> {
+    for (prepared, labels) in prepared_sources.iter().zip(rendered_labels) {
         let mut snippet = Snippet::source(prepared.sanitized.text.as_str())
             .path(prepared.name.as_str())
             .line_start(prepared.line_start);
-        for (span_idx, role, label) in &prepared.spans {
+        for (span_idx, role, label) in labels {
             if let Some(raw_span) = diagnostic
                 .spans()
                 .get(*span_idx)
@@ -251,7 +345,7 @@ fn render_snippets(
         group = group.element(snippet);
     }
 
-    for orphan in &orphan_origins {
+    for orphan in orphan_origins {
         let mut origin = Origin::path(orphan.path.as_str());
         if let Some(line) = orphan.line {
             origin = origin.line(line);
@@ -261,6 +355,85 @@ fn render_snippets(
         }
         group = group.element(origin);
     }
+    group
+}
+
+fn render_snippets(
+    diagnostic: &Diagnostic,
+    config: DiagnosticRenderConfig,
+    color: ColorDecision,
+) -> String {
+    let theme = config.theme();
+    let hyperlinks = config.hyperlinks();
+    let rich_title =
+        color == ColorDecision::Styled && has_rich_styling(diagnostic.title(), hyperlinks);
+    let title_text = if rich_title {
+        render_inline_text(
+            diagnostic.title(),
+            theme,
+            Some(Role::Strong),
+            Style::new(),
+            hyperlinks,
+            color,
+        )
+    } else {
+        render_inline_text(
+            diagnostic.title(),
+            theme,
+            None,
+            theme.role_style(Role::Strong),
+            hyperlinks,
+            color,
+        )
+    };
+    let code_text = sanitize_text(diagnostic.code());
+    let url_text = diagnostic.url().map(sanitize_text);
+
+    let level = to_level(diagnostic.severity());
+    let mut title = if rich_title {
+        level.secondary_title(title_text.as_str())
+    } else {
+        level.primary_title(title_text.as_str())
+    };
+    if !code_text.is_empty() {
+        title = title.id(code_text.as_str());
+        if let Some(url) = url_text.as_deref()
+            && !url.is_empty()
+        {
+            title = title.id_url(url);
+        }
+    }
+
+    let (prepared_sources, orphan_origins) = prepare_sources(diagnostic);
+    let rendered_labels = render_snippet_labels(diagnostic, &prepared_sources, config, color);
+    let sanitized_causes: Vec<String> = diagnostic
+        .causes()
+        .iter()
+        .map(|cause| {
+            format!(
+                "caused by: {}",
+                render_inline_text(cause, theme, None, Style::new(), hyperlinks, color)
+            )
+        })
+        .collect();
+    let sanitized_notes: Vec<String> = diagnostic
+        .notes()
+        .iter()
+        .map(|note| render_inline_text(note, theme, None, Style::new(), hyperlinks, color))
+        .collect();
+    let sanitized_helps: Vec<String> = diagnostic
+        .helps()
+        .iter()
+        .map(|help| render_inline_text(help, theme, None, Style::new(), hyperlinks, color))
+        .collect();
+
+    let mut group = append_snippet_sources(
+        Group::with_title(title),
+        diagnostic,
+        &prepared_sources,
+        &rendered_labels,
+        &orphan_origins,
+    );
 
     for cause in &sanitized_causes {
         group = group.element(Level::NOTE.message(cause.as_str()));
@@ -280,7 +453,7 @@ fn render_snippets(
     output
 }
 
-fn prepare_sources(diagnostic: &Diagnostic) -> (Vec<PreparedSource>, Vec<OrphanOrigin>) {
+pub(super) fn prepare_sources(diagnostic: &Diagnostic) -> (Vec<PreparedSource>, Vec<OrphanOrigin>) {
     let mut grouped_indices: Vec<(&SourceText, Vec<usize>)> = Vec::new();
     let mut orphans: Vec<OrphanOrigin> = Vec::new();
 
@@ -303,6 +476,7 @@ fn prepare_sources(diagnostic: &Diagnostic) -> (Vec<PreparedSource>, Vec<OrphanO
         } else {
             let (line, column) = diagnostic.resolve_span_coords(span);
             orphans.push(OrphanOrigin {
+                span_idx: index,
                 path: sanitize_text(span.source()),
                 line,
                 column,
@@ -326,8 +500,7 @@ fn prepare_sources(diagnostic: &Diagnostic) -> (Vec<PreparedSource>, Vec<OrphanO
                 .into_iter()
                 .filter_map(|idx| {
                     let span = diagnostic.spans().get(idx)?;
-                    let label = span.label().map(sanitize_text);
-                    Some((idx, span.role(), label))
+                    Some((idx, span.role()))
                 })
                 .collect();
             PreparedSource {
