@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.24](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.23...v0.9.0-rc.24) - 2026-12-28
+
+- Render colorless `annotate-snippets` diagnostics on piped non-JSON formats (such as the default piped `tsv` format) instead of dropping source excerpts and file/line locations, descend through nested YAML mapping headers in `LeadingContext`, and redact full quoted-key non-JSON YAML plain scalars in secret scanning ([#502](https://github.com/victor-software-house/ctl-core/pull/502)).
+
 ## ctl-core [0.9.0-rc.23](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.22...v0.9.0-rc.23) - 2026-12-28
 
 ### Breaking
