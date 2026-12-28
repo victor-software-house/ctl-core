@@ -1,0 +1,22 @@
+---
+source: crates/core/tests/it/diagnostics.rs
+expression: pretty
+---
+{
+  "error": {
+    "bin": "toy",
+    "kind": "ctl.input.unknown_key",
+    "message": "unknown key `prot`",
+    "problems": [
+      {
+        "column": 1,
+        "field": "server.prot",
+        "input": "config.toml",
+        "line": 3,
+        "message": "not a valid key"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "status": "err"
+}

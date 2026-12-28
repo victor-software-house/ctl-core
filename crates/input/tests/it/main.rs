@@ -22,6 +22,7 @@ mod registry;
 mod resolve_json;
 mod resolve_toml;
 mod resolve_yaml;
+mod source_context;
 mod tree_json;
 mod tree_toml;
 mod tree_yaml;

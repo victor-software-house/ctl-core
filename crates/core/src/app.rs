@@ -54,6 +54,10 @@ use clap::CommandFactory;
 use crate::catalog::skill::SkillDoc;
 #[cfg(feature = "completion")]
 use crate::completion;
+#[cfg(feature = "diagnostics")]
+use crate::diagnostic::{
+    DefaultDiagnosticFormatter, DiagnosticFormatter, DiagnosticRenderConfig, SecretFieldMatcher,
+};
 #[cfg(feature = "usage")]
 use crate::usage;
 use crate::{
@@ -198,6 +202,12 @@ pub struct App<C> {
     mounted_as: Option<String>,
     #[cfg(feature = "usage")]
     render_usage: RenderUsage,
+    #[cfg(feature = "diagnostics")]
+    diagnostic_formatter: Box<dyn DiagnosticFormatter>,
+    #[cfg(feature = "diagnostics")]
+    diagnostic_config: DiagnosticRenderConfig,
+    #[cfg(feature = "diagnostics")]
+    secret_fields: SecretFieldMatcher,
     missing_suggesters: MissingArgSuggesters,
     marker: PhantomData<C>,
 }
@@ -259,6 +269,12 @@ impl<C> App<C> {
             mounted_as: None,
             #[cfg(feature = "usage")]
             render_usage: Box::new(usage::spec),
+            #[cfg(feature = "diagnostics")]
+            diagnostic_formatter: Box::new(DefaultDiagnosticFormatter),
+            #[cfg(feature = "diagnostics")]
+            diagnostic_config: DiagnosticRenderConfig::new(),
+            #[cfg(feature = "diagnostics")]
+            secret_fields: SecretFieldMatcher::default(),
             missing_suggesters: MissingArgSuggesters::default(),
             marker: PhantomData,
         }
@@ -459,6 +475,34 @@ impl<C> App<C> {
     #[must_use]
     pub const fn without_suggestions(mut self) -> Self {
         self.auto_suggestions = AutoSuggestions::Disabled;
+        self
+    }
+
+    /// Install a custom [`DiagnosticFormatter`] to override or localize
+    /// diagnostic titles, span labels, notes, and help footers by code before
+    /// terminal or JSON rendering.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub fn diagnostic_formatter(mut self, formatter: impl DiagnosticFormatter + 'static) -> Self {
+        self.diagnostic_formatter = Box::new(formatter);
+        self
+    }
+
+    /// Override terminal snippet layout (full, compact, no-graphics, decor,
+    /// width, and hyperlinks) for structured diagnostics.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub const fn diagnostic_config(mut self, config: DiagnosticRenderConfig) -> Self {
+        self.diagnostic_config = config;
+        self
+    }
+
+    /// Replace the [`SecretFieldMatcher`] used to mask secret-tagged source
+    /// spans when converting `InputError`s into diagnostics.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub fn secret_fields(mut self, matcher: SecretFieldMatcher) -> Self {
+        self.secret_fields = matcher;
         self
     }
 

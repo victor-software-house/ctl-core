@@ -49,6 +49,11 @@ json = ["dep:serde"]
 ## nothing is detected.
 render = ["document", "unsafe-chars", "dep:ctl-layout", "dep:ctl-term"]
 
+## Structured CLI diagnostics with source-span breadcrumbs, underlined labels,
+## notes, help footers, and pluggable formatters rendered through
+## `annotate-snippets` using ctl-core's active theme, width, and color policy.
+diagnostics = ["render", "dep:annotate-snippets", "dep:thiserror"]
+
 ## Syntax highlighting for `CodeBlock` blocks in pretty terminal output via
 ## `nishiki`, using pre-baked Shiki themes with zero JSON parsing at run time.
 highlight = ["render", "dep:nishiki"]
@@ -237,6 +242,7 @@ forge-github = ["forge", "ctl-forge/github"]
 forge-github-graphql = ["forge", "ctl-forge/github-graphql"]
 
 [dependencies]
+annotate-snippets = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 bok = { workspace = true, features = [
   "alloc",

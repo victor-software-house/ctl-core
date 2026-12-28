@@ -1,0 +1,9 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: rendered
+---
+error[ctl.input.validate]: invalid \u{1b}[31mtoken\u{1b}[0m\u{202e}
+  ╭▸ secrets.yaml:2:10
+  │
+2 │   token: <redacted>
+  ╰╴         ━━━━━━━━━━ token contains disallowed characters

@@ -1,0 +1,11 @@
+---
+source: crates/core/tests/it/diagnostics.rs
+expression: stderr
+---
+error[ctl.input.parse]: expected an integer
+  ╭▸ config.toml:2:8
+  │
+2 │ port = "eighty"
+  │        ━━━━━━━━ expected an integer
+  │
+  ╰ help: fix the syntax error at the highlighted position

@@ -1,0 +1,12 @@
+---
+source: crates/core/tests/it/diagnostics.rs
+expression: stderr
+---
+[1m[31merror[ctl.input.unknown_key][0m[1m: unknown key `prot`[0m
+ [90m ╭▸ [0mconfig.toml:3:1
+  [90m│[0m
+[90m3[0m [90m│[0m prot = 8080
+  [90m│[0m [1m[31m━━━━[0m [1m[31mnot a valid key[0m
+  [90m│[0m
+  [90m├ [0m[1mnote[0m: allowed keys: host, port
+  [90m╰ [0m[1mhelp[0m: rename `prot` to `port`

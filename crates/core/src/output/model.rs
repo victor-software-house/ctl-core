@@ -24,9 +24,15 @@
 /// ctl-core raises it when the envelope shape changes.
 pub const SCHEMA_VERSION: u32 = 1;
 
+#[cfg(feature = "diagnostics")]
+use crate::diagnostic::{Diagnostic, DiagnosticRenderConfig};
+
 /// Hosts `JsonSchema`.
 mod wire {
     use bok::With;
+
+    #[cfg(feature = "diagnostics")]
+    use crate::diagnostic::{Diagnostic, DiagnosticRenderConfig};
 
     /// A JSON envelope: `status` is `ok` with `data`, or `err` with `error`,
     /// and both carry `schema_version`.
@@ -78,7 +84,12 @@ mod wire {
     /// it in a minor release, so a struct literal outside ctl-core does not
     /// compile.
     #[derive(Clone, Debug, Eq, PartialEq, With)]
-    #[bok(with(no_prefix, except(bin, message, text)), on(Vec<String>, iter))]
+    #[bok(with(no_prefix), on(Vec<String>, iter))]
+    #[cfg_attr(
+        feature = "diagnostics",
+        bok(with(except(bin, message, text, diagnostic)))
+    )]
+    #[cfg_attr(not(feature = "diagnostics"), bok(with(except(bin, message, text))))]
     #[non_exhaustive]
     #[cfg_attr(feature = "json", derive(serde::Deserialize, serde::Serialize))]
     #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -137,6 +148,12 @@ mod wire {
         #[cfg_attr(feature = "json", serde(skip))]
         #[cfg_attr(feature = "schema", schemars(skip))]
         pub(super) text: Option<String>,
+        /// Optional structured diagnostic attached for `annotate-snippets`
+        /// terminal rendering. Excluded from JSON and JSON Schema.
+        #[cfg(feature = "diagnostics")]
+        #[cfg_attr(feature = "json", serde(skip))]
+        #[cfg_attr(feature = "schema", schemars(skip))]
+        pub(super) diagnostic: Option<Box<(Diagnostic, DiagnosticRenderConfig)>>,
     }
 
     /// One problem of a refused input, placed on its line when the text allows
@@ -407,7 +424,31 @@ impl ErrorBody {
             usage: None,
             parse: None,
             text: None,
+            #[cfg(feature = "diagnostics")]
+            diagnostic: None,
         }
+    }
+
+    /// Attach a structured [`Diagnostic`] and render configuration for human
+    /// terminal snippet output.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub fn with_diagnostic(
+        mut self,
+        diagnostic: Diagnostic,
+        config: DiagnosticRenderConfig,
+    ) -> Self {
+        self.diagnostic = Some(Box::new((diagnostic, config)));
+        self
+    }
+
+    /// Structured diagnostic attached for human terminal rendering, if any.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub fn diagnostic(&self) -> Option<(&Diagnostic, DiagnosticRenderConfig)> {
+        self.diagnostic
+            .as_deref()
+            .map(|(diagnostic, config)| (diagnostic, *config))
     }
 
     /// Set the text a person reads, which `pretty` and the other

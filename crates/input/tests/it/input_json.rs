@@ -25,6 +25,7 @@ fn one(error: &InputError) -> (Option<usize>, Option<usize>, &str) {
     let Problem {
         line,
         column,
+        span: _,
         field: _,
         message,
     } = &error.problems[0];

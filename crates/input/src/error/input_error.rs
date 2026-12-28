@@ -1,14 +1,225 @@
-//! The error an input is refused with, and the problems it lists.
+//! The error an input is refused with, its problems, and optional bounded
+//! source context for snippet diagnostics.
 
 use std::{
     error::Error,
     fmt, fs,
     io::{self, ErrorKind},
+    ops::Range,
     path::Path,
 };
 
+use bok::With;
+
 #[cfg(doc)]
 use crate::Input;
+use crate::Place;
+
+/// Default maximum byte budget for a retained [`SourceExcerpt`] when source
+/// context is enabled on [`Input`].
+pub const DEFAULT_SOURCE_CONTEXT_BYTES: usize = 4096;
+
+/// Lines of surrounding context kept above and below failing spans when slicing
+/// a bounded [`SourceExcerpt`].
+const CONTEXT_LINES: usize = 2;
+
+/// Bounded excerpt of a refused input's source text covering its failing spans.
+///
+/// Built only when source context retention is enabled on [`Input`], so callers
+/// that leave source context disabled retain zero extra buffer bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SourceExcerpt {
+    text: String,
+    line_start: usize,
+    byte_offset: usize,
+}
+
+impl SourceExcerpt {
+    /// Construct a source excerpt directly from its text, 1-based starting
+    /// line number, and starting byte offset in the original input.
+    #[must_use]
+    pub fn new(text: impl Into<String>, line_start: usize, byte_offset: usize) -> Self {
+        Self {
+            text: text.into(),
+            line_start: line_start.max(1),
+            byte_offset,
+        }
+    }
+
+    /// Extract a bounded, UTF-8-safe source excerpt from `source` covering
+    /// `spans` within `max_bytes`.
+    ///
+    /// Returns `None` when `max_bytes == 0` or `source` is empty.
+    #[must_use]
+    pub(crate) fn extract(
+        source: &str,
+        lines_before: usize,
+        spans: &[Range<usize>],
+        max_bytes: usize,
+    ) -> Option<Self> {
+        if max_bytes == 0 || source.is_empty() {
+            return None;
+        }
+        let line_starts = line_offsets(source);
+        let (first_line, last_line) = target_line_window(&line_starts, source.len(), spans);
+        let first_idx = first_line.saturating_sub(CONTEXT_LINES);
+        let last_idx = (last_line + CONTEXT_LINES).min(line_starts.len().saturating_sub(1));
+
+        let raw_start = line_starts.get(first_idx).copied().unwrap_or(0);
+        let raw_end = line_starts
+            .get(last_idx + 1)
+            .copied()
+            .unwrap_or(source.len());
+
+        let (start, end) = if raw_end.saturating_sub(raw_start) <= max_bytes {
+            (raw_start, raw_end)
+        } else {
+            fit_window_within_budget(source, &line_starts, first_line, spans, max_bytes)
+        };
+        let slice = source.get(start..end)?;
+        let start_line_index = line_index_for_offset(&line_starts, start);
+        Some(Self {
+            text: slice.to_owned(),
+            line_start: start_line_index + 1 + lines_before,
+            byte_offset: start,
+        })
+    }
+
+    /// Excerpt source text.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// 1-based line number of the first line in [`Self::text`] within the whole
+    /// file (including frontmatter lines).
+    #[must_use]
+    pub const fn line_start(&self) -> usize {
+        self.line_start
+    }
+
+    /// Starting byte offset of [`Self::text`] within the parsed input text.
+    #[must_use]
+    pub const fn byte_offset(&self) -> usize {
+        self.byte_offset
+    }
+
+    /// Rebase an original-input byte `span` relative to [`Self::text`],
+    /// clamping to valid UTF-8 char boundaries inside the excerpt.
+    ///
+    /// Returns `None` when `span` lies entirely outside the excerpt.
+    #[must_use]
+    pub fn rebase_span(&self, span: Range<usize>) -> Option<Range<usize>> {
+        let excerpt_end = self.byte_offset.saturating_add(self.text.len());
+        if span.end < self.byte_offset || span.start > excerpt_end {
+            return None;
+        }
+        let rel_start = span.start.saturating_sub(self.byte_offset);
+        let rel_end = span.end.saturating_sub(self.byte_offset);
+        let start = self
+            .text
+            .floor_char_boundary(rel_start.min(self.text.len()));
+        let end = self.text.ceil_char_boundary(rel_end.min(self.text.len()));
+        Some(start..end.max(start))
+    }
+}
+
+fn line_offsets(source: &str) -> Vec<usize> {
+    let mut offsets = vec![0];
+    for (idx, byte) in source.bytes().enumerate() {
+        if byte == b'\n' && idx + 1 < source.len() {
+            offsets.push(idx + 1);
+        }
+    }
+    offsets
+}
+
+fn line_index_for_offset(line_starts: &[usize], offset: usize) -> usize {
+    match line_starts.binary_search(&offset) {
+        Ok(idx) => idx,
+        Err(next) => next.saturating_sub(1),
+    }
+}
+
+fn target_line_window(
+    line_starts: &[usize],
+    source_len: usize,
+    spans: &[Range<usize>],
+) -> (usize, usize) {
+    let mut first: Option<usize> = None;
+    let mut last: Option<usize> = None;
+    for span in spans {
+        let start = span.start.min(source_len);
+        let end = span.end.min(source_len).saturating_sub(1).max(start);
+        let start_line = line_index_for_offset(line_starts, start);
+        let end_line = line_index_for_offset(line_starts, end);
+        first = Some(first.map_or(start_line, |cur| cur.min(start_line)));
+        last = Some(last.map_or(end_line, |cur| cur.max(end_line)));
+    }
+    match (first, last) {
+        (Some(f), Some(l)) => (f, l),
+        _ => (0, 0),
+    }
+}
+
+fn fit_window_within_budget(
+    source: &str,
+    line_starts: &[usize],
+    anchor_line: usize,
+    spans: &[Range<usize>],
+    max_bytes: usize,
+) -> (usize, usize) {
+    let anchor_start = line_starts.get(anchor_line).copied().unwrap_or(0);
+    let anchor_end = line_starts
+        .get(anchor_line + 1)
+        .copied()
+        .unwrap_or(source.len());
+
+    // Prefer whole lines around the first failing span when the anchor line
+    // itself fits inside the byte budget.
+    if anchor_end.saturating_sub(anchor_start) <= max_bytes {
+        let mut start = anchor_start;
+        let mut end = anchor_end;
+        let mut before = anchor_line;
+        let mut after = anchor_line + 1;
+        loop {
+            let mut grew = false;
+            if before > 0 {
+                let candidate = line_starts.get(before - 1).copied().unwrap_or(0);
+                if end.saturating_sub(candidate) <= max_bytes {
+                    start = candidate;
+                    before -= 1;
+                    grew = true;
+                }
+            }
+            if after < line_starts.len() {
+                let candidate = line_starts.get(after + 1).copied().unwrap_or(source.len());
+                if candidate.saturating_sub(start) <= max_bytes {
+                    end = candidate;
+                    after += 1;
+                    grew = true;
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+        return (start, end);
+    }
+
+    // Single oversized line: slice strictly within `max_bytes` around the
+    // first failing byte on valid UTF-8 boundaries.
+    let focus = spans
+        .first()
+        .map_or(anchor_start, |span| span.start.min(source.len()));
+    let half = max_bytes / 2;
+    let raw_start = focus.saturating_sub(half).max(anchor_start);
+    let start = source.ceil_char_boundary(raw_start.min(source.len()));
+    let raw_end = start.saturating_add(max_bytes).min(anchor_end);
+    let end = source.floor_char_boundary(raw_end.min(source.len()));
+    (start, end.max(start))
+}
 
 /// Why an input was refused: every problem found, each placed on a line when
 /// the text allows it.
@@ -28,20 +239,55 @@ pub struct InputError {
     pub problems: Vec<Problem>,
     /// The I/O failure, for an input that could not be read.
     io_failure: Option<ErrorKind>,
+    /// Optional bounded source excerpt retained for snippet diagnostics.
+    source_excerpt: Option<SourceExcerpt>,
 }
 
 /// One thing wrong with an input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, With)]
+#[bok(with(no_prefix, except(message)))]
 pub struct Problem {
     /// 1-based line, when known.
     pub line: Option<usize>,
     /// 1-based column, when known.
     pub column: Option<usize>,
+    /// Byte span in the parsed input text, when known.
+    pub span: Option<Range<usize>>,
     /// The field it concerns, as garde names it (`packages[1].name`); empty
     /// for a problem with the whole text.
     pub field: String,
     /// What a person changes to fix it.
     pub message: String,
+}
+
+impl Problem {
+    /// Create a problem with `message` and no position or field yet.
+    #[must_use]
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            line: None,
+            column: None,
+            span: None,
+            field: String::new(),
+            message: message.into(),
+        }
+    }
+
+    /// Create a problem positioned at an optional [`Place`] for `field`.
+    #[must_use]
+    pub fn at_place(
+        place: Option<Place>,
+        field: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            line: place.map(|at| at.line),
+            column: place.map(|at| at.column),
+            span: place.map(Place::span),
+            field: field.into(),
+            message: message.into(),
+        }
+    }
 }
 
 /// The file at `path`, named by its path, or the I/O failure.
@@ -70,12 +316,10 @@ impl InputError {
     ///
     /// let refused = InputError::try_new(
     ///     "compose.yaml",
-    ///     [Problem {
-    ///         line: Some(4),
-    ///         column: Some(5),
-    ///         field: "services.dev.privileged".to_owned(),
-    ///         message: "this host runs no privileged service".to_owned(),
-    ///     }],
+    ///     [Problem::new("this host runs no privileged service")
+    ///         .line(4)
+    ///         .column(5)
+    ///         .field("services.dev.privileged")],
     /// );
     /// assert_eq!(
     ///     refused.map(|error| error.to_string()).as_deref(),
@@ -93,6 +337,7 @@ impl InputError {
             name: name.into(),
             problems,
             io_failure: None,
+            source_excerpt: None,
         })
     }
 
@@ -109,15 +354,7 @@ impl InputError {
     /// ```
     #[must_use]
     pub fn whole(name: impl Into<String>, message: impl Into<String>) -> Self {
-        Self::one(
-            name.into(),
-            Problem {
-                line: None,
-                column: None,
-                field: String::new(),
-                message: message.into(),
-            },
-        )
+        Self::one(name.into(), Problem::new(message))
     }
 
     /// The one problem ctl-core found in the input `name`, with no I/O
@@ -127,6 +364,7 @@ impl InputError {
             name,
             problems: vec![problem],
             io_failure: None,
+            source_excerpt: None,
         }
     }
 
@@ -153,6 +391,25 @@ impl InputError {
     #[must_use]
     pub const fn io_failure(&self) -> Option<ErrorKind> {
         self.io_failure
+    }
+
+    /// Bounded source excerpt retained when source context was enabled on the
+    /// [`Input`], or `None` when disabled or unavailable.
+    #[must_use]
+    pub const fn source_excerpt(&self) -> Option<&SourceExcerpt> {
+        self.source_excerpt.as_ref()
+    }
+
+    /// Attach a bounded [`SourceExcerpt`] to this error for snippet rendering.
+    #[must_use]
+    pub fn with_source_excerpt(mut self, excerpt: SourceExcerpt) -> Self {
+        self.source_excerpt = Some(excerpt);
+        self
+    }
+
+    pub(crate) fn attach_excerpt(mut self, excerpt: Option<SourceExcerpt>) -> Self {
+        self.source_excerpt = excerpt;
+        self
     }
 }
 

@@ -18,6 +18,8 @@ mod cli;
 mod color_argv;
 #[cfg(all(feature = "completion", feature = "app", feature = "fixture"))]
 mod completion;
+#[cfg(feature = "diagnostics")]
+mod diagnostics;
 #[cfg(feature = "cli")]
 mod env_flags;
 #[cfg(all(feature = "app", not(feature = "error-context")))]

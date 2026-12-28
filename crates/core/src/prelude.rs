@@ -75,6 +75,12 @@ pub use crate::catalog::{
     CommandCatalog, ExamplesLayout, SurfaceCase, SurfaceCrawl, SurfaceCrawlBuilder, SurfaceGroup,
     SurfaceToggle,
 };
+#[cfg(feature = "diagnostics")]
+pub use crate::diagnostic::{
+    DefaultDiagnosticFormatter, Diagnostic, DiagnosticFormatter, DiagnosticRenderConfig,
+    DiagnosticStyle, IntoDiagnostic, LabeledSpan, SecretFieldMatcher, Severity, SourceText,
+    SpanRole, SpanVisibility,
+};
 #[cfg(feature = "document")]
 pub use crate::document::{
     CellLineLimit, CodeBlock, Column, DEFAULT_SPAN_SEPARATOR, Document, Fields, IntoRow, IntoSpans,

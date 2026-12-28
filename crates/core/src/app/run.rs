@@ -23,7 +23,30 @@ use super::{
     error_body::{self, command_error::CommandError, similarity, suggest},
     format_select::{self, exit_code, is_clap_display, requested_format},
 };
-#[cfg(feature = "input-document")]
+#[cfg(all(
+    feature = "diagnostics",
+    any(
+        feature = "input-yaml",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    )
+))]
+use crate::diagnostic::SecretFieldMatcher;
+#[cfg(feature = "diagnostics")]
+use crate::diagnostic::{Diagnostic, DiagnosticError};
+#[cfg(any(
+    feature = "input-document",
+    all(
+        feature = "diagnostics",
+        any(
+            feature = "input-yaml",
+            feature = "input-json",
+            feature = "input-jsonc",
+            feature = "input-toml"
+        )
+    )
+))]
 use crate::input::InputError;
 #[cfg(feature = "usage")]
 use crate::usage;
@@ -389,6 +412,17 @@ where
     /// `kind` value the JSON envelope carries. A handler error and the error
     /// of a stream of records both end here.
     pub(super) fn failed(&self, view: &View, error: &anyhow::Error) -> ExitCode {
+        #[cfg(feature = "diagnostics")]
+        if let Some(diagnostic) = self.extract_diagnostic(error) {
+            let formatted = self.diagnostic_formatter.format(diagnostic);
+            let exit = ExitCode::from(formatted.exit_code().get());
+            let plain = formatted.title().to_owned();
+            let body = formatted
+                .to_error_body(&self.bin)
+                .with_text(plain)
+                .with_diagnostic(formatted, self.diagnostic_config);
+            return self.write_app_error(view, &body, exit);
+        }
         let mut body = error_body::handler_error(&self.bin, error);
         let mut code = ExitCode::FAILURE;
         if let Some(failure) = CommandError::find(error) {
@@ -398,6 +432,30 @@ where
             }
         }
         self.write_app_error(view, &body, code)
+    }
+
+    #[cfg(feature = "diagnostics")]
+    fn extract_diagnostic(&self, error: &anyhow::Error) -> Option<Diagnostic> {
+        let direct = Diagnostic::find(error)
+            .cloned()
+            .or_else(|| {
+                error
+                    .chain()
+                    .find_map(|cause| cause.downcast_ref::<DiagnosticError>())
+                    .map(|wrapped| wrapped.0.clone())
+            })
+            .map(|diagnostic| match CommandError::find(error) {
+                Some(failure) => diagnostic.with_exit_code(failure.exit_status()),
+                None => diagnostic,
+            });
+        #[cfg(any(
+            feature = "input-yaml",
+            feature = "input-json",
+            feature = "input-jsonc",
+            feature = "input-toml"
+        ))]
+        let direct = direct.or_else(|| extract_input_diagnostic(error, &self.secret_fields));
+        direct
     }
 
     /// Write `body` to stderr through `view`, emit a GitHub Actions
@@ -637,4 +695,31 @@ where
         let color = if format.machine() { ColorMode::Never } else { color };
         self.configured_view(View::new(format, color))
     }
+}
+
+#[cfg(all(
+    feature = "diagnostics",
+    any(
+        feature = "input-yaml",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    )
+))]
+fn extract_input_diagnostic(
+    error: &anyhow::Error,
+    secret_fields: &SecretFieldMatcher,
+) -> Option<Diagnostic> {
+    let refused = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<InputError>())
+        .filter(|refused| refused.source_excerpt().is_some())?;
+    let mut diagnostic = Diagnostic::from_input_error(refused, secret_fields);
+    if let Some(failure) = CommandError::find(error) {
+        diagnostic = diagnostic.with_exit_code(failure.exit_status());
+        if let Some(code) = failure.code_name() {
+            diagnostic = diagnostic.with_code(code.to_owned());
+        }
+    }
+    Some(diagnostic)
 }

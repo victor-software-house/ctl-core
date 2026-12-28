@@ -1,0 +1,9 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: rendered
+---
+error ctl.input.unknown_key: unknown configuration key `prot`
+ at config.toml:3:1: not a recognized key
+  on line 1: in section `[server]`
+ note: allowed keys: host, port
+ help: rename `prot` to `port` or remove the unknown key

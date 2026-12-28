@@ -1,0 +1,21 @@
+---
+source: crates/core/tests/it/diagnostics.rs
+expression: pretty
+---
+{
+  "error": {
+    "bin": "toy",
+    "kind": "ctl.input.parse",
+    "message": "expected an integer",
+    "problems": [
+      {
+        "column": 8,
+        "input": "config.toml",
+        "line": 2,
+        "message": "expected an integer"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "status": "err"
+}

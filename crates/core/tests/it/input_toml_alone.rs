@@ -76,14 +76,10 @@ fn the_byte_limit_names_the_repository_file() {
     let error = input.parse::<IgnoredAny>().unwrap_err();
     assert_eq!(
         error.problems,
-        [Problem {
-            line: None,
-            column: None,
-            field: String::new(),
-            message: "is 17 bytes, which exceeds max_reader_input_bytes (10); \
-                      raise limits.max_reader_input_bytes in .config/input.toml"
-                .to_owned(),
-        }]
+        [Problem::new(
+            "is 17 bytes, which exceeds max_reader_input_bytes (10); \
+             raise limits.max_reader_input_bytes in .config/input.toml"
+        )]
     );
 }
 
@@ -100,15 +96,15 @@ fn the_depth_limit_names_the_repository_file() {
         .limits(depth(4))
         .parse::<IgnoredAny>()
         .unwrap_err();
+    assert_eq!(error.problems.len(), 1);
+    assert!(error.problems[0].span.is_some());
+    let mut problem = error.problems[0].clone();
+    problem.span = None;
     assert_eq!(
-        error.problems,
-        [Problem {
-            line: Some(1),
-            column: Some(23),
-            field: String::new(),
-            message: "exceeds max_depth (4); raise limits.max_depth in .config/input.toml"
-                .to_owned(),
-        }]
+        problem,
+        Problem::new("exceeds max_depth (4); raise limits.max_depth in .config/input.toml")
+            .line(1)
+            .column(23)
     );
     assert!(input.limits(depth(5)).parse::<IgnoredAny>().is_ok());
 }
@@ -125,15 +121,15 @@ fn the_node_limit_names_the_repository_file() {
         })
         .parse::<IgnoredAny>()
         .unwrap_err();
+    assert_eq!(error.problems.len(), 1);
+    assert!(error.problems[0].span.is_some());
+    let mut problem = error.problems[0].clone();
+    problem.span = None;
     assert_eq!(
-        error.problems,
-        [Problem {
-            line: Some(1),
-            column: Some(65),
-            field: String::new(),
-            message: "exceeds max_nodes (20); raise limits.max_nodes in .config/input.toml"
-                .to_owned(),
-        }],
+        problem,
+        Problem::new("exceeds max_nodes (20); raise limits.max_nodes in .config/input.toml")
+            .line(1)
+            .column(65),
         "the root, the array, and 18 items make 20; the 19th item crosses"
     );
     let roomy = Limits {

@@ -22,6 +22,7 @@ license = "MIT"
 repository = "https://github.com/victor-software-house/ctl-core"
 
 [workspace.dependencies]
+annotate-snippets = { version = "0.12.18", default-features = false }
 anyhow = { version = "1.0.105", default-features = false, features = ["std"] }
 anstyle = { version = "1.0.15", default-features = false, features = ["std"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
@@ -92,7 +93,7 @@ toml = { version = "1.2.3", default-features = false, features = [
   "parse",
   "serde",
 ] }
-unixd = { version = "0.1.0-rc.2", default-features = false, features = [
+unixd = { version = "0.1.0-rc.3", default-features = false, features = [
   "mcp",
   "service",
 ] }
@@ -309,6 +310,8 @@ help = { features = "help", text = 469820 }
 view = { features = "cli,view", text = 479487 }
 # Full App chassis with structured error envelopes, typo suggestions, ctl-agents detection, and GitHub Actions annotations (measured on rustc 1.100.1).
 app = { features = "app", text = 610465 }
+# app plus opt-in structured source-span diagnostics (`annotate-snippets` + `BuiltinError` catalog; measured on rustc 1.101.0).
+diagnostics = { features = "app,diagnostics", text = 747861 }
 # app plus Usage KDL spec writer.
 usage = { features = "app,usage", text = 664689 }
 # app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation (measured on rustc 1.100.1).
