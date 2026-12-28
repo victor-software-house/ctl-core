@@ -3,22 +3,10 @@
 //! `have` closure and annotated tags, all `Lease` modes, and Smart HTTP
 //! protocol errors.
 
-use ctl_git::{
-    RemoteError, RepoError, discover, head_oid, normalize_host, parse_remote, parse_slug,
-    redact_userinfo, remote_url,
-};
+use ctl_git::{RemoteError, RepoError, discover, head_oid, parse_remote, parse_slug, remote_url};
 use rstest::rstest;
 
 use super::common::{empty_temp_dir, init_unborn_repo};
-
-#[rstest]
-#[case::trailing_dot_and_case("SSH.GITHUB.COM.", "ssh.github.com")]
-#[case::bracketed_ipv6_with_port("[::1]:8080", "::1")]
-#[case::bare_ipv6_loopback("::1", "::1")]
-#[case::host_with_port("GitHub.com:443", "github.com")]
-fn normalize_host_handles_ipv6_ports_and_trailing_dots(#[case] raw: &str, #[case] expected: &str) {
-    assert_eq!(normalize_host(raw), expected);
-}
 
 #[rstest]
 #[case::http_with_port(
@@ -93,51 +81,6 @@ fn parse_slug_rejects_malformed_slugs(#[case] raw: &str) {
         parse_slug(raw),
         Err(RemoteError::InvalidSlug { input: _ })
     ));
-}
-
-#[rstest]
-#[case::plain_https(
-    "https://git.example.test/acme/app.git",
-    "https://git.example.test/acme/app.git"
-)]
-#[case::basic_userinfo(
-    "https://user:secret@git.example.test/acme/app.git",
-    "https://git.example.test/acme/app.git"
-)]
-#[case::slash_query_fragment_in_password(
-    "https://user:p/ss?x#y@git.example.test/acme/app.git",
-    "https://git.example.test/acme/app.git"
-)]
-#[case::token_only_authority(
-    "https://ghp_secret_tok@git.example.test/acme/app.git",
-    "https://git.example.test/acme/app.git"
-)]
-#[case::at_in_query_preserved(
-    "https://git.example.test/acme/app/issues?q=author@me",
-    "https://git.example.test/acme/app/issues?q=author@me"
-)]
-#[case::at_in_path_preserved(
-    "https://git.example.test/pkg@1.0",
-    "https://git.example.test/pkg@1.0"
-)]
-#[case::port_and_at_in_path_preserved(
-    "https://git.example.test:8443/pkg@1.0",
-    "https://git.example.test:8443/pkg@1.0"
-)]
-#[case::colon_and_at_in_query_preserved(
-    "https://git.example.test/x?q=a:b@c",
-    "https://git.example.test/x?q=a:b@c"
-)]
-#[case::ipv6_port_and_at_in_path_preserved(
-    "http://[::1]:8080/pkg@1.0",
-    "http://[::1]:8080/pkg@1.0"
-)]
-#[case::scp_untouched("git@github.com:acme/app.git", "git@github.com:acme/app.git")]
-fn redact_userinfo_strips_credentials_without_corrupting_urls(
-    #[case] raw: &str,
-    #[case] expected: &str,
-) {
-    assert_eq!(redact_userinfo(raw), expected);
 }
 
 #[test]

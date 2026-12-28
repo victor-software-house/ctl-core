@@ -9,7 +9,7 @@ use ctl_forge::{
     AllowedHosts, AuthError, HostError, HttpError, RetryPolicy, Token, TokenResolver,
     auth::SensitiveHeader,
     github::{GitHubClient, GitHubConfig, GitHubError, git_http_credentials},
-    hosts::{normalize_github_host, normalize_host},
+    hosts::normalize_github_host,
     http::insert_header,
 };
 use insta::assert_snapshot;
@@ -134,9 +134,6 @@ fn token_resolver_env_only_and_blank_command_fallback() {
 #[case::ssh_github_alias("SSH.GITHUB.COM", "github.com")]
 fn normalize_github_host_cases(#[case] raw: &str, #[case] expected: &str) {
     assert_eq!(normalize_github_host(raw), expected);
-    if raw != "SSH.GITHUB.COM" {
-        assert_eq!(normalize_host(raw), expected);
-    }
 }
 
 #[test]

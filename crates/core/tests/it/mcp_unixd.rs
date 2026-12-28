@@ -30,9 +30,9 @@ use ctl_core::{
     view::{Records, Reply},
 };
 use ctl_text::StrExt;
+use rstest::rstest;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tempfile::{Builder, TempDir};
 #[cfg(target_os = "linux")]
 use unixd::service::InstallOptions;
 use unixd::{
@@ -43,6 +43,8 @@ use unixd::{
         socket::{SocketProbe, probe_socket},
     },
 };
+
+use crate::common::mcp_sandbox::short_temp_dir;
 
 #[derive(Clone, Default)]
 struct SharedBuf(Arc<Mutex<Vec<u8>>>);
@@ -135,13 +137,6 @@ fn stopped_shutdown() -> Shutdown {
     let shutdown = Shutdown::new();
     shutdown.request();
     shutdown
-}
-
-fn short_temp_dir() -> Result<TempDir> {
-    Builder::new()
-        .prefix("cm-")
-        .tempdir_in("/tmp")
-        .context("create short tempdir in /tmp for unix socket")
 }
 
 fn wait_until_live(socket: &Path, timeout: Duration) {
@@ -282,7 +277,7 @@ fn make_handler(
 
 #[test]
 fn three_concurrent_stdio_clients_share_one_daemon_and_exit_cleanly_on_eof() {
-    let dir = short_temp_dir().expect("tempdir");
+    let dir = short_temp_dir();
     let config = McpDaemonConfig::builder().runtime_dir(dir.path()).build();
     let socket_path = config.resolve_socket_path("toy");
     assert_eq!(socket_path, dir.path().join("toy").join("toy-mcp.sock"));
@@ -392,7 +387,7 @@ fn daemon_config_builder_and_socket_resolution_match_router_topology() {
 
 #[test]
 fn serve_daemon_recovers_stale_socket_and_rejects_live_lock_and_long_paths() {
-    let dir = short_temp_dir().expect("tempdir");
+    let dir = short_temp_dir();
     let sock_dir = dir.path().join("toy");
     ensure_private_dir(&sock_dir).expect("create private 0700 socket directory");
     let stale_path = sock_dir.join("toy-mcp.sock");
@@ -496,7 +491,7 @@ enum ShadowCommand {
 
 #[test]
 fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_bridge() {
-    let dir = short_temp_dir().expect("tempdir");
+    let dir = short_temp_dir();
     let sock_dir = dir.path().join("live");
     ensure_private_dir(&sock_dir).expect("private dir");
     let live_path = sock_dir.join("toy-mcp.sock");
@@ -531,7 +526,7 @@ fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_
         "expected Io error, got {empty_err:?}"
     );
 
-    let real_target = short_temp_dir().expect("tempdir");
+    let real_target = short_temp_dir();
     let link_parent = dir.path().join("symlink-parent");
     symlink(real_target.path(), &link_parent).expect("create symlink parent directory");
     let unsafe_cfg = McpDaemonConfig::builder()
@@ -569,7 +564,7 @@ fn serve_daemon_rejects_unowned_live_socket_empty_parent_unsafe_dir_and_missing_
 
 #[test]
 fn app_run_mcp_from_serves_idle_exit_and_reports_errors() {
-    let dir = short_temp_dir().expect("tempdir");
+    let dir = short_temp_dir();
     let hits = Arc::new(AtomicUsize::new(0));
     let rt = dir.path().to_str().expect("utf8 tempdir");
 
@@ -609,7 +604,7 @@ fn app_run_mcp_from_serves_idle_exit_and_reports_errors() {
     );
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::serve_help("serve")]
 #[case::install_help("install")]
 #[case::uninstall_help("uninstall")]
@@ -621,7 +616,7 @@ fn app_run_mcp_from_renders_subcommand_help(#[case] sub: &str) {
     );
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::install_bad_format("install")]
 #[case::uninstall_bad_format("uninstall")]
 fn app_run_mcp_from_rejects_bogus_format_on_service_subcommands(#[case] sub: &str) {
@@ -634,7 +629,7 @@ fn app_run_mcp_from_rejects_bogus_format_on_service_subcommands(#[case] sub: &st
 
 #[test]
 fn app_run_mcp_from_dispatches_install_uninstall_and_shadowing() {
-    let dir = short_temp_dir().expect("tempdir");
+    let dir = short_temp_dir();
     let hits = Arc::new(AtomicUsize::new(0));
     let rt = dir.path().to_str().expect("utf8 tempdir");
 

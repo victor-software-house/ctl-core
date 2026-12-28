@@ -4,14 +4,14 @@ Pure-Rust Git repository inspection helpers, remote URL normalization, and opt-i
 
 ## What it provides
 
-- Remote URL parsing and credential redaction (`RemoteRepo`, `RepoSlug`, `parse_remote`, `parse_slug`, `redact_userinfo`, `normalize_host`) across `https://`, `http://`, `ssh://`, and scp-style remotes.
+- Remote URL parsing (`RemoteRepo`, `RepoSlug`, `parse_remote`, `parse_slug`) across `https://`, `http://`, `ssh://`, and scp-style remotes.
 - Pure-Rust `gix` local repository inspection (`discover`, `origin_url`, `remote_url`, `head_oid`).
 - Opt-in provider-agnostic Smart HTTP v1 `git-receive-pack` push (`push_ref`, `PushRequest`, `Lease`, `HttpAuth`, `AllowedHosts`) enforcing HTTPS, host allowlists, exact compare-and-swap leases, `redirect::Policy::none()`, and secret redaction.
 
 ## Example
 
 ```rust
-use ctl_git::{RemoteRepo, parse_remote, redact_userinfo};
+use ctl_git::{RemoteRepo, parse_remote};
 
 let repo = parse_remote("ssh://git@git.example.test:2222/acme/app.git").unwrap();
 assert_eq!(
@@ -21,10 +21,6 @@ assert_eq!(
         owner: "acme".to_owned(),
         name: "app".to_owned(),
     }
-);
-assert_eq!(
-    redact_userinfo("https://user:secret@git.example.test/acme/app.git"),
-    "https://git.example.test/acme/app.git"
 );
 ```
 

@@ -54,29 +54,4 @@ fn has_non_port_userinfo(authority: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use rstest::rstest;
-
-    use super::{normalize_host, redact_userinfo};
-
-    #[rstest]
-    #[case::plain("GitHub.COM.", "github.com")]
-    #[case::with_port("  Example.Test:443  ", "example.test")]
-    #[case::ipv6_brackets("[::1]:8443", "::1")]
-    #[case::bare_ipv6("::1", "::1")]
-    fn normalizes_hosts(#[case] raw: &str, #[case] expected: &str) {
-        assert_eq!(normalize_host(raw), expected);
-    }
-
-    #[rstest]
-    #[case::plain("https://example.test/org/repo", "https://example.test/org/repo")]
-    #[case::token(
-        "https://x-token@example.test/org/repo",
-        "https://example.test/org/repo"
-    )]
-    #[case::user_pass("https://u:p/w?q@example.test/r", "https://example.test/r")]
-    #[case::path_at("https://example.test:443/pkg@1.0", "https://example.test:443/pkg@1.0")]
-    fn redacts_url_userinfo(#[case] raw: &str, #[case] expected: &str) {
-        assert_eq!(redact_userinfo(raw), expected);
-    }
-}
+mod tests;
