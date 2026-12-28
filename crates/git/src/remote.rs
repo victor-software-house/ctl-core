@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+#[doc(inline)]
+pub use ctl_text::{normalize_host, redact_userinfo};
 use thiserror::Error;
 
 /// A parsed `owner/name` repository slug.
@@ -97,27 +99,6 @@ pub enum RemoteError {
         /// Redacted input URL.
         url: String,
     },
-}
-
-/// Normalizes a hostname by trimming whitespace, stripping a port or trailing
-/// dot, and lowercasing ASCII characters.
-#[must_use]
-pub fn normalize_host(raw: &str) -> String {
-    let trimmed = raw.trim();
-    let without_port = trimmed.strip_prefix('[').map_or_else(
-        || {
-            if trimmed.matches(':').count() == 1 {
-                trimmed.split_once(':').map_or(trimmed, |(host, _)| host)
-            } else {
-                trimmed
-            }
-        },
-        |rest| {
-            rest.split_once(']')
-                .map_or(trimmed, |(bracketed, _)| bracketed)
-        },
-    );
-    without_port.trim_end_matches('.').to_ascii_lowercase()
 }
 
 /// Parses an `owner/name` slug, stripping an optional trailing `.git`.
@@ -221,37 +202,4 @@ pub fn parse_remote(url: &str) -> Result<RemoteRepo, RemoteError> {
         owner: slug.owner,
         name: slug.name,
     })
-}
-
-/// Removes `userinfo@` credentials from `scheme://` URLs while preserving the
-/// scheme, host, port, and path.
-///
-/// Strips any `@` inside the authority segment, and also strips up to the last
-/// `@` when the authority contains a non-port `user:` prefix (covering
-/// unencoded `/`, `?`, or `#` inside `user:password@host`), while leaving `@`
-/// in credential-free paths, queries, fragments, and `host:port/path@tag` URLs
-/// untouched.
-#[must_use]
-pub fn redact_userinfo(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
-    };
-    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    if let Some((authority, suffix)) = rest.split_at_checked(authority_end) {
-        if let Some((_, host_port)) = authority.rsplit_once('@') {
-            return format!("{scheme}://{host_port}{suffix}");
-        }
-        let has_non_port_colon_in_authority = !authority.starts_with('[')
-            && authority
-                .split_once(':')
-                .is_some_and(|(user, pass_prefix)| {
-                    !user.is_empty()
-                        && (pass_prefix.is_empty()
-                            || !pass_prefix.bytes().all(|b| b.is_ascii_digit()))
-                });
-        if has_non_port_colon_in_authority && let Some((_, after)) = rest.rsplit_once('@') {
-            return format!("{scheme}://{after}");
-        }
-    }
-    url.to_owned()
 }

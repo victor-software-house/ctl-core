@@ -5,11 +5,14 @@
     reason = "integration test fixture helpers unwrap git and tempdir setup"
 )]
 
+#[cfg(feature = "push")]
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use ctl_git::{discover, head_oid};
+use ctl_git::discover;
+#[cfg(feature = "push")]
+use ctl_git::head_oid;
 #[cfg(feature = "push")]
 use gix::ObjectId;
 use tempfile::TempDir;

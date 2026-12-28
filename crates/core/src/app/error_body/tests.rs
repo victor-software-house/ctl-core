@@ -43,7 +43,7 @@ mod context {
     use clap::Error as ClapError;
     use clap::error::{ContextKind, ContextValue, ErrorKind};
 
-    use super::super::parse_failure;
+    use crate::app::error_body::parse_failure;
 
     #[derive(Clone, Copy)]
     enum Home {

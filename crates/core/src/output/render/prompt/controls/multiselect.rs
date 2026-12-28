@@ -6,10 +6,11 @@ use std::num::NonZeroUsize;
 use ctl_term::Key;
 use ctl_text::{BoxChars, Line, Span, Style};
 
-use super::super::error::PromptError;
-use super::super::widget::{FrameContext, NavigationMode, RailTone, ValueTone, Widget, WidgetStep};
 use super::select::{
     Choice, clip_with_ellipsis, hint_column_width, push_aligned_hint, viewport_range,
+};
+use crate::prompt::{
+    FrameContext, NavigationMode, PromptError, RailTone, ValueTone, Widget, WidgetStep,
 };
 
 /// Interactive checkbox prompt returning zero or more selected choice values.

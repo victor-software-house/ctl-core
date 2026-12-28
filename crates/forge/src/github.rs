@@ -235,17 +235,15 @@ impl GitHubError {
         }
     }
 
-    /// Returns the HTTP status code when this error came from an HTTP response.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
+    const fn http_response(&self) -> Option<(u16, &String)> {
         match self {
             Self::HttpStatus {
                 operation: _,
                 status,
                 rate_limit_remaining: _,
                 retry_after: _,
-                body: _,
-            } => Some(*status),
+                body,
+            } => Some((*status, body)),
             Self::Host(_)
             | Self::Auth(_)
             | Self::Http(_)
@@ -262,6 +260,15 @@ impl GitHubError {
                 operation: _,
                 message: _,
             } => None,
+        }
+    }
+
+    /// Returns the HTTP status code when this error came from an HTTP response.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        match self.http_response() {
+            Some((status, _)) => Some(status),
+            None => None,
         }
     }
 
@@ -287,31 +294,7 @@ impl GitHubError {
     /// HTTP response.
     #[must_use]
     pub fn response_body(&self) -> Option<&str> {
-        match self {
-            Self::HttpStatus {
-                operation: _,
-                status: _,
-                rate_limit_remaining: _,
-                retry_after: _,
-                body,
-            } => Some(body.as_str()),
-            Self::Host(_)
-            | Self::Auth(_)
-            | Self::Http(_)
-            | Self::Transport {
-                operation: _,
-                source: _,
-            }
-            | Self::GraphQl {
-                operation: _,
-                rate_limited: _,
-                message: _,
-            }
-            | Self::Decode {
-                operation: _,
-                message: _,
-            } => None,
-        }
+        self.http_response().map(|(_, body)| body.as_str())
     }
 
     /// Returns `true` when the failure is a response decoding or invalid

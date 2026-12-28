@@ -110,7 +110,8 @@
 //!
 //! - `styled` (default): styled spans, terminal cell width measurement,
 //!   unsafe-character stripping, and line wrapping. Disable default features
-//!   for zero-dependency string utilities such as [`StrExt`].
+//!   for zero-dependency string and URL utilities such as [`StrExt`],
+//!   [`normalize_host`], and [`redact_userinfo`].
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(
     not(feature = "styled"),
@@ -145,6 +146,7 @@ mod str_ext;
 mod text;
 #[cfg(feature = "styled")]
 pub mod unsafe_chars;
+mod url;
 #[cfg(feature = "styled")]
 mod wrap;
 
@@ -172,6 +174,7 @@ pub use text::link::{Link, LinkError, MAX_LINK_LEN};
 pub use text::span::Span;
 #[cfg(feature = "styled")]
 pub use text::style::overlay;
+pub use url::{normalize_host, redact_userinfo};
 #[cfg(feature = "styled")]
 pub use wrap::{ELLIPSIS, Overflow};
 
