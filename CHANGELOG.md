@@ -1,5 +1,12 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.23](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.22...v0.9.0-rc.23) - 2026-12-28
+
+### Breaking
+
+- Keep `normalize_host` and `redact_userinfo` in their single canonical home (`ctl_text` / `ctl_core::text`) by removing the redundant re-exports from `ctl-forge::hosts` and `ctl-git::remote` ([#497](https://github.com/victor-software-house/ctl-core/pull/497)).
+- Add the opt-in `diagnostics` Cargo feature (`ctl_core::diagnostic`, backed by `annotate-snippets`, `bok`, and `thiserror 2`), bounded opt-in source excerpts and byte spans on `ctl_input::InputError`/`Problem`, declarative `src/assets/errors.toml` catalog defaults, secret-field span redaction, and `unixd 0.1.0-rc.3` ([#498](https://github.com/victor-software-house/ctl-core/pull/498)).
+
 ## ctl-core [0.9.0-rc.22](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.21...v0.9.0-rc.22) - 2026-12-28
 
 ### Breaking
