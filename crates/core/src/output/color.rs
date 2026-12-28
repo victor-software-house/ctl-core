@@ -13,9 +13,7 @@
 //! assert!("rainbow".parse::<ColorMode>().is_err());
 //! ```
 
-use std::error::Error;
-use std::fmt;
-use std::str::FromStr;
+use std::{error::Error, fmt, str::FromStr};
 
 /// Hosts `JsonSchema`.
 mod wire {

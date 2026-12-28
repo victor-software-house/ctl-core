@@ -1,16 +1,17 @@
 //! A value and the tag written on its node.
 
-use std::fmt;
-use std::marker::PhantomData;
+use std::{fmt, marker::PhantomData};
 
-use serde::de::value::StringDeserializer;
-use serde::de::{
-    DeserializeSeed, Deserializer, Error as DeError, IntoDeserializer, SeqAccess, Visitor,
+use serde::{
+    Deserialize,
+    de::{
+        DeserializeSeed, Deserializer, Error as DeError, IntoDeserializer, SeqAccess, Visitor,
+        value::StringDeserializer,
+    },
+    forward_to_deserialize_any,
 };
-use serde::{Deserialize, forward_to_deserialize_any};
 
-use super::error::Error;
-use super::node::NodeDe;
+use super::{error::Error, node::NodeDe};
 
 /// The name a [`Tagged`] asks its newtype for, which only this crate's
 /// Deserializer answers.

@@ -1,7 +1,9 @@
 //! The wording of each problem type, and a process default that replaces it.
 
-use ctl_input::format::{Fault, Raise};
-use ctl_input::{EnglishMessages, Messages};
+use ctl_input::{
+    EnglishMessages, Messages,
+    format::{Fault, Raise},
+};
 use rstest::rstest;
 
 fn say(fault: &Fault) -> String {

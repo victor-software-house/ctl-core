@@ -18,9 +18,10 @@
 //! ```
 //! use std::collections::HashMap;
 //!
-//! use ctl_term::ctl_text::anstyle::AnsiColor;
-//! use ctl_term::ctl_text::{Style, Text};
-//! use ctl_term::{ColorMode, Console, DetectOptions, Probe, Stream, Terminal};
+//! use ctl_term::{
+//!     ColorMode, Console, DetectOptions, Probe, Stream, Terminal,
+//!     ctl_text::{Style, Text, anstyle::AnsiColor},
+//! };
 //!
 //! let variables = HashMap::from([("FORCE_COLOR", "3")]);
 //! let env = |name: &str| variables.get(name).map(|value| (*value).to_owned());
@@ -175,9 +176,11 @@ pub use color::{ColorDepth, ColorMode};
 pub use console::{Console, Error};
 #[doc(no_inline)]
 pub use ctl_text;
-pub use encode::hyperlink::Hyperlinks;
-pub use encode::palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256};
-pub use encode::{Encoder, RESET};
+pub use encode::{
+    Encoder, RESET,
+    hyperlink::Hyperlinks,
+    palette::{ansi256_to_ansi16, rgb_to_ansi16, rgb_to_ansi256},
+};
 #[cfg(feature = "raw-input")]
 pub use input::{DEFAULT_ESCAPE_TIMEOUT, EscapeProbe, Key, KeyReader, RawGuard, RawStdin};
 #[cfg(feature = "live")]

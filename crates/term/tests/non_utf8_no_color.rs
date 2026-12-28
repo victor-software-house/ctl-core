@@ -18,11 +18,13 @@ use std::process::ExitCode;
 
 #[cfg(unix)]
 mod unix {
-    use std::env;
-    use std::ffi::OsStr;
-    use std::io::{self, Write};
-    use std::os::unix::ffi::OsStrExt;
-    use std::process::{Command, ExitCode};
+    use std::{
+        env,
+        ffi::OsStr,
+        io::{self, Write},
+        os::unix::ffi::OsStrExt,
+        process::{Command, ExitCode},
+    };
 
     use ctl_term::{ColorMode, DetectOptions, Stream, Terminal};
 

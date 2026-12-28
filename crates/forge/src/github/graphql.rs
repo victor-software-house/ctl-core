@@ -2,8 +2,7 @@
 //! `graphql/schema.docs.graphql`.
 
 use bok::Builder;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
 
 use super::{GitHubClient, GitHubError, parse_rate_limit_remaining, parse_retry_after};
 

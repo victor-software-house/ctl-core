@@ -4,16 +4,19 @@ use proc_macro2::{Delimiter, Ident, Span, TokenStream};
 use quote::{quote, quote_spanned};
 use unindent::unindent;
 
-use crate::cursor::{
-    CodeBlockBody, Cursor, Diagnostics, as_single_string_lit, classify_code_block_body,
-    emit_const_static_setter, probe_glob, probe_symbol,
+use crate::{
+    cursor::{
+        CodeBlockBody, Cursor, Diagnostics, as_single_string_lit, classify_code_block_body,
+        emit_const_static_setter, probe_glob, probe_symbol,
+    },
+    parse_doc::{is_ident, parse_known_block},
+    parse_inline::{
+        eat_optional_else, parse_control, parse_control_header, parse_for_header,
+        parse_inline_block,
+    },
+    parse_topic::{expect_colon, parse_string_map, parse_topic_body},
+    validate::{validate_non_empty, validate_unique_topic_names},
 };
-use crate::parse_doc::{is_ident, parse_known_block};
-use crate::parse_inline::{
-    eat_optional_else, parse_control, parse_control_header, parse_for_header, parse_inline_block,
-};
-use crate::parse_topic::{expect_colon, parse_string_map, parse_topic_body};
-use crate::validate::{validate_non_empty, validate_unique_topic_names};
 
 /// Expand `skill! { description: "...", ... }` into a `SkillDoc`.
 pub(crate) fn expand_skill(input: TokenStream) -> TokenStream {

@@ -1,11 +1,8 @@
 //! Flatten mixins: shorts, longs, `--preview`, `-c` ownership.
 use std::iter;
 
-use clap::error::ErrorKind;
-use clap::{Command, CommandFactory, FromArgMatches, Parser};
-use ctl_core::flags::switch;
-use ctl_core::parser;
-use ctl_core::prelude::*;
+use clap::{Command, CommandFactory, FromArgMatches, Parser, error::ErrorKind};
+use ctl_core::{flags::switch, parser, prelude::*};
 
 use super::common::{Toy, ToyCmd, parse};
 

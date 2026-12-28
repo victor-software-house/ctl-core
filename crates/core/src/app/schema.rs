@@ -3,8 +3,10 @@
 //! Calls [`usable`] and [`named`] so the
 //! keys in the schema match what reading a document accepts.
 
-use std::any::TypeId;
-use std::collections::{BTreeSet, HashMap};
+use std::{
+    any::TypeId,
+    collections::{BTreeSet, HashMap},
+};
 
 use clap::{Arg, ArgAction, Command, Id};
 use serde_json::{Map, Number, Value};
@@ -177,63 +179,58 @@ fn value_schema(arg: &Arg) -> (ScalarShape, Map<String, Value>) {
         .filter(|possible| !possible.is_hide_set())
         .map(|possible| Value::String(possible.get_name().to_owned()))
         .collect();
-    if !choices.is_empty() {
+    if choices.is_empty() {
+        numeric_value_schema(type_id)
+    } else {
         let mut schema = typed("string");
         schema.insert("enum".to_owned(), Value::Array(choices));
-        return (ScalarShape::String, schema);
+        (ScalarShape::String, schema)
     }
-    if type_id == TypeId::of::<f32>() || type_id == TypeId::of::<f64>() {
-        return (ScalarShape::Number, typed("number"));
-    }
-    if type_id == TypeId::of::<u8>() {
-        return (
+}
+
+fn numeric_value_schema(type_id: TypeId) -> (ScalarShape, Map<String, Value>) {
+    match type_id {
+        id if id == TypeId::of::<f32>() || id == TypeId::of::<f64>() => {
+            (ScalarShape::Number, typed("number"))
+        }
+        id if id == TypeId::of::<u8>() => (
             ScalarShape::Integer,
             integer_bounds(Some(0), Some(i64::from(u8::MAX))),
-        );
-    }
-    if type_id == TypeId::of::<i8>() {
-        return (
+        ),
+        id if id == TypeId::of::<i8>() => (
             ScalarShape::Integer,
             integer_bounds(Some(i64::from(i8::MIN)), Some(i64::from(i8::MAX))),
-        );
-    }
-    if type_id == TypeId::of::<u16>() {
-        return (
+        ),
+        id if id == TypeId::of::<u16>() => (
             ScalarShape::Integer,
             integer_bounds(Some(0), Some(i64::from(u16::MAX))),
-        );
-    }
-    if type_id == TypeId::of::<i16>() {
-        return (
+        ),
+        id if id == TypeId::of::<i16>() => (
             ScalarShape::Integer,
             integer_bounds(Some(i64::from(i16::MIN)), Some(i64::from(i16::MAX))),
-        );
-    }
-    if type_id == TypeId::of::<u32>() {
-        return (
+        ),
+        id if id == TypeId::of::<u32>() => (
             ScalarShape::Integer,
             integer_bounds(Some(0), Some(i64::from(u32::MAX))),
-        );
-    }
-    if type_id == TypeId::of::<i32>() {
-        return (
+        ),
+        id if id == TypeId::of::<i32>() => (
             ScalarShape::Integer,
             integer_bounds(Some(i64::from(i32::MIN)), Some(i64::from(i32::MAX))),
-        );
+        ),
+        id if id == TypeId::of::<u64>()
+            || id == TypeId::of::<usize>()
+            || id == TypeId::of::<u128>() =>
+        {
+            (ScalarShape::Integer, integer_bounds(Some(0), None))
+        }
+        id if id == TypeId::of::<i64>()
+            || id == TypeId::of::<isize>()
+            || id == TypeId::of::<i128>() =>
+        {
+            (ScalarShape::Integer, integer_bounds(None, None))
+        }
+        _ => (ScalarShape::String, typed("string")),
     }
-    if type_id == TypeId::of::<u64>()
-        || type_id == TypeId::of::<usize>()
-        || type_id == TypeId::of::<u128>()
-    {
-        return (ScalarShape::Integer, integer_bounds(Some(0), None));
-    }
-    if type_id == TypeId::of::<i64>()
-        || type_id == TypeId::of::<isize>()
-        || type_id == TypeId::of::<i128>()
-    {
-        return (ScalarShape::Integer, integer_bounds(None, None));
-    }
-    (ScalarShape::String, typed("string"))
 }
 
 fn typed(name: &str) -> Map<String, Value> {

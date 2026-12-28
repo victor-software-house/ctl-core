@@ -142,8 +142,10 @@
     feature = "toml"
 ))]
 
-use std::fmt;
-use std::path::{Path, PathBuf};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
 
 #[cfg(feature = "validate")]
 use garde::Validate;
@@ -161,9 +163,11 @@ pub use de::{Keyed, Tagged, VariantKey};
 pub use discover::{ConfigSearch, LocatedConfig, RootFallback, SearchBoundary, project_root_of};
 #[cfg(feature = "yaml")]
 use error::input_error::read_text;
-pub use error::input_error::{InputError, Problem};
-pub use error::messages::{EnglishMessages, Messages, set_messages};
 use error::messages::{messages, printable};
+pub use error::{
+    input_error::{InputError, Problem},
+    messages::{EnglishMessages, Messages, set_messages},
+};
 pub use format::Format;
 #[cfg(feature = "json")]
 pub use format::JSON;
@@ -176,9 +180,11 @@ pub use format::YAML;
 use format::{Fault, Raise, Reading, Refusal};
 pub use formats::{CONFIG_DIR, Formats, default_formats, set_default_formats};
 pub use limits::{Limits, Loosened, REPO_FILE, set_default_limits, use_repo_limits};
-pub use tree::entries::{Entry, Written};
-pub use tree::field_path::{FieldPath, Place, Step};
 use tree::kept::Kept;
+pub use tree::{
+    entries::{Entry, Written},
+    field_path::{FieldPath, Place, Step},
+};
 
 /// A named text, ready to parse and validate.
 ///

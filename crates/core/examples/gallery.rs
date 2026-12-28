@@ -7,13 +7,14 @@
 //!
 //! Each variant carries a short code (`R2`, `L5`, `J3`) to answer with.
 
-use std::env;
-use std::io::{self, Write as _};
+use std::{
+    env,
+    io::{self, Write as _},
+};
 
-use ctl_core::format::JSON as JSON_FORMAT;
 use ctl_core::{
     ColorMode, Column, Document, Fields, Frame, JsonLayout, Present, RecordStyle, RenderOptions,
-    RowSeparation, Table, Text, View,
+    RowSeparation, Table, Text, View, format::JSON as JSON_FORMAT,
 };
 use serde::Serialize;
 

@@ -6,17 +6,17 @@
 //! `ErrorBody.parse.suggestions` (for JSON callers) and as a `try:` block at
 //! the end of pretty parse errors.
 
-use std::any::TypeId;
-use std::fmt;
+use std::{any::TypeId, fmt};
 
-use clap::error::ErrorKind;
-use clap::{Arg, ArgMatches, Command};
+use clap::{Arg, ArgMatches, Command, error::ErrorKind};
 use indoc::formatdoc;
 
-use crate::app::App;
-use crate::model::{ErrorBody, ParseFailure, Suggestion};
 #[cfg(feature = "completion")]
 use crate::shell::Shell;
+use crate::{
+    app::App,
+    model::{ErrorBody, ParseFailure, Suggestion},
+};
 
 type SuggesterFn = Box<dyn Fn(&MissingArgContext<'_>) -> Vec<Suggestion>>;
 
@@ -167,20 +167,14 @@ pub(in crate::app) fn attach_missing(
     let mut built = command.clone();
     built.build();
     let (path, active_cmd, active_matches) = resolve_active(&built, selected);
-    let missing_args = missing_arguments(active_cmd, active_matches, body.parse.as_ref());
-    if missing_args.is_empty() {
-        return body;
-    }
-
     let mut suggestions = Vec::new();
-    for arg in missing_args {
+    for arg in missing_arguments(active_cmd, active_matches, body.parse.as_ref()) {
         let ctx = MissingArgContext {
             bin,
             command_path: &path,
             arg,
         };
-        let found = collect_for_arg(suggesters, &ctx);
-        for item in found {
+        for item in collect_for_arg(suggesters, &ctx) {
             if !suggestions.iter().any(|existing: &Suggestion| {
                 existing.candidate == item.candidate && existing.command == item.command
             }) {
@@ -190,17 +184,17 @@ pub(in crate::app) fn attach_missing(
     }
 
     if suggestions.is_empty() {
-        return body;
+        body
+    } else {
+        let base_text = body.text().unwrap_or(body.message.as_str()).to_owned();
+        let updated_text = append_try_block(&base_text, &suggestions);
+        let parse = body
+            .parse
+            .take()
+            .unwrap_or_else(|| ParseFailure::new("missing_required_argument"))
+            .suggestions(suggestions);
+        body.with_text(updated_text).parse(parse)
     }
-
-    let base_text = body.text().unwrap_or(body.message.as_str()).to_owned();
-    let updated_text = append_try_block(&base_text, &suggestions);
-    let parse = body
-        .parse
-        .take()
-        .unwrap_or_else(|| ParseFailure::new("missing_required_argument"))
-        .suggestions(suggestions);
-    body.with_text(updated_text).parse(parse)
 }
 
 fn resolve_active<'a>(
@@ -246,26 +240,19 @@ fn missing_arguments<'a>(
 }
 
 fn matches_missing_token(arg: &Arg, token: &str) -> bool {
-    if token == arg.to_string() {
-        return true;
-    }
-    if let Some(long) = arg.get_long()
-        && token
-            .strip_prefix("--")
-            .and_then(|rest| rest.strip_prefix(long))
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-    {
-        return true;
-    }
-    if let Some(short) = arg.get_short()
-        && token
-            .strip_prefix('-')
-            .and_then(|rest| rest.strip_prefix(short))
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-    {
-        return true;
-    }
-    false
+    token == arg.to_string()
+        || arg.get_long().is_some_and(|long| {
+            token
+                .strip_prefix("--")
+                .and_then(|rest| rest.strip_prefix(long))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        })
+        || arg.get_short().is_some_and(|short| {
+            token
+                .strip_prefix('-')
+                .and_then(|rest| rest.strip_prefix(short))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        })
 }
 
 fn collect_for_arg(

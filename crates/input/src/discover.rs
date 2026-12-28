@@ -2,15 +2,19 @@
 
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
-use std::path::{Path, PathBuf};
-use std::{env, fs};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 use bok::{Getter, With};
 #[cfg(unix)]
 use rustix::process::geteuid;
 
-use super::formats::{CONFIG_DIR, Formats};
-use super::{Input, InputError};
+use super::{
+    Input, InputError,
+    formats::{CONFIG_DIR, Formats},
+};
 
 /// Whether discovery falls back to a root-level file outside `.config/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -323,28 +327,28 @@ impl SearchStopRoots {
         position: WalkPosition,
         git: GitPresence,
     ) -> bool {
-        if position == WalkPosition::Start {
+        match position {
+            WalkPosition::Start => true,
+            WalkPosition::Ancestor => {
+                let ancestor_ok = dir.parent().is_some() && self.temp.as_deref() != Some(dir);
+                #[cfg(unix)]
+                let ancestor_ok = ancestor_ok && self.is_trusted_ancestor(dir);
+
+                ancestor_ok && self.allows_home_dir(dir, marker, git)
+            }
+        }
+    }
+
+    fn allows_home_dir(&self, dir: &Path, marker: &Path, git: GitPresence) -> bool {
+        if self.home.as_deref() != Some(dir) {
             return true;
         }
-        if dir.parent().is_none() || self.temp.as_deref() == Some(dir) {
-            return false;
-        }
+        let owned_git = git == GitPresence::Present;
         #[cfg(unix)]
-        if !self.is_trusted_ancestor(dir) {
-            return false;
-        }
-        if self.home.as_deref() == Some(dir) {
-            if git != GitPresence::Present {
-                return false;
-            }
-            #[cfg(unix)]
-            if dir_uid(marker) != Some(self.process_uid) {
-                return false;
-            }
-            return true;
-        }
+        let owned_git = owned_git && dir_uid(marker) == Some(self.process_uid);
+        #[cfg(not(unix))]
         let _ = marker;
-        true
+        owned_git
     }
 
     #[cfg(unix)]

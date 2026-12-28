@@ -1,11 +1,13 @@
 use ctl_term::Stream;
 
 use super::JSON;
-use crate::color::ColorMode;
-use crate::format::{Format, Sink};
-use crate::model::{Envelope, ErrorBody};
-use crate::render::RenderOptions;
-use crate::view::JsonLayout;
+use crate::{
+    color::ColorMode,
+    format::{Format, Sink},
+    model::{Envelope, ErrorBody},
+    render::RenderOptions,
+    view::JsonLayout,
+};
 
 fn error_text(layout: JsonLayout) -> String {
     let mut written = Vec::new();

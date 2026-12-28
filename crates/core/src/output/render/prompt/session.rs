@@ -11,13 +11,14 @@ use ctl_term::{
 };
 use ctl_text::{Context, Line, Renderable, Span, Style, Text as StyledText};
 
-use super::error::PromptError;
-use super::glyphs::PromptGlyphs;
-use super::options::PromptOptions;
-use super::theme::PromptTheme;
-use super::widget::{FrameContext, NavigationMode, StepOutcome, Widget, WidgetStep};
-use crate::document::Document;
-use crate::render::DEFAULT_FALLBACK_WIDTH;
+use super::{
+    error::PromptError,
+    glyphs::PromptGlyphs,
+    options::PromptOptions,
+    theme::PromptTheme,
+    widget::{FrameContext, NavigationMode, StepOutcome, Widget, WidgetStep},
+};
+use crate::{document::Document, render::DEFAULT_FALLBACK_WIDTH};
 
 /// Vertical rows reserved for prompt header, footer hint, and scroll markers
 /// when clamping choice viewports to the terminal height.

@@ -2,10 +2,12 @@
 
 use ctl_text::{Context, Line, Measurement, Renderable, Text};
 
-use crate::table::Table;
-use crate::table::align::Align;
-use crate::table::column::Column;
-use crate::table::frame::{Frame, RecordStyle};
+use crate::table::{
+    Table,
+    align::Align,
+    column::Column,
+    frame::{Frame, RecordStyle},
+};
 
 /// Labelled values, one pair to a row.
 ///

@@ -27,9 +27,11 @@ mod kdl;
 mod nodes;
 mod plain;
 
-use std::env;
-use std::io::{self, Write as _};
-use std::process::ExitCode;
+use std::{
+    env,
+    io::{self, Write as _},
+    process::ExitCode,
+};
 
 use clap::Command;
 

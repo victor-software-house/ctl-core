@@ -26,7 +26,7 @@ jobs:
       pull-requests: write # the Version PR without the App
       id-token: write # crates.io trusted publishing
       attestations: write # required by the reusable release workflow
-    uses: victor-software-house/verctl/.github/workflows/release.yml@b2f706e274f43d6aebfd9afe28250abf46b57944 # v0.10.0-rc.23
+    uses: victor-software-house/verctl/.github/workflows/release.yml@a020fbb8fe8391aea3842d0450d01763f81b4a96 # v0.10.0-rc.24
     with:
       mise-version: 2026.12.20
       mise-env: ci,release

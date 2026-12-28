@@ -4,8 +4,10 @@ use std::io::{self, IsTerminal};
 
 use bok::EnumStr;
 
-use crate::format::{Format, FormatName};
-use crate::render::EnvChoice;
+use crate::{
+    format::{Format, FormatName},
+    render::EnvChoice,
+};
 
 /// How JSON output is broken into lines. No layout adds ANSI.
 ///

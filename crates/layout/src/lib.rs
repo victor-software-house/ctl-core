@@ -151,19 +151,23 @@ mod widgets;
 #[doc(no_inline)]
 pub use ctl_text;
 pub use ctl_text::{Context, Overflow, Renderable, Text};
-pub use table::Table;
-pub use table::align::Align;
-pub use table::column::Column;
-pub use table::frame::{Frame, RecordStyle, RowSeparation};
-pub use table::widths::WidthBalance;
-pub use widgets::breakpoint::Breakpoint;
-pub use widgets::definitions::Definitions;
-pub use widgets::fallback::Fallback;
-pub use widgets::indent::Indent;
-pub use widgets::rail::{NoteBox, NoteFooter, NotePadding};
-pub use widgets::record::Record;
-pub use widgets::rule::Rule;
-pub use widgets::stack::Stack;
+pub use table::{
+    Table,
+    align::Align,
+    column::Column,
+    frame::{Frame, RecordStyle, RowSeparation},
+    widths::WidthBalance,
+};
+pub use widgets::{
+    breakpoint::Breakpoint,
+    definitions::Definitions,
+    fallback::Fallback,
+    indent::Indent,
+    rail::{NoteBox, NoteFooter, NotePadding},
+    record::Record,
+    rule::Rule,
+    stack::Stack,
+};
 
 /// The README's examples, compiled and run as doctests.
 #[doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))]

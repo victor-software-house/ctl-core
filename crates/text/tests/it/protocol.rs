@@ -3,9 +3,9 @@
 
 use std::num::NonZeroU16;
 
-use ctl_text::anstyle::{AnsiColor, Effects};
 use ctl_text::{
     BoxChars, Context, Line, Measurement, Overflow, Renderable, Span, Style, TAB_WIDTH, Text,
+    anstyle::{AnsiColor, Effects},
     overlay,
 };
 use indoc::indoc;

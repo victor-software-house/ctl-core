@@ -4,14 +4,13 @@
 //! without naming one. Detection is best-effort and never fails a run: an
 //! unknown or unavailable shell yields `None`.
 
-use std::env;
 #[cfg(target_os = "linux")]
 use std::fs;
 #[cfg(unix)]
 use std::os::unix::process as unix_process;
-use std::path::Path;
 #[cfg(all(unix, not(target_os = "linux")))]
 use std::process::{Command, Stdio};
+use std::{env, path::Path};
 
 use super::Shell;
 

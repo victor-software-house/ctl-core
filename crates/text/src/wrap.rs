@@ -2,9 +2,13 @@
 
 use anstyle::Style;
 
-use crate::cells::{prefix_len, text_width};
-use crate::text::line::{Line, Piece};
-use crate::text::link::Link;
+use crate::{
+    cells::{prefix_len, text_width},
+    text::{
+        line::{Line, Piece},
+        link::Link,
+    },
+};
 
 /// The text an [`Overflow::Ellipsis`] cut ends with. One cell wide.
 pub const ELLIPSIS: &str = "…";

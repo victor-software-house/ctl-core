@@ -1,14 +1,17 @@
 use std::mem;
 
-use clap::error::ErrorKind;
-use clap::parser::ValueSource;
-use clap::{Arg, ArgAction, ArgMatches, Args, Command, Error as ClapError, FromArgMatches, Id};
+use clap::{
+    Arg, ArgAction, ArgMatches, Args, Command, Error as ClapError, FromArgMatches, Id,
+    error::ErrorKind, parser::ValueSource,
+};
 
-use crate::color::ColorMode;
-use crate::flags::resolve_color;
-use crate::format::{FormatName, FormatParser};
 #[cfg(feature = "view")]
 use crate::view::View;
+use crate::{
+    color::ColorMode,
+    flags::resolve_color,
+    format::{FormatName, FormatParser},
+};
 
 /// Output flags for the root parser: format, colour, and quiet. Flatten it with
 /// `#[command(flatten)]`.

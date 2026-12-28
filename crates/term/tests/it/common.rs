@@ -1,8 +1,10 @@
 //! Helpers and fixtures shared by the test modules.
 
 use ctl_term::{ColorMode, Console, DetectOptions, Probe, Stream, Terminal};
-use ctl_text::anstyle::{AnsiColor, Color, Style};
-use ctl_text::{Context, Line, Measurement, Renderable, Span};
+use ctl_text::{
+    Context, Line, Measurement, Renderable, Span,
+    anstyle::{AnsiColor, Color, Style},
+};
 
 /// The escape byte, which only the encoder may write.
 pub(crate) const ESC: char = '\u{1b}';

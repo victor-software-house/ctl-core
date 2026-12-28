@@ -1,10 +1,14 @@
 //! Properties of the encoder, over random lines, styles, and depths.
 
 use ctl_term::{ColorDepth, Encoder, RESET};
-use ctl_text::anstyle::{Ansi256Color, AnsiColor, Color, Effects, RgbColor, Style};
-use ctl_text::{Line, Span};
-use proptest::prelude::prop::{collection, option, sample};
-use proptest::prelude::*;
+use ctl_text::{
+    Line, Span,
+    anstyle::{Ansi256Color, AnsiColor, Color, Effects, RgbColor, Style},
+};
+use proptest::prelude::{
+    prop::{collection, option, sample},
+    *,
+};
 
 use crate::common::ESC;
 

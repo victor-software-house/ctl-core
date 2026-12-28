@@ -16,31 +16,39 @@
 //!   platform socket-activated service (`SMAppService.agent` for signed macOS
 //!   `.app` bundles, `LaunchAgent` plists, or `systemd --user` units).
 
-use std::io::{self, BufRead, Error as IoError, ErrorKind, Write};
-use std::mem::DropGuard;
-use std::os::fd::AsFd as _;
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
-use std::thread::{self, Builder as ThreadBuilder};
-use std::time::Duration;
+use std::{
+    io::{self, BufRead, Error as IoError, ErrorKind, Write},
+    mem::DropGuard,
+    os::{
+        fd::AsFd as _,
+        unix::net::{UnixListener, UnixStream},
+    },
+    path::{Path, PathBuf},
+    thread::{self, Builder as ThreadBuilder},
+    time::Duration,
+};
 
 use anyhow::Result;
 use bok::{Builder, Getter};
 use clap::{CommandFactory, Parser};
 use serde_json::Value;
 use thiserror::Error;
-use unixd::mcp::{
-    BridgeConfig, BridgeError, DEFAULT_BRIDGE_MAX_IN_FLIGHT, DEFAULT_SOCKET_SUFFIX, McpHandler,
-    McpReply, McpRequestContext, McpServerConfig, McpUdsServer, SseEvent, run_stdio_bridge,
-    stdio_bridge,
+use unixd::{
+    ActivationError, Protocol, Shutdown,
+    mcp::{
+        BridgeConfig, BridgeError, DEFAULT_BRIDGE_MAX_IN_FLIGHT, DEFAULT_SOCKET_SUFFIX, McpHandler,
+        McpReply, McpRequestContext, McpServerConfig, McpUdsServer, SseEvent, run_stdio_bridge,
+        stdio_bridge,
+    },
+    os::{
+        events::{Event, EventKind, Interest, KernelSignal, Poller, Token},
+        lock::{InstanceLock, LockError},
+        private::{PathError, ensure_private_dir, remove_if_present},
+        runtime::{MAX_SOCKET_PATH, RuntimeDir},
+        socket::{SocketProbe, bind_private_socket, probe_socket},
+    },
+    service::{self, DEFAULT_SOCKET_NAME, InstallError, InstallOptions, Service},
 };
-use unixd::os::events::{Event, EventKind, Interest, KernelSignal, Poller, Token};
-use unixd::os::lock::{InstanceLock, LockError};
-use unixd::os::private::{PathError, ensure_private_dir, remove_if_present};
-use unixd::os::runtime::{MAX_SOCKET_PATH, RuntimeDir};
-use unixd::os::socket::{SocketProbe, bind_private_socket, probe_socket};
-use unixd::service::{self, DEFAULT_SOCKET_NAME, InstallError, InstallOptions, Service};
-use unixd::{ActivationError, Protocol, Shutdown};
 
 use super::McpServer;
 #[cfg(target_os = "macos")]

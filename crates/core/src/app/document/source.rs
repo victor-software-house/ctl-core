@@ -1,10 +1,8 @@
 //! The document a run reads, from a file or from stdin.
 
-use std::path::Path;
-use std::{fs, io};
+use std::{fs, io, path::Path};
 
-use crate::input::format::Format;
-use crate::input::{self, Input, InputError};
+use crate::input::{self, Input, InputError, format::Format};
 
 /// The name stdin goes by in a problem.
 const STDIN: &str = "<stdin>";

@@ -1,14 +1,14 @@
 //! schemars output for the public enums / envelope and the declarative
 //! `ctl_core::schema` registry.
 
-use std::error::Error as _;
-use std::fs;
-use std::path::Path;
+use std::{error::Error as _, fs, path::Path};
 
-use ctl_core::schema::{
-    Indent, KeyOrder, SchemaError, SchemaGenerator, SchemaRegistry, SchemaSpec, SchemaStatus,
+use ctl_core::{
+    ColorMode, Envelope, ErrorBody,
+    schema::{
+        Indent, KeyOrder, SchemaError, SchemaGenerator, SchemaRegistry, SchemaSpec, SchemaStatus,
+    },
 };
-use ctl_core::{ColorMode, Envelope, ErrorBody};
 use ctl_fixture::Suite;
 use schemars::schema_for;
 use serde_json::{Value, json};

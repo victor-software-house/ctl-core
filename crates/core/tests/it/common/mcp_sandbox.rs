@@ -1,9 +1,11 @@
 //! Isolated temporary filesystem and stubbed service-manager binaries for
 //! `mcp-unixd` subprocess integration tests.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::{Path, PathBuf};
+use std::{
+    fs::{self, Permissions},
+    os::unix::fs::PermissionsExt as _,
+    path::{Path, PathBuf},
+};
 
 use indoc::indoc;
 use tempfile::{Builder, TempDir};

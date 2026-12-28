@@ -1,8 +1,10 @@
 //! Inline rich text ([`Text`]), styled spans ([`Span`]), and semantic roles
 //! ([`Role`]) for [`Document`](super::Document).
 
-use std::borrow::{Borrow, Cow};
-use std::path::Path;
+use std::{
+    borrow::{Borrow, Cow},
+    path::Path,
+};
 
 use ctl_text::{Link, LinkError};
 

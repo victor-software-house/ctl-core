@@ -8,12 +8,15 @@
 
 use clap::{Arg, Command, ValueHint};
 
-use super::SpecOptions;
-use super::args::{
-    Action, Order, Spellings, flag_node, positional_name, positional_node, selector, value_names,
+use super::{
+    SpecOptions,
+    args::{
+        Action, Order, Spellings, flag_node, positional_name, positional_node, selector,
+        value_names,
+    },
+    kdl::{Atom, Document, Node},
+    plain::plain,
 };
-use super::kdl::{Atom, Document, Node};
-use super::plain::plain;
 
 /// The order clap gives a subcommand that sets none.
 const DEFAULT_ORDER: usize = 999;

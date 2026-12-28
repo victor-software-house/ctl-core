@@ -2,19 +2,16 @@
 //! result on stderr, and nothing on stdout. Each part of a failure has a field
 //! of its own, and a handler's `CommandError` sets the exit code and the
 //! envelope's kind.
-use std::iter;
-use std::num::NonZeroU8;
-use std::process::Output;
+use std::{iter, num::NonZeroU8, process::Output};
 
 #[cfg(feature = "input")]
 use anyhow::Error as AnyhowError;
 use anyhow::{Context as _, anyhow};
-use ctl_core::format::JSON;
 #[cfg(feature = "input")]
 use ctl_core::input::Input;
-use ctl_core::prelude::*;
 #[cfg(feature = "input")]
 use ctl_core::validate::{at_least_one, cannot_be_empty};
+use ctl_core::{format::JSON, prelude::*};
 use ctl_fixture::{assert_no_ansi_bytes, run_json_under_forced_color};
 use serde::Serialize;
 use serde_json::{Value, json};

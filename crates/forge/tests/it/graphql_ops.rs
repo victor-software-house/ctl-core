@@ -3,17 +3,23 @@
 
 #![cfg(feature = "github-graphql")]
 
-use ctl_forge::github::graphql::{
-    AutoMergeMethod, CreateCommitOnBranchRequest, EnablePullRequestAutoMergeRequest,
-    GraphQlFileAddition,
+use ctl_forge::{
+    AllowedHosts, TokenResolver,
+    github::{
+        GitHubClient, GitHubConfig, GitHubError,
+        graphql::{
+            AutoMergeMethod, CreateCommitOnBranchRequest, EnablePullRequestAutoMergeRequest,
+            GraphQlFileAddition,
+        },
+    },
 };
-use ctl_forge::github::{GitHubClient, GitHubConfig, GitHubError};
-use ctl_forge::{AllowedHosts, TokenResolver};
 use cynic::QueryBuilder as _;
 use insta::assert_snapshot;
 use serde_json::json;
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
 
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(

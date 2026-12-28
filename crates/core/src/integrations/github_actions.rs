@@ -9,11 +9,14 @@
 //! resolved output format is not machine-readable (`!view.is_machine()`),
 //! leaving stdout untouched and machine error envelopes valid.
 
-use std::error::Error as StdError;
-use std::fs::OpenOptions;
-use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
-use std::{env, fmt};
+use std::{
+    env,
+    error::Error as StdError,
+    fmt,
+    fs::OpenOptions,
+    io::{self, Read, Seek, SeekFrom, Write},
+    path::Path,
+};
 
 #[cfg(feature = "app")]
 use crate::model::ErrorBody;
@@ -74,40 +77,25 @@ impl StdError for OutputNameError {}
 
 /// Validate a `$GITHUB_OUTPUT` output key.
 fn validate_name(name: &str) -> Result<(), OutputNameError> {
-    if name.is_empty() {
-        return Err(OutputNameError {
-            name: String::new(),
-            reason: "name must not be empty",
-        });
-    }
-    if name.trim() != name {
-        return Err(OutputNameError {
+    let err = |reason| {
+        Err(OutputNameError {
             name: name.to_owned(),
-            reason: "name must not have leading or trailing whitespace",
-        });
+            reason,
+        })
+    };
+    match name {
+        "" => err("name must not be empty"),
+        raw if raw.trim() != raw => err("name must not have leading or trailing whitespace"),
+        raw if raw.contains('=') => err("name must not contain '='"),
+        raw if raw.contains("<<") => err("name must not contain '<<'"),
+        raw if raw
+            .chars()
+            .any(|ch| matches!(ch, '\r' | '\n' | '\0') || ch.is_control()) =>
+        {
+            err("name must not contain control characters or line breaks")
+        }
+        _ => Ok(()),
     }
-    if name.contains('=') {
-        return Err(OutputNameError {
-            name: name.to_owned(),
-            reason: "name must not contain '='",
-        });
-    }
-    if name.contains("<<") {
-        return Err(OutputNameError {
-            name: name.to_owned(),
-            reason: "name must not contain '<<'",
-        });
-    }
-    if name
-        .chars()
-        .any(|ch| matches!(ch, '\r' | '\n' | '\0') || ch.is_control())
-    {
-        return Err(OutputNameError {
-            name: name.to_owned(),
-            reason: "name must not contain control characters or line breaks",
-        });
-    }
-    Ok(())
 }
 
 /// Pick a deterministic delimiter that does not appear anywhere inside `value`.

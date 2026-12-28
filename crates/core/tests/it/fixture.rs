@@ -2,8 +2,7 @@
 //! per scenario.
 use std::panic::catch_unwind;
 
-use ctl_core::fixture::Suite;
-use ctl_core::indoc;
+use ctl_core::{fixture::Suite, indoc};
 
 #[test]
 fn a_nested_file_is_written_with_its_parents() {

@@ -5,8 +5,7 @@ use std::fmt;
 use anstyle::Style;
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete, UnicodeSegmentation};
 
-use super::link::Link;
-use super::span::Span;
+use super::{link::Link, span::Span};
 use crate::cells::{cluster_width, is_space};
 
 /// One grapheme cluster with the style and link of its span.

@@ -71,14 +71,15 @@
 
 use std::collections::BTreeMap;
 
-use bok::state::CanAssign;
-use bok::{Builder, Getter};
+use bok::{Builder, Getter, state::CanAssign};
 use skill_doc_builder::members as skill_members;
 
 use super::{CommandCatalog, CommandExample, ExamplesLayout};
-use crate::app::error_body::similarity;
-use crate::document::{Block, Document, Section, Text};
-use crate::format::MarkdownOptions;
+use crate::{
+    app::error_body::similarity,
+    document::{Block, Document, Section, Text},
+    format::MarkdownOptions,
+};
 
 mod budget;
 mod frontmatter;

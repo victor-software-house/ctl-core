@@ -3,9 +3,7 @@
 mod common;
 mod edge_cases;
 
-use std::fs;
-use std::path::Path;
-use std::process::Command;
+use std::{fs, path::Path, process::Command};
 
 use ctl_git::{
     RemoteRepo, discover, head_oid, origin_url, parse_remote, parse_slug, redact_userinfo,
@@ -107,8 +105,10 @@ mod push_tests {
     use ctl_git::{AllowedHosts, HttpAuth, Lease, PushError, PushOutcome, PushRequest, push_ref};
     use gix::ObjectId;
     use tokio::task::spawn_blocking;
-    use wiremock::matchers::{method, path, query_param};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{method, path, query_param},
+    };
 
     use super::*;
 

@@ -11,10 +11,12 @@
 //! whatever the colour mode says.
 //!
 //! ```
-//! use ctl_core::color::ColorMode;
-//! use ctl_core::document::{Document, Fields};
-//! use ctl_core::format::{JSON, PRETTY};
-//! use ctl_core::view::{Destination, JsonLayout, Present, View};
+//! use ctl_core::{
+//!     color::ColorMode,
+//!     document::{Document, Fields},
+//!     format::{JSON, PRETTY},
+//!     view::{Destination, JsonLayout, Present, View},
+//! };
 //! use serde::Serialize;
 //!
 //! #[derive(Serialize)]
@@ -42,25 +44,29 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
-use std::fmt;
-use std::io::{self, Error as IoError, ErrorKind, IsTerminal, Write};
-use std::process::ExitCode;
+use std::{
+    fmt,
+    io::{self, Error as IoError, ErrorKind, IsTerminal, Write},
+    process::ExitCode,
+};
 
 use ctl_term::Stream;
 use ctl_text::unsafe_chars::{Keep, strip_unsafe};
 use serde::Serialize;
 
-use crate::color::ColorMode;
-use crate::document::Document;
-use crate::format::{
-    COMPACT_MARKDOWN, CSV, Format, FormatName, Formats, JSON, Output, PRETTY, Sink, TSV,
-    unregistered,
-};
-use crate::model::ErrorBody;
 #[cfg(feature = "app")]
 use crate::render;
-use crate::render::{RenderOptions, env_choice, process_env};
-use crate::theme::Theme;
+use crate::{
+    color::ColorMode,
+    document::Document,
+    format::{
+        COMPACT_MARKDOWN, CSV, Format, FormatName, Formats, JSON, Output, PRETTY, Sink, TSV,
+        unregistered,
+    },
+    model::ErrorBody,
+    render::{RenderOptions, env_choice, process_env},
+    theme::Theme,
+};
 
 mod choice;
 pub(crate) mod pager;

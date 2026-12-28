@@ -1,14 +1,9 @@
-use std::io;
-use std::path::Path;
+use std::{io, path::Path};
 
-use unixd::ActivationError;
-use unixd::mcp::BridgeError;
-use unixd::os::private::PathError;
-use unixd::service::InstallError;
+use unixd::{ActivationError, mcp::BridgeError, os::private::PathError, service::InstallError};
 
 use super::*;
-use crate::color::ColorMode;
-use crate::format::JSON;
+use crate::{color::ColorMode, format::JSON};
 
 #[rstest::rstest]
 #[case::approval_required(

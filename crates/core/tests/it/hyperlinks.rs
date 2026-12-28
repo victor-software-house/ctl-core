@@ -1,8 +1,10 @@
 //! A linked span in a document: written as an OSC 8 hyperlink only by the
 //! pretty output with colour forced, and as its text alone everywhere else.
-use ctl_core::document::{Link, LinkError, Role, Span as DocumentSpan};
-use ctl_core::format::{JSON, MARKDOWN, PRETTY, TSV};
-use ctl_core::{ColorMode, Document, Present, RenderOptions, Table, Text, View};
+use ctl_core::{
+    ColorMode, Document, Present, RenderOptions, Table, Text, View,
+    document::{Link, LinkError, Role, Span as DocumentSpan},
+    format::{JSON, MARKDOWN, PRETTY, TSV},
+};
 use indoc::indoc;
 use serde::Serialize;
 

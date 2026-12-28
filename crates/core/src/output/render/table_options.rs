@@ -1,8 +1,7 @@
 //! Environment variable parsing and validation for
 //! [`RenderOptions`](super::RenderOptions).
 
-use std::env;
-use std::num::NonZeroU16;
+use std::{env, num::NonZeroU16};
 
 use ctl_layout::{Frame, RecordStyle, RowSeparation, WidthBalance};
 

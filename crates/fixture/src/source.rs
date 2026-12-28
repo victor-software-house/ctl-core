@@ -1,9 +1,11 @@
 //! Declarative handles to committed real-extension fixture files and
 //! directories under `<crate>/tests/fixtures/`.
 
-use std::any::type_name;
-use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::{
+    any::type_name,
+    fs,
+    path::{Component, Path, PathBuf},
+};
 
 #[cfg(feature = "git")]
 use crate::{BuiltRepo, GitScenario, Root};

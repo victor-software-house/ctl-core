@@ -8,8 +8,7 @@ use garde::Validate;
 
 #[cfg(feature = "validate")]
 use crate::InputError;
-use crate::format::Reading;
-use crate::{FieldPath, Input, Place, Problem, limits, tree};
+use crate::{FieldPath, Input, Place, Problem, format::Reading, limits, tree};
 
 /// What a placing answers with for a key of the path: where its value starts,
 /// or where the key itself is written.

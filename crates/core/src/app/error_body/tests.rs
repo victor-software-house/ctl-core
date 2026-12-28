@@ -40,8 +40,10 @@ fn a_reason_is_claps_kind_in_snake_case() {
 /// a row here and a field, or a reason.
 #[cfg(feature = "error-context")]
 mod context {
-    use clap::Error as ClapError;
-    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    use clap::{
+        Error as ClapError,
+        error::{ContextKind, ContextValue, ErrorKind},
+    };
 
     use crate::app::error_body::parse_failure;
 

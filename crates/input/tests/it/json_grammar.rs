@@ -1,8 +1,10 @@
 //! The strict RFC 8259 grammar: each rule has a text that breaks it, the words
 //! of the problem, and the bytes it sits at.
 
-use ctl_input::Limits;
-use ctl_input::format::{Fault, Format, JSON, Reading, Refusal};
+use ctl_input::{
+    Limits,
+    format::{Fault, Format, JSON, Reading, Refusal},
+};
 use indoc::{formatdoc, indoc};
 use rstest::rstest;
 

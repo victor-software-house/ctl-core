@@ -38,29 +38,33 @@
 //! - A reader that closed the output stream changes the code only under
 //!   [`BrokenPipe::Fail`].
 
-use std::ffi::OsString;
-use std::fmt;
-use std::io::{self, ErrorKind};
-use std::marker::PhantomData;
-use std::process::ExitCode;
+use std::{
+    ffi::OsString,
+    fmt,
+    io::{self, ErrorKind},
+    marker::PhantomData,
+    process::ExitCode,
+};
 
 use clap::Command;
 #[cfg(feature = "completion")]
 use clap::CommandFactory;
 
-use crate::catalog::CommandMeta;
 #[cfg(feature = "skill")]
 use crate::catalog::skill::SkillDoc;
-use crate::color::ColorMode;
 #[cfg(feature = "completion")]
 use crate::completion;
-use crate::format::Formats;
-use crate::help::{AgentHelp, CommandGroup, HelpExamples};
-use crate::render::RenderOptions;
-use crate::theme::Theme;
 #[cfg(feature = "usage")]
 use crate::usage;
-use crate::view::{JsonLayout, View};
+use crate::{
+    catalog::CommandMeta,
+    color::ColorMode,
+    format::Formats,
+    help::{AgentHelp, CommandGroup, HelpExamples},
+    render::RenderOptions,
+    theme::Theme,
+    view::{JsonLayout, View},
+};
 
 pub mod catalog;
 #[cfg(feature = "input-document")]
@@ -83,13 +87,11 @@ pub(crate) mod schema;
 use catalog::support::AppMcpState;
 #[cfg(any(feature = "describe", feature = "skill", feature = "man"))]
 use catalog::support::BuiltinVerb;
-pub use ctl_agents as agent;
-pub use ctl_agents::AgentMode;
+pub use ctl_agents::{self as agent, AgentMode};
 #[cfg(feature = "input-document")]
 pub use document::InputConflicts;
-pub use error_body::command_error::CommandError;
-pub use error_body::suggest::MissingArgContext;
 use error_body::suggest::MissingArgSuggesters;
+pub use error_body::{command_error::CommandError, suggest::MissingArgContext};
 #[cfg(any(feature = "describe", feature = "mcp-unixd"))]
 use format_select::requested_format;
 

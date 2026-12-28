@@ -42,12 +42,10 @@ use table_options::{env_cells_warnings, env_column_shares_warnings, env_max_cell
 pub(crate) use table_options::{env_choice, process_env};
 use widgets::Renderer;
 
-use crate::color::ColorMode;
-use crate::document::Document;
 pub use crate::document::{CellLineLimit, TableFit};
 #[cfg(doc)]
 use crate::document::{Fields, Notice, Role, Section, Table};
-use crate::theme::Theme;
+use crate::{color::ColorMode, document::Document, theme::Theme};
 
 /// Default cells reserved from an automatically detected terminal width.
 #[cfg(any(feature = "view", feature = "help"))]

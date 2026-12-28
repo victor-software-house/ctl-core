@@ -167,8 +167,10 @@ mod push_edge_cases {
     use insta::assert_snapshot;
     use rstest::rstest;
     use tokio::task::spawn_blocking;
-    use wiremock::matchers::{header, method, path};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{header, method, path},
+    };
 
     use crate::common::init_two_commit_and_tag_repo;
 

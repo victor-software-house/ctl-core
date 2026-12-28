@@ -9,12 +9,12 @@ use std::num::NonZeroU16;
 
 use anstyle::Style;
 
-use self::line::Line;
-use self::link::Link;
-use self::span::Span;
-use crate::protocol::{Context, Measurement, Renderable};
-use crate::sanitize::{Breaks, clean, expand_tabs};
-use crate::wrap::Overflow;
+use self::{line::Line, link::Link, span::Span};
+use crate::{
+    protocol::{Context, Measurement, Renderable},
+    sanitize::{Breaks, clean, expand_tabs},
+    wrap::Overflow,
+};
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct Segment {

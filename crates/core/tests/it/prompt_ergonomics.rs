@@ -4,9 +4,11 @@
 
 use std::io::Cursor;
 
-use ctl_core::color::ColorMode;
-use ctl_core::prompt::{Choice, Confirm, Input, MultiSelect, PromptOptions, PromptSession, Select};
-use ctl_core::term::{ColorMode as TermColor, DetectOptions, Probe, Terminal};
+use ctl_core::{
+    color::ColorMode,
+    prompt::{Choice, Confirm, Input, MultiSelect, PromptOptions, PromptSession, Select},
+    term::{ColorMode as TermColor, DetectOptions, Probe, Terminal},
+};
 
 fn test_terminal(mode: TermColor, width: u16) -> Terminal {
     let env = |_: &str| None;

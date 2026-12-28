@@ -4,17 +4,12 @@
 //! Clap reads a variable when the command is built, and edition 2024 makes
 //! `set_var` unsafe, so each case reruns this test binary as a child with the
 //! variables set, and the child asserts what it parsed.
-use std::ffi::OsString;
-use std::process::Command as Process;
-use std::{env, iter};
+use std::{env, ffi::OsString, iter, process::Command as Process};
 
-use clap::error::ErrorKind;
-use clap::{CommandFactory, FromArgMatches, Parser};
-use ctl_core::flags::env_under_flags;
+use clap::{CommandFactory, FromArgMatches, Parser, error::ErrorKind};
 #[cfg(feature = "help")]
 use ctl_core::help;
-use ctl_core::parser::apply_defaults;
-use ctl_core::prelude::*;
+use ctl_core::{flags::env_under_flags, parser::apply_defaults, prelude::*};
 
 #[cfg(feature = "app")]
 use crate::common::child::{self, Scope};
@@ -406,8 +401,7 @@ fn a_false_flag_variable_cannot_conflict() {
 #[cfg(feature = "app")]
 #[test]
 fn app_puts_the_command_line_above_the_variables() {
-    use std::cell::Cell;
-    use std::rc::Rc;
+    use std::{cell::Cell, rc::Rc};
 
     #[derive(serde::Serialize)]
     struct Done;

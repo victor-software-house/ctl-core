@@ -1,8 +1,10 @@
 //! Each problem type with the bytes it sits at.
 
-use ctl_input::Limits;
-use ctl_input::de::deserialize;
-use ctl_input::format::{Fault, Format, Reading, TOML, YAML};
+use ctl_input::{
+    Limits,
+    de::deserialize,
+    format::{Fault, Format, Reading, TOML, YAML},
+};
 use indoc::indoc;
 use serde::Deserialize;
 

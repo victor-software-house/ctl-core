@@ -4,12 +4,16 @@ use std::borrow::Cow;
 
 use serde::de::{DeserializeSeed, Deserializer, Error as DeError, Unexpected, Visitor};
 
-use super::access::{Elements, Entries, Variant};
-use super::error::{Error, Place};
-use super::keyed::{self, KeyedDe};
-use super::tagged::{self, Elements as TaggedElements};
-use crate::format::{Fault, Format, Resolved, Wanted};
-use crate::tree::{Node, NodeBody, Scalar, Tag};
+use super::{
+    access::{Elements, Entries, Variant},
+    error::{Error, Place},
+    keyed::{self, KeyedDe},
+    tagged::{self, Elements as TaggedElements},
+};
+use crate::{
+    format::{Fault, Format, Resolved, Wanted},
+    tree::{Node, NodeBody, Scalar, Tag},
+};
 
 /// What holds the node, which says where a missing field of it sits.
 #[derive(Clone, Copy)]

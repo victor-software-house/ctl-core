@@ -10,10 +10,12 @@
     reason = "git fixture helpers panic with command and stderr on setup failures"
 )]
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use crate::{Root, copy_tree};
 

@@ -1,19 +1,22 @@
 //! The writer: renders a widget at the stream's width and writes it.
 
-use std::error::Error as StdError;
-use std::fmt;
-use std::io::{self, ErrorKind, Write};
+use std::{
+    error::Error as StdError,
+    fmt,
+    io::{self, ErrorKind, Write},
+};
 
 use ctl_text::{Context, Renderable};
 
 #[cfg(feature = "detect")]
 use crate::color::ColorMode;
-use crate::encode::Encoder;
-use crate::encode::hyperlink::Hyperlinks;
-use crate::stream::Stream;
 #[cfg(feature = "detect")]
 use crate::terminal::DetectOptions;
-use crate::terminal::Terminal;
+use crate::{
+    encode::{Encoder, hyperlink::Hyperlinks},
+    stream::Stream,
+    terminal::Terminal,
+};
 
 /// Why writing failed.
 ///

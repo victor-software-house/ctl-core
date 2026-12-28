@@ -4,23 +4,27 @@
 //!
 //! The process default is global, so the one test that installs it runs its
 //! cases in order, and every other test reads through a registry of its own.
-use std::borrow::Cow;
-use std::cell::RefCell;
-use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-use ctl_core::fixture::Suite;
-use ctl_core::input::format::{Fault, Mismatch, Reading, Refusal, Resolved, Wanted};
-use ctl_core::input::tree::{Node, Scalar, ScalarStyle, Tag};
-use ctl_core::input::{
-    FieldPath, Format, Formats, Input, InputError, Limits, TOML, YAML, set_default_formats,
+use std::{
+    borrow::Cow,
+    cell::RefCell,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::atomic::{AtomicUsize, Ordering},
 };
-use ctl_core::prelude::*;
-use ctl_core::validate::cannot_be_empty;
+
+use ctl_core::{
+    fixture::Suite,
+    input::{
+        FieldPath, Format, Formats, Input, InputError, Limits, TOML, YAML,
+        format::{Fault, Mismatch, Reading, Refusal, Resolved, Wanted},
+        set_default_formats,
+        tree::{Node, Scalar, ScalarStyle, Tag},
+    },
+    prelude::*,
+    validate::cannot_be_empty,
+};
 use garde::Validate;
-use serde::de::IgnoredAny;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 
 /// `key=value` lines into a flat mapping: one span per key and per value.
 struct Kv;

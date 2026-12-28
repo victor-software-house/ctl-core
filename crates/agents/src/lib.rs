@@ -41,8 +41,10 @@
 //! This crate has no optional features and depends only on `std`.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-use std::io::{self, IsTerminal as _};
-use std::{env, fmt};
+use std::{
+    env, fmt,
+    io::{self, IsTerminal as _},
+};
 
 mod detect;
 

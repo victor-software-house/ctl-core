@@ -10,9 +10,11 @@ use std::iter;
 
 use anyhow::anyhow;
 use clap::{Parser, Subcommand};
-use ctl_core::format::{CSV, MARKDOWN, MARKDOWN_ALIGNED, TSV};
-use ctl_core::prelude::*;
-use ctl_core::unsafe_chars::is_unsafe;
+use ctl_core::{
+    format::{CSV, MARKDOWN, MARKDOWN_ALIGNED, TSV},
+    prelude::*,
+    unsafe_chars::is_unsafe,
+};
 use serde::Serialize;
 
 use crate::common::child::{self, Scope};

@@ -1,22 +1,21 @@
 //! Built-in `<cli> skill` subcommand parsing, format dispatch, and error
 //! suggestions.
 
-use std::ffi::OsString;
-use std::fmt::Write as _;
-use std::process::ExitCode;
+use std::{ffi::OsString, fmt::Write as _, process::ExitCode};
 
 use anyhow::Error as AnyhowError;
 use clap::{Arg, ArgAction, Command, CommandFactory, Parser};
 use ctl_term::Stream;
 
 use super::{USAGE_EXIT, copy_version, parse_plain_builtin};
-use crate::app::error_body::similarity;
-use crate::app::{App, CommandError};
-use crate::catalog::skill::SkillDoc;
-use crate::color::ColorMode;
-use crate::document::Document;
-use crate::format::PRETTY;
-use crate::view::{View, pager};
+use crate::{
+    app::{App, CommandError, error_body::similarity},
+    catalog::skill::SkillDoc,
+    color::ColorMode,
+    document::Document,
+    format::PRETTY,
+    view::{View, pager},
+};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum SkillRenderFormat {

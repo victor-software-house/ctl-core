@@ -6,11 +6,12 @@
 //! every declared topic), `<cli> describe`, `--usage-spec`, and shell
 //! completions with zero boilerplate.
 
-use std::fmt;
-use std::path::{Path, PathBuf};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
 
-use bok::Builder;
-use bok::state::CanAssign;
+use bok::{Builder, state::CanAssign};
 use surface_runner_builder::members as runner_members;
 
 use crate::command::{assert_no_ansi_bytes, cli_command};

@@ -6,8 +6,10 @@ use ctl_layout::{
     Stack, Table,
 };
 use ctl_text::{Context, Line, Overflow, Renderable, Text};
-use proptest::prelude::prop::{bool as prop_bool, collection, sample};
-use proptest::prelude::*;
+use proptest::prelude::{
+    prop::{bool as prop_bool, collection, sample},
+    *,
+};
 
 const FRAGMENTS: &[&str] = &[
     "a",

@@ -5,21 +5,26 @@
 //! each script also passes its own shell's syntax check. The hook tests start
 //! bash, zsh, and fish on a pseudo-terminal with a startup file that loads the
 //! script twice, wait for three prompts, and read what the fake binary wrote.
-use std::env;
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt as _;
+use std::{
+    env,
+    fs::{self, Permissions},
+    os::unix::fs::PermissionsExt as _,
+};
 
-use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser};
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::help;
-use ctl_core::prelude::*;
-use ctl_core::shell::Shell;
-use ctl_core::shell_init::{Hook, HookError, InitCommand, InitShell};
+use clap::{CommandFactory, Parser, error::ErrorKind};
+use ctl_core::{
+    fixture::{Root, Suite},
+    help,
+    prelude::*,
+    shell::Shell,
+    shell_init::{Hook, HookError, InitCommand, InitShell},
+};
 use pty_process::blocking::Command;
 
-use crate::common::shells;
-use crate::common::terminal::{PROMPT, Terminal};
+use crate::common::{
+    shells,
+    terminal::{PROMPT, Terminal},
+};
 
 #[derive(Parser, Debug)]
 #[command(name = "toy-cli", version, about = "toy")]

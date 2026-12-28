@@ -4,18 +4,21 @@
 mod pack;
 mod pkt;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
-use std::time::Duration;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+    time::Duration,
+};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use bok::Builder;
 use gix::ObjectId;
-use reqwest::blocking::Client;
-use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue, USER_AGENT};
-use reqwest::redirect::Policy;
-use reqwest::{StatusCode, Url};
+use reqwest::{
+    StatusCode, Url,
+    blocking::Client,
+    header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue, USER_AGENT},
+    redirect::Policy,
+};
 use thiserror::Error;
 
 use self::pkt::{PktLine, encode_pkt_line, parse_pkt_lines};
@@ -147,16 +150,12 @@ impl AllowedHosts {
     /// ignored so [`Self::validate_url`] continues to reject them.
     #[must_use]
     pub fn with_url(self, url: &str) -> Self {
-        let Ok(parsed) = Url::parse(url.trim()) else {
+        let Some((parsed, host)) = Url::parse(url.trim()).ok().and_then(|parsed| {
+            let host = normalize_host(parsed.host_str()?);
+            (!host.is_empty()).then_some((parsed, host))
+        }) else {
             return self;
         };
-        let Some(raw_host) = parsed.host_str() else {
-            return self;
-        };
-        let host = normalize_host(raw_host);
-        if host.is_empty() {
-            return self;
-        }
         match parsed.scheme() {
             "https" => self.with_host(&host),
             "http" if is_loopback_host(&host) => {
@@ -400,23 +399,14 @@ pub fn push_ref(request: &PushRequest<'_>) -> Result<PushOutcome, PushError> {
         });
     }
 
-    if !advertisement.capabilities.contains("report-status") {
-        return Err(PushError::Protocol {
-            message: "remote does not advertise `report-status`; cannot verify push".to_owned(),
-        });
-    }
-
+    let sideband = negotiate_receive_sideband(&advertisement)?;
     let objects =
         pack::collect_push_objects(request.repo, request.new_oid, &advertisement.have_oids)?;
     let pack_bytes = pack::encode_pack_v2(&objects, request.repo.object_hash())?;
 
     let caps = ReceiveCaps {
         report_status: true,
-        sideband: if advertisement.capabilities.contains("side-band-64k") {
-            Sideband::Enabled
-        } else {
-            Sideband::Disabled
-        },
+        sideband,
     };
     let body = build_receive_pack_body(
         old_oid,
@@ -427,10 +417,40 @@ pub fn push_ref(request: &PushRequest<'_>) -> Result<PushOutcome, PushError> {
         &pack_bytes,
     )?;
 
+    send_receive_pack(&client, base, auth_header, request, body, caps.sideband)?;
+
+    Ok(PushOutcome::Updated {
+        old_oid,
+        new_oid: request.new_oid,
+    })
+}
+
+fn negotiate_receive_sideband(advertisement: &RefAdvertisement) -> Result<Sideband, PushError> {
+    if !advertisement.capabilities.contains("report-status") {
+        return Err(PushError::Protocol {
+            message: "remote does not advertise `report-status`; cannot verify push".to_owned(),
+        });
+    }
+    Ok(if advertisement.capabilities.contains("side-band-64k") {
+        Sideband::Enabled
+    } else {
+        Sideband::Disabled
+    })
+}
+
+fn send_receive_pack(
+    client: &Client,
+    base: &str,
+    auth: HeaderValue,
+    request: &PushRequest<'_>,
+    body: Vec<u8>,
+    sideband: Sideband,
+) -> Result<(), PushError> {
+    let secret = request.auth.secret();
     let receive_url = format!("{base}/git-receive-pack");
     let response = client
         .post(&receive_url)
-        .header(AUTHORIZATION, auth_header)
+        .header(AUTHORIZATION, auth)
         .header(USER_AGENT, &request.user_agent)
         .header(CONTENT_TYPE, "application/x-git-receive-pack-request")
         .header(ACCEPT, "application/x-git-receive-pack-result")
@@ -454,12 +474,7 @@ pub fn push_ref(request: &PushRequest<'_>) -> Result<PushOutcome, PushError> {
         });
     }
 
-    parse_receive_status(&bytes, request.ref_name, caps.sideband, secret)?;
-
-    Ok(PushOutcome::Updated {
-        old_oid,
-        new_oid: request.new_oid,
-    })
+    parse_receive_status(&bytes, request.ref_name, sideband, secret)
 }
 
 fn resolve_lease(

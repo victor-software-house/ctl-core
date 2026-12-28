@@ -5,14 +5,12 @@
 
 use std::collections::BTreeSet;
 
-use bok::Builder;
-use bok::state::CanAssign;
+use bok::{Builder, state::CanAssign};
 use clap::{Command, CommandFactory, Parser};
 use surface_crawl_builder::members as crawl_members;
 
 use super::support;
-use crate::app::App;
-use crate::parser;
+use crate::{app::App, parser};
 
 /// Built-in shell names crawled when [`SurfaceCrawl::completions`] is enabled.
 const COMPLETION_SHELLS: [&str; 5] = ["bash", "zsh", "fish", "powershell", "elvish"];

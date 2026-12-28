@@ -1,11 +1,8 @@
 //! Format selection and exit-code helpers for [`super::App`].
 
-use std::ffi::OsString;
-use std::process::ExitCode;
+use std::{ffi::OsString, process::ExitCode};
 
-use clap::error::ErrorKind;
-use clap::parser::ValueSource;
-use clap::{ArgMatches, Command, Error as ClapError};
+use clap::{ArgMatches, Command, Error as ClapError, error::ErrorKind, parser::ValueSource};
 
 use crate::format::{FormatName, Formats, unknown_format};
 

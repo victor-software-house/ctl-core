@@ -7,20 +7,22 @@
 //! Edition 2024 makes `set_var` unsafe, so each environment case reruns this
 //! test binary as a child with `COMPLETE` set, and the parent reads the
 //! child's stdout and stderr.
-use std::process::Output;
-use std::{env, iter};
+use std::{env, iter, process::Output};
 
-use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser};
-use ctl_core::completion::{self, CompletionArgs, CompletionCommand};
-use ctl_core::help;
-use ctl_core::prelude::*;
-use ctl_core::shell::{self, Script, Shell};
+use clap::{CommandFactory, Parser, error::ErrorKind};
+use ctl_core::{
+    completion::{self, CompletionArgs, CompletionCommand},
+    help,
+    prelude::*,
+    shell::{self, Script, Shell},
+};
 use ctl_fixture::cli_command;
 use serde::Serialize;
 
-use crate::common::child::Scope;
-use crate::common::{child, shells};
+use crate::common::{
+    child::{self, Scope},
+    shells,
+};
 
 #[derive(Parser, Debug)]
 #[command(name = "toy", version, about = "toy", env_prefix = "TOY")]

@@ -2,8 +2,10 @@
 //! writes around a linked span.
 
 use ctl_term::{ColorDepth, ColorMode, DetectOptions, Encoder, Hyperlinks, Probe, Terminal};
-use ctl_text::anstyle::{AnsiColor, Effects};
-use ctl_text::{Context, Line, Link, Renderable, Span, Style, Text};
+use ctl_text::{
+    Context, Line, Link, Renderable, Span, Style, Text,
+    anstyle::{AnsiColor, Effects},
+};
 use indoc::formatdoc;
 use rstest::rstest;
 

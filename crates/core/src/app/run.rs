@@ -1,37 +1,43 @@
 //! Execution lifecycle for [`App`]: argument parsing, built-in verb dispatch,
 //! input-document joining, error reporting, and result delivery.
 
-use std::env;
-use std::ffi::OsString;
-use std::io::{self, IsTerminal as _, Write as _};
-use std::process::ExitCode;
+use std::{
+    env,
+    ffi::OsString,
+    io::{self, IsTerminal as _, Write as _},
+    process::ExitCode,
+};
 
 use anyhow::Result;
-use clap::error::ErrorKind;
-use clap::{ArgMatches, Command, CommandFactory, Parser};
+use clap::{ArgMatches, Command, CommandFactory, Parser, error::ErrorKind};
 
 #[cfg(not(feature = "skill"))]
 use super::catalog::ExamplesLayout;
-use super::catalog::{CommandExample, examples_section, support as catalog_support};
 #[cfg(feature = "input-document")]
 use super::document;
-use super::error_body::command_error::CommandError;
-use super::error_body::{self, similarity, suggest};
-use super::format_select::{self, exit_code, is_clap_display, requested_format};
 #[cfg(feature = "input-document")]
 use super::schema;
-use super::{AgentHelpSetting, App, AutoSuggestions};
-use crate::color::ColorMode;
-use crate::document::Section;
-use crate::format::{FormatName, PRETTY, format_prefix, unknown_stream_default};
-use crate::help::{AgentHelp, HelpExamples, HelpExtras};
+use super::{
+    AgentHelpSetting, App, AutoSuggestions,
+    catalog::{CommandExample, examples_section, support as catalog_support},
+    error_body::{self, command_error::CommandError, similarity, suggest},
+    format_select::{self, exit_code, is_clap_display, requested_format},
+};
 #[cfg(feature = "input-document")]
 use crate::input::InputError;
-use crate::model::ErrorBody;
 #[cfg(feature = "usage")]
 use crate::usage;
-use crate::view::{self, Respond, View};
-use crate::{flags, github_actions, help, parser, render};
+use crate::{
+    color::ColorMode,
+    document::Section,
+    flags,
+    format::{FormatName, PRETTY, format_prefix, unknown_stream_default},
+    github_actions,
+    help::{self, AgentHelp, HelpExamples, HelpExtras},
+    model::ErrorBody,
+    parser, render,
+    view::{self, Respond, View},
+};
 
 /// The `kind` value of a parse error's JSON envelope when Clap reports a
 /// usage error.
@@ -170,39 +176,76 @@ where
         for warning in raw_view.env_warnings(render::process_env) {
             let _ = writeln!(io::stderr().lock(), "{}: warning: {warning}", self.bin);
         }
-        let agent_help = self.resolved_agent_help(&command);
+        let resolved = self.try_emit_help(&command, &words, &raw_view).map_or_else(
+            || {
+                let error_view = self.parse_error_view(&raw, &raw_request, parsed.color);
+                let (cli, view) =
+                    self.resolve_cli(&command, &raw, &words, &error_view, parsed.matches.as_ref())?;
+                let view = self.resolve(&view).map_err(|error| {
+                    let message = error.to_string();
+                    let body =
+                        ErrorBody::new(self.bin.as_str(), message.clone()).with_text(message);
+                    self.write_app_error(&raw_view, &body, ExitCode::FAILURE)
+                })?;
+                Ok((cli, view))
+            },
+            Err,
+        );
+        match resolved {
+            Err(code) => code,
+            Ok((cli, view)) => match execute(cli) {
+                Ok(value) => {
+                    let code = ExitCode::from(value.reply_exit_code());
+                    match value.deliver(&view) {
+                        Ok(None) => self.written(Ok(()), code),
+                        Ok(Some(error)) => self.failed(&view, &error),
+                        Err(error) => self.written(Err(error), code),
+                    }
+                }
+                Err(error) => self.failed(&view, &error),
+            },
+        }
+    }
+
+    fn try_emit_help(
+        &self,
+        command: &Command,
+        words: &[String],
+        raw_view: &View,
+    ) -> Option<ExitCode> {
+        let agent_help = self.resolved_agent_help(command);
         let examples_lookup = |path: &[String]| self.help_examples_for(path);
         let help_extras = HelpExtras {
             groups: &self.command_groups,
             examples: Some(&examples_lookup),
             agent_help: agent_help.as_ref(),
         };
-        if words.len() == 1 && parser::requires_input(&command) {
-            return self.written(
-                help::emit_bare_grouped(command, &raw_view.render_options(), &help_extras),
+        if words.len() == 1 && parser::requires_input(command) {
+            return Some(self.written(
+                help::emit_bare_grouped(command.clone(), &raw_view.render_options(), &help_extras),
                 ExitCode::from(2),
-            );
+            ));
         }
-        match help::try_emit_grouped(&command, &words, &raw_view.render_options(), &help_extras) {
-            Ok(true) => return ExitCode::SUCCESS,
-            Ok(false) => {}
-            Err(error) => return self.written(Err(error), ExitCode::SUCCESS),
+        match help::try_emit_grouped(command, words, &raw_view.render_options(), &help_extras) {
+            Ok(true) => Some(ExitCode::SUCCESS),
+            Ok(false) => None,
+            Err(error) => Some(self.written(Err(error), ExitCode::SUCCESS)),
         }
+    }
 
-        let error_view = self.parse_error_view(&raw, &raw_request, parsed.color);
-        let selected = parsed.matches.as_ref();
-        let matches = match self.matched(&command, &raw, &words, &error_view, selected) {
-            Ok(matches) => matches,
-            Err(code) => return code,
-        };
-        let requested = match requested_format(&command, &matches, &self.formats) {
-            Ok(requested) => requested,
-            Err(error) => return self.clap_error(&error, &error_view, &words, &command, selected),
-        };
-        let cli = match C::from_arg_matches(&matches) {
-            Ok(cli) => cli,
-            Err(error) => return self.clap_error(&error, &error_view, &words, &command, selected),
-        };
+    fn resolve_cli(
+        &self,
+        command: &Command,
+        raw: &[OsString],
+        words: &[String],
+        error_view: &View,
+        selected: Option<&ArgMatches>,
+    ) -> Result<(C, View), ExitCode> {
+        let matches = self.matched(command, raw, words, error_view, selected)?;
+        let requested = requested_format(command, &matches, &self.formats)
+            .map_err(|error| self.clap_error(&error, error_view, words, command, selected))?;
+        let cli = C::from_arg_matches(&matches)
+            .map_err(|error| self.clap_error(&error, error_view, words, command, selected))?;
         let view = self.configured_view((self.select_view)(&cli).with_request(requested));
         if view.is_stream()
             && view.names_no_format()
@@ -211,27 +254,9 @@ where
             let error =
                 unknown_stream_default(self.formats.stream_name(), &mut self.formats.names())
                     .format(&mut command.clone());
-            return self.clap_error(&error, &error_view, &words, &command, selected);
+            return Err(self.clap_error(&error, error_view, words, command, selected));
         }
-        let view = match self.resolve(&view) {
-            Ok(view) => view,
-            Err(error) => {
-                let message = error.to_string();
-                let body = ErrorBody::new(self.bin.as_str(), message.clone()).with_text(message);
-                return self.write_app_error(&raw_view, &body, ExitCode::FAILURE);
-            }
-        };
-        match execute(cli) {
-            Ok(value) => {
-                let code = ExitCode::from(value.reply_exit_code());
-                match value.deliver(&view) {
-                    Ok(None) => self.written(Ok(()), code),
-                    Ok(Some(error)) => self.failed(&view, &error),
-                    Err(error) => self.written(Err(error), code),
-                }
-            }
-            Err(error) => self.failed(&view, &error),
-        }
+        Ok((cli, view))
     }
 
     fn try_builtin_dispatch(
@@ -250,40 +275,35 @@ where
         let _ = (command, words);
 
         #[cfg(feature = "usage")]
-        if let Some(task) = &self.mounted_as
-            && let Some(spec_bin) = usage::spec_bin(words.iter().skip(1), task)
-        {
-            let mut command = command.clone();
-            if !self.command_meta.is_empty() {
-                catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
-            }
-            command.set_bin_name(&spec_bin);
-            let spec = (self.render_usage)(command, &spec_bin);
-            return Some(self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS));
-        }
-
-        for hook in &self.before_parse {
-            if let Some(code) = hook(raw, visible) {
-                return Some(code);
-            }
-        }
+        let code = self
+            .try_run_usage(command, words)
+            .or_else(|| self.before_parse.iter().find_map(|hook| hook(raw, visible)));
+        #[cfg(not(feature = "usage"))]
+        let code = self.before_parse.iter().find_map(|hook| hook(raw, visible));
 
         #[cfg(feature = "describe")]
-        if let Some(code) = catalog_support::try_run_describe(self, command, raw, words) {
-            return Some(code);
-        }
+        let code = code.or_else(|| catalog_support::try_run_describe(self, command, raw, words));
 
         #[cfg(feature = "skill")]
-        if let Some(code) = catalog_support::try_run_skill(self, command, raw, words) {
-            return Some(code);
-        }
+        let code = code.or_else(|| catalog_support::try_run_skill(self, command, raw, words));
 
         #[cfg(feature = "man")]
-        if let Some(code) = catalog_support::try_run_man(self, command, raw, words) {
-            return Some(code);
-        }
+        let code = code.or_else(|| catalog_support::try_run_man(self, command, raw, words));
 
-        None
+        code
+    }
+
+    #[cfg(feature = "usage")]
+    fn try_run_usage(&self, command: &Command, words: &[String]) -> Option<ExitCode> {
+        let task = self.mounted_as.as_ref()?;
+        let spec_bin = usage::spec_bin(words.iter().skip(1), task)?;
+        let mut command = command.clone();
+        if !self.command_meta.is_empty() {
+            catalog_support::apply_usage_visibility(&mut command, &self.command_meta);
+        }
+        command.set_bin_name(&spec_bin);
+        let spec = (self.render_usage)(command, &spec_bin);
+        Some(self.written(view::write_stdout(spec.as_bytes()), ExitCode::SUCCESS))
     }
 
     /// Parse `raw` against `command` with the variables under the command

@@ -3,8 +3,10 @@
 
 use std::borrow::Cow;
 
-use ctl_input::format::{Format, Mismatch, Resolved, Wanted, YAML};
-use ctl_input::tree::{NodeBody, Scalar, ScalarStyle, Tag};
+use ctl_input::{
+    format::{Format, Mismatch, Resolved, Wanted, YAML},
+    tree::{NodeBody, Scalar, ScalarStyle, Tag},
+};
 use rstest::rstest;
 
 use crate::common::{borrowed, get, read};

@@ -4,10 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use quote::format_ident;
-use syn::token::PathSep;
-use syn::visit::{Visit, visit_path};
-use syn::visit_mut::{self, VisitMut};
-use syn::{Attribute, File, Item, ItemMod, Path, PathSegment, UsePath, UseTree, parse_quote};
+use syn::{
+    Attribute, File, Item, ItemMod, Path, PathSegment, UsePath, UseTree, parse_quote,
+    token::PathSep,
+    visit::{Visit, visit_path},
+    visit_mut::{self, VisitMut},
+};
 
 use super::{SplitError, cfg_tags, item_primary_name};
 use crate::CodegenError;
@@ -45,8 +47,9 @@ pub(super) fn partition_models(
             }
             Item::Use(_) => {}
             other => {
-                let name = item_primary_name(&other)
-                    .ok_or(CodegenError::Split(SplitError::UnrecognizedTypesDeclaration))?;
+                let name = item_primary_name(&other).ok_or(CodegenError::Split(
+                    SplitError::UnrecognizedTypesDeclaration,
+                ))?;
                 if !strict_groups.contains_key(&name) {
                     strict_order.push(name.clone());
                 }

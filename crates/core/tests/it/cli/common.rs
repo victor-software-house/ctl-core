@@ -4,8 +4,7 @@
 )]
 
 use clap::{CommandFactory, FromArgMatches, Parser};
-use ctl_core::parser::apply_defaults;
-use ctl_core::prelude::*;
+use ctl_core::{parser::apply_defaults, prelude::*};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "toy", arg_required_else_help = true)]

@@ -6,18 +6,19 @@
 //! types, writes committed or release-asset schema files, and checks them for
 //! drift in tests and verification tasks.
 
-use std::collections::HashSet;
-use std::error::Error;
-use std::fmt::{self, Display};
-use std::fs;
-use std::io::{self, Error as IoError, ErrorKind};
-use std::path::{Component, Path, PathBuf};
+use std::{
+    collections::HashSet,
+    error::Error,
+    fmt::{self, Display},
+    fs,
+    io::{self, Error as IoError, ErrorKind},
+    path::{Component, Path, PathBuf},
+};
 
 use bok::{Getter, With};
 pub use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
-use serde_json::ser::PrettyFormatter;
-use serde_json::{Error as JsonError, Serializer, Value};
+use serde_json::{Error as JsonError, Serializer, Value, ser::PrettyFormatter};
 
 /// Indentation used when rendering canonical JSON Schema files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

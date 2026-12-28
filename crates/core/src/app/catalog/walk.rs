@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use clap::Command;
 use serde_json::json;
 
-use super::args::{self, ArgumentScope, CommandArgument};
-use super::{CommandCatalog, CommandEntry, CommandGroup, CommandHints, CommandMeta, Exposure};
-use crate::app::schema;
-use crate::parser;
+use super::{
+    CommandCatalog, CommandEntry, CommandGroup, CommandHints, CommandMeta, Exposure,
+    args::{self, ArgumentScope, CommandArgument},
+};
+use crate::{app::schema, parser};
 
 /// Subcommand names that belong to framework meta-verbs and default to
 /// `expose.mcp = false`.

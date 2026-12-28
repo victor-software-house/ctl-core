@@ -5,8 +5,10 @@
 //! document becomes widgets, so the layout crates never see a role. The writer
 //! decides afterwards whether to write the styles at all.
 
-use ctl_text::Style;
-use ctl_text::anstyle::{AnsiColor, Color};
+use ctl_text::{
+    Style,
+    anstyle::{AnsiColor, Color},
+};
 
 use crate::document::{NoticeLevel, Role};
 
@@ -49,9 +51,11 @@ const fn bold(color: AnsiColor) -> Style {
 /// [`ColorMode::Never`] writes none whatever the theme holds.
 ///
 /// ```
-/// use ctl_core::Theme;
-/// use ctl_core::document::Role;
-/// use ctl_core::text::anstyle::{AnsiColor, Style};
+/// use ctl_core::{
+///     Theme,
+///     document::Role,
+///     text::anstyle::{AnsiColor, Style},
+/// };
 ///
 /// let magenta = Style::new().fg_color(Some(AnsiColor::Magenta.into()));
 /// let theme = Theme::default().style(Role::Id, magenta);

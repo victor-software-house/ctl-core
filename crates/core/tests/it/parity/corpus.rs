@@ -6,10 +6,12 @@
 //! `PARITY_UPDATE=1`.
 
 use clap::{Arg, ArgAction, Args as _, Command};
-use ctl_core::help;
-use ctl_core::prelude::{
-    Column, Document, EnvPrefix as _, Fields, Notice, NoticeLevel, OutputArgs, Role, Section,
-    Table, Text, indoc,
+use ctl_core::{
+    help,
+    prelude::{
+        Column, Document, EnvPrefix as _, Fields, Notice, NoticeLevel, OutputArgs, Role, Section,
+        Table, Text, indoc,
+    },
 };
 
 /// One case: the name used in its baseline file names, and the function that

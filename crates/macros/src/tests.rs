@@ -11,12 +11,14 @@ use quote::quote;
 use rstest::rstest;
 use syn::{File, parse2};
 
-use crate::cursor::Diagnostics;
-use crate::parse_doc::expand_doc;
-use crate::parse_inline::expand_text;
-use crate::parse_skill::expand_skill;
-use crate::parse_topic::expand_topic;
-use crate::validate::{validate_non_empty, validate_unique_topic_names};
+use crate::{
+    cursor::Diagnostics,
+    parse_doc::expand_doc,
+    parse_inline::expand_text,
+    parse_skill::expand_skill,
+    parse_topic::expand_topic,
+    validate::{validate_non_empty, validate_unique_topic_names},
+};
 
 fn format_tokens(tokens: &TokenStream) -> String {
     let wrapped = quote!(fn __expanded() { #tokens });

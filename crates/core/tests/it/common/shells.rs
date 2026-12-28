@@ -12,12 +12,9 @@
     reason = "shell syntax check helper panics when test tool cannot spawn"
 )]
 
-use std::path::Path;
-use std::process::Command;
+use std::{path::Path, process::Command};
 
-use ctl_core::fixture::Suite;
-use ctl_core::formatdoc;
-use ctl_core::shell::Shell;
+use ctl_core::{fixture::Suite, formatdoc, shell::Shell};
 
 /// Check `script` as `shell` reads it. `exclude` names the shellcheck codes
 /// the bash script may break, each for a reason its caller states; the other

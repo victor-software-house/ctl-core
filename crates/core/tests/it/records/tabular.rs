@@ -7,8 +7,10 @@ use super::{
     PULLS, app, failed_envelope, failed_stderr, has_string_tag, json_lines, run, run_app,
     wait_for_line, written_in,
 };
-use crate::common::child::Scope;
-use crate::common::{child, live};
+use crate::common::{
+    child::{self, Scope},
+    live,
+};
 
 const CHILD: Scope = Scope::new("CTL_CORE_RECORDS_CHILD", "records::tabular");
 

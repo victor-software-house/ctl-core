@@ -1,9 +1,11 @@
 //! Optional `nishiki` syntax highlighting for
 //! [`CodeBlock`](crate::document::CodeBlock).
 
-use ctl_text::anstyle::{Color as AnsiColor, RgbColor};
-use ctl_text::unsafe_chars::{Keep, strip_unsafe};
-use ctl_text::{Line, Span as StyledSpan, Style as CtlStyle};
+use ctl_text::{
+    Line, Span as StyledSpan, Style as CtlStyle,
+    anstyle::{Color as AnsiColor, RgbColor},
+    unsafe_chars::{Keep, strip_unsafe},
+};
 use nishiki::{FontStyle, Highlighter, Language, State, Style as NishikiStyle, themes};
 
 /// Highlight `source` for `language` using the pre-baked `nishiki` theme named

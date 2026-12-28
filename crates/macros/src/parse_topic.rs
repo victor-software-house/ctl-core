@@ -4,11 +4,11 @@
 use proc_macro2::{Delimiter, Ident, Span, TokenStream, TokenTree};
 use quote::quote;
 
-use crate::cursor::{
-    Cursor, Diagnostics, as_single_string_lit, emit_const_static_setter, probe_glob,
+use crate::{
+    cursor::{Cursor, Diagnostics, as_single_string_lit, emit_const_static_setter, probe_glob},
+    parse_doc::{parse_known_block, try_parse_doc_prefix},
+    validate::{validate_non_empty, validate_unique_topic_names},
 };
-use crate::parse_doc::{parse_known_block, try_parse_doc_prefix};
-use crate::validate::{validate_non_empty, validate_unique_topic_names};
 
 /// Expand `topic! { slug: "...", summary: "...", ... }` into a `SkillTopic`.
 pub(crate) fn expand_topic(input: TokenStream) -> TokenStream {

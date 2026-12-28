@@ -3,12 +3,16 @@
 //!
 //! Edition 2024 makes `set_var` unsafe, so each case that reads the
 //! environment or the streams reruns this test binary as a child.
-use std::io::{self, Write as _};
-use std::iter;
+use std::{
+    io::{self, Write as _},
+    iter,
+};
 
 use clap::{Arg, ArgAction, Command, CommandFactory, Parser, Subcommand};
-use ctl_core::format::{CSV, JSON, MARKDOWN, Output, PRETTY, Sink, TSV};
-use ctl_core::prelude::*;
+use ctl_core::{
+    format::{CSV, JSON, MARKDOWN, Output, PRETTY, Sink, TSV},
+    prelude::*,
+};
 use insta::Settings;
 use serde::Serialize;
 

@@ -3,12 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use ctl_input::format::JSON;
-use ctl_input::{FieldPath, Format, Input, InputError, Limits, Problem, TOML, Written, YAML};
+use ctl_input::{
+    FieldPath, Format, Input, InputError, Limits, Problem, TOML, Written, YAML, format::JSON,
+};
 use indoc::indoc;
 use rstest::rstest;
-use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::{Deserialize, de::IgnoredAny};
 
 #[derive(Debug, Deserialize, PartialEq)]
 struct Server {

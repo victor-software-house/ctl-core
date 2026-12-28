@@ -1,8 +1,10 @@
 //! The YAML tree: spans, styles, tags and the alias that replayed a node.
 
-use ctl_input::Limits;
-use ctl_input::format::{Format, Reading, YAML};
-use ctl_input::tree::{Node, NodeBody, ScalarStyle, Tag};
+use ctl_input::{
+    Limits,
+    format::{Format, Reading, YAML},
+    tree::{Node, NodeBody, ScalarStyle, Tag},
+};
 use indoc::indoc;
 use rstest::rstest;
 

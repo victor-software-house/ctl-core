@@ -6,11 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use super::{SkillDoc, SkillPart, SkillSentinel, SkillTopic};
-use crate::catalog::{
-    CommandCatalog, CommandEntry, CommandExample, ErrorKindDoc, examples_section, format_hints,
-    required_names,
+use crate::{
+    catalog::{
+        CommandCatalog, CommandEntry, CommandExample, ErrorKindDoc, examples_section, format_hints,
+        required_names,
+    },
+    document::{Column, Document, List, ListEntry, Section, Table, Text, doc, text},
 };
-use crate::document::{Column, Document, List, ListEntry, Section, Table, Text, doc, text};
 
 /// Whether a Tier 2 guide begins with YAML frontmatter.
 #[derive(Clone, Copy, Eq, PartialEq)]

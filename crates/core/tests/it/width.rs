@@ -4,15 +4,21 @@
 //! Each case runs `App` in a child process whose streams and environment the
 //! test sets, since the decision reads both. In the child, stdout is a pipe;
 //! the narrow-stderr case puts stderr on a terminal of its own.
-use std::io::Read as _;
-use std::process::{Command as Process, Stdio};
-use std::sync::mpsc;
-use std::time::Duration;
-use std::{env, iter, thread};
+use std::{
+    env,
+    io::Read as _,
+    iter,
+    process::{Command as Process, Stdio},
+    sync::mpsc,
+    thread,
+    time::Duration,
+};
 
 use ctl_core::prelude::*;
-use pty_process::blocking::Command as PtyCommand;
-use pty_process::{Size, blocking};
+use pty_process::{
+    Size,
+    blocking::{self, Command as PtyCommand},
+};
 use serde::Serialize;
 
 #[derive(Parser)]

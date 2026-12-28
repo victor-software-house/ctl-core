@@ -11,10 +11,10 @@ use camino::Utf8Path;
 use models::{Ns, partition_models};
 use operations::{OpIndex, build_op_index, transform_operations};
 use quote::ToTokens;
-use syn::visit::{Visit, visit_path};
-use syn::visit_mut::{self, VisitMut};
 use syn::{
     Attribute, Fields, File, Ident, ImplItem, Item, ItemImpl, Path, PathSegment, Type, parse_quote,
+    visit::{Visit, visit_path},
+    visit_mut::{self, VisitMut},
 };
 use thiserror::Error;
 
@@ -227,9 +227,8 @@ fn get_file<'a>(
 }
 
 fn parse_rust(name: &'static str, src: &str) -> Result<File, CodegenError> {
-    syn::parse_file(src).map_err(|source| {
-        CodegenError::Split(SplitError::ParseRust { file: name, source })
-    })
+    syn::parse_file(src)
+        .map_err(|source| CodegenError::Split(SplitError::ParseRust { file: name, source }))
 }
 
 fn format_generated(file: &File) -> String {
@@ -366,8 +365,9 @@ fn split_client(
                 }
             }
             other => {
-                let name = item_primary_name(&other)
-                    .ok_or(CodegenError::Split(SplitError::UnrecognizedClientDeclaration))?;
+                let name = item_primary_name(&other).ok_or(CodegenError::Split(
+                    SplitError::UnrecognizedClientDeclaration,
+                ))?;
                 let tag = match_client_item_tag(&name, op_index)?;
                 tag_items.entry(tag.to_owned()).or_default().push(other);
             }

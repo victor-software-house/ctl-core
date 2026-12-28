@@ -1,15 +1,15 @@
 //! The two flags every command takes, and the clash with a CLI's own.
 
-use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::{ffi::OsStr, path::PathBuf};
 
-use clap::builder::{PossibleValue, TypedValueParser};
-use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{Arg, Command, Error as ClapError, ValueHint, value_parser};
+use clap::{
+    Arg, Command, Error as ClapError, ValueHint,
+    builder::{PossibleValue, TypedValueParser},
+    error::{ContextKind, ContextValue, ErrorKind},
+    value_parser,
+};
 
-use crate::flags::env_name;
-use crate::format::declares;
-use crate::input;
+use crate::{flags::env_name, format::declares, input};
 
 /// The id of `--input`.
 pub(super) const INPUT: &str = "input";

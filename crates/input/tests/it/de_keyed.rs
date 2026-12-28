@@ -3,8 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use ctl_input::de::{Keyed, Tagged, VariantKey};
-use ctl_input::format::{Fault, JSON, TOML, YAML};
+use ctl_input::{
+    de::{Keyed, Tagged, VariantKey},
+    format::{Fault, JSON, TOML, YAML},
+};
 use indoc::indoc;
 use serde::{Deserialize, Serialize};
 

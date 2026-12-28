@@ -1,11 +1,13 @@
 //! Parser and code generator for structured `table` and `fields` blocks inside
 //! `doc!`, `skill!`, and `topic!`.
 
-use proc_macro2::{Delimiter, Ident, Span, TokenStream};
+use proc_macro2::{Delimiter, Group, Ident, Span, TokenStream};
 use quote::quote;
 
-use crate::cursor::{Cursor, Diagnostics};
-use crate::parse_inline::{parse_control, parse_inline_block, role_variant_tokens};
+use crate::{
+    cursor::{Cursor, Diagnostics},
+    parse_inline::{parse_control, parse_inline_block, role_variant_tokens},
+};
 
 /// Parse `table { head { ... } row { ... } }` or `table(role) { ... }`.
 pub(crate) fn parse_table(
@@ -32,25 +34,12 @@ pub(crate) fn parse_table(
         }
     });
 
-    let Some(group) = cursor.eat_group(Delimiter::Brace) else {
-        diag.error(span, "expected `table { head { ... } row { ... } }`");
-        return;
-    };
-    let mut table_cursor = Cursor::new(group.stream());
-    let Some(head_kw) = table_cursor.eat_ident() else {
-        diag.error(group.span(), "expected `head { ... }` inside `table`");
-        return;
-    };
-    if head_kw != "head" {
-        diag.error(
-            head_kw.span(),
-            format!("expected `head {{ ... }}`, found `{head_kw}`"),
-        );
-        return;
-    }
-    let Some(head_group) = table_cursor.eat_group(Delimiter::Brace) else {
-        diag.error(head_kw.span(), "expected `head { ... }`");
-        return;
+    let (head_group, mut table_cursor) = match eat_table_head(span, cursor) {
+        Ok(head) => head,
+        Err((err_span, message)) => {
+            diag.error(err_span, message);
+            return;
+        }
     };
     let cols = parse_table_cols(head_group.stream(), diag);
     let col_count = cols.len();
@@ -65,6 +54,30 @@ pub(crate) fn parse_table(
             #table_ident
         });
     });
+}
+
+fn eat_table_head(span: Span, cursor: &mut Cursor) -> Result<(Group, Cursor), (Span, String)> {
+    let group = cursor.eat_group(Delimiter::Brace).ok_or_else(|| {
+        (
+            span,
+            "expected `table { head { ... } row { ... } }`".to_owned(),
+        )
+    })?;
+    let mut table_cursor = Cursor::new(group.stream());
+    let head_group = match table_cursor.eat_ident() {
+        None => Err((
+            group.span(),
+            "expected `head { ... }` inside `table`".to_owned(),
+        )),
+        Some(head_kw) if head_kw != "head" => Err((
+            head_kw.span(),
+            format!("expected `head {{ ... }}`, found `{head_kw}`"),
+        )),
+        Some(head_kw) => table_cursor
+            .eat_group(Delimiter::Brace)
+            .ok_or_else(|| (head_kw.span(), "expected `head { ... }`".to_owned())),
+    }?;
+    Ok((head_group, table_cursor))
 }
 
 fn parse_table_cols(stream: TokenStream, diag: &mut Diagnostics) -> Vec<TokenStream> {

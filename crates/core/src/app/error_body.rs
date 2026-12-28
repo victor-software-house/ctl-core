@@ -3,13 +3,11 @@
 
 #[cfg(feature = "input-document")]
 use anyhow::Error as AnyhowError;
-use clap::error::ErrorKind;
 #[cfg(feature = "error-context")]
 use clap::error::{ContextKind, ContextValue};
-use clap::{ArgMatches, Command};
+use clap::{ArgMatches, Command, error::ErrorKind};
 use ctl_text::StrExt;
 
-use crate::help;
 #[cfg(any(
     feature = "input-yaml",
     feature = "input-json",
@@ -24,7 +22,10 @@ use crate::input::{InputError, Problem};
     feature = "input-toml"
 ))]
 use crate::model::InputProblem;
-use crate::model::{ErrorBody, ParseFailure};
+use crate::{
+    help,
+    model::{ErrorBody, ParseFailure},
+};
 
 pub(in crate::app) mod command_error;
 pub(crate) mod similarity;

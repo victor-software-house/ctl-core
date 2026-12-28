@@ -189,8 +189,7 @@ fn doc_macro_projects_to_clean_gfm_markdown() {
 
 #[test]
 fn document_ast_constructors_and_conversions_work() {
-    use super::dsl::inline;
-    use super::{Section, doc, text};
+    use super::{Section, doc, dsl::inline, text};
 
     let url = Link::new("https://example.com").expect("valid link");
     let spans = [
@@ -387,9 +386,11 @@ fn code_block_dedent_and_verbatim_preserve_expected_indentation() {
 #[test]
 fn hard_line_breaks_project_cleanly_across_markdown_pretty_and_tsv() {
     use super::doc;
-    use crate::color::ColorMode;
-    use crate::format::{MARKDOWN, PRETTY, TSV};
-    use crate::view::{Present, View};
+    use crate::{
+        color::ColorMode,
+        format::{MARKDOWN, PRETTY, TSV},
+        view::{Present, View},
+    };
 
     struct Sample(Document);
     impl serde::Serialize for Sample {

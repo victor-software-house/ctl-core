@@ -30,10 +30,8 @@ fn a_name_serializes_as_its_text() {
 
 #[cfg(feature = "cli")]
 mod parser {
-    use clap::error::ErrorKind;
-    use clap::{CommandFactory, Parser};
-    use ctl_core::OutputArgs;
-    use ctl_core::format::FormatName;
+    use clap::{CommandFactory, Parser, error::ErrorKind};
+    use ctl_core::{OutputArgs, format::FormatName};
 
     #[derive(Parser, Debug)]
     struct Toy {

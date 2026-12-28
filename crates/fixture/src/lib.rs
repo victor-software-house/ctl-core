@@ -42,9 +42,11 @@
     reason = "test fixture helpers panic with the failing path on I/O setup errors"
 )]
 
-use std::fs;
-use std::marker::PhantomData;
-use std::path::{Component, Path, PathBuf};
+use std::{
+    fs,
+    marker::PhantomData,
+    path::{Component, Path, PathBuf},
+};
 
 use tempfile::{Builder, TempDir};
 

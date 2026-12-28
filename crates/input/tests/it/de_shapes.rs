@@ -1,13 +1,14 @@
 //! The kind of node each shape of type needs, and the enums and wrappers
 //! built from them.
 
-use std::collections::BTreeMap;
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 use ctl_input::format::{Fault, Format, TOML, YAML};
 use indoc::indoc;
-use serde::Deserialize;
-use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
+use serde::{
+    Deserialize,
+    de::{Deserializer, IgnoredAny, MapAccess, Visitor},
+};
 use serde_json::{Value, json};
 
 use crate::common::{at, refused, typed};

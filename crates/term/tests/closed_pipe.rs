@@ -21,10 +21,12 @@ use std::process::ExitCode;
 
 #[cfg(unix)]
 mod unix {
-    use std::env;
-    use std::io::{self, BufRead, BufReader, Write};
-    use std::path::PathBuf;
-    use std::process::{Child, Command, ExitCode, Stdio};
+    use std::{
+        env,
+        io::{self, BufRead, BufReader, Write},
+        path::PathBuf,
+        process::{Child, Command, ExitCode, Stdio},
+    };
 
     use ctl_term::{ColorMode, Console, DetectOptions, Error, Stream};
     use ctl_text::{Context, Line, Measurement, Renderable, Span, Style};
@@ -139,22 +141,22 @@ mod unix {
             .map_err(|error| format!("could not wait for the writer: {error}"))?;
 
         let stderr = String::from_utf8_lossy(&output.stderr);
-        if output.status.code() != Some(0) {
-            return Err(format!(
+        match (
+            output.status.code() == Some(0),
+            stderr.is_empty(),
+            first.ends_with('\n'),
+        ) {
+            (false, _, _) => Err(format!(
                 "the writer did not see a closed pipe: {:?}; stderr: {stderr}",
                 output.status
-            ));
-        }
-        if !stderr.is_empty() {
-            return Err(format!("the writer wrote to stderr: {stderr}"));
-        }
-        if !first.ends_with('\n') {
-            return Err(format!(
+            )),
+            (true, false, _) => Err(format!("the writer wrote to stderr: {stderr}")),
+            (true, true, false) => Err(format!(
                 "the parent read no whole line, only {} bytes",
                 first.len()
-            ));
+            )),
+            (true, true, true) => Ok(()),
         }
-        Ok(())
     }
 }
 

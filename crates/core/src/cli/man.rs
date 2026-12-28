@@ -7,11 +7,12 @@
 //! (`\\`, leading `.` or `'`, and hyphens `\-`) and stripped of unsafe control
 //! characters.
 
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::{collections::BTreeMap, fmt::Write as _};
 
-use ctl_text::StrExt;
-use ctl_text::unsafe_chars::{Keep, strip_unsafe};
+use ctl_text::{
+    StrExt,
+    unsafe_chars::{Keep, strip_unsafe},
+};
 
 use crate::catalog::{
     ArgumentRequirement, CommandArgument, CommandCatalog, CommandEntry, CommandGroup, ErrorKindDoc,

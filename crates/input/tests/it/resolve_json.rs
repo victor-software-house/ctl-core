@@ -2,8 +2,10 @@
 //! field, a number only a number field, and `null` only an optional or unit
 //! field.
 
-use ctl_input::format::{Format, JSON, Mismatch, Resolved, Wanted};
-use ctl_input::tree::{NodeBody, Scalar, ScalarStyle};
+use ctl_input::{
+    format::{Format, JSON, Mismatch, Resolved, Wanted},
+    tree::{NodeBody, Scalar, ScalarStyle},
+};
 use rstest::rstest;
 
 use crate::common::{borrowed, get, read};

@@ -3,13 +3,19 @@ use std::{io, mem};
 use ctl_text::StrExt;
 use indoc::indoc;
 
-use crate::document::{
-    Block, CodeBlock, Document, Fields, List, ListMarker, Notice, Role, Span, Table, Text,
+use crate::{
+    document::{
+        Block, CodeBlock, Document, Fields, List, ListMarker, Notice, Role, Span, Table, Text,
+    },
+    format::{
+        Format, FormatName, MARKDOWN_ABOUT, Output, RecordWriter, Sink,
+        tabular::{
+            self, Buffer, Dialect, Place, Source,
+            markdown_align::{write_aligned_fields, write_aligned_table},
+        },
+    },
+    unsafe_chars::is_unsafe,
 };
-use crate::format::tabular::markdown_align::{write_aligned_fields, write_aligned_table};
-use crate::format::tabular::{self, Buffer, Dialect, Place, Source};
-use crate::format::{Format, FormatName, MARKDOWN_ABOUT, Output, RecordWriter, Sink};
-use crate::unsafe_chars::is_unsafe;
 
 /// Pipe-table formatting style for GFM Markdown projection.
 ///

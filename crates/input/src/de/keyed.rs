@@ -1,24 +1,30 @@
 //! An externally tagged enum read from and written as a single mapping whose
 //! [`VariantKey::KEY`] entry names the variant.
 
-use std::fmt;
-use std::marker::PhantomData;
+use std::{fmt, marker::PhantomData};
 
-use serde::de::{
-    DeserializeSeed, Deserializer, EnumAccess, Error as DeError, MapAccess, SeqAccess,
-    VariantAccess, Visitor,
+use serde::{
+    Deserialize, Serialize,
+    de::{
+        DeserializeSeed, Deserializer, EnumAccess, Error as DeError, MapAccess, SeqAccess,
+        VariantAccess, Visitor,
+    },
+    forward_to_deserialize_any,
+    ser::{
+        Error as SerError, Impossible, SerializeMap, SerializeStruct, SerializeStructVariant,
+        Serializer,
+    },
 };
-use serde::ser::{
-    Error as SerError, Impossible, SerializeMap, SerializeStruct, SerializeStructVariant,
-    Serializer,
-};
-use serde::{Deserialize, Serialize, forward_to_deserialize_any};
 
-use super::access::next_map_value_seed;
-use super::error::{Error, Place};
-use super::node::{NodeDe, Parent};
-use crate::format::{Format, Resolved, Wanted};
-use crate::tree::{Node, NodeBody};
+use super::{
+    access::next_map_value_seed,
+    error::{Error, Place},
+    node::{NodeDe, Parent},
+};
+use crate::{
+    format::{Format, Resolved, Wanted},
+    tree::{Node, NodeBody},
+};
 
 /// The name a [`Keyed`] asks its struct read for, which only this crate's
 /// Deserializer answers.

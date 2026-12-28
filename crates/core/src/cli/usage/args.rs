@@ -1,10 +1,11 @@
 //! Flag and positional argument KDL nodes for the Usage spec.
 
-use clap::builder::PossibleValue;
-use clap::{Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, Command, builder::PossibleValue};
 
-use super::kdl::{Atom, Node};
-use super::plain::plain;
+use super::{
+    kdl::{Atom, Node},
+    plain::plain,
+};
 
 /// Whether nodes write their display order. clap numbers every argument as
 /// it is declared, so the spec writes the numbers only when they reorder a

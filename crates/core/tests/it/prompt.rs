@@ -4,18 +4,23 @@
 
 use std::io::{self, Cursor, Error as IoError, ErrorKind, Write};
 
-use ctl_core::Theme;
-use ctl_core::color::ColorMode;
-use ctl_core::document::{Document, Fields, Notice, NoticeLevel, Table};
-use ctl_core::prompt::{
-    Choice, Confirm, DEFAULT_MAX_VISIBLE, Form, FrameContext, HintVisibility, Input, MultiSelect,
-    NavigationMode, Password, PromptError, PromptGlyphs, PromptOptions, PromptSession, PromptTheme,
-    RailTone, Select, StepMeta, StepNav, ValueTone, Widget, WidgetStep,
+use ctl_core::{
+    Theme,
+    color::ColorMode,
+    document::{Document, Fields, Notice, NoticeLevel, Table},
+    prompt::{
+        Choice, Confirm, DEFAULT_MAX_VISIBLE, Form, FrameContext, HintVisibility, Input,
+        MultiSelect, NavigationMode, Password, PromptError, PromptGlyphs, PromptOptions,
+        PromptSession, PromptTheme, RailTone, Select, StepMeta, StepNav, ValueTone, Widget,
+        WidgetStep,
+    },
+    render::RenderOptions,
+    term::{ColorMode as TermColor, DetectOptions, Key, Probe, Terminal},
+    text::{
+        BoxChars, Line, Span,
+        anstyle::{AnsiColor, Style},
+    },
 };
-use ctl_core::render::RenderOptions;
-use ctl_core::term::{ColorMode as TermColor, DetectOptions, Key, Probe, Terminal};
-use ctl_core::text::anstyle::{AnsiColor, Style};
-use ctl_core::text::{BoxChars, Line, Span};
 
 fn test_terminal(mode: TermColor, width: u16) -> Terminal {
     let env = |_: &str| None;

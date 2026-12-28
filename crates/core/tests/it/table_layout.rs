@@ -2,8 +2,10 @@
 //! body cell line limits through `Table`, `RenderOptions`, and environment
 //! variables.
 
-use std::io::{self, Write as _};
-use std::num::NonZeroU16;
+use std::{
+    io::{self, Write as _},
+    num::NonZeroU16,
+};
 
 use ctl_core::prelude::*;
 

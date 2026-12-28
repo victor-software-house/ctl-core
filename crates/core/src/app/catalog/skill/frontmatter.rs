@@ -1,10 +1,12 @@
 //! Type-safe `agentskills.io` frontmatter types and compile-time `const fn`
 //! validators.
 
-use std::borrow::Cow;
-use std::collections::BTreeMap;
-use std::error::Error;
-use std::fmt::{self, Write as _};
+use std::{
+    borrow::Cow,
+    collections::BTreeMap,
+    error::Error,
+    fmt::{self, Write as _},
+};
 
 use ctl_text::StrExt;
 
@@ -74,25 +76,23 @@ enum TextIssue {
 /// runtime parsing.
 const fn check_slug(raw: &str) -> Result<(), SlugIssue> {
     let bytes = raw.as_bytes();
-    let ([first, ..], [.., last]) = (bytes, bytes) else {
-        return Err(SlugIssue::Empty);
-    };
-    if bytes.len() > MAX_SKILL_NAME_LEN {
-        return Err(SlugIssue::TooLong);
+    match bytes {
+        [] => Err(SlugIssue::Empty),
+        _ if bytes.len() > MAX_SKILL_NAME_LEN => Err(SlugIssue::TooLong),
+        [b'-', ..] | [.., b'-'] => Err(SlugIssue::BoundaryHyphen),
+        _ => check_slug_bytes(bytes),
     }
-    if *first == b'-' || *last == b'-' {
-        return Err(SlugIssue::BoundaryHyphen);
-    }
-    let mut rest = bytes;
+}
+
+const fn check_slug_bytes(mut rest: &[u8]) -> Result<(), SlugIssue> {
     let mut prev_dash = false;
     while let [byte, tail @ ..] = rest {
-        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-') {
-            return Err(SlugIssue::InvalidByte);
+        match (*byte, prev_dash) {
+            (b'a'..=b'z' | b'0'..=b'9', _) => prev_dash = false,
+            (b'-', true) => return Err(SlugIssue::ConsecutiveHyphens),
+            (b'-', false) => prev_dash = true,
+            _ => return Err(SlugIssue::InvalidByte),
         }
-        if prev_dash && *byte == b'-' {
-            return Err(SlugIssue::ConsecutiveHyphens);
-        }
-        prev_dash = *byte == b'-';
         rest = tail;
     }
     Ok(())
@@ -150,16 +150,14 @@ const fn count_utf8_chars(raw: &str) -> usize {
 /// compile-time `const` checks and runtime parsing.
 const fn check_trimmed_text(raw: &str, max_chars: usize) -> Result<(), TextIssue> {
     let bytes = raw.as_bytes();
-    let ([first, ..], [.., last]) = (bytes, bytes) else {
-        return Err(TextIssue::Empty);
-    };
-    if first.is_ascii_whitespace() || last.is_ascii_whitespace() {
-        return Err(TextIssue::Untrimmed);
+    match (bytes, bytes) {
+        ([], _) => Err(TextIssue::Empty),
+        ([first, ..], [.., last]) if first.is_ascii_whitespace() || last.is_ascii_whitespace() => {
+            Err(TextIssue::Untrimmed)
+        }
+        _ if count_utf8_chars(raw) > max_chars => Err(TextIssue::TooLong),
+        _ => Ok(()),
     }
-    if count_utf8_chars(raw) > max_chars {
-        return Err(TextIssue::TooLong);
-    }
-    Ok(())
 }
 
 /// Compile-time check for a static `compatibility` note (non-empty, trimmed,
@@ -584,7 +582,33 @@ fn yaml_scalar(raw: &str) -> String {
 }
 
 fn needs_yaml_quoting(raw: &str) -> bool {
-    if raw.is_empty()
+    let starts_special = raw.chars().next().is_none_or(|first| {
+        first.is_ascii_digit()
+            || matches!(
+                first,
+                '-' | '+'
+                    | '.'
+                    | '?'
+                    | ':'
+                    | ','
+                    | '['
+                    | ']'
+                    | '{'
+                    | '}'
+                    | '#'
+                    | '&'
+                    | '*'
+                    | '!'
+                    | '|'
+                    | '>'
+                    | '\''
+                    | '"'
+                    | '%'
+                    | '@'
+                    | '`'
+            )
+    });
+    starts_special
         || raw.starts_with(char::is_whitespace)
         || raw.ends_with(char::is_whitespace)
         || matches!(
@@ -592,39 +616,7 @@ fn needs_yaml_quoting(raw: &str) -> bool {
             "true" | "false" | "null" | "yes" | "no" | "on" | "off" | "~"
         )
         || raw.chars().all(|c| c.is_ascii_digit() || c == '.')
-    {
-        return true;
-    }
-    let Some(first) = raw.chars().next() else {
-        return true;
-    };
-    if matches!(
-        first,
-        '-' | '+'
-            | '.'
-            | '?'
-            | ':'
-            | ','
-            | '['
-            | ']'
-            | '{'
-            | '}'
-            | '#'
-            | '&'
-            | '*'
-            | '!'
-            | '|'
-            | '>'
-            | '\''
-            | '"'
-            | '%'
-            | '@'
-            | '`'
-    ) || first.is_ascii_digit()
-    {
-        return true;
-    }
-    raw.contains(": ")
+        || raw.contains(": ")
         || raw.contains(":\t")
         || raw.ends_with(':')
         || raw.contains(" #")

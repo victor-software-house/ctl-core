@@ -1,10 +1,12 @@
 //! Integration tests for `ctl-fixture` temporary trees, committed fixture
 //! handles, and declarative git scenarios.
 
-use std::any::Any;
-use std::env;
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::process::Command;
+use std::{
+    any::Any,
+    env,
+    panic::{AssertUnwindSafe, catch_unwind},
+    process::Command,
+};
 
 use ctl_fixture::{
     AnsiPolicy, FORCED_COLOR_ENV, SCRUBBED_ENV_VARS, Suite, SurfaceRunner, assert_no_ansi_bytes,

@@ -1,11 +1,14 @@
 //! A command that produces results over time: a header record, then records,
 //! each `Result`, written when they are produced or all at once.
 
-use std::cell::RefCell;
-use std::io::{self, ErrorKind, Write};
-use std::process::ExitCode;
-use std::rc::Rc;
-use std::{fmt, mem};
+use std::{
+    cell::RefCell,
+    fmt,
+    io::{self, ErrorKind, Write},
+    mem,
+    process::ExitCode,
+    rc::Rc,
+};
 
 use ctl_term::Stream;
 use sealed::Sealed;
@@ -13,11 +16,13 @@ use serde::{Serialize, Serializer};
 #[cfg(any(debug_assertions, feature = "mcp"))]
 use serde_json::Value;
 
-use crate::document::{Block, Document};
-use crate::format::{Format, Output, RecordWriter};
 #[cfg(feature = "mcp")]
 use crate::render::RenderOptions;
-use crate::view::{Outcome, Present, View, write_stdout};
+use crate::{
+    document::{Block, Document},
+    format::{Format, Output, RecordWriter},
+    view::{Outcome, Present, View, write_stdout},
+};
 
 /// A [`Present`] result behind one object-safe trait, so everything that
 /// writes records compiles once, whatever the record type is.
@@ -94,8 +99,10 @@ type StreamEntry<'a> = anyhow::Result<Box<dyn Record + 'a>>;
 /// writes no record. Side effects and a late error still happen.
 ///
 /// ```
-/// use ctl_core::document::Document;
-/// use ctl_core::view::{Present, Records};
+/// use ctl_core::{
+///     document::Document,
+///     view::{Present, Records},
+/// };
 /// use serde::Serialize;
 ///
 /// #[derive(Serialize)]

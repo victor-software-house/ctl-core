@@ -1,8 +1,6 @@
 //! A handler error that carries its exit code and its `kind` value.
 
-use std::error::Error;
-use std::fmt;
-use std::num::NonZeroU8;
+use std::{error::Error, fmt, num::NonZeroU8};
 
 /// A failure a handler returns when the failure has its own exit code, or a
 /// `kind` value a script can match on, such as `not_found`.

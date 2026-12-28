@@ -1,16 +1,17 @@
 use std::num::NonZeroU16;
 
-use ctl_text::Style;
-use ctl_text::anstyle::Effects;
+use ctl_text::{Style, anstyle::Effects};
 use indoc::{formatdoc, indoc};
 
 use super::{Frame, RecordStyle, RenderOptions, RowSeparation, TableFit, WidthBalance};
-use crate::color::ColorMode;
-use crate::document::{
-    CodeBlock, Column, Document, Fields, List, ListEntry, Notice, NoticeLevel, Role, Section,
-    Table, Text,
+use crate::{
+    color::ColorMode,
+    document::{
+        CodeBlock, Column, Document, Fields, List, ListEntry, Notice, NoticeLevel, Role, Section,
+        Table, Text,
+    },
+    theme::Theme,
 };
-use crate::theme::Theme;
 
 #[cfg(any(feature = "view", feature = "help"))]
 #[test]

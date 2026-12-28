@@ -3,9 +3,11 @@
 
 use std::iter;
 
-use ctl_input::Limits;
-use ctl_input::format::{Fault, Format, Raise, Reading, Refusal, TOML, YAML};
-use ctl_input::tree::Node;
+use ctl_input::{
+    Limits,
+    format::{Fault, Format, Raise, Reading, Refusal, TOML, YAML},
+    tree::Node,
+};
 use indoc::indoc;
 use rstest::rstest;
 use serde::de::IgnoredAny;

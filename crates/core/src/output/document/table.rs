@@ -1,8 +1,7 @@
 //! Semantic table block, typed column definitions, compile-time arity-checked
 //! builders, and per-table layout overrides.
 
-use std::array;
-use std::num::NonZeroU16;
+use std::{array, num::NonZeroU16};
 
 use bok::EnumStr;
 
