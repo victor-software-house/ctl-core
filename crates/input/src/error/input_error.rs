@@ -33,6 +33,7 @@ pub struct SourceExcerpt {
     text: String,
     line_start: usize,
     byte_offset: usize,
+    starts_mid_line: bool,
 }
 
 impl SourceExcerpt {
@@ -44,6 +45,7 @@ impl SourceExcerpt {
             text: text.into(),
             line_start: line_start.max(1),
             byte_offset,
+            starts_mid_line: false,
         }
     }
 
@@ -79,10 +81,12 @@ impl SourceExcerpt {
         };
         let slice = source.get(start..end)?;
         let start_line_index = line_index_for_offset(&line_starts, start);
+        let starts_mid_line = start > 0 && source.as_bytes().get(start - 1) != Some(&b'\n');
         Some(Self {
             text: slice.to_owned(),
             line_start: start_line_index + 1 + lines_before,
             byte_offset: start,
+            starts_mid_line,
         })
     }
 
@@ -103,6 +107,13 @@ impl SourceExcerpt {
     #[must_use]
     pub const fn byte_offset(&self) -> usize {
         self.byte_offset
+    }
+
+    /// Whether [`Self::text`] begins partway through a line rather than at a
+    /// line boundary (for example when slicing an oversized single-line file).
+    #[must_use]
+    pub const fn starts_mid_line(&self) -> bool {
+        self.starts_mid_line
     }
 
     /// Rebase an original-input byte `span` relative to [`Self::text`],
@@ -176,7 +187,7 @@ fn fit_window_within_budget(
         .copied()
         .unwrap_or(source.len());
 
-    // Prefer whole lines around the first failing span when the anchor line
+    // Prefer whole lines around the earliest failing span when the anchor line
     // itself fits inside the byte budget.
     if anchor_end.saturating_sub(anchor_start) <= max_bytes {
         let mut start = anchor_start;
@@ -209,14 +220,16 @@ fn fit_window_within_budget(
     }
 
     // Single oversized line: slice strictly within `max_bytes` around the
-    // earliest failing byte on valid UTF-8 boundaries.
+    // earliest failing byte on valid UTF-8 boundaries, shifting left near the
+    // end of the line so the full budget stays usable.
     let focus = spans
         .iter()
         .map(|span| span.start.min(source.len()))
         .min()
         .unwrap_or(anchor_start);
     let half = max_bytes / 2;
-    let raw_start = focus.saturating_sub(half).max(anchor_start);
+    let max_start = anchor_end.saturating_sub(max_bytes).max(anchor_start);
+    let raw_start = focus.saturating_sub(half).max(anchor_start).min(max_start);
     let start = source.ceil_char_boundary(raw_start.min(source.len()));
     let raw_end = start.saturating_add(max_bytes).min(anchor_end);
     let end = source.floor_char_boundary(raw_end.min(source.len()));

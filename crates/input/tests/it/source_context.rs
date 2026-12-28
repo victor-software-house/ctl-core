@@ -1,7 +1,7 @@
 //! Parameterized `rstest` + `insta` tests for opt-in bounded source excerpt
 //! retention, byte spans, and `Input::without_source_context()` disable path.
 
-use std::fmt::Write as _;
+use std::{fmt::Write as _, slice};
 
 use ctl_input::{Format, Input, InputError, JSON, Problem, SourceExcerpt, TOML, YAML};
 use indoc::{formatdoc, indoc};
@@ -166,9 +166,21 @@ fn oversized_single_line_uses_earliest_span_and_handles_edge_cases() {
         excerpt.text()
     );
     assert_eq!(excerpt.line_start(), 1);
+    assert!(excerpt.starts_mid_line());
     assert_eq!(excerpt.rebase_span(0..1), None);
     assert_eq!(SourceExcerpt::extract("", 0, &[], 64), None);
     assert_eq!(SourceExcerpt::extract("abc", 0, &[], 0), None);
+
+    // Focus near the end of an oversized line shifts left to use the full
+    // budget.
+    let tail_line = format!("{}TAIL", "x".repeat(200));
+    let tail_focus = tail_line.len() - 4;
+    let tail_span = tail_focus..tail_line.len();
+    let tail_excerpt = SourceExcerpt::extract(&tail_line, 0, slice::from_ref(&tail_span), 64)
+        .expect("tail excerpt uses full budget");
+    assert_eq!(tail_excerpt.text().len(), 64);
+    assert!(tail_excerpt.starts_mid_line());
+    assert!(tail_excerpt.text().ends_with("TAIL"));
 
     let fallback = SourceExcerpt::extract(
         indoc! {"
@@ -182,6 +194,7 @@ fn oversized_single_line_uses_earliest_span_and_handles_edge_cases() {
     .expect("empty spans fall back to first line");
     assert_eq!(fallback.line_start(), 3);
     assert_eq!(fallback.byte_offset(), 0);
+    assert!(!fallback.starts_mid_line());
 
     let attached = InputError::whole("demo.toml", "bad file").with_source_excerpt(fallback.clone());
     assert_eq!(attached.source_excerpt(), Some(&fallback));

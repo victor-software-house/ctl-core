@@ -22,6 +22,7 @@ use super::{
     catalog::BuiltinError,
     format::SecretFieldMatcher,
     model::{LabeledSpan, SourceText, SpanRole, SpanVisibility},
+    sanitize::LeadingTruncation,
 };
 use crate::app::CommandError;
 #[cfg(any(
@@ -83,12 +84,17 @@ impl Diagnostic {
         let title = input_title(error);
         let mut sources = Vec::new();
         if let Some(excerpt) = error.source_excerpt() {
+            let leading = match (excerpt.starts_mid_line(), excerpt.byte_offset() > 0) {
+                (true, _) => LeadingTruncation::MidLine,
+                (false, true) => LeadingTruncation::MidDocument,
+                (false, false) => LeadingTruncation::None,
+            };
             sources.push(
                 SourceText::builder()
                     .name(error.name.as_str())
                     .text(excerpt.text())
                     .line_start(excerpt.line_start())
-                    .redacted_ranges(secrets.redact_value_ranges(excerpt.text()))
+                    .redacted_ranges(secrets.redact_excerpt_ranges(excerpt.text(), leading))
                     .build(),
             );
         }

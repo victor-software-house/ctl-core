@@ -10,7 +10,8 @@ use super::{
     BuiltinError, DefaultDiagnosticFormatter, Diagnostic, DiagnosticConfigError, DiagnosticDecor,
     DiagnosticFormatter, DiagnosticRenderConfig, DiagnosticStyle, HyperlinkSetting, IntoDiagnostic,
     LabeledSpan, SecretFieldMatcher, Severity, SourceText, SpanRole, SpanVisibility,
-    render_diagnostic, sanitize_text,
+    render_diagnostic,
+    sanitize::{LeadingTruncation, SanitizedSource, sanitize_text},
 };
 #[cfg(feature = "app")]
 use crate::app::CommandError;
@@ -410,4 +411,70 @@ fn secret_matcher_redacts_toml_yaml_inline_json_and_unterminated_values() {
             .with_width(80),
     );
     assert_snapshot!("diagnostic_secret_scan_redacted", rendered);
+}
+
+#[test]
+fn secret_matcher_redacts_multiline_yaml_toml_and_unquoted_scalars() {
+    let matcher = SecretFieldMatcher::default();
+    let raw = indoc! {r#"
+        password: abc,def
+        token: a{b}c
+        private_key: |-
+          synthetic-block-line-1
+          synthetic-block-line-2
+          synthetic-block-line-3
+        auth_token:
+          indented_next_line_secret
+        access_key = """
+        line_one_secret
+        line_two_secret
+        """
+        creds = { api_key = "sk_inline_table", host = "127.0.0.1" }
+        port: "bad"
+    "#};
+    let ranges = matcher.redact_value_ranges(raw);
+    let sanitized = SanitizedSource::from_raw(raw, &ranges).text;
+    assert_snapshot!("diagnostic_secret_multiline_and_unquoted", sanitized);
+}
+
+#[test]
+fn secret_matcher_redacts_truncated_mid_line_and_mid_document_excerpts() {
+    let matcher = SecretFieldMatcher::default();
+
+    let mid_line = r#"live_tail_with,comma","api_key":"sk_2","port":"bad"}"#;
+    let mid_ranges = matcher.redact_excerpt_ranges(mid_line, LeadingTruncation::MidLine);
+    let mid_diag = Diagnostic::builder()
+        .code("ctl.input.parse")
+        .title("invalid port")
+        .source(
+            SourceText::builder()
+                .name("minified.json")
+                .text(mid_line)
+                .redacted_ranges(mid_ranges)
+                .build(),
+        )
+        .span(
+            LabeledSpan::builder()
+                .source("minified.json")
+                .range(mid_line.find("bad").unwrap()..(mid_line.find("bad").unwrap() + 3))
+                .label("expected integer")
+                .build(),
+        )
+        .build();
+    let mid_rendered = render_diagnostic(
+        &mid_diag,
+        DiagnosticRenderConfig::new()
+            .with_color(ColorMode::Never)
+            .with_width(80),
+    );
+    assert_snapshot!("diagnostic_secret_truncated_mid_line", mid_rendered);
+
+    let mid_doc = indoc! {r#"
+          synthetic-orphan-secret-line-1
+          synthetic-orphan-secret-line-2
+        port: "bad"
+    "#};
+    let doc_ranges = matcher.redact_excerpt_ranges(mid_doc, LeadingTruncation::MidDocument);
+    let doc_sanitized = SanitizedSource::from_raw(mid_doc, &doc_ranges).text;
+    assert_snapshot!("diagnostic_secret_truncated_mid_doc", doc_sanitized);
 }

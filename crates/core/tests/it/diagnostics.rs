@@ -10,7 +10,7 @@ use std::{iter, num::NonZeroU8, process::Output, thread};
 use anyhow::Error as AnyhowError;
 use ctl_core::{
     diagnostic::DiagnosticError,
-    input::{Input, JSON, TOML},
+    input::{Input, JSON, TOML, YAML},
     prelude::*,
     validate::cannot_be_empty,
 };
@@ -33,7 +33,7 @@ struct Cli {
     command: Cmd,
 }
 
-#[derive(Subcommand)]
+#[derive(Clone, Copy, Subcommand)]
 enum Cmd {
     /// Emit a direct structured Diagnostic.
     Direct,
@@ -51,6 +51,10 @@ enum Cmd {
     SecretParse,
     /// Parse a single-line JSON config containing an adjacent secret key.
     SecretJsonContext,
+    /// Parse an oversized minified JSON line whose excerpt starts mid-secret.
+    SecretMinifiedJson,
+    /// Parse a YAML config with block-scalar and unquoted comma/brace secrets.
+    SecretYamlMultiline,
     /// Emit a `DiagnosticError` wrapped in `anyhow` with a `CommandError` exit.
     WrappedError,
 }
@@ -65,10 +69,11 @@ struct SecretConfig {
     custom_secret: String,
 }
 
-#[derive(Deserialize)]
-#[expect(dead_code, reason = "exercises TOML parse diagnostic")]
+#[derive(Deserialize, Validate)]
 struct NetConfig {
+    #[garde(length(min = 1))]
     host: String,
+    #[garde(range(min = 1))]
     port: u16,
 }
 
@@ -142,73 +147,99 @@ fn run_app(args: &[&str]) -> ExitCode {
         app = app.diagnostic_formatter(CustomFormatter);
     }
 
-    app.run_from(
-        iter::once("toy").chain(args.iter().copied()),
-        |cli| match cli.command {
-            Cmd::Direct | Cmd::Compact | Cmd::Localized => {
-                Err(AnyhowError::new(build_direct_diagnostic()))
-            }
-            Cmd::BadToml => {
-                let text = indoc! {r#"
-                    host = "127.0.0.1"
-                    port = "eighty"
-                "#};
-                let _: NetConfig = Input::new_with_format("config.toml", text, &TOML)
-                    .with_source_context()
-                    .parse()?;
-                Ok(OkReply { ok: true })
-            }
-            Cmd::EscapeInput => {
-                let esc = '\x1b';
-                let rlo = '\u{202e}';
-                let text = formatdoc! {r#"
-                    host = "ok{esc}[31m{rlo}"
-                    token = "ghp_super_secret_123"
-                    custom_secret = "sk_live_hidden"
-                "#};
-                let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
-                    .with_source_context()
-                    .load()?;
-                Ok(OkReply { ok: true })
-            }
-            Cmd::SecretRedact => {
-                let text = indoc! {r#"
-                    host = "127.0.0.1"
-                    token = "ghp_super_secret_123"
-                    custom_secret = "sk_live_hidden"
-                "#};
-                let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
-                    .with_source_context()
-                    .load()?;
-                Ok(OkReply { ok: true })
-            }
-            Cmd::SecretParse => {
-                let text = indoc! {r#"
-                    token = "ghp_unterminated_secret_999
-                "#};
-                let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
-                    .with_source_context()
-                    .parse()?;
-                Ok(OkReply { ok: true })
-            }
-            Cmd::SecretJsonContext => {
-                let text =
-                    r#"{"host": "127.0.0.1", "api_key": "sk_live_inline_999", "port": "bad"}"#;
-                let _: NetConfig = Input::new_with_format("config.json", text, &JSON)
-                    .with_source_context()
-                    .parse()?;
-                Ok(OkReply { ok: true })
-            }
-            Cmd::WrappedError => {
-                let wrapped = AnyhowError::new(DiagnosticError::from(build_direct_diagnostic()))
-                    .context(
-                        CommandError::new("wrapped diagnostic")
-                            .exit_code(NonZeroU8::MIN.saturating_add(2)),
-                    );
-                Err(wrapped)
-            }
-        },
-    )
+    app.run_from(iter::once("toy").chain(args.iter().copied()), |cli| {
+        dispatch(cli.command)
+    })
+}
+
+fn dispatch(command: Cmd) -> Result<OkReply, AnyhowError> {
+    match command {
+        Cmd::Direct | Cmd::Compact | Cmd::Localized => {
+            Err(AnyhowError::new(build_direct_diagnostic()))
+        }
+        Cmd::BadToml => {
+            let text = indoc! {r#"
+                host = "127.0.0.1"
+                port = "eighty"
+            "#};
+            let _: NetConfig = Input::new_with_format("config.toml", text, &TOML)
+                .with_source_context()
+                .parse()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::EscapeInput => {
+            let esc = '\x1b';
+            let rlo = '\u{202e}';
+            let text = formatdoc! {r#"
+                host = "ok{esc}[31m{rlo}"
+                token = "ghp_super_secret_123"
+                custom_secret = "sk_live_hidden"
+            "#};
+            let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
+                .with_source_context()
+                .load()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::SecretRedact => {
+            let text = indoc! {r#"
+                host = "127.0.0.1"
+                token = "ghp_super_secret_123"
+                custom_secret = "sk_live_hidden"
+            "#};
+            let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
+                .with_source_context()
+                .load()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::SecretParse => {
+            let text = indoc! {r#"
+                token = "ghp_unterminated_secret_999
+            "#};
+            let _: SecretConfig = Input::new_with_format("secrets.toml", text, &TOML)
+                .with_source_context()
+                .parse()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::SecretJsonContext => {
+            let text = r#"{"host": "127.0.0.1", "api_key": "sk_live_inline_999", "port": "bad"}"#;
+            let _: NetConfig = Input::new_with_format("config.json", text, &JSON)
+                .with_source_context()
+                .parse()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::SecretMinifiedJson => {
+            let secret = "S".repeat(120);
+            let text =
+                format!(r#"{{"host":"127.0.0.1","api_key":"sk_live_{secret}","port":"bad"}}"#);
+            let _: NetConfig = Input::new_with_format("minified.json", text, &JSON)
+                .source_context_bytes(64)
+                .parse()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::SecretYamlMultiline => {
+            let text = indoc! {r#"
+                host: ""
+                password: abc,def
+                token: a{b}c
+                private_key: |
+                  synthetic-block-line-1
+                  synthetic-block-line-2
+                port: 0
+            "#};
+            let _: NetConfig = Input::new_with_format("secrets.yaml", text, &YAML)
+                .with_source_context()
+                .load()?;
+            Ok(OkReply { ok: true })
+        }
+        Cmd::WrappedError => {
+            let wrapped = AnyhowError::new(DiagnosticError::from(build_direct_diagnostic()))
+                .context(
+                    CommandError::new("wrapped diagnostic")
+                        .exit_code(NonZeroU8::MIN.saturating_add(2)),
+                );
+            Err(wrapped)
+        }
+    }
 }
 
 const CHILD: Scope = Scope::new("CTL_CORE_DIAGNOSTICS_CHILD", "diagnostics");
@@ -242,6 +273,8 @@ fn spawn_case(args: &[&str], env: &[(&str, &str)], expected_code: u8) -> Option<
 #[case::secret_redact_plain("secret_redact_plain", &["secret-redact", "--format", "pretty", "--color", "never"], &[], 2)]
 #[case::secret_parse_plain("secret_parse_plain", &["secret-parse", "--format", "pretty", "--color", "never"], &[], 2)]
 #[case::secret_json_context_plain("secret_json_context_plain", &["secret-json-context", "--format", "pretty", "--color", "never"], &[], 2)]
+#[case::secret_minified_json_plain("secret_minified_json_plain", &["secret-minified-json", "--format", "pretty", "--color", "never"], &[], 2)]
+#[case::secret_yaml_multiline_plain("secret_yaml_multiline_plain", &["secret-yaml-multiline", "--format", "pretty", "--color", "never"], &[], 2)]
 #[case::wrapped_error_plain("wrapped_error_plain", &["wrapped-error", "--format", "pretty", "--color", "never"], &[], 3)]
 fn app_renders_plain_diagnostics_and_sanitizes_secrets(
     #[case] name: &str,

@@ -5,6 +5,14 @@ use std::ops::Range;
 
 use bok::{EnumStr, Getter, With};
 
+#[cfg(any(
+    test,
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
+use super::sanitize::{LeadingTruncation, scan_secret_value_ranges_with_truncation};
 use super::{catalog::BuiltinError, model::Diagnostic, sanitize::scan_secret_value_ranges};
 use crate::{color::ColorMode, render::DEFAULT_FALLBACK_WIDTH, theme::Theme};
 
@@ -222,5 +230,23 @@ impl SecretFieldMatcher {
             return Vec::new();
         }
         scan_secret_value_ranges(source, self)
+    }
+
+    #[cfg(any(
+        test,
+        feature = "input-yaml",
+        feature = "input-json",
+        feature = "input-jsonc",
+        feature = "input-toml"
+    ))]
+    pub(crate) fn redact_excerpt_ranges(
+        &self,
+        source: &str,
+        leading: LeadingTruncation,
+    ) -> Vec<Range<usize>> {
+        if self.segments.is_empty() || source.is_empty() {
+            return Vec::new();
+        }
+        scan_secret_value_ranges_with_truncation(source, self, leading)
     }
 }
