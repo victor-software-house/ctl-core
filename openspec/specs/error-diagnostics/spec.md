@@ -1,10 +1,10 @@
-# Error Diagnostics Specification
+# error-diagnostics Specification
 
 ## Purpose
 
 Define the opt-in structured diagnostic model, source-span terminal renderer, JSON envelope mapping, and pluggable formatter contract for `ctl-core`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Structured Diagnostic Model
 
@@ -75,5 +75,5 @@ When the `diagnostics` Cargo feature is disabled, `ctl-core` SHALL NOT link `ann
 - **WHEN** `cargo tree --locked -p ctl-core --no-default-features` runs
 - **THEN** `annotate-snippets` does not appear in the resolved dependency graph
 
-[model-rs]: ../../../../../crates/core/src/output/model.rs
-[input-error-rs]: ../../../../../crates/input/src/error/input_error.rs
+[model-rs]: ../../../crates/core/src/output/model.rs
+[input-error-rs]: ../../../crates/input/src/error/input_error.rs
