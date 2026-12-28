@@ -269,6 +269,16 @@ A field is left out when it is empty, and none contains ANSI.
 | `usage` | The selected command's usage line, without `Usage:` |
 | `parse` | `reason`, and with the `error-context` feature a field per kind of Clap's context: `argument`, `missing`, `value`, `valid_values`, `subcommand`, `valid_subcommands`, `suggested_arguments`, `suggested_values`, `suggested_subcommands`, `suggested_commands`, `conflicts_with`, `actual_values`, `expected_values`, `min_values`, `trailing_argument`, `tips`, `notes` |
 
+## Structured diagnostics and error catalogs
+
+The opt-in `diagnostics` feature (`annotate-snippets` backed by `anstyle` and `unicode-width`, with zero proc-macros and zero overhead when disabled) provides `ctl_core::diagnostic`:
+
+- **`Diagnostic`:** constructed via `bok::Builder` with `Severity`, stable dot-namespaced `code`, lowercase `title`, `exit_code`, `SourceText` excerpts, `LabeledSpan` primary/secondary ranges, `notes`, `helps`, `causes`, and optional documentation `url`.
+- **Terminal and JSON parity:** `App` renders a returned `Diagnostic` (or an `InputError` with opt-in `Input::with_source_context()`) through `annotate-snippets` in human mode using the active `Theme`, stderr width, and color mode (`NO_COLOR`, `CLICOLOR_FORCE`, `--color`), while `--json` serializes the same structured fields into `ErrorBody` without ANSI escapes.
+- **Sanitization and secret masking:** source excerpts neutralize C0/C1 controls, ANSI escapes, and Unicode bidi overrides with visible placeholders and mask secret-tagged fields (`SecretFieldMatcher`, `SpanVisibility::Redacted`) before formatting.
+- **Deferred localization:** `DiagnosticFormatter` resolves or translates `title`, span labels, `notes`, and `helps` from `Diagnostic::code` before both terminal and JSON rendering.
+- **Declarative error catalogs:** static error metadata (`code`, `severity`, `exit_code`, `title`, `help`, `docs_url`) lives in declarative TOML (`src/assets/errors.toml`) compiled into Rust constants via `#[derive(bok::Defaults)]` with no runtime TOML parser.
+
 ## Help law
 
 Clap derive types are the command grammar.

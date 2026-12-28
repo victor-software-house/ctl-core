@@ -95,13 +95,7 @@ impl Joined {
 /// A problem on the key at `path`, which `Input::problem_at` places on the
 /// value.
 fn key_problem(input: &Input, path: &FieldPath, message: impl Into<String>) -> Problem {
-    let place = input.place_key(path);
-    Problem {
-        line: place.map(|at| at.line),
-        column: place.map(|at| at.column),
-        field: path.to_string(),
-        message: message.into(),
-    }
+    Problem::at_place(input.place_key(path), path.to_string(), message)
 }
 
 /// A [`Problem`] for a refusal of the value under `name`.
@@ -177,12 +171,7 @@ impl<'a> Reading<'a> {
         let mut planned = Vec::new();
         for (key, value) in entries {
             let NodeBody::Scalar(scalar) = key.body() else {
-                problems.push(Problem {
-                    line: None,
-                    column: None,
-                    field: String::new(),
-                    message: "a key must be text".to_owned(),
-                });
+                problems.push(Problem::new("a key must be text"));
                 continue;
             };
             let name = scalar.text();

@@ -1,7 +1,7 @@
 //! The steps from a document's root to a field, and the place where a field is
 //! written.
 
-use std::fmt;
+use std::{fmt, ops::Range};
 
 #[cfg(feature = "validate")]
 use garde::error;
@@ -134,7 +134,8 @@ impl From<&error::Path> for FieldPath {
     }
 }
 
-/// The 1-based line and column where a field is written.
+/// The 1-based line and column where a field is written, with its byte span in
+/// the parsed text.
 ///
 /// The column counts characters. [`Input::place`](crate::Input::place) returns
 /// one. The struct is non-exhaustive so a field such as an end position can
@@ -146,11 +147,30 @@ pub struct Place {
     pub line: usize,
     /// 1-based column, counted in characters.
     pub column: usize,
+    /// Inclusive byte start offset in the parsed text.
+    pub start: usize,
+    /// Exclusive byte end offset in the parsed text.
+    pub end: usize,
 }
 
 impl Place {
-    pub(crate) const fn new(line: usize, column: usize) -> Self {
-        Self { line, column }
+    pub(crate) const fn new(
+        line: usize,
+        column: usize,
+        Range { start, end }: Range<usize>,
+    ) -> Self {
+        Self {
+            line,
+            column,
+            start,
+            end,
+        }
+    }
+
+    /// Byte span in the parsed text.
+    #[must_use]
+    pub const fn span(self) -> Range<usize> {
+        self.start..self.end
     }
 }
 

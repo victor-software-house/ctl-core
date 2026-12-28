@@ -1,0 +1,12 @@
+---
+source: crates/input/tests/it/source_context.rs
+expression: summary
+---
+display: config.yaml:2:7: expected an integer
+line_start: 1
+byte_offset: 0
+rebased: 22..28
+highlighted: "eighty"
+excerpt:
+host: 127.0.0.1
+port: eighty

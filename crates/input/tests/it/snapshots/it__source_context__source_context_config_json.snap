@@ -1,0 +1,14 @@
+---
+source: crates/input/tests/it/source_context.rs
+expression: summary
+---
+display: config.json:3:11: expected an integer
+line_start: 1
+byte_offset: 0
+rebased: 35..43
+highlighted: "\"eighty\""
+excerpt:
+{
+  "host": "127.0.0.1",
+  "port": "eighty"
+}

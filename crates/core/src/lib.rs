@@ -294,6 +294,8 @@ extern crate self as ctl_core;
 #[cfg(feature = "app")]
 pub mod app;
 pub mod cache;
+#[cfg(feature = "diagnostics")]
+pub mod diagnostic;
 #[cfg(feature = "app")]
 pub use app::catalog;
 #[cfg(feature = "mcp")]
@@ -362,6 +364,17 @@ pub use ctl_term as term;
 pub use ctl_text as text;
 #[cfg(feature = "unsafe-chars")]
 pub use ctl_text::unsafe_chars;
+#[cfg(all(feature = "diagnostics", feature = "app"))]
+#[doc(hidden)]
+pub use diagnostic::DiagnosticError;
+#[cfg(feature = "diagnostics")]
+#[doc(hidden)]
+pub use diagnostic::{
+    DefaultDiagnosticFormatter, Diagnostic, DiagnosticConfigError, DiagnosticDecor,
+    DiagnosticFormatter, DiagnosticRenderConfig, DiagnosticStyle, HyperlinkSetting, IntoDiagnostic,
+    LabeledSpan, SecretFieldMatcher, Severity, SourceText, SpanRole, SpanVisibility,
+    render_diagnostic,
+};
 #[cfg(feature = "document")]
 #[doc(hidden)]
 pub use document::Document;

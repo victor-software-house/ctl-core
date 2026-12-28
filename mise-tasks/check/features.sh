@@ -15,6 +15,7 @@ export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-D warnings"
 NON_STANDALONE_FEATURES=(
   "ctl-core:input-document"
   "ctl-input:validate"
+  "ctl-input:source-context"
 )
 
 # Multi-feature interaction checks run alongside every standalone feature.
@@ -29,6 +30,12 @@ COMPOUND_CHECKS=(
   "ctl-input:toml,validate"
   "ctl-input:yaml,toml"
   "ctl-input:yaml,toml,validate"
+  "ctl-input:yaml,source-context"
+  "ctl-input:toml,source-context"
+  "ctl-input:json,source-context"
+  "ctl-input:jsonc,source-context"
+  "ctl-core:diagnostics,input-yaml"
+  "ctl-core:diagnostics,input-toml"
   "ctl-forge:github-git,github-repos,github-pulls"
   "ctl-core:prompt-select,prompt-input"
   "ctl-core:app,prompt"

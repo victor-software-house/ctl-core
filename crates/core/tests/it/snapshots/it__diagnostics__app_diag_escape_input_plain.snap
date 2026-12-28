@@ -1,0 +1,11 @@
+---
+source: crates/core/tests/it/diagnostics.rs
+expression: stderr
+---
+error[ctl.input.parse]: invalid basic string, expected non-double-quote visible characters, `\`
+  ╭▸ secrets.toml:1:11
+  │
+1 │ host = "ok\u{1b}[31m\u{202e}"
+  │           ━━━━━━ invalid basic string, expected non-double-quote visible characters, `\`
+  │
+  ╰ help: fix the syntax error at the highlighted position

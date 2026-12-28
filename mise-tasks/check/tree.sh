@@ -21,14 +21,14 @@
 set -euo pipefail
 status=0
 app="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features app --target all --prefix none --format '{p}')"
-for crate in comfy-table crossterm anstream anstyle-parse console ctl-git ctl-forge gix reqwest jiff cynic; do
+for crate in comfy-table crossterm anstream anstyle-parse console annotate-snippets ctl-git ctl-forge gix reqwest jiff cynic; do
   if grep -q "^${crate} v" <<<"${app}"; then
     echo "ctl-core with app depends on ${crate}" >&2
     status=1
   fi
 done
 every="$(cargo tree --locked --package ctl-core --edges normal --all-features --target all --prefix none --format '{p}')"
-for crate in usage-lib kdl annotate-snippets encoding_rs encoding_rs_io num-traits; do
+for crate in usage-lib kdl encoding_rs encoding_rs_io num-traits; do
   if grep -q "^${crate} v" <<<"${every}"; then
     echo "ctl-core with every feature depends on ${crate}" >&2
     status=1
@@ -48,9 +48,18 @@ for crate in comfy-table crossterm anstream anstyle-parse console cliclack; do
     status=1
   fi
 done
-unicode_width="$(cargo tree --locked --package ctl-core --edges features,no-dev --all-features --target all --prefix none)"
+# `annotate-snippets` (behind opt-in `diagnostics`) is the only dependency that
+# enables `unicode-width/cjk`; every other feature keeps both `annotate-snippets`
+# and `unicode-width/cjk` out of the normal graph.
+without_diag="app,usage,input,input-document,describe,skill,man,mcp,mcp-unixd,highlight,live,prompt,git-push,forge-github,forge-github-graphql"
+no_diag_tree="$(cargo tree --locked --package ctl-core --edges normal --no-default-features --features "${without_diag}" --target all --prefix none --format '{p}')"
+if grep -q '^annotate-snippets v' <<<"${no_diag_tree}"; then
+  echo "ctl-core without diagnostics depends on annotate-snippets" >&2
+  status=1
+fi
+unicode_width="$(cargo tree --locked --package ctl-core --edges features,no-dev --no-default-features --features "${without_diag}" --target all --prefix none)"
 if grep -q 'unicode-width feature "cjk"' <<<"${unicode_width}"; then
-  echo "ctl-core with every feature turns on unicode-width cjk" >&2
+  echo "ctl-core without diagnostics turns on unicode-width cjk" >&2
   status=1
 fi
 if grep -q '^winnow v0\.' <<<"${every}"; then

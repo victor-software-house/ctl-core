@@ -139,16 +139,18 @@ impl Input {
             .collect();
         let paths: Vec<_> = reported.iter().map(|(_, path, _)| path.clone()).collect();
         let places = self.places(&paths, At::Body);
-        let problems = reported
+        let problems: Vec<_> = reported
             .into_iter()
             .zip(places)
             .map(|((field, _, message), place)| Problem {
                 line: place.map(|at| at.line),
                 column: place.map(|at| at.column),
+                span: place.map(Place::span),
                 field,
                 message,
-            });
-        InputError::try_new(self.name.clone(), problems).map_or(Ok(()), Err)
+            })
+            .collect();
+        self.error_from(problems).map_or(Ok(()), Err)
     }
 
     /// Where `path` is written in the text, or where its nearest written
@@ -226,13 +228,7 @@ impl Input {
     /// needs a file the config names.
     #[must_use]
     pub fn problem_at(&self, path: &FieldPath, message: impl Into<String>) -> Problem {
-        let place = self.place(path);
-        Problem {
-            line: place.map(|at| at.line),
-            column: place.map(|at| at.column),
-            field: path.to_string(),
-            message: message.into(),
-        }
+        Problem::at_place(self.place(path), path.to_string(), message)
     }
 
     /// The place of each path, with the frontmatter lines added.
@@ -250,9 +246,9 @@ impl Input {
         paths
             .iter()
             .map(|path| {
-                let (line, column) =
-                    tree::position(&self.text, tree.nearest(path.steps(), at).start);
-                Some(Place::new(line + self.lines_before, column))
+                let span = tree.nearest(path.steps(), at);
+                let (line, column) = tree::position(&self.text, span.start);
+                Some(Place::new(line + self.lines_before, column, span))
             })
             .collect()
     }

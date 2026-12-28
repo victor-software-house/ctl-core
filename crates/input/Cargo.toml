@@ -45,8 +45,14 @@ jsonc = ["dep:bok", "dep:serde", "dep:rustix"]
 ## Validate with garde: `Input::check` and `Input::load`.
 validate = ["dep:garde"]
 
+## Retain bounded source-text excerpts and leading structural context on
+## `InputError` for rich snippet diagnostics. Enabled automatically by
+## `ctl-core`'s `diagnostics` feature; costs zero bytes when disabled.
+source-context = ["dep:ctl-text"]
+
 [dependencies]
 bok = { workspace = true, optional = true, features = ["getter", "with"] }
+ctl-text = { workspace = true, default-features = false, optional = true }
 document-features.workspace = true
 garde = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
@@ -69,4 +75,4 @@ serde_json.workspace = true
 [[test]]
 name = "it"
 path = "tests/it/main.rs"
-required-features = ["toml", "yaml", "json", "jsonc"]
+required-features = ["toml", "yaml", "json", "jsonc", "source-context"]

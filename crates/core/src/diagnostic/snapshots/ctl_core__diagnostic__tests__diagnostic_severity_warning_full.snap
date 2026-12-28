@@ -1,0 +1,9 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: plain_full
+---
+warning[ctl.demo.sample]: sample advisory message
+ ╭▸ missing.toml:4:2
+ ├ note: caused by: underlying transport reset
+ ├ note: checked default profile
+ ╰ help: retry with explicit config

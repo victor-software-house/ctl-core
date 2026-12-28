@@ -142,6 +142,8 @@
     feature = "toml"
 ))]
 
+#[cfg(feature = "source-context")]
+use std::slice;
 use std::{
     fmt,
     path::{Path, PathBuf},
@@ -164,6 +166,11 @@ pub use discover::{ConfigSearch, LocatedConfig, RootFallback, SearchBoundary, pr
 #[cfg(feature = "yaml")]
 use error::input_error::read_text;
 use error::messages::{messages, printable};
+#[cfg(feature = "source-context")]
+pub use error::{
+    input_error::{DEFAULT_SOURCE_CONTEXT_BYTES, SourceExcerpt},
+    leading_context::LeadingContext,
+};
 pub use error::{
     input_error::{InputError, Problem},
     messages::{EnglishMessages, Messages, set_messages},
@@ -186,6 +193,18 @@ pub use tree::{
     field_path::{FieldPath, Place, Step},
 };
 
+/// Policy controlling bounded source-excerpt retention on [`InputError`].
+#[cfg(feature = "source-context")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum SourceContextPolicy {
+    /// Retain zero source buffer bytes on error.
+    #[default]
+    Disabled,
+    /// Retain a line-aligned window capped at this many bytes around failing
+    /// spans.
+    Bounded(usize),
+}
+
 /// A named text, ready to parse and validate.
 ///
 /// The name is usually the file's path, and appears in every problem. Build
@@ -198,6 +217,8 @@ pub struct Input {
     text: String,
     lines_before: usize,
     limits: Limits,
+    #[cfg(feature = "source-context")]
+    source_context: SourceContextPolicy,
     format: &'static dyn Format,
     /// The schema fields serde flattens into their parents, which
     /// [`Input::flattened`] declares.
@@ -216,8 +237,10 @@ impl fmt::Debug for Input {
             .field("name", &self.name)
             .field("text", &self.text)
             .field("lines_before", &self.lines_before)
-            .field("limits", &self.limits)
-            .field("format", &self.format.name());
+            .field("limits", &self.limits);
+        #[cfg(feature = "source-context")]
+        shown.field("source_context", &self.source_context);
+        shown.field("format", &self.format.name());
         #[cfg(feature = "validate")]
         shown.field("flattened", &self.flattened);
         shown.finish_non_exhaustive()
@@ -234,6 +257,8 @@ impl PartialEq for Input {
             && self.lines_before == other.lines_before
             && self.limits == other.limits
             && self.format.name() == other.format.name();
+        #[cfg(feature = "source-context")]
+        let same = same && self.source_context == other.source_context;
         #[cfg(feature = "validate")]
         let same = same && self.flattened == other.flattened;
         same
@@ -266,6 +291,8 @@ impl Input {
             text: text.into(),
             lines_before: 0,
             limits: Limits::NONE,
+            #[cfg(feature = "source-context")]
+            source_context: SourceContextPolicy::Disabled,
             format,
             #[cfg(feature = "validate")]
             flattened: Vec::new(),
@@ -413,6 +440,10 @@ impl Input {
                 let mut matter = Self::new_with_format(&self.name, matter_text, &YAML)
                     .limits(self.limits.clone());
                 matter.lines_before = self.lines_before + 1;
+                #[cfg(feature = "source-context")]
+                {
+                    matter.source_context = self.source_context;
+                }
                 #[cfg(feature = "validate")]
                 {
                     matter.flattened.clone_from(&self.flattened);
@@ -430,6 +461,64 @@ impl Input {
     pub fn limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
+    }
+
+    /// Retain a bounded source excerpt (default
+    /// [`DEFAULT_SOURCE_CONTEXT_BYTES`]) on any [`InputError`] produced by this
+    /// input so diagnostic renderers can show underlined code snippets.
+    #[cfg(feature = "source-context")]
+    #[must_use]
+    pub const fn with_source_context(mut self) -> Self {
+        self.source_context = SourceContextPolicy::Bounded(DEFAULT_SOURCE_CONTEXT_BYTES);
+        self
+    }
+
+    /// Retain a bounded source excerpt capped at `max_bytes` on errors (`0`
+    /// disables retention).
+    #[cfg(feature = "source-context")]
+    #[must_use]
+    pub const fn source_context_bytes(mut self, max_bytes: usize) -> Self {
+        self.source_context = if max_bytes == 0 {
+            SourceContextPolicy::Disabled
+        } else {
+            SourceContextPolicy::Bounded(max_bytes)
+        };
+        self
+    }
+
+    /// Disable source excerpt retention on [`InputError`] so failing parses and
+    /// checks hold zero source buffer bytes.
+    #[cfg(feature = "source-context")]
+    #[must_use]
+    pub const fn without_source_context(mut self) -> Self {
+        self.source_context = SourceContextPolicy::Disabled;
+        self
+    }
+
+    /// Build an [`InputError`] from CLI-supplied `problems`, attaching a
+    /// bounded source excerpt when `source-context` is enabled.
+    #[must_use]
+    pub fn error_from(&self, problems: impl IntoIterator<Item = Problem>) -> Option<InputError> {
+        let error = InputError::try_new(self.name.clone(), problems)?;
+        #[cfg(feature = "source-context")]
+        {
+            let excerpt = self.excerpt_for(&error.problems);
+            Some(error.attach_excerpt(excerpt))
+        }
+        #[cfg(not(feature = "source-context"))]
+        Some(error)
+    }
+
+    #[cfg(feature = "source-context")]
+    pub(crate) fn excerpt_for(&self, problems: &[Problem]) -> Option<SourceExcerpt> {
+        let SourceContextPolicy::Bounded(max_bytes) = self.source_context else {
+            return None;
+        };
+        let spans: Vec<_> = problems
+            .iter()
+            .filter_map(|problem| problem.span.clone())
+            .collect();
+        SourceExcerpt::extract(&self.text, self.lines_before, &spans, max_bytes)
     }
 
     /// Parse the text into `T`, without validating it.
@@ -519,18 +608,24 @@ impl Input {
             let line = line + self.lines_before;
             message = format!("{message} (defined at line {line}, column {column})");
         }
-        let place = refusal
-            .span()
-            .map(|span| tree::position(&self.text, span.start));
-        InputError::one(
-            self.name.clone(),
-            Problem {
-                line: place.map(|(line, _)| line + self.lines_before),
-                column: place.map(|(_, column)| column),
-                field: String::new(),
-                message,
-            },
-        )
+        let span = refusal.span();
+        let place = span
+            .as_ref()
+            .map(|range| tree::position(&self.text, range.start));
+        let problem = Problem {
+            line: place.map(|(line, _)| line + self.lines_before),
+            column: place.map(|(_, column)| column),
+            span,
+            field: String::new(),
+            message,
+        };
+        #[cfg(feature = "source-context")]
+        {
+            let excerpt = self.excerpt_for(slice::from_ref(&problem));
+            InputError::one(self.name.clone(), problem).attach_excerpt(excerpt)
+        }
+        #[cfg(not(feature = "source-context"))]
+        InputError::one(self.name.clone(), problem)
     }
 
     /// Whether the text is within the size `limits` allow.

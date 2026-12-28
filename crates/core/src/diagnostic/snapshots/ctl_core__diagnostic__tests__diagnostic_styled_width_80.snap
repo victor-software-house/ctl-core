@@ -1,0 +1,15 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: rendered
+---
+[1m[31merror[ctl.input.unknown_key][0m[1m: unknown configuration key `prot`[0m
+ [90m ╭▸ [0mconfig.toml:3:1
+  [90m│[0m
+[90m1[0m [90m│[0m [server]
+  [90m│[0m [90m────────[0m [90min section `[server]`[0m
+[90m2[0m [90m│[0m host = "127.0.0.1"
+[90m3[0m [90m│[0m prot = 8080 # listening port for the primary internal service
+  [90m│[0m [1m[31m━━━━[0m [1m[31mnot a recognized key[0m
+  [90m│[0m
+  [90m├ [0m[1mnote[0m: allowed keys: host, port
+  [90m╰ [0m[1mhelp[0m: rename `prot` to `port` or remove the unknown key

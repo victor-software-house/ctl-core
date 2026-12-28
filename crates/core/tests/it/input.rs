@@ -34,12 +34,17 @@ struct Output {
 }
 
 fn problem(line: usize, column: usize, field: &str, message: &str) -> Problem {
-    Problem {
-        line: Some(line),
-        column: Some(column),
-        field: field.to_owned(),
-        message: message.to_owned(),
-    }
+    Problem::new(message).line(line).column(column).field(field)
+}
+
+fn without_spans(problems: Vec<Problem>) -> Vec<Problem> {
+    problems
+        .into_iter()
+        .map(|mut item| {
+            item.span = None;
+            item
+        })
+        .collect()
 }
 
 #[test]
@@ -47,15 +52,7 @@ fn a_cli_reports_a_whole_file_refusal_in_ctl_core_s_format() {
     let error = InputError::whole("compose.yaml", "the file names no service");
     assert_eq!(error.name, "compose.yaml");
     assert_eq!(error.io_failure(), None);
-    assert_eq!(
-        error.problems,
-        [Problem {
-            line: None,
-            column: None,
-            field: String::new(),
-            message: "the file names no service".to_owned(),
-        }]
-    );
+    assert_eq!(error.problems, [Problem::new("the file names no service")]);
     assert_eq!(error.to_string(), "compose.yaml: the file names no service");
 }
 
@@ -79,12 +76,11 @@ fn a_cli_reports_its_own_placed_problems_in_ctl_core_s_format() {
     let error = InputError::try_new(
         input.name(),
         [
-            Problem {
-                line: place.map(|place| place.line),
-                column: place.map(|place| place.column),
-                field: path.to_string(),
-                message: "this host runs no privileged service".to_owned(),
-            },
+            Problem::at_place(
+                place,
+                path.to_string(),
+                "this host runs no privileged service",
+            ),
             problem(1, 1, "services", "name one service at most"),
         ],
     )
@@ -131,7 +127,7 @@ fn every_schema_problem_is_reported_on_its_line() {
         problem(6, 11, "outputs[1].path", "must stay inside the repository"),
         problem(7, 11, "outputs[1].file", "must be one file name"),
     ];
-    let mut problems = error.problems.clone();
+    let mut problems = without_spans(error.problems.clone());
     problems.sort_by_key(|problem| problem.line);
     assert_eq!(problems, expected);
     let shown = error.to_string();
@@ -446,7 +442,7 @@ fn glob_label(glob: &str) -> FieldPath {
 fn a_problem_under_a_key_that_holds_dots_stars_and_slashes_lands_on_that_key() {
     let error = Input::new("globs.yaml", GLOBS).load::<Globs>().unwrap_err();
     let message = "cannot be empty — it names the label";
-    let mut problems = error.problems;
+    let mut problems = without_spans(error.problems);
     problems.sort_by_key(|problem| problem.line);
     assert_eq!(
         problems,
@@ -465,9 +461,16 @@ fn a_later_check_is_placed_through_place() {
     assert_eq!((at.line, at.column), (3, 12));
     let at = input.place(&glob_label("a[b]")).unwrap();
     assert_eq!((at.line, at.column), (7, 12));
+    let placed = input.problem_at(&glob_label("docs/**/*.md"), "is not a known label");
+    assert!(placed.span.is_some(), "problem_at should record byte span");
     assert_eq!(
-        input.problem_at(&glob_label("docs/**/*.md"), "is not a known label"),
-        problem(3, 12, "files.docs/**/*.md.label", "is not a known label")
+        without_spans(vec![placed]),
+        [problem(
+            3,
+            12,
+            "files.docs/**/*.md.label",
+            "is not a known label"
+        )]
     );
 }
 
@@ -630,7 +633,7 @@ fn a_problem_under_a_declared_flattened_field_sits_where_the_file_writes_it() {
         .unwrap_err();
     let message = "must declare at least one file";
     assert_eq!(
-        ordered(error.problems),
+        without_spans(ordered(error.problems)),
         [
             problem(3, 12, "assets.linux-x64.files", message),
             problem(5, 12, "assets.a.b/c.files", message),
@@ -645,12 +648,12 @@ fn a_problem_under_a_declared_flattened_field_sits_where_the_file_writes_it() {
 #[test]
 fn an_undeclared_or_unmatched_flattened_field_places_as_garde_names_it() {
     let message = "must declare at least one file";
-    let undeclared = ordered(
+    let undeclared = without_spans(ordered(
         Input::new("ver.yaml", SHIPPED)
             .load::<Shipped>()
             .unwrap_err()
             .problems,
-    );
+    ));
     assert_eq!(
         undeclared,
         [
@@ -660,12 +663,12 @@ fn an_undeclared_or_unmatched_flattened_field_places_as_garde_names_it() {
             problem(9, 3, "ci.jobs.lint.files", message),
         ]
     );
-    let unmatched = ordered(
+    let unmatched = without_spans(ordered(
         Input::new("ver.yaml", SHIPPED)
             .flattened(FieldPath::root().key("release").key("targets"))
             .load::<Shipped>()
             .unwrap_err()
             .problems,
-    );
+    ));
     assert_eq!(unmatched, undeclared);
 }

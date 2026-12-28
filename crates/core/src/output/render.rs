@@ -42,6 +42,8 @@ use table_options::{env_cells_warnings, env_column_shares_warnings, env_max_cell
 pub(crate) use table_options::{env_choice, process_env};
 use widgets::Renderer;
 
+#[cfg(all(feature = "view", feature = "diagnostics"))]
+use crate::diagnostic::{ColorDecision, DiagnosticRenderConfig, HyperlinkSetting};
 pub use crate::document::{CellLineLimit, TableFit};
 #[cfg(doc)]
 use crate::document::{Fields, Notice, Role, Section, Table};
@@ -544,6 +546,34 @@ impl RenderOptions {
         Encoder::new(terminal.color())
             .hyperlinks(Hyperlinks::from(terminal.hyperlinks()))
             .encode(&lines)
+    }
+
+    /// Resolve diagnostic render settings and ANSI decision against `stream`,
+    /// inheriting this option set's theme, detected width, and hyperlink policy
+    /// when `config` did not override them.
+    #[cfg(all(feature = "view", feature = "diagnostics"))]
+    pub(crate) fn resolve_diagnostic_for(
+        self,
+        stream: ctl_term::Stream,
+        mut config: DiagnosticRenderConfig,
+    ) -> (DiagnosticRenderConfig, ColorDecision) {
+        let console = self.console(stream);
+        let terminal = console.terminal();
+        let color = if terminal.color().is_some() {
+            ColorDecision::Styled
+        } else {
+            ColorDecision::Plain
+        };
+        config = config.with_theme(self.theme);
+        if config.width().is_none()
+            && let Some(width) = terminal.width()
+        {
+            config = config.with_width(usize::from(width));
+        }
+        if !terminal.hyperlinks() {
+            config = config.with_hyperlinks(HyperlinkSetting::Disabled);
+        }
+        (config, color)
     }
 
     /// Write `document` to `stream` in the colour and at the width decided for

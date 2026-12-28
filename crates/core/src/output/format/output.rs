@@ -1,6 +1,8 @@
 use std::{cell::OnceCell, fmt, io};
 
 use super::Format;
+#[cfg(feature = "diagnostics")]
+use crate::diagnostic::{Diagnostic, DiagnosticRenderConfig, render_diagnostic_with_style};
 use crate::{
     color::ColorMode,
     document::Document,
@@ -115,6 +117,20 @@ impl<'a> Sink<'a> {
     #[must_use]
     pub fn render_error(&self, document: &Document) -> String {
         self.options.render_error_for(self.stream, document)
+    }
+
+    /// Render a [`Diagnostic`](crate::diagnostic::Diagnostic) for this sink's
+    /// stream, inheriting this sink's resolved color policy, theme, and width
+    /// unless overridden in `config`.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub(crate) fn render_diagnostic(
+        &self,
+        diagnostic: &Diagnostic,
+        config: DiagnosticRenderConfig,
+    ) -> String {
+        let (resolved_config, color) = self.options.resolve_diagnostic_for(self.stream, config);
+        render_diagnostic_with_style(diagnostic, resolved_config, color)
     }
 
     /// The JSON layout in force: [`JsonLayout::Compact`] or

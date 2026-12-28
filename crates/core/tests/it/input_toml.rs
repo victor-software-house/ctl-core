@@ -54,12 +54,17 @@ struct Output {
 }
 
 fn problem(line: usize, column: usize, field: &str, message: &str) -> Problem {
-    Problem {
-        line: Some(line),
-        column: Some(column),
-        field: field.to_owned(),
-        message: message.to_owned(),
-    }
+    Problem::new(message).line(line).column(column).field(field)
+}
+
+fn without_spans(problems: Vec<Problem>) -> Vec<Problem> {
+    problems
+        .into_iter()
+        .map(|mut item| {
+            item.span = None;
+            item
+        })
+        .collect()
 }
 
 #[test]
@@ -126,7 +131,7 @@ fn every_schema_problem_is_reported_on_its_line_and_column() {
         problem(13, 8, "outputs[1].path", "must stay inside the repository"),
         problem(14, 8, "outputs[1].file", "must be one file name"),
     ];
-    let mut problems = error.problems.clone();
+    let mut problems = without_spans(error.problems.clone());
     problems.sort_by_key(|problem| problem.line);
     assert_eq!(problems, expected);
     let shown = error.to_string();
@@ -151,7 +156,7 @@ fn a_dotted_key_is_placed_on_its_value() {
     .format(&TOML);
     let error = input.load::<Config>().unwrap_err();
     assert_eq!(
-        error.problems,
+        without_spans(error.problems),
         [problem(
             3,
             14,
@@ -178,7 +183,7 @@ fn a_field_the_file_leaves_out_sits_on_its_nearest_written_table() {
     .format(&TOML);
     let error = input.load::<Config>().unwrap_err();
     assert_eq!(
-        error.problems,
+        without_spans(error.problems),
         [problem(6, 1, "outputs[0].file", "must be one file name")]
     );
 }
@@ -224,7 +229,7 @@ fn a_type_error_and_a_missing_field_name_their_values() {
     .format(&TOML);
     let error = missing.parse::<Config>().unwrap_err();
     assert_eq!(
-        error.problems,
+        without_spans(error.problems),
         [problem(1, 1, "", "missing field `name`")],
         "a missing field sits on the enclosing table, here the file's start"
     );
@@ -367,7 +372,7 @@ fn nesting_is_held_to_the_depth_limit_at_the_value_that_crosses_it() {
         .parse::<IgnoredAny>()
         .unwrap_err();
     assert_eq!(
-        error.problems,
+        without_spans(error.problems),
         [problem(
             1,
             23,
@@ -429,7 +434,7 @@ fn the_node_limit_names_the_value_that_crosses_it() {
         .parse::<IgnoredAny>()
         .unwrap_err();
     assert_eq!(
-        error.problems,
+        without_spans(error.problems),
         [problem(
             1,
             65,
@@ -512,7 +517,7 @@ fn a_problem_under_a_key_that_holds_dots_stars_and_slashes_lands_on_that_key() {
         .load::<Globs>()
         .unwrap_err();
     let message = "cannot be empty — it names the label";
-    let mut problems = error.problems;
+    let mut problems = without_spans(error.problems);
     problems.sort_by_key(|problem| problem.line);
     assert_eq!(
         problems,
@@ -577,9 +582,16 @@ fn a_later_check_is_placed_through_place() {
     let input = Input::new_with_format("globs.toml", GLOBS, &TOML);
     let at = input.place(&glob_label("src/lib.rs")).unwrap();
     assert_eq!((at.line, at.column), (5, 9));
+    let placed = input.problem_at(&glob_label("docs/**/*.md"), "is not a known label");
+    assert!(placed.span.is_some(), "problem_at should record byte span");
     assert_eq!(
-        input.problem_at(&glob_label("docs/**/*.md"), "is not a known label"),
-        problem(2, 9, "files.docs/**/*.md.label", "is not a known label")
+        without_spans(vec![placed]),
+        [problem(
+            2,
+            9,
+            "files.docs/**/*.md.label",
+            "is not a known label"
+        )]
     );
     let files = input.place(&FieldPath::root().key("files")).unwrap();
     assert_eq!(input.place(&glob_label("docs/**/*.rs")), Some(files));
@@ -616,7 +628,7 @@ fn a_problem_under_a_declared_flattened_field_sits_on_its_toml_value() {
         .load::<Shipped>()
         .unwrap_err();
     assert_eq!(
-        error.problems,
+        without_spans(error.problems),
         [problem(
             2,
             9,

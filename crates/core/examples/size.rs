@@ -29,6 +29,8 @@ use std::io::{self, Write as _};
 ))]
 use std::path::Path;
 
+#[cfg(feature = "diagnostics")]
+use ctl_core::diagnostic::render_diagnostic;
 #[cfg(feature = "forge-github")]
 use ctl_core::forge::github::{GitHubClient, GitHubConfig};
 #[cfg(feature = "git-push")]
@@ -144,6 +146,28 @@ fn main() -> ExitCode {
             feature = "input-toml"
         )))]
         let pending = 1;
+        #[cfg(feature = "diagnostics")]
+        let _ = render_diagnostic(
+            &Diagnostic::builder()
+                .code("toy.status.invalid")
+                .title("invalid status configuration")
+                .source(
+                    SourceText::builder()
+                        .name("toy.toml")
+                        .text("port = 0\n")
+                        .build(),
+                )
+                .span(
+                    LabeledSpan::builder()
+                        .source("toy.toml")
+                        .range(7..8)
+                        .label("port must be positive")
+                        .build(),
+                )
+                .help("set `port` to a value between 1 and 65535")
+                .build(),
+            DiagnosticRenderConfig::new(),
+        );
         #[cfg(feature = "git-push")]
         let _ = (
             parse_remote("https://github.com/acme/app.git"),

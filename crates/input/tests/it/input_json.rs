@@ -3,9 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use ctl_input::{
-    FieldPath, Format, Input, InputError, Limits, Problem, TOML, Written, YAML, format::JSON,
-};
+use ctl_input::{FieldPath, Format, Input, InputError, Limits, TOML, Written, YAML, format::JSON};
 use indoc::indoc;
 use rstest::rstest;
 use serde::{Deserialize, de::IgnoredAny};
@@ -22,13 +20,8 @@ fn json(text: &str) -> Input {
 /// The one problem `error` holds, as line, column and message.
 fn one(error: &InputError) -> (Option<usize>, Option<usize>, &str) {
     assert_eq!(error.problems.len(), 1, "{error}");
-    let Problem {
-        line,
-        column,
-        field: _,
-        message,
-    } = &error.problems[0];
-    (*line, *column, message)
+    let problem = &error.problems[0];
+    (problem.line, problem.column, problem.message.as_str())
 }
 
 #[test]

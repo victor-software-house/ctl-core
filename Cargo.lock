@@ -33,6 +33,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "annotate-snippets"
+version = "0.12.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0258346f92c78dbc5b336b9a5b27c64447aa10643bc64e651db2edb145361564"
+dependencies = [
+ "anstyle",
+ "unicode-width 0.2.3",
+]
+
+[[package]]
 name = "anstyle"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -393,6 +403,7 @@ dependencies = [
 name = "ctl-core"
 version = "0.9.0-rc.22"
 dependencies = [
+ "annotate-snippets",
  "anyhow",
  "bok",
  "clap",
@@ -479,6 +490,7 @@ version = "0.9.0-rc.22"
 dependencies = [
  "bok",
  "ctl-fixture",
+ "ctl-text",
  "document-features",
  "garde",
  "indoc",
@@ -752,7 +764,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2645,7 +2657,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2924,7 +2936,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2981,7 +2993,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3316,7 +3328,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3648,9 +3660,9 @@ checksum = "2734a9ebeb5b6c72e53d2d1ef57ad41d1a4a9940fc87439f194d6f007da1bc34"
 
 [[package]]
 name = "unixd"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f17b34f30cf36cf0ef8cf4e1a4b9e5673165cef71528e4b518e4038202592733"
+checksum = "17af91cfbd98d370fe12f5fb897f744fe8f3d7cd814db65eebf5d8271b85a32e"
 dependencies = [
  "document-features",
  "unixd-mcp",
@@ -3661,9 +3673,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-mcp"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54d3bde694df3d761bfebbd09d1eed1a51d5d3dce822b2a23f22b75c02498b6f"
+checksum = "71d227cacde4d5acd062d887575f23d28acce45b089e115c71eda49f1aba5ad9"
 dependencies = [
  "cc",
  "document-features",
@@ -3677,9 +3689,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-os"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3a3bf6069e37f30088d4fe127015f6ef512094dc0b4195d200f7a315ca523c3"
+checksum = "2f10eb8695bc6e6ad347f14c36feeb7a6f7aae14420dc0ee7eb17bb8a7b418e4"
 dependencies = [
  "document-features",
  "rustix",
@@ -3688,9 +3700,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-protocol"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0218096b1746b2a07f3d167299eb522eb1f23922bdb9c24d06b6d50978649ef"
+checksum = "c0e986c996d6c721d926cc6bb7a787e8e471491022db5f3f3e9b9783f36adb20"
 dependencies = [
  "document-features",
  "memchr",
@@ -3701,9 +3713,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-secrets"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edb9a1c8643b229ae6a37bd32c4e9694334c2719d8168163b7307e13a33416d0"
+checksum = "fb31bef26e5d24df24c2b18bb0de238d687dec9952c3ced217b2ea2bf28bdd26"
 dependencies = [
  "document-features",
  "rustix",
@@ -3713,9 +3725,9 @@ dependencies = [
 
 [[package]]
 name = "unixd-service"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48aebc03916dfccfefa1fbdc312099d4bdbebc1f2299d3b1f75c0a6d438da349"
+checksum = "9bcab779c76546571aef116e3eba085e85fe5ef5e32189e8fb153ef2202e9c10"
 dependencies = [
  "cc",
  "document-features",
@@ -3901,7 +3913,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

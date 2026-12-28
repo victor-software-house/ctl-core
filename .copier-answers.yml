@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; edit with `copier update --data`.
-_commit: v0.0.261
+_commit: v0.0.262
 _src_path: https://github.com/victor-software-house/templates.git
 build_os: linux
 cargo_min_publish_age: 3 days
@@ -15,6 +15,10 @@ deny_bans:
         itself
     wrappers:
     - ctl-core
+-   crate: miette
+    reason: test-only kdl pulls miette; ctl-core uses annotate-snippets instead
+    wrappers:
+    - kdl
 -   crate: usage-lib
     reason: ctl-core writes the Usage KDL itself, and usage-lib turns clap's default
         features back on

@@ -1,0 +1,39 @@
+[input_parse]
+code = "ctl.input.parse"
+severity = "error"
+exit_code = 2
+title = "failed to parse input document"
+help = "fix the syntax error at the highlighted position"
+docs_url = "https://docs.rs/ctl-core"
+
+[input_validate]
+code = "ctl.input.validate"
+severity = "error"
+exit_code = 2
+title = "input document failed validation"
+help = "update the highlighted fields to satisfy the schema"
+docs_url = "https://docs.rs/ctl-core"
+
+[input_io]
+code = "ctl.input.io"
+severity = "error"
+exit_code = 1
+title = "failed to read input file"
+help = "verify that the file path exists and is readable"
+docs_url = "https://docs.rs/ctl-core"
+
+[usage_parse]
+code = "ctl.usage.parse"
+severity = "error"
+exit_code = 2
+title = "invalid command-line arguments"
+help = "run with `--help` to inspect accepted flags and subcommands"
+docs_url = "https://docs.rs/ctl-core"
+
+[command_failed]
+code = "ctl.command.failed"
+severity = "error"
+exit_code = 1
+title = "command execution failed"
+help = "inspect the reported causes and retry with corrected inputs"
+docs_url = "https://docs.rs/ctl-core"
