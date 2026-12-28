@@ -119,3 +119,19 @@ pub(crate) fn is_break_space(character: char) -> bool {
 pub(crate) fn is_space(cluster: &str) -> bool {
     cluster.chars().all(is_break_space)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::UnicodeVersion;
+
+    #[test]
+    fn unicode_version_tuple_constructors_match_fields() {
+        let expected = UnicodeVersion {
+            major: 18,
+            minor: 0,
+            update: 0,
+        };
+        assert_eq!(UnicodeVersion::from_tuple((18, 0, 0)), expected);
+        assert_eq!(UnicodeVersion::from_u8_tuple((18, 0, 0)), expected);
+    }
+}

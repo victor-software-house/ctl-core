@@ -45,6 +45,12 @@ pub(crate) enum SplitError {
     UnrecognizedImplTarget,
     #[error("unrecognized top-level item in client.rs")]
     UnrecognizedClientDeclaration,
+    #[error("unrecognized top-level item in types.rs")]
+    UnrecognizedTypesDeclaration,
+    #[error("unrecognized item in types::read")]
+    UnrecognizedReadTypesDeclaration,
+    #[error("out_dir has no parent")]
+    MissingOutDirParent,
     #[error("cannot map client item `{name}` to an OpenAPI tag")]
     UnknownClientItemTag { name: String },
 }

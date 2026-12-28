@@ -2,7 +2,7 @@
 use std::iter;
 
 use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser};
+use clap::{Args, Command, CommandFactory, FromArgMatches, Parser};
 use ctl_core::flags::switch;
 use ctl_core::parser;
 use ctl_core::prelude::*;
@@ -271,4 +271,69 @@ struct SplitCmd {
     color: ColorLong,
     #[command(subcommand)]
     command: ToyCmd,
+}
+
+#[test]
+fn output_flag_groups_include_flattened_members() {
+    let group_args = |cmd: Command, id: &str| -> Vec<String> {
+        let mut args: Vec<String> = cmd
+            .get_groups()
+            .find(|group| group.get_id() == id)
+            .expect("expected flag ArgGroup")
+            .get_args()
+            .map(ToString::to_string)
+            .collect();
+        args.sort();
+        args
+    };
+
+    assert_eq!(
+        group_args(OutputArgs::augment_args(Command::new("x")), "OutputArgs"),
+        vec!["color", "format", "no_color", "quiet", "stream"]
+    );
+    assert_eq!(
+        group_args(FormatArgs::augment_args(Command::new("x")), "FormatArgs"),
+        vec!["format", "quiet", "stream"]
+    );
+    assert_eq!(
+        group_args(FormatLong::augment_args(Command::new("x")), "FormatLong"),
+        vec!["format", "quiet", "stream"]
+    );
+}
+
+#[test]
+fn output_flag_structs_update_from_arg_matches() {
+    let mut output = OutputArgs::default();
+    let matches = OutputArgs::augment_args(Command::new("x"))
+        .try_get_matches_from(["x", "--json", "--no-color", "--quiet", "--stream"])
+        .expect("output args parse");
+    output
+        .update_from_arg_matches(&matches)
+        .expect("output args update");
+    assert_eq!(output.format, Some(FormatName::JSON));
+    assert_eq!(output.color(), ColorMode::Never);
+    assert!(output.quiet);
+    assert!(output.stream);
+
+    let mut format = FormatArgs::default();
+    let matches = FormatArgs::augment_args(Command::new("x"))
+        .try_get_matches_from(["x", "-f", "json", "--quiet", "--stream"])
+        .expect("format args parse");
+    format
+        .update_from_arg_matches(&matches)
+        .expect("format args update");
+    assert_eq!(format.format, Some(FormatName::JSON));
+    assert!(format.quiet);
+    assert!(format.stream);
+
+    let mut format_long = FormatLong::default();
+    let matches = FormatLong::augment_args(Command::new("x"))
+        .try_get_matches_from(["x", "--format", "json", "--quiet", "--stream"])
+        .expect("format long parse");
+    format_long
+        .update_from_arg_matches(&matches)
+        .expect("format long update");
+    assert_eq!(format_long.format, Some(FormatName::JSON));
+    assert!(format_long.quiet);
+    assert!(format_long.stream);
 }

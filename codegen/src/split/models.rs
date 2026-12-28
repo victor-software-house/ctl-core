@@ -9,7 +9,7 @@ use syn::visit::{Visit, visit_path};
 use syn::visit_mut::{self, VisitMut};
 use syn::{Attribute, File, Item, ItemMod, Path, PathSegment, UsePath, UseTree, parse_quote};
 
-use super::{cfg_tags, item_primary_name};
+use super::{SplitError, cfg_tags, item_primary_name};
 use crate::CodegenError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -45,9 +45,8 @@ pub(super) fn partition_models(
             }
             Item::Use(_) => {}
             other => {
-                let name = item_primary_name(&other).ok_or_else(|| {
-                    CodegenError::Split("unrecognized top-level item in types.rs".to_owned())
-                })?;
+                let name = item_primary_name(&other)
+                    .ok_or(CodegenError::Split(SplitError::UnrecognizedTypesDeclaration))?;
                 if !strict_groups.contains_key(&name) {
                     strict_order.push(name.clone());
                 }
@@ -62,8 +61,9 @@ pub(super) fn partition_models(
         if matches!(item, Item::Use(_)) {
             continue;
         }
-        let name = item_primary_name(&item)
-            .ok_or_else(|| CodegenError::Split("unrecognized item in types::read".to_owned()))?;
+        let name = item_primary_name(&item).ok_or(CodegenError::Split(
+            SplitError::UnrecognizedReadTypesDeclaration,
+        ))?;
         if !read_groups.contains_key(&name) {
             read_order.push(name.clone());
         }

@@ -274,7 +274,10 @@ struct OutputSwitchFlags {
 /// parse, so its `format` reads `--json`, which `augment_args` adds.
 #[derive(Args, Default)]
 #[command(about = None, long_about = None)]
-#[group(id = "OutputArgs")]
+#[group(
+    id = "OutputArgs",
+    args = ["color", "no_color", "quiet", "stream"]
+)]
 struct OutputFlags {
     /// Output representation.
     #[arg(
@@ -327,7 +330,7 @@ through_flags!(OutputArgs, OutputFlags);
 /// parse, so its `format` reads `--json`, which `augment_args` adds.
 #[derive(Args, Default)]
 #[command(about = None, long_about = None)]
-#[group(id = "FormatArgs")]
+#[group(id = "FormatArgs", args = ["quiet", "stream"])]
 struct FormatFlags {
     /// Output representation.
     #[arg(
@@ -371,7 +374,7 @@ through_flags!(FormatArgs, FormatFlags);
 /// parse, so its `format` reads `--json`, which `augment_args` adds.
 #[derive(Args, Default)]
 #[command(about = None, long_about = None)]
-#[group(id = "FormatLong")]
+#[group(id = "FormatLong", args = ["quiet", "stream"])]
 struct FormatLongFlags {
     /// Output representation.
     #[arg(
