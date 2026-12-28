@@ -273,7 +273,7 @@ fn scan_keyed_line(
         && sep == b':'
         && !val_trimmed.is_empty()
         && !is_yaml_block_indicator(yaml_head)
-        && is_json_value_start(val_trimmed);
+        && is_json_flow_rhs(val_trimmed);
     match (is_json_flow, secrets.is_secret(key)) {
         (true, _) => {
             scan_flow_entries(line, 0, line_start, secrets, ranges);
@@ -379,12 +379,25 @@ fn secret_entry_value_range(
     (val_end > val_start).then_some(val_start..val_end)
 }
 
-fn is_json_value_start(val: &str) -> bool {
-    val.starts_with(['"', '{', '[', '-'])
-        || val.as_bytes().first().is_some_and(u8::is_ascii_digit)
-        || ["true", "false", "null"]
-            .iter()
-            .any(|lit| val.starts_with(lit))
+fn is_json_flow_rhs(val: &str) -> bool {
+    val.starts_with(['"', '{', '['])
+        || val.split_once([',', '}']).is_some_and(|(head, tail)| {
+            let head = head.trim_matches([' ', '\t']);
+            let tail = tail.trim_start_matches([' ', '\t']);
+            let valid_primitive = matches!(head, "true" | "false" | "null") || is_json_number(head);
+            let json_tail = tail.is_empty()
+                || tail.starts_with('}')
+                || (tail.starts_with('"') && parse_entry_key(tail).is_some());
+            valid_primitive && json_tail
+        })
+}
+
+fn is_json_number(text: &str) -> bool {
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    unsigned.as_bytes().first().is_some_and(u8::is_ascii_digit)
+        && unsigned
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'e' | b'E' | b'+' | b'-'))
 }
 
 fn push_trimmed_line_range(line: &str, line_start: usize, ranges: &mut Vec<Range<usize>>) {

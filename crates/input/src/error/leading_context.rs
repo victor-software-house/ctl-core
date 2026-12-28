@@ -40,11 +40,34 @@ pub enum LeadingContext {
     },
 }
 
-impl LeadingContext {
-    fn yaml_block(key: &str, key_indent: usize) -> Self {
-        Self::YamlBlock {
-            key: key.to_owned(),
-            key_indent,
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum YamlBlockMode {
+    #[default]
+    Block,
+    Indented,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct ScanState {
+    context: LeadingContext,
+    yaml: YamlBlockMode,
+}
+
+impl ScanState {
+    fn from_context(context: LeadingContext) -> Self {
+        Self {
+            context,
+            yaml: YamlBlockMode::Block,
+        }
+    }
+
+    fn yaml(key: &str, key_indent: usize, yaml: YamlBlockMode) -> Self {
+        Self {
+            context: LeadingContext::YamlBlock {
+                key: key.to_owned(),
+                key_indent,
+            },
+            yaml,
         }
     }
 }
@@ -58,42 +81,67 @@ pub(crate) fn detect(source: &str, start: usize) -> LeadingContext {
             let prefix = source.get(..(start - 1)).unwrap_or_default();
             prefix
                 .split('\n')
-                .fold(LeadingContext::Clean, |state, raw| {
+                .fold(ScanState::default(), |state, raw| {
                     advance_line(state, raw.strip_suffix('\r').unwrap_or(raw))
                 })
+                .context
         }
         (false, _) => LeadingContext::MidLine,
     }
 }
 
-fn advance_line(state: LeadingContext, line: &str) -> LeadingContext {
-    match state {
-        LeadingContext::TomlTripleQuote { key: _, delim }
-            if find_closing_triple_quote(line, delim).is_some() =>
+fn advance_line(state: ScanState, line: &str) -> ScanState {
+    let blank = line.trim_matches([' ', '\t']).is_empty();
+    match (&state.context, state.yaml) {
+        (LeadingContext::TomlTripleQuote { key: _, delim }, _)
+            if find_closing_triple_quote(line, *delim).is_some() =>
         {
+            ScanState::default()
+        }
+        (LeadingContext::TomlTripleQuote { key: _, delim: _ }, _) => state,
+        (LeadingContext::YamlBlock { key: _, key_indent }, YamlBlockMode::Block)
+            if blank || line_indent(line) > *key_indent =>
+        {
+            state
+        }
+        (
+            LeadingContext::YamlBlock {
+                key: _,
+                key_indent: _,
+            },
+            YamlBlockMode::Indented,
+        ) if blank => state,
+        (LeadingContext::YamlBlock { key: _, key_indent }, YamlBlockMode::Indented)
+            if line_indent(line) > *key_indent =>
+        {
+            match parse_line_leading_key(line) {
+                Some(LeadingKey {
+                    key: _,
+                    key_start: _,
+                    sep_pos: _,
+                    sep: b':',
+                }) => open_multiline_on_line(line),
+                Some(_) | None => state,
+            }
+        }
+        (
             LeadingContext::Clean
-        }
-        other @ LeadingContext::TomlTripleQuote { key: _, delim: _ } => other,
-        other @ LeadingContext::YamlBlock { key: _, key_indent }
-            if line.trim_matches([' ', '\t']).is_empty() || line_indent(line) > key_indent =>
-        {
-            other
-        }
-        LeadingContext::Clean
-        | LeadingContext::MidLine
-        | LeadingContext::YamlBlock {
-            key: _,
-            key_indent: _,
-        } => open_multiline_on_line(line),
+            | LeadingContext::MidLine
+            | LeadingContext::YamlBlock {
+                key: _,
+                key_indent: _,
+            },
+            _,
+        ) => open_multiline_on_line(line),
     }
 }
 
-fn open_multiline_on_line(line: &str) -> LeadingContext {
+fn open_multiline_on_line(line: &str) -> ScanState {
     let trimmed = line.trim_start_matches([' ', '\t']);
     if trimmed.is_empty() || is_comment_line(trimmed) {
-        return LeadingContext::Clean;
+        return ScanState::default();
     }
-    parse_line_leading_key(line).map_or(LeadingContext::Clean, |leading| {
+    parse_line_leading_key(line).map_or_else(ScanState::default, |leading| {
         let LeadingKey {
             key,
             key_start,
@@ -107,14 +155,16 @@ fn open_multiline_on_line(line: &str) -> LeadingContext {
         let yaml_head = yaml_value_head(val_trimmed);
         match (
             toml_triple_quote_open(val_trimmed),
-            sep == b':' && (yaml_head.is_empty() || is_yaml_block_indicator(yaml_head)),
+            sep == b':' && is_yaml_block_indicator(yaml_head),
+            sep == b':' && yaml_head.is_empty(),
         ) {
-            (Some(delim), _) => LeadingContext::TomlTripleQuote {
+            (Some(delim), _, _) => ScanState::from_context(LeadingContext::TomlTripleQuote {
                 key: key.to_owned(),
                 delim,
-            },
-            (None, true) => LeadingContext::yaml_block(key, key_start),
-            (None, false) => LeadingContext::Clean,
+            }),
+            (None, true, _) => ScanState::yaml(key, key_start, YamlBlockMode::Block),
+            (None, false, true) => ScanState::yaml(key, key_start, YamlBlockMode::Indented),
+            (None, false, false) => ScanState::default(),
         }
     })
 }

@@ -316,6 +316,17 @@ fn app_renders_styled_diagnostic_under_clicolor_force() {
     assert_snapshot!("app_diag_direct_styled", stderr);
 }
 
+#[test]
+fn app_renders_colorless_diagnostic_when_piped_default_format() {
+    let Some(output) = spawn_case(&["bad-toml"], &[("CLICOLOR_FORCE", "1")], 2) else {
+        return;
+    };
+    assert_eq!(child::case_stdout(&output), "");
+    assert_no_ansi_bytes("stderr", &output.stderr);
+    let stderr = String::from_utf8(output.stderr).expect("utf8 stderr");
+    assert_snapshot!("app_diag_bad_toml_plain", stderr);
+}
+
 #[rstest]
 #[case::direct_json("direct_json", &["direct", "--json"], 2)]
 #[case::localized_json("localized_json", &["localized", "--json"], 2)]

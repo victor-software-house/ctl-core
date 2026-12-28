@@ -268,3 +268,27 @@ fn leading_context_detects_yaml_block_toml_multiline_and_clean_arrays() {
     assert!(arr_excerpt.byte_offset() > 0);
     assert_eq!(arr_excerpt.leading_context(), &LeadingContext::Clean);
 }
+
+#[test]
+fn leading_context_descends_into_nested_yaml_mapping_block_scalars() {
+    let nested_yaml = indoc! {r#"
+        db:
+          password: |
+            line_one_padding_text
+            line_two_padding_text
+            nested_colons: still_secret_scalar
+          port: "bad"
+    "#};
+    let bad_pos = nested_yaml.find("bad").unwrap();
+    let bad_span = bad_pos..(bad_pos + 3);
+    let excerpt = SourceExcerpt::extract(nested_yaml, 0, slice::from_ref(&bad_span), 52)
+        .expect("bounded nested yaml excerpt");
+    assert!(excerpt.byte_offset() > 0);
+    assert_eq!(
+        excerpt.leading_context(),
+        &LeadingContext::YamlBlock {
+            key: "password".to_owned(),
+            key_indent: 2,
+        }
+    );
+}
