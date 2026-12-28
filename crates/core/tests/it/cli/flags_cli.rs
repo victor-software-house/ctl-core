@@ -2,7 +2,7 @@
 use std::iter;
 
 use clap::error::ErrorKind;
-use clap::{Args, Command, CommandFactory, FromArgMatches, Parser};
+use clap::{Command, CommandFactory, FromArgMatches, Parser};
 use ctl_core::flags::switch;
 use ctl_core::parser;
 use ctl_core::prelude::*;
