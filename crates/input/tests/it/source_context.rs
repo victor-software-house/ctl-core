@@ -3,7 +3,9 @@
 
 use std::{fmt::Write as _, slice};
 
-use ctl_input::{Format, Input, InputError, JSON, Problem, SourceExcerpt, TOML, YAML};
+use ctl_input::{
+    Format, Input, InputError, JSON, LeadingContext, Problem, SourceExcerpt, TOML, YAML,
+};
 use indoc::{formatdoc, indoc};
 use insta::assert_snapshot;
 use rstest::rstest;
@@ -195,8 +197,74 @@ fn oversized_single_line_uses_earliest_span_and_handles_edge_cases() {
     assert_eq!(fallback.line_start(), 3);
     assert_eq!(fallback.byte_offset(), 0);
     assert!(!fallback.starts_mid_line());
+    assert_eq!(fallback.leading_context(), &LeadingContext::Clean);
 
     let attached = InputError::whole("demo.toml", "bad file").with_source_excerpt(fallback.clone());
     assert_eq!(attached.source_excerpt(), Some(&fallback));
     assert_eq!(Problem::new("oops").line(2).column(3).line, Some(2));
+}
+
+#[test]
+fn leading_context_detects_yaml_block_toml_multiline_and_clean_arrays() {
+    // Truncated YAML block scalar retains exact enclosing key and indent.
+    let yaml_doc = indoc! {r#"
+        private_key: |
+          line_one_padding_text
+          line_two_padding_text
+          line_three_padding_text
+          MIIEvQIBADANBg==
+        port: "bad"
+    "#};
+    let bad_pos = yaml_doc.find("bad").unwrap();
+    let bad_span = bad_pos..(bad_pos + 3);
+    let yaml_excerpt = SourceExcerpt::extract(yaml_doc, 0, slice::from_ref(&bad_span), 48)
+        .expect("bounded yaml excerpt");
+    assert!(yaml_excerpt.byte_offset() > 0);
+    assert_eq!(
+        yaml_excerpt.leading_context(),
+        &LeadingContext::YamlBlock {
+            key: "private_key".to_owned(),
+            key_indent: 0,
+        }
+    );
+
+    // Truncated TOML triple-quoted string retains exact key and delimiter.
+    let toml_doc = indoc! {r#"
+        token = """
+        line_one_padding_text
+        line_two_padding_text
+        abc=def
+        """
+        port = "bad"
+    "#};
+    let toml_bad = toml_doc.find("bad").unwrap();
+    let toml_span = toml_bad..(toml_bad + 3);
+    let toml_excerpt = SourceExcerpt::extract(toml_doc, 0, slice::from_ref(&toml_span), 40)
+        .expect("bounded toml excerpt");
+    assert!(toml_excerpt.byte_offset() > 0);
+    assert_eq!(
+        toml_excerpt.leading_context(),
+        &LeadingContext::TomlTripleQuote {
+            key: "token".to_owned(),
+            delim: b'"',
+        }
+    );
+
+    // Truncated pretty-printed JSON array stays LeadingContext::Clean.
+    let json_array = indoc! {r#"
+        {
+          "items": [
+            "one_padding",
+            "two_padding",
+            "three_padding",
+            "bad"
+          ]
+        }
+    "#};
+    let arr_bad = json_array.find("bad").unwrap();
+    let arr_span = arr_bad..(arr_bad + 3);
+    let arr_excerpt = SourceExcerpt::extract(json_array, 0, slice::from_ref(&arr_span), 48)
+        .expect("bounded array excerpt");
+    assert!(arr_excerpt.byte_offset() > 0);
+    assert_eq!(arr_excerpt.leading_context(), &LeadingContext::Clean);
 }

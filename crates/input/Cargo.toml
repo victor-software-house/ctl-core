@@ -22,31 +22,32 @@ workspace = true
 ## tree with serde-saphyr, and every problem is placed on its file and line
 ## from that tree. Adds the YAML-only `Limits` fields. Needs no garde without
 ## `validate`.
-yaml = ["dep:bok", "dep:serde", "dep:serde-saphyr", "dep:rustix"]
+yaml = ["dep:bok", "dep:ctl-text", "dep:serde", "dep:serde-saphyr", "dep:rustix"]
 
 ## Declared input from TOML: the `TOML` format reads a text into the located
 ## tree with the `toml` crate, so `Input::open` reads `.toml` files and each
 ## problem is placed on its line and column. Needs no YAML crate, and no garde
 ## without `validate`.
-toml = ["dep:bok", "dep:serde", "dep:toml", "dep:rustix"]
+toml = ["dep:bok", "dep:ctl-text", "dep:serde", "dep:toml", "dep:rustix"]
 
 ## Declared input from JSON: the `JSON` format reads a text into the located
 ## tree with its own strict RFC 8259 reader, so `Input::open` reads `.json`
 ## files and each problem is placed on its line and column. Needs no JSON
 ## crate, no YAML crate, and no garde without `validate`.
-json = ["dep:bok", "dep:serde", "dep:rustix"]
+json = ["dep:bok", "dep:ctl-text", "dep:serde", "dep:rustix"]
 
 ## Declared input from JSONC (JSON with line and block comments and trailing
 ## commas): the `JSONC` format shares the built-in JSON reader with zero extra
 ## dependencies, so `Input::open` reads `.jsonc` files and each problem is
 ## placed on its line and column.
-jsonc = ["dep:bok", "dep:serde", "dep:rustix"]
+jsonc = ["dep:bok", "dep:ctl-text", "dep:serde", "dep:rustix"]
 
 ## Validate with garde: `Input::check` and `Input::load`.
 validate = ["dep:garde"]
 
 [dependencies]
 bok = { workspace = true, optional = true, features = ["getter", "with"] }
+ctl-text = { workspace = true, default-features = false, optional = true }
 document-features.workspace = true
 garde = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

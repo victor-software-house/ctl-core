@@ -167,6 +167,7 @@ use error::input_error::read_text;
 use error::messages::{messages, printable};
 pub use error::{
     input_error::{DEFAULT_SOURCE_CONTEXT_BYTES, InputError, Problem, SourceExcerpt},
+    leading_context::LeadingContext,
     messages::{EnglishMessages, Messages, set_messages},
 };
 pub use format::Format;

@@ -419,11 +419,13 @@ fn secret_matcher_redacts_multiline_yaml_toml_and_unquoted_scalars() {
     let raw = indoc! {r#"
         password: abc,def
         token: a{b}c
+        "password": quoted_abc,def
+        "token": quoted_a{b}c
         private_key: |-
           synthetic-block-line-1
           synthetic-block-line-2
           synthetic-block-line-3
-        auth_token:
+        auth_token: # rotated
           indented_next_line_secret
         access_key = """
         line_one_secret
@@ -470,11 +472,34 @@ fn secret_matcher_redacts_truncated_mid_line_and_mid_document_excerpts() {
     assert_snapshot!("diagnostic_secret_truncated_mid_line", mid_rendered);
 
     let mid_doc = indoc! {r#"
-          synthetic-orphan-secret-line-1
+          MIIEvQIBADANBg==
           synthetic-orphan-secret-line-2
         port: "bad"
     "#};
-    let doc_ranges = matcher.redact_excerpt_ranges(mid_doc, LeadingTruncation::MidDocument);
+    let doc_ranges =
+        matcher.redact_excerpt_ranges(mid_doc, LeadingTruncation::YamlBlock { key_indent: 0 });
     let doc_sanitized = SanitizedSource::from_raw(mid_doc, &doc_ranges).text;
     assert_snapshot!("diagnostic_secret_truncated_mid_doc", doc_sanitized);
+
+    let toml_mid = indoc! {r#"
+        abc=def
+        tail_secret"""
+        port = "bad"
+    "#};
+    let toml_ranges =
+        matcher.redact_excerpt_ranges(toml_mid, LeadingTruncation::TomlTripleQuote { delim: b'"' });
+    let toml_sanitized = SanitizedSource::from_raw(toml_mid, &toml_ranges).text;
+    assert_snapshot!("diagnostic_secret_truncated_toml_multiline", toml_sanitized);
+
+    // Clean mid-document boundary (e.g. pretty-printed JSON array or YAML
+    // sequence) must NOT falsely redact array elements.
+    let array_slice = indoc! {r#"
+          "bad",
+          80,
+          - item_value
+    "#};
+    assert_eq!(
+        matcher.redact_excerpt_ranges(array_slice, LeadingTruncation::None),
+        Vec::<Range<usize>>::new()
+    );
 }

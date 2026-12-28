@@ -135,6 +135,7 @@
 
 #[cfg(feature = "styled")]
 mod cells;
+pub mod config_line;
 #[cfg(feature = "styled")]
 mod protocol;
 #[cfg(feature = "styled")]

@@ -31,7 +31,7 @@ use crate::app::CommandError;
     feature = "input-jsonc",
     feature = "input-toml"
 ))]
-use crate::input::{InputError, Problem};
+use crate::input::{InputError, LeadingContext, Problem};
 
 /// Typed wrapper returning a [`Diagnostic`] through `Result<_,
 /// DiagnosticError>` without losing its structured payload.
@@ -84,11 +84,7 @@ impl Diagnostic {
         let title = input_title(error);
         let mut sources = Vec::new();
         if let Some(excerpt) = error.source_excerpt() {
-            let leading = match (excerpt.starts_mid_line(), excerpt.byte_offset() > 0) {
-                (true, _) => LeadingTruncation::MidLine,
-                (false, true) => LeadingTruncation::MidDocument,
-                (false, false) => LeadingTruncation::None,
-            };
+            let leading = leading_truncation_for(excerpt.leading_context(), secrets);
             sources.push(
                 SourceText::builder()
                     .name(error.name.as_str())
@@ -135,6 +131,34 @@ impl Diagnostic {
 impl From<&InputError> for Diagnostic {
     fn from(error: &InputError) -> Self {
         Self::from_input_error(error, &SecretFieldMatcher::default())
+    }
+}
+
+#[cfg(any(
+    feature = "input-yaml",
+    feature = "input-json",
+    feature = "input-jsonc",
+    feature = "input-toml"
+))]
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "LeadingContext is non_exhaustive; future variants default to LeadingTruncation::None"
+)]
+fn leading_truncation_for(
+    context: &LeadingContext,
+    secrets: &SecretFieldMatcher,
+) -> LeadingTruncation {
+    match context {
+        LeadingContext::MidLine => LeadingTruncation::MidLine,
+        LeadingContext::YamlBlock { key, key_indent } if secrets.is_secret(key) => {
+            LeadingTruncation::YamlBlock {
+                key_indent: *key_indent,
+            }
+        }
+        LeadingContext::TomlTripleQuote { key, delim } if secrets.is_secret(key) => {
+            LeadingTruncation::TomlTripleQuote { delim: *delim }
+        }
+        _ => LeadingTruncation::None,
     }
 }
 

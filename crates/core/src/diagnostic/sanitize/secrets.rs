@@ -1,16 +1,21 @@
 //! Source-level secret value scanner for TOML, YAML, and JSON/JSONC excerpts.
 //!
-//! Covers single-line entries, unquoted plain scalars containing `,`/`{`/`}`,
-//! multi-line YAML block scalars (`|` / `>`) and indented next-line values,
-//! TOML triple-quoted strings (`"""` / `'''`), inline flow mappings, and
-//! truncated leading excerpts.
+//! Covers single-line entries, unquoted and quoted YAML plain scalars
+//! containing `,`/`{`/`}`, multi-line YAML block scalars (`|` / `>`) and
+//! indented next-line values, TOML triple-quoted strings (`"""` / `'''`),
+//! inline flow mappings, and exact structural leading context from
+//! [`ctl_input::SourceExcerpt`](crate::input::SourceExcerpt).
 
 use std::ops::Range;
 
+use ctl_text::config_line::{
+    LeadingKey, find_closing_triple_quote, is_comment_line, is_yaml_block_indicator, line_indent,
+    parse_entry_key, parse_line_leading_key, toml_triple_quote_open, yaml_value_head,
+};
+
 use crate::diagnostic::format::SecretFieldMatcher;
 
-/// How the beginning of a scanned source excerpt was truncated relative to the
-/// original input document.
+/// Structural truncation state at the start of a scanned source excerpt.
 #[cfg(any(
     test,
     feature = "input-yaml",
@@ -20,31 +25,21 @@ use crate::diagnostic::format::SecretFieldMatcher;
 ))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum LeadingTruncation {
-    /// Excerpt starts at byte 0 of the input.
+    /// Excerpt starts at a clean mapping, array, or document boundary.
     None,
     /// Excerpt starts mid-line inside an oversized single line.
     MidLine,
-    /// Excerpt starts on a later line boundary (`byte_offset > 0`).
-    MidDocument,
+    /// Excerpt starts inside a secret YAML block scalar owned at `key_indent`.
+    YamlBlock { key_indent: usize },
+    /// Excerpt starts inside an unclosed secret TOML triple-quoted string.
+    TomlTripleQuote { delim: u8 },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum MultilineSecret {
     None,
-    #[cfg(any(
-        test,
-        feature = "input-yaml",
-        feature = "input-json",
-        feature = "input-jsonc",
-        feature = "input-toml"
-    ))]
-    LeadingOrphan,
-    YamlBlock {
-        key_indent: usize,
-    },
-    TomlTripleQuote {
-        delim: u8,
-    },
+    YamlBlock { key_indent: usize },
+    TomlTripleQuote { delim: u8 },
 }
 
 /// Scan `source` for TOML, YAML, and JSON/JSONC secret values, returning byte
@@ -65,8 +60,8 @@ pub(crate) fn scan_secret_value_ranges(
     ranges
 }
 
-/// Like [`scan_secret_value_ranges`], additionally redacting truncated leading
-/// fragments when the excerpt began mid-line or mid-document.
+/// Like [`scan_secret_value_ranges`], additionally honoring exact leading
+/// truncation or open multi-line context from a bounded excerpt.
 #[cfg(any(
     test,
     feature = "input-yaml",
@@ -81,8 +76,9 @@ pub(crate) fn scan_secret_value_ranges_with_truncation(
 ) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
     let mut state = match leading {
-        LeadingTruncation::MidDocument => MultilineSecret::LeadingOrphan,
         LeadingTruncation::None | LeadingTruncation::MidLine => MultilineSecret::None,
+        LeadingTruncation::YamlBlock { key_indent } => MultilineSecret::YamlBlock { key_indent },
+        LeadingTruncation::TomlTripleQuote { delim } => MultilineSecret::TomlTripleQuote { delim },
     };
     let mut line_start = 0usize;
 
@@ -112,16 +108,6 @@ fn scan_line_in_state(
         }
         MultilineSecret::YamlBlock { key_indent } => {
             scan_yaml_block_line(line, line_start, key_indent, secrets, ranges)
-        }
-        #[cfg(any(
-            test,
-            feature = "input-yaml",
-            feature = "input-json",
-            feature = "input-jsonc",
-            feature = "input-toml"
-        ))]
-        MultilineSecret::LeadingOrphan => {
-            scan_leading_orphan_line(line, line_start, secrets, ranges)
         }
     }
 }
@@ -161,37 +147,6 @@ fn scan_yaml_block_line(
         MultilineSecret::YamlBlock { key_indent }
     } else {
         scan_normal_line(line, line_start, secrets, ranges)
-    }
-}
-
-#[cfg(any(
-    test,
-    feature = "input-yaml",
-    feature = "input-json",
-    feature = "input-jsonc",
-    feature = "input-toml"
-))]
-fn scan_leading_orphan_line(
-    line: &str,
-    line_start: usize,
-    secrets: &SecretFieldMatcher,
-    ranges: &mut Vec<Range<usize>>,
-) -> MultilineSecret {
-    let trimmed = line.trim_matches([' ', '\t']);
-    match (
-        trimmed.is_empty() || is_comment_line(trimmed),
-        line_starts_structure_or_key(trimmed),
-    ) {
-        (true, _) => MultilineSecret::LeadingOrphan,
-        (false, true) => scan_normal_line(line, line_start, secrets, ranges),
-        (false, false) => {
-            push_trimmed_line_range(line, line_start, ranges);
-            if trimmed.contains(r#"""""#) || trimmed.contains("'''") {
-                MultilineSecret::None
-            } else {
-                MultilineSecret::LeadingOrphan
-            }
-        }
     }
 }
 
@@ -245,8 +200,7 @@ fn find_truncated_entry_boundary(line: &str) -> Option<usize> {
             .unwrap_or_default()
             .trim_start_matches([' ', '\t']);
         let next_is_entry = byte == b','
-            && (after.is_empty()
-                || (after.starts_with('"') && parse_entry_key_with_sep(after).is_some()));
+            && (after.is_empty() || (after.starts_with('"') && parse_entry_key(after).is_some()));
         if idx == 0 || closed_quote || next_is_entry {
             return Some(idx);
         }
@@ -269,14 +223,6 @@ fn ends_with_escaped_quote(text: &str) -> bool {
         .take_while(|&byte| byte == b'\\')
         .count();
     backslashes % 2 == 1
-}
-
-#[derive(Clone, Copy)]
-struct LeadingKey<'a> {
-    key: &'a str,
-    key_start: usize,
-    sep_pos: usize,
-    sep: u8,
 }
 
 fn scan_normal_line(
@@ -322,10 +268,12 @@ fn scan_keyed_line(
     let val_start = raw_val_start + leading_ws;
     let val_end = val_start + val_trimmed.len();
 
+    let yaml_head = yaml_value_head(val_trimmed);
     let is_json_flow = trimmed.starts_with('"')
         && sep == b':'
         && !val_trimmed.is_empty()
-        && !is_yaml_block_indicator(val_trimmed);
+        && !is_yaml_block_indicator(yaml_head)
+        && is_json_value_start(val_trimmed);
     match (is_json_flow, secrets.is_secret(key)) {
         (true, _) => {
             scan_flow_entries(line, 0, line_start, secrets, ranges);
@@ -343,7 +291,7 @@ fn scan_keyed_line(
             }
             match (
                 toml_triple_quote_open(val_trimmed),
-                sep == b':' && (val_trimmed.is_empty() || is_yaml_block_indicator(val_trimmed)),
+                sep == b':' && (yaml_head.is_empty() || is_yaml_block_indicator(yaml_head)),
             ) {
                 (Some(delim), _) => MultilineSecret::TomlTripleQuote { delim },
                 (None, true) => MultilineSecret::YamlBlock {
@@ -417,7 +365,7 @@ fn secret_entry_value_range(
         trimmed_start + 2 + line_indent(after_dash)
     });
     let key_slice = line.get(key_start..entry.end)?;
-    let (key, sep_offset, _sep) = parse_entry_key_with_sep(key_slice)?;
+    let (key, sep_offset, _sep) = parse_entry_key(key_slice)?;
     if !secrets.is_secret(key) {
         return None;
     }
@@ -431,62 +379,12 @@ fn secret_entry_value_range(
     (val_end > val_start).then_some(val_start..val_end)
 }
 
-fn parse_line_leading_key(line: &str) -> Option<LeadingKey<'_>> {
-    let trimmed_start = line_indent(line);
-    let rest = line.get(trimmed_start..)?;
-    let key_start = rest.strip_prefix("- ").map_or(trimmed_start, |after_dash| {
-        trimmed_start + 2 + line_indent(after_dash)
-    });
-    let key_slice = line.get(key_start..)?;
-    let (key, sep_offset, sep) = parse_entry_key_with_sep(key_slice)?;
-    Some(LeadingKey {
-        key,
-        key_start,
-        sep_pos: key_start + sep_offset,
-        sep,
-    })
-}
-
-fn parse_entry_key_with_sep(slice: &str) -> Option<(&str, usize, u8)> {
-    let first = slice.as_bytes().first().copied()?;
-    if first == b'"' || first == b'\'' {
-        let mut escaped = false;
-        let mut close_idx = None;
-        for (idx, &byte) in slice.as_bytes().iter().enumerate().skip(1) {
-            match (escaped, byte) {
-                (true, _) => escaped = false,
-                (false, b'\\') if first == b'"' => escaped = true,
-                (false, current) if current == first => {
-                    close_idx = Some(idx);
-                    break;
-                }
-                (false, _) => {}
-            }
-        }
-        let end_quote = close_idx?;
-        let key = slice.get(1..end_quote)?;
-        let after = slice.get((end_quote + 1)..)?;
-        let ws = line_indent(after);
-        let sep_pos = end_quote + 1 + ws;
-        let sep = slice.as_bytes().get(sep_pos).copied()?;
-        matches!(sep, b'=' | b':').then_some((key, sep_pos, sep))
-    } else {
-        let sep_pos = slice.find(['=', ':'])?;
-        let sep = slice.as_bytes().get(sep_pos).copied()?;
-        let raw_key = slice.get(..sep_pos)?.trim_end_matches([' ', '\t']);
-        let valid = !raw_key.is_empty()
-            && !raw_key.contains(char::is_whitespace)
-            && !raw_key.contains("//");
-        valid.then_some((raw_key, sep_pos, sep))
-    }
-}
-
-fn is_comment_line(trimmed: &str) -> bool {
-    trimmed.starts_with('#') || trimmed.starts_with("//") || trimmed.starts_with("/*")
-}
-
-fn line_indent(line: &str) -> usize {
-    line.len() - line.trim_start_matches([' ', '\t']).len()
+fn is_json_value_start(val: &str) -> bool {
+    val.starts_with(['"', '{', '[', '-'])
+        || val.as_bytes().first().is_some_and(u8::is_ascii_digit)
+        || ["true", "false", "null"]
+            .iter()
+            .any(|lit| val.starts_with(lit))
 }
 
 fn push_trimmed_line_range(line: &str, line_start: usize, ranges: &mut Vec<Range<usize>>) {
@@ -495,73 +393,4 @@ fn push_trimmed_line_range(line: &str, line_start: usize, ranges: &mut Vec<Range
     if !trimmed.is_empty() {
         ranges.push((line_start + indent)..(line_start + indent + trimmed.len()));
     }
-}
-
-#[cfg(any(
-    test,
-    feature = "input-yaml",
-    feature = "input-json",
-    feature = "input-jsonc",
-    feature = "input-toml"
-))]
-fn line_starts_structure_or_key(trimmed: &str) -> bool {
-    if trimmed.starts_with(['[', '{', '}', ']']) || matches!(trimmed, "---" | "...") {
-        return true;
-    }
-    let candidate = trimmed
-        .strip_prefix("- ")
-        .map_or(trimmed, |rest| rest.trim_start_matches([' ', '\t']));
-    parse_entry_key_with_sep(candidate).is_some()
-}
-
-fn is_yaml_block_indicator(val: &str) -> bool {
-    let head = val
-        .split('#')
-        .next()
-        .unwrap_or(val)
-        .trim_end_matches([' ', '\t']);
-    let Some(rest) = head.strip_prefix(['|', '>']) else {
-        return false;
-    };
-    rest.len() <= 2
-        && rest
-            .bytes()
-            .all(|byte| matches!(byte, b'-' | b'+' | b'1'..=b'9'))
-}
-
-fn toml_triple_quote_open(val: &str) -> Option<u8> {
-    let (delim, rest) = val
-        .strip_prefix(r#"""""#)
-        .map(|rest| (b'"', rest))
-        .or_else(|| val.strip_prefix("'''").map(|rest| (b'\'', rest)))?;
-    find_closing_triple_quote(rest, delim)
-        .is_none()
-        .then_some(delim)
-}
-
-fn find_closing_triple_quote(slice: &str, delim: u8) -> Option<usize> {
-    let bytes = slice.as_bytes();
-    let mut idx = 0usize;
-    let mut escaped = false;
-    while idx < bytes.len() {
-        let byte = bytes.get(idx).copied()?;
-        if escaped {
-            escaped = false;
-            idx += 1;
-            continue;
-        }
-        if delim == b'"' && byte == b'\\' {
-            escaped = true;
-            idx += 1;
-            continue;
-        }
-        if byte == delim
-            && bytes.get(idx + 1).copied() == Some(delim)
-            && bytes.get(idx + 2).copied() == Some(delim)
-        {
-            return Some(idx + 3);
-        }
-        idx += 1;
-    }
-    None
 }

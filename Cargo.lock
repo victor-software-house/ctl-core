@@ -490,6 +490,7 @@ version = "0.9.0-rc.22"
 dependencies = [
  "bok",
  "ctl-fixture",
+ "ctl-text",
  "document-features",
  "garde",
  "indoc",

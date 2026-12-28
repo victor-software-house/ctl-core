@@ -11,6 +11,7 @@ use std::{
 
 use bok::With;
 
+use super::leading_context::{self, LeadingContext};
 #[cfg(doc)]
 use crate::Input;
 use crate::Place;
@@ -33,7 +34,7 @@ pub struct SourceExcerpt {
     text: String,
     line_start: usize,
     byte_offset: usize,
-    starts_mid_line: bool,
+    leading_context: LeadingContext,
 }
 
 impl SourceExcerpt {
@@ -45,7 +46,7 @@ impl SourceExcerpt {
             text: text.into(),
             line_start: line_start.max(1),
             byte_offset,
-            starts_mid_line: false,
+            leading_context: LeadingContext::Clean,
         }
     }
 
@@ -81,12 +82,12 @@ impl SourceExcerpt {
         };
         let slice = source.get(start..end)?;
         let start_line_index = line_index_for_offset(&line_starts, start);
-        let starts_mid_line = start > 0 && source.as_bytes().get(start - 1) != Some(&b'\n');
+        let leading_context = leading_context::detect(source, start);
         Some(Self {
             text: slice.to_owned(),
             line_start: start_line_index + 1 + lines_before,
             byte_offset: start,
-            starts_mid_line,
+            leading_context,
         })
     }
 
@@ -113,7 +114,14 @@ impl SourceExcerpt {
     /// line boundary (for example when slicing an oversized single-line file).
     #[must_use]
     pub const fn starts_mid_line(&self) -> bool {
-        self.starts_mid_line
+        matches!(self.leading_context, LeadingContext::MidLine)
+    }
+
+    /// Enclosing structural context at the first byte of [`Self::text`],
+    /// computed from the full input before slicing.
+    #[must_use]
+    pub const fn leading_context(&self) -> &LeadingContext {
+        &self.leading_context
     }
 
     /// Rebase an original-input byte `span` relative to [`Self::text`],
@@ -255,7 +263,7 @@ pub struct InputError {
     /// The I/O failure, for an input that could not be read.
     io_failure: Option<ErrorKind>,
     /// Optional bounded source excerpt retained for snippet diagnostics.
-    source_excerpt: Option<SourceExcerpt>,
+    source_excerpt: Option<Box<SourceExcerpt>>,
 }
 
 /// One thing wrong with an input.
@@ -416,19 +424,19 @@ impl InputError {
     /// Bounded source excerpt retained when source context was enabled on the
     /// [`Input`], or `None` when disabled or unavailable.
     #[must_use]
-    pub const fn source_excerpt(&self) -> Option<&SourceExcerpt> {
-        self.source_excerpt.as_ref()
+    pub fn source_excerpt(&self) -> Option<&SourceExcerpt> {
+        self.source_excerpt.as_deref()
     }
 
     /// Attach a bounded [`SourceExcerpt`] to this error for snippet rendering.
     #[must_use]
     pub fn with_source_excerpt(mut self, excerpt: SourceExcerpt) -> Self {
-        self.source_excerpt = Some(excerpt);
+        self.source_excerpt = Some(Box::new(excerpt));
         self
     }
 
     pub(crate) fn attach_excerpt(mut self, excerpt: Option<SourceExcerpt>) -> Self {
-        self.source_excerpt = excerpt;
+        self.source_excerpt = excerpt.map(Box::new);
         self
     }
 }
