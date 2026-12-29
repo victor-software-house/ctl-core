@@ -1,6 +1,9 @@
 //! Allocation-free line-wrap and truncation height profiling.
 
-use std::ops::Range;
+use std::{
+    num::{NonZeroU16, NonZeroU32},
+    ops::Range,
+};
 
 use super::{Overflow, for_each_word, split_word_segments, total_width};
 use crate::text::line::Line;
@@ -94,17 +97,24 @@ impl WrapProfile {
     /// width breakpoint at `width` cells without allocating.
     #[must_use]
     pub fn metrics(&self, width: u16) -> WrapMetrics {
-        self.metrics_with_folds(width).0
+        self.metrics_with_folds(width, None).0
     }
 
     /// Evaluates [`metrics`](Self::metrics) together with the exact count of
-    /// mid-segment cluster fold breaks introduced at `width` cells without
-    /// allocating.
+    /// visible mid-segment cluster fold breaks introduced at `width` cells
+    /// without allocating.
     ///
-    /// Returns `0` folds for [`Overflow::KeepWords`] and
+    /// When `max_lines` is `Some(limit)`, only fold breaks whose continuation
+    /// line falls within the first `limit` rendered lines across all hard
+    /// lines are counted; [`WrapMetrics::lines`] still reports the uncapped
+    /// wrapped line count. Returns `0` folds for [`Overflow::KeepWords`] and
     /// [`Overflow::Ellipsis`].
     #[must_use]
-    pub fn metrics_with_folds(&self, width: u16) -> (WrapMetrics, u32) {
+    pub fn metrics_with_folds(
+        &self,
+        width: u16,
+        max_lines: Option<NonZeroU16>,
+    ) -> (WrapMetrics, u32) {
         match &self.mode {
             ProfileMode::Empty => (
                 WrapMetrics {
@@ -122,7 +132,7 @@ impl WrapProfile {
                 words,
                 segments,
                 clusters,
-            } => eval_wrapped(*policy, lines, words, segments, clusters, width),
+            } => eval_wrapped(*policy, lines, words, segments, clusters, width, max_lines),
         }
     }
 }
@@ -196,15 +206,24 @@ fn eval_wrapped(
     segments: &[SegmentMetrics],
     clusters: &[u16],
     width: u16,
+    max_lines: Option<NonZeroU16>,
 ) -> (WrapMetrics, u32) {
     let target = width.max(1);
+    let line_cap = max_lines.map(|limit| NonZeroU32::from(limit).get());
     let mut total_lines: u32 = 0;
     let mut total_folds: u32 = 0;
     let mut next_width: Option<u16> = None;
     for range in lines {
         let line_words = words.get(range.clone()).unwrap_or(&[]);
-        let (count, folds, line_next) =
-            eval_hard_line(policy, line_words, segments, clusters, target);
+        let (count, folds, line_next) = eval_hard_line(
+            policy,
+            line_words,
+            segments,
+            clusters,
+            target,
+            total_lines,
+            line_cap,
+        );
         total_lines = total_lines.saturating_add(count);
         total_folds = total_folds.saturating_add(folds);
         if let Some(candidate) = line_next {
@@ -231,13 +250,15 @@ fn record_next(best: &mut Option<u16>, needed: u32, width: u16) {
 }
 
 /// Evaluates one trimmed hard line identically to [`Wrapper`](super::Wrapper),
-/// returning `(line_count, fold_breaks, next_break_change_width)`.
+/// returning `(line_count, visible_fold_breaks, next_break_change_width)`.
 fn eval_hard_line(
     policy: WrapPolicy,
     words: &[WordMetrics],
     segments: &[SegmentMetrics],
     clusters: &[u16],
     width: u16,
+    prior_lines: u32,
+    line_cap: Option<u32>,
 ) -> (u32, u32, Option<u16>) {
     if words.is_empty() {
         return (1, 0, None);
@@ -247,6 +268,8 @@ fn eval_hard_line(
         policy,
         segments,
         clusters,
+        prior_lines,
+        line_cap,
         lines: 1,
         folds: 0,
         current_width: 0,
@@ -264,6 +287,8 @@ struct LineEvalState<'a> {
     policy: WrapPolicy,
     segments: &'a [SegmentMetrics],
     clusters: &'a [u16],
+    prior_lines: u32,
+    line_cap: Option<u32>,
     lines: u32,
     folds: u32,
     current_width: u16,
@@ -341,7 +366,10 @@ impl LineEvalState<'_> {
                     if combined > u32::from(self.width) && !self.current_empty {
                         record_next(&mut self.next_width, combined, self.width);
                         self.lines = self.lines.saturating_add(1);
-                        self.folds = self.folds.saturating_add(1);
+                        let emitted = self.prior_lines.saturating_add(self.lines);
+                        if self.line_cap.is_none_or(|limit| emitted <= limit) {
+                            self.folds = self.folds.saturating_add(1);
+                        }
                         self.current_width = 0;
                     }
                     self.current_width = self.current_width.saturating_add(cluster_width);

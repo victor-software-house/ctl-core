@@ -352,6 +352,27 @@ fn compact_balance_pass_two_counts_double_width_cjk_cluster_folds() {
 }
 
 #[test]
+fn compact_balance_pass_two_ignores_hidden_folds_beyond_max_cell_lines() {
+    let hidden_tail = ["ok", &"a".repeat(20)].join("\n");
+    let visible_wide = "b".repeat(20);
+    let cap = NonZeroU16::new(2).expect("2 is non-zero");
+    let table = Table::new([Column::untitled(), Column::untitled()])
+        .column_floor(4)
+        .max_cell_lines(Some(cap))
+        .row(cells([hidden_tail.as_str(), visible_wide.as_str()]))
+        .row(cells([hidden_tail.as_str(), "short"]));
+
+    // 7 border/padding cells + 39 content cells = 46 total width.
+    // Under max_cell_lines=2, the left column clips its 20-char second hard
+    // line at line 2 with an ellipsis and never displays a continuation fold
+    // (0 visible folds), while narrowing the right column below 20 introduces
+    // a visible fold on line 2. Keeping right unbroken at 20 wins.
+    let rendered = lines(&table, 46);
+    assert!(widest(&rendered) <= 46, "{rendered:?}");
+    assert_eq!(grid_columns(&rendered), [19, 20], "{rendered:?}");
+}
+
+#[test]
 fn compact_balance_pass_two_minimizes_folded_cells_before_trading_for_height() {
     let table = Table::new([
         Column::untitled(),

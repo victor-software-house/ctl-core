@@ -74,7 +74,7 @@ pub(crate) fn eval_cell_metrics(
     width: u16,
     cap: Option<NonZeroU16>,
 ) -> CellMetrics {
-    let (mut wrap, folds) = profile.metrics_with_folds(width);
+    let (mut wrap, folds) = profile.metrics_with_folds(width, cap);
     if let Some(limit) = cap {
         let max_lines = NonZeroU32::from(limit).get();
         if wrap.lines > max_lines {
