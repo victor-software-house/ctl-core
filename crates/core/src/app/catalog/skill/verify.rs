@@ -270,24 +270,19 @@ pub(crate) fn check_stub(
 }
 
 fn has_usage_examples(catalog: &CommandCatalog, doc: &SkillDoc) -> bool {
-    if !doc.examples.is_empty() {
-        return true;
-    }
-    if catalog
-        .skill_commands()
-        .any(|entry| !entry.examples.is_empty())
-    {
-        return true;
-    }
-    doc.parts.iter().any(|part| match part {
-        SkillPart::Section(section) => document_has_code(section.body()),
-        SkillPart::Block(block) => block_has_code(block),
-        SkillPart::Commands
-        | SkillPart::Examples
-        | SkillPart::Environment
-        | SkillPart::Errors
-        | SkillPart::Topics => false,
-    })
+    !doc.examples.is_empty()
+        || catalog
+            .skill_commands()
+            .any(|entry| !entry.examples.is_empty())
+        || doc.parts.iter().any(|part| match part {
+            SkillPart::Section(section) => document_has_code(section.body()),
+            SkillPart::Block(block) => block_has_code(block),
+            SkillPart::Commands
+            | SkillPart::Examples
+            | SkillPart::Environment
+            | SkillPart::Errors
+            | SkillPart::Topics => false,
+        })
 }
 
 fn document_has_code(doc: &Document) -> bool {

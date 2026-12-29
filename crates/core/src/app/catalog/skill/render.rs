@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::{SkillDoc, SkillPart, SkillSentinel, SkillTopic};
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
         CommandCatalog, CommandEntry, CommandExample, ErrorKindDoc, examples_section, format_hints,
         required_names,
     },
-    document::{Column, Document, List, ListEntry, Section, Table, Text, doc, text},
+    document::{Block, Column, Document, ListEntry, Section, Table, Text, doc, text},
 };
 
 /// Whether a Tier 2 guide begins with YAML frontmatter.
@@ -27,6 +27,7 @@ enum TopicExpansion {
     IndexOnly,
     InlineBodies,
 }
+
 /// Whether command inputs are summarized compactly or expanded per command.
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum CommandDetail {
@@ -46,49 +47,52 @@ pub(crate) fn stub_document(catalog: &CommandCatalog, doc: &SkillDoc) -> Documen
         .intro
         .clone()
         .unwrap_or_else(|| Text::plain(frontmatter.description.clone()));
-
-    let mut body = Document::new().paragraph(intro);
-
     let guidance = doc
         .stub
         .guidance
         .clone()
         .unwrap_or_else(|| default_stub_guidance(bin, &doc.sentinel));
-    if !guidance.is_empty() {
-        body = body.section(Section::new(doc.stub.guidance_heading.clone(), guidance));
-    }
-
     let discovery = doc
         .stub
         .discovery_entries
         .clone()
         .unwrap_or_else(|| default_stub_discovery(bin, &doc.topics));
-    if !discovery.is_empty() {
-        body = body.section(Section::new(
-            doc.stub.discovery_heading.clone(),
-            Document::new().list(List::bullets().with_entries(discovery)),
-        ));
-    }
 
-    if !doc.stub.references.is_empty() {
-        let mut refs = List::bullets();
-        for reference in &doc.stub.references {
-            let line = format!("[{}]({})", reference.title, reference.path);
-            refs = refs.entry(line);
+    doc! {
+        section(frontmatter.name) {
+            p { (intro) }
+            @if (!guidance.is_empty()) {
+                section(doc.stub.guidance_heading.clone()) {
+                    (guidance)
+                }
+            }
+            @if (!discovery.is_empty()) {
+                section(doc.stub.discovery_heading.clone()) {
+                    ul {
+                        @for entry in discovery {
+                            (entry)
+                        }
+                    }
+                }
+            }
+            @if (!doc.stub.references.is_empty()) {
+                section("Offline references") {
+                    ul {
+                        @for reference in &doc.stub.references {
+                            li { "[" #(reference.title) "](" #(reference.path) ")" }
+                        }
+                    }
+                }
+            }
         }
-        body = body.section(Section::new(
-            "Offline references",
-            Document::new().list(refs),
-        ));
     }
-
-    Document::new().section(Section::new(frontmatter.name, body))
 }
 
 fn default_stub_guidance(bin: &str, sentinel: &SkillSentinel) -> Document {
     let marker = stub_sentinel_prefix(bin, sentinel);
+    let save_cmd = format!(r#"{bin} skill > "${{TMPDIR:-/tmp}}/{bin}-skill.md""#);
     doc! {
-        p { "Run " code(format!("{bin} skill")) " directly without piping to load the current CLI guide." }
+        p { "Run " code { #(bin) " skill" } " directly without piping to load the current CLI guide." }
         @if let Some(marker) = marker {
             p {
                 "Confirm that output ends with "
@@ -97,7 +101,7 @@ fn default_stub_guidance(bin: &str, sentinel: &SkillSentinel) -> Document {
             }
         }
         p { "If tool output is truncated, write it to a temporary file and read it in chunks:" }
-        code_block("sh") { format!(r#"{bin} skill > "${{TMPDIR:-/tmp}}/{bin}-skill.md""#) }
+        code_block("sh") { save_cmd }
     }
 }
 
@@ -105,13 +109,13 @@ fn default_stub_discovery(bin: &str, topics: &[SkillTopic]) -> Vec<ListEntry> {
     let mut entries = Vec::new();
     if !topics.is_empty() {
         entries.push(ListEntry::new(text! {
-            "Run " code(format!("{bin} skill <topic>")) " (or "
-            code(format!("{bin} skill --topics")) ") for deep-dive reference guides."
+            "Run " code { #(bin) " skill <topic>" } " (or "
+            code { #(bin) " skill --topics" } ") for deep-dive reference guides."
         }));
     }
     entries.push(ListEntry::new(text! {
-        "Run " code(format!("{bin} describe <command> --json")) " or "
-        code(format!("{bin} <command> --help")) " for exact flags, defaults, and input schemas."
+        "Run " code { #(bin) " describe <command> --json" } " or "
+        code { #(bin) " <command> --help" } " for exact flags, defaults, and input schemas."
     }));
     entries
 }
@@ -196,22 +200,21 @@ pub(crate) fn topic_document(
     doc: &SkillDoc,
     topic: &SkillTopic,
 ) -> Document {
-    let mut body = Document::new().paragraph(topic.summary.clone());
-    for block in topic.body.blocks() {
-        body = body.block(block.clone());
-    }
-    if let Some(marker) = topic_sentinel(
+    let sentinel = topic_sentinel(
         &catalog.name,
         topic.slug.as_str(),
         catalog.version.as_deref(),
         &doc.sentinel,
-    ) {
-        body = body.paragraph(marker);
+    );
+    doc! {
+        section { #(catalog.name) " skill: " #(topic.slug) } {
+            p { (topic.summary.as_str()) }
+            (topic.body.clone())
+            @if let Some(marker) = sentinel {
+                p { (marker) }
+            }
+        }
     }
-    Document::new().section(Section::new(
-        format!("{} skill: {}", catalog.name, topic.slug),
-        body,
-    ))
 }
 
 /// Render one Tier 3 topic guide as Markdown.
@@ -221,12 +224,15 @@ pub(crate) fn render_topic(catalog: &CommandCatalog, doc: &SkillDoc, topic: &Ski
 
 /// Build the semantic [`Document`] for `<cli> skill --topics`.
 pub(crate) fn topics_index_document(catalog: &CommandCatalog, doc: &SkillDoc) -> Document {
-    let body = if doc.topics.is_empty() {
-        Document::new().paragraph("No deep-dive topics are registered.")
-    } else {
-        Document::new().table(build_topics_table(&catalog.name, &doc.topics))
-    };
-    Document::new().section(Section::new(format!("{} skill topics", catalog.name), body))
+    doc! {
+        section { #(catalog.name) " skill topics" } {
+            @if (doc.topics.is_empty()) {
+                p { "No deep-dive topics are registered." }
+            } else {
+                (build_topics_table(&catalog.name, &doc.topics))
+            }
+        }
+    }
 }
 
 /// Render the topic index for `<cli> skill --topics` as Markdown.
@@ -243,95 +249,125 @@ fn build_guide_document(
     let frontmatter = doc
         .frontmatter
         .resolve_for_render(&catalog.name, catalog.about.as_deref());
-    let mut body = Document::new().paragraph(frontmatter.description);
-
     let commands: Vec<&CommandEntry> = catalog.skill_commands().collect();
-    let mut placed_commands = false;
-    let mut placed_examples = false;
-    let mut placed_environment = false;
-    let mut placed_errors = false;
-    let mut placed_topics = false;
+    let has_commands = doc
+        .parts
+        .iter()
+        .any(|part| matches!(part, SkillPart::Commands));
+    let has_examples = doc
+        .parts
+        .iter()
+        .any(|part| matches!(part, SkillPart::Examples));
+    let has_environment = doc
+        .parts
+        .iter()
+        .any(|part| matches!(part, SkillPart::Environment));
+    let has_errors = doc
+        .parts
+        .iter()
+        .any(|part| matches!(part, SkillPart::Errors));
+    let has_topics = doc
+        .parts
+        .iter()
+        .any(|part| matches!(part, SkillPart::Topics));
+    let sentinel = guide_sentinel(&catalog.name, catalog.version.as_deref(), &doc.sentinel);
 
-    for part in &doc.parts {
-        match part {
-            SkillPart::Section(section) => {
-                body = body.section(section.clone());
+    doc! {
+        section(frontmatter.name) {
+            p { (frontmatter.description) }
+            @for part in &doc.parts {
+                @if let Some(rendered) = render_part(part, catalog, doc, &commands, detail) {
+                    (rendered)
+                }
             }
-            SkillPart::Block(block) => {
-                body = body.block(block.clone());
+            @if (!has_commands && !doc.omitted.commands) {
+                (commands_section(catalog, &commands, detail))
             }
-            SkillPart::Commands => {
-                placed_commands = true;
-                body = append_commands_section(body, catalog, &commands, detail);
+            @if (!has_examples && !doc.omitted.examples) {
+                @if let Some(section) = build_examples_section(doc, &commands) {
+                    (section)
+                }
             }
-            SkillPart::Examples => {
-                placed_examples = true;
-                body = append_examples_section(body, doc, &commands);
+            @if (!has_environment && !doc.omitted.environment) {
+                @if let Some(section) = build_environment_section(catalog) {
+                    (section)
+                }
             }
-            SkillPart::Environment => {
-                placed_environment = true;
-                body = append_environment_section(body, catalog);
+            @if (!has_errors && !doc.omitted.errors) {
+                @if let Some(section) = build_errors_section(&commands) {
+                    (section)
+                }
             }
-            SkillPart::Errors => {
-                placed_errors = true;
-                body = append_errors_section(body, &commands);
+            @if (!has_topics && !doc.omitted.topics) {
+                @if let Some(section) = build_topics_section(&catalog.name, &doc.topics) {
+                    (section)
+                }
             }
-            SkillPart::Topics => {
-                placed_topics = true;
-                body = append_topics_section(body, &catalog.name, &doc.topics);
+            @if (expansion == TopicExpansion::InlineBodies) {
+                @for topic in &doc.topics {
+                    section { "Topic: " #(topic.slug) } {
+                        p { (topic.summary.as_str()) }
+                        (topic.body.clone())
+                    }
+                }
+            }
+            @if let Some(marker) = sentinel {
+                p { (marker) }
             }
         }
     }
-
-    if !placed_commands && !doc.omitted.commands {
-        body = append_commands_section(body, catalog, &commands, detail);
-    }
-    if !placed_examples && !doc.omitted.examples {
-        body = append_examples_section(body, doc, &commands);
-    }
-    if !placed_environment && !doc.omitted.environment {
-        body = append_environment_section(body, catalog);
-    }
-    if !placed_errors && !doc.omitted.errors {
-        body = append_errors_section(body, &commands);
-    }
-    if !placed_topics && !doc.omitted.topics {
-        body = append_topics_section(body, &catalog.name, &doc.topics);
-    }
-
-    if expansion == TopicExpansion::InlineBodies {
-        for topic in &doc.topics {
-            let mut topic_body = Document::new().paragraph(topic.summary.clone());
-            for block in topic.body.blocks() {
-                topic_body = topic_body.block(block.clone());
-            }
-            body = body.section(Section::new(format!("Topic: {}", topic.slug), topic_body));
-        }
-    }
-
-    if let Some(marker) = guide_sentinel(&catalog.name, catalog.version.as_deref(), &doc.sentinel) {
-        body = body.paragraph(marker);
-    }
-
-    Document::new().section(Section::new(frontmatter.name, body))
 }
 
-fn append_commands_section(
-    doc: Document,
+fn render_part(
+    part: &SkillPart,
+    catalog: &CommandCatalog,
+    doc: &SkillDoc,
+    commands: &[&CommandEntry],
+    detail: CommandDetail,
+) -> Option<Block> {
+    match part {
+        SkillPart::Section(section) => Some(section.clone().into()),
+        SkillPart::Block(block) => Some(block.clone()),
+        SkillPart::Commands => Some(commands_section(catalog, commands, detail).into()),
+        SkillPart::Examples => build_examples_section(doc, commands).map(Into::into),
+        SkillPart::Environment => build_environment_section(catalog).map(Into::into),
+        SkillPart::Errors => build_errors_section(commands).map(Into::into),
+        SkillPart::Topics => build_topics_section(&catalog.name, &doc.topics).map(Into::into),
+    }
+}
+
+fn commands_section(
     catalog: &CommandCatalog,
     commands: &[&CommandEntry],
     detail: CommandDetail,
-) -> Document {
-    if commands.is_empty() {
-        return doc.section(Section::new(
-            "Commands",
-            Document::new().paragraph("No public commands are registered."),
-        ));
-    }
+) -> Section {
+    let body = if commands.is_empty() {
+        doc! { p { "No public commands are registered." } }
+    } else {
+        let table = build_commands_table(catalog, commands);
+        let inputs = (detail == CommandDetail::Expanded)
+            .then(|| build_expanded_inputs_section(&catalog.name, commands))
+            .flatten();
+        doc! {
+            (table)
+            p {
+                "Run " code { #(catalog.name) " describe <command> --json" }
+                " or " code { #(catalog.name) " <command> --help" }
+                " for exact flags, defaults, and input schemas."
+            }
+            @if let Some(inputs) = inputs {
+                (inputs)
+            }
+        }
+    };
+    Section::new("Commands", body)
+}
+
+fn build_commands_table(catalog: &CommandCatalog, commands: &[&CommandEntry]) -> Table {
     let has_aliases = commands
         .iter()
         .any(|entry| !entry.visible_aliases.is_empty());
-    let table: Table = if has_aliases {
+    if has_aliases {
         let mut builder = Table::new([
             Column::code("Command"),
             Column::text("Aliases"),
@@ -366,28 +402,11 @@ fn append_commands_section(
             ));
         }
         builder.build()
-    };
-
-    let mut section_body = doc! {
-        (table)
-        p {
-            "Run " code(format!("{} describe <command> --json", catalog.name))
-            " or " code(format!("{} <command> --help", catalog.name))
-            " for exact flags, defaults, and input schemas."
-        }
-    };
-
-    if detail == CommandDetail::Expanded
-        && let Some(inputs) = build_expanded_inputs_section(&catalog.name, commands)
-    {
-        section_body = section_body.section(inputs);
     }
-
-    doc.section(Section::new("Commands", section_body))
 }
 
 fn build_expanded_inputs_section(bin: &str, commands: &[&CommandEntry]) -> Option<Section> {
-    let with_inputs: Vec<(&CommandEntry, &serde_json::Map<String, Value>)> = commands
+    let with_inputs: Vec<(&CommandEntry, &Map<String, Value>)> = commands
         .iter()
         .filter_map(|entry| {
             let props = entry
@@ -397,34 +416,37 @@ fn build_expanded_inputs_section(bin: &str, commands: &[&CommandEntry]) -> Optio
             (!props.is_empty()).then_some((*entry, props))
         })
         .collect();
-    if with_inputs.is_empty() {
-        return None;
+    (!with_inputs.is_empty()).then(|| {
+        let body = doc! {
+            @for (entry, props) in with_inputs {
+                section { code(entry.invocation(bin)) } {
+                    (build_input_table(entry, props))
+                }
+            }
+        };
+        Section::new("Inputs", body)
+    })
+}
+
+fn build_input_table(entry: &CommandEntry, props: &Map<String, Value>) -> Table {
+    let required = required_names(&entry.input_schema);
+    let sorted: BTreeMap<&String, &Value> = props.iter().collect();
+    let mut table = Table::new([
+        Column::code("Key"),
+        Column::code("Type"),
+        Column::text("Required"),
+        Column::text("Details"),
+    ]);
+    for (key, schema) in sorted {
+        let kind = schema
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("string");
+        let req = if required.contains(&key.as_str()) { "yes" } else { "no" };
+        let details = format_property_details(schema);
+        table = table.row((key.as_str(), kind, req, details));
     }
-    let mut body = Document::new();
-    for (entry, props) in with_inputs {
-        let required = required_names(&entry.input_schema);
-        let sorted: BTreeMap<&String, &Value> = props.iter().collect();
-        let mut table = Table::new([
-            Column::code("Key"),
-            Column::code("Type"),
-            Column::text("Required"),
-            Column::text("Details"),
-        ]);
-        for (key, schema) in sorted {
-            let kind = schema
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("string");
-            let req = if required.contains(&key.as_str()) { "yes" } else { "no" };
-            let details = format_property_details(schema);
-            table = table.row((key.as_str(), kind, req, details));
-        }
-        body = body.section(Section::new(
-            Text::new().code(entry.invocation(bin)),
-            Document::new().table(table),
-        ));
-    }
-    Some(Section::new("Inputs", body))
+    table.build()
 }
 
 fn format_property_details(schema: &Value) -> String {
@@ -447,22 +469,15 @@ fn format_property_details(schema: &Value) -> String {
     parts.join("; ")
 }
 
-fn append_examples_section(
-    doc: Document,
-    skill: &SkillDoc,
-    commands: &[&CommandEntry],
-) -> Document {
+fn build_examples_section(skill: &SkillDoc, commands: &[&CommandEntry]) -> Option<Section> {
     let mut all: Vec<&CommandExample> = skill.examples.iter().collect();
     for entry in commands {
         all.extend(&entry.examples);
     }
-    match examples_section(&all, skill.examples_layout) {
-        Some(section) => doc.section(section),
-        None => doc,
-    }
+    examples_section(&all, skill.examples_layout)
 }
 
-fn append_environment_section(doc: Document, catalog: &CommandCatalog) -> Document {
+fn build_environment_section(catalog: &CommandCatalog) -> Option<Section> {
     let mut env_vars = BTreeSet::new();
     let mut has_input_doc = false;
     let mut has_format = false;
@@ -477,75 +492,66 @@ fn append_environment_section(doc: Document, catalog: &CommandCatalog) -> Docume
             has_format = true;
         }
     }
-    if env_vars.is_empty() && !has_input_doc && !has_format {
-        return doc;
-    }
-    let mut entries = List::bullets();
-    if has_format {
-        entries = entries.entry(text! {
-            "Pass " code("--json") " (or " code("--format json")
-            ") for machine-readable output; JSON never contains ANSI escape codes."
-        });
-    }
-    if has_input_doc {
-        entries = entries.entry(text! {
-            "Pass " code("--input <FILE>") " (or " code("--input -")
-            " with " code("--input-format <FORMAT>")
-            ") to populate flags from structured input."
-        });
-    }
-    if !env_vars.is_empty() {
+    (!env_vars.is_empty() || has_input_doc || has_format).then(|| {
         let sample: Vec<&str> = env_vars.iter().take(8).copied().collect();
         let extra = env_vars.len().saturating_sub(sample.len());
-        let line = text! {
-            "Environment bindings: " code(sample)
-            @if (extra > 0) {
-                (format!(", plus {extra} more (command-line flags always win)."))
-            } else {
-                " (command-line flags always win)."
+        let body = doc! {
+            ul {
+                @if (has_format) {
+                    li {
+                        "Pass " code("--json") " (or " code("--format json")
+                        ") for machine-readable output; JSON never contains ANSI escape codes."
+                    }
+                }
+                @if (has_input_doc) {
+                    li {
+                        "Pass " code("--input <FILE>") " (or " code("--input -")
+                        " with " code("--input-format <FORMAT>")
+                        ") to populate flags from structured input."
+                    }
+                }
+                @if (!env_vars.is_empty()) {
+                    li {
+                        "Environment bindings: " code(sample)
+                        @if (extra > 0) {
+                            ", plus " #(extra) " more (command-line flags always win)."
+                        } else {
+                            " (command-line flags always win)."
+                        }
+                    }
+                }
             }
         };
-        entries = entries.entry(line);
-    }
-    doc.section(Section::new(
-        "Output, input, and environment",
-        Document::new().list(entries),
-    ))
+        Section::new("Output, input, and environment", body)
+    })
 }
 
-fn append_errors_section(doc: Document, commands: &[&CommandEntry]) -> Document {
+fn build_errors_section(commands: &[&CommandEntry]) -> Option<Section> {
     let mut unique: BTreeMap<&str, &ErrorKindDoc> = BTreeMap::new();
     for entry in commands {
         for doc_entry in &entry.errors {
             unique.entry(doc_entry.code.as_str()).or_insert(doc_entry);
         }
     }
-    if unique.is_empty() {
-        return doc;
-    }
-    let mut table = Table::new([
-        Column::code("Kind"),
-        Column::numeric("Exit code"),
-        Column::text("Description"),
-    ]);
-    for doc_entry in unique.values() {
-        table = table.row((
-            doc_entry.code.as_str(),
-            doc_entry.exit_code.to_string(),
-            doc_entry.description.as_str(),
-        ));
-    }
-    doc.section(Section::new("Error kinds", Document::new().table(table)))
+    (!unique.is_empty()).then(|| {
+        let body = doc! {
+            table {
+                head { code("Kind"), numeric("Exit code"), "Description" }
+                @for doc_entry in unique.values() {
+                    row {
+                        doc_entry.code.as_str(),
+                        doc_entry.exit_code.to_string(),
+                        doc_entry.description.as_str()
+                    }
+                }
+            }
+        };
+        Section::new("Error kinds", body)
+    })
 }
 
-fn append_topics_section(doc: Document, bin: &str, topics: &[SkillTopic]) -> Document {
-    if topics.is_empty() {
-        return doc;
-    }
-    doc.section(Section::new(
-        "Topics",
-        Document::new().table(build_topics_table(bin, topics)),
-    ))
+fn build_topics_section(bin: &str, topics: &[SkillTopic]) -> Option<Section> {
+    (!topics.is_empty()).then(|| Section::new("Topics", doc! { (build_topics_table(bin, topics)) }))
 }
 
 fn build_topics_table(bin: &str, topics: &[SkillTopic]) -> Table {

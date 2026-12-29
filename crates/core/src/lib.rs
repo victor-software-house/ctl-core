@@ -288,7 +288,7 @@ compile_error!(
     "ctl-core's `input-document` feature reads a document through an input format: also turn on `input-toml`, `input-yaml`, `input-jsonc`, `input-json` or `input`"
 );
 
-#[cfg(any(feature = "diagnostics", feature = "skill", test))]
+#[cfg(any(feature = "document", test))]
 extern crate self as ctl_core;
 
 #[cfg(feature = "app")]

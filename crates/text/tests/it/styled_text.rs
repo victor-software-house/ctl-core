@@ -222,7 +222,8 @@ fn a_prefix_stops_before_a_cluster_that_does_not_fit() {
 #[test]
 fn a_long_url_is_kept_whole() {
     let url = "https://example.test/releases/tag/pkg@1.2.3";
-    let text = Text::plain(format!("see {url}"));
+    let input = format!("see {url}");
+    let text = Text::plain(input);
     assert_eq!(render(&text, 30), ["see", url]);
     let wider: Vec<u16> = line_widths(&text, 30)
         .into_iter()
@@ -259,7 +260,8 @@ fn folding_wide_text_gives_one_cluster_per_line() {
 
 #[test]
 fn folding_an_emoji_sequence_carries_it_whole() {
-    let text = Text::plain(format!("ab{FAMILY}")).overflow(Overflow::Fold);
+    let input = format!("ab{FAMILY}");
+    let text = Text::plain(input).overflow(Overflow::Fold);
     assert_eq!(render(&text, 3), ["ab".to_owned(), FAMILY.to_owned()]);
 }
 

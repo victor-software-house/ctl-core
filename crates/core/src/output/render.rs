@@ -389,22 +389,22 @@ impl RenderOptions {
     #[cfg(feature = "highlight")]
     fn syntax_theme_with(self, value: impl Fn(&str) -> Option<String>) -> Option<String> {
         match self.syntax_theme {
-            SyntaxThemeChoice::Named(name) => return Some(name.to_owned()),
-            SyntaxThemeChoice::Disabled => return None,
-            SyntaxThemeChoice::EnvOrDefault => {}
+            SyntaxThemeChoice::Named(name) => Some(name.to_owned()),
+            SyntaxThemeChoice::Disabled => None,
+            SyntaxThemeChoice::EnvOrDefault => self
+                .syntax_theme_envs
+                .iter()
+                .find_map(|name| {
+                    let raw = value(name)?;
+                    let trimmed = raw.trim();
+                    if trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("off") {
+                        Some(None)
+                    } else {
+                        (!trimmed.is_empty()).then(|| Some(trimmed.to_owned()))
+                    }
+                })
+                .unwrap_or_else(|| Some(DEFAULT_SYNTAX_THEME.to_owned())),
         }
-        for name in self.syntax_theme_envs {
-            if let Some(raw) = value(name) {
-                let trimmed = raw.trim();
-                if trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("off") {
-                    return None;
-                }
-                if !trimmed.is_empty() {
-                    return Some(trimmed.to_owned());
-                }
-            }
-        }
-        Some(DEFAULT_SYNTAX_THEME.to_owned())
     }
 
     fn column_floor_with(self, value: impl Fn(&str) -> Option<String>) -> u16 {
