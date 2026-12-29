@@ -746,3 +746,61 @@ fn compact_balance_pass_two_relaxes_tied_widest_columns_symmetrically() {
         "top + header + rule + 2 + 1 + 1 + 1 + bottom: {rendered:?}"
     );
 }
+
+#[test]
+fn compact_balance_pass_two_minimizes_folded_cells_before_trading_for_height() {
+    let table = Table::new([
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+    ])
+    .column_floor(0)
+    .row(cells([
+        "-c",
+        "--config",
+        "CONFIG",
+        "Package map. Discovers .config/ver.{toml,yaml,yml,jsonc,json} when omitted [env: VERCTL_CONFIG]",
+    ]))
+    .row(cells([
+        "-s",
+        "--skip-assets",
+        "",
+        "Leave declared assets out of the completeness check, for a workflow that builds none [env: VERCTL_SKIP_ASSETS]",
+    ]))
+    .row(cells([
+        "-W",
+        "--allow-workflow-change",
+        "",
+        "Release even when `.github/workflows/` at HEAD differs from the default branch's tip [env: VERCTL_ALLOW_WORKFLOW_CHANGE]",
+    ]))
+    .row(cells([
+        "",
+        "--github-output",
+        "PATH",
+        "Write staged status for `$GITHUB_OUTPUT` when set [env: VERCTL_GITHUB_OUTPUT]",
+    ]))
+    .row(cells([
+        "",
+        "--allow-static-registry-token",
+        "",
+        "Allow a static `VERCTL_REGISTRY_TOKEN` in CI for non-crates.io registries that do not support OIDC trusted publishing [env: VERCTL_ALLOW_STATIC_REGISTRY_TOKEN]",
+    ]))
+    .row(cells([
+        "",
+        "--registry-token-env",
+        "REGISTRY_TOKEN_ENV",
+        "The variable each publisher reads the registry token from, such as `CARGO_REGISTRY_TOKEN` [default: CARGO_REGISTRY_TOKEN] [env: VERCTL_REGISTRY_TOKEN_ENV]",
+    ]));
+
+    let rendered = lines(&table, 80);
+    assert!(widest(&rendered) <= 80, "{rendered:?}");
+    let cols = grid_columns(&rendered);
+    assert_eq!(cols[0], 2, "{rendered:?}");
+    assert!(
+        cols[1] >= 15,
+        "flag column keeps short and medium flags unbroken instead of crushing to 8: {cols:?} {rendered:?}"
+    );
+    assert_eq!(cols[2], 18, "{rendered:?}");
+    assert_eq!(cols.iter().sum::<usize>(), 67, "{cols:?}");
+}

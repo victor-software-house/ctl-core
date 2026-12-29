@@ -16,9 +16,9 @@ use bok::EnumStr;
 #[bok(trim)]
 #[non_exhaustive]
 pub enum WidthBalance {
-    /// Minimize total wrapped table height within the available width, then
-    /// total wrapped cell lines and ellipsis truncation, keeping short columns
-    /// intact and balancing ties evenly.
+    /// Minimize mid-word folds first, then total wrapped table height within
+    /// the available width, total wrapped cell lines, and ellipsis truncation,
+    /// keeping short columns intact and balancing ties evenly.
     ///
     /// When columns carry unequal [`Column::share`](crate::Column::share)
     /// weights, explicit shares take precedence via weighted water-filling.
