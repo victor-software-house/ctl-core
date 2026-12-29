@@ -2,7 +2,7 @@
 
 use std::num::{NonZeroU16, NonZeroU32};
 
-use ctl_text::{Context, Overflow, Text, WrapProfile};
+use ctl_text::{Context, Overflow, Text, WrapMetrics, WrapProfile};
 
 /// Maximum rows profiled deterministically so very large tables stay instant.
 const MAX_PROFILED_ROWS: usize = 512;
@@ -37,6 +37,8 @@ pub(crate) struct ColumnCurve {
     row_count: usize,
     pub(crate) widths: Vec<u16>,
     row_heights: Vec<u32>,
+    capped: Vec<u32>,
+    folded: Vec<u32>,
     total_lines: Vec<u32>,
     truncated: Vec<u32>,
     ellipsis_slope: Vec<u32>,
@@ -46,6 +48,8 @@ pub(crate) struct ColumnCurve {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CurveEval<'a> {
     pub(crate) heights: &'a [u32],
+    pub(crate) capped: u32,
+    pub(crate) folded: u32,
     pub(crate) total_lines: u32,
     pub(crate) truncated: u32,
 }
@@ -57,28 +61,44 @@ pub(crate) struct CompactCurves {
     pub(crate) curves: Vec<ColumnCurve>,
 }
 
-/// Evaluates one cell's effective height, truncation penalty, ellipsis slope,
-/// and next breakpoint width at `width`.
+/// One cell's capped [`WrapMetrics`], whether `max_cell_lines` clipped it,
+/// and its mid-segment fold breaks when unclipped.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CellMetrics {
+    pub(crate) wrap: WrapMetrics,
+    pub(crate) capped: u32,
+    pub(crate) folds: u32,
+}
+
+/// Evaluates one cell's capped [`WrapMetrics`], line-cap clipping flag, and
+/// unclipped mid-segment fold breaks at `width`.
+///
+/// Cells clipped by `cap` report `capped = 1` and `folds = 0`: the solver ranks
+/// unclipping (`total_capped`) ahead of fold breaks (`total_folded`), so
+/// narrowing a column can never reduce `total_folded` by hiding text past
+/// `max_cell_lines`, and inevitably clipped cells never spend width on
+/// invisible folds.
 pub(crate) fn eval_cell_metrics(
     profile: &WrapProfile,
     width: u16,
     cap: Option<NonZeroU16>,
-) -> (u32, u32, u32, Option<u16>) {
-    let metrics = profile.metrics(width);
-    let (lines, hidden_lines) = cap.map_or((metrics.lines, 0), |limit| {
+) -> CellMetrics {
+    let (mut wrap, mut folds) = profile.metrics_with_folds(width);
+    let mut capped = 0;
+    if let Some(limit) = cap {
         let max_lines = NonZeroU32::from(limit).get();
-        if metrics.lines > max_lines {
-            (max_lines, metrics.lines - max_lines)
-        } else {
-            (metrics.lines, 0)
+        if wrap.lines > max_lines {
+            wrap.truncated_cells = wrap.truncated_cells.saturating_add(wrap.lines - max_lines);
+            wrap.lines = max_lines;
+            capped = 1;
+            folds = 0;
         }
-    });
-    (
-        lines,
-        metrics.truncated_cells.saturating_add(hidden_lines),
-        metrics.truncated_lines,
-        metrics.next_width,
-    )
+    }
+    CellMetrics {
+        wrap,
+        capped,
+        folds,
+    }
 }
 
 /// Builds fixed-column row floors and flexible [`ColumnCurve`]s from `spec`
@@ -158,10 +178,9 @@ fn accumulate_fixed_heights(
             (HeaderPresence::Present, 0) => None,
             (HeaderPresence::Present | HeaderPresence::Absent, _) => spec.max_cell_lines,
         };
-        let (lines, _, _, _) =
-            eval_cell_metrics(&cell.wrap_profile(spec.context, overflow), width, row_cap);
+        let metrics = eval_cell_metrics(&cell.wrap_profile(spec.context, overflow), width, row_cap);
         if let Some(slot) = base_row_heights.get_mut(sample_idx) {
-            *slot = (*slot).max(lines);
+            *slot = (*slot).max(metrics.wrap.lines);
         }
     }
 }
@@ -194,6 +213,8 @@ impl ColumnCurve {
         let row_count = cells.len();
         let mut widths = Vec::new();
         let mut row_heights = Vec::new();
+        let mut capped = Vec::new();
+        let mut folded = Vec::new();
         let mut total_lines = Vec::new();
         let mut truncated = Vec::new();
         let mut ellipsis_slope = Vec::new();
@@ -201,6 +222,8 @@ impl ColumnCurve {
 
         let mut width = lower;
         loop {
+            let mut sum_capped: u32 = 0;
+            let mut sum_folded: u32 = 0;
             let mut sum_lines: u32 = 0;
             let mut sum_trunc: u32 = 0;
             let mut sum_slope: u32 = 0;
@@ -211,17 +234,25 @@ impl ColumnCurve {
                     (HeaderPresence::Present, 0) => None,
                     (HeaderPresence::Present | HeaderPresence::Absent, _) => max_cell_lines,
                 };
-                let (lines, trunc, slope, next) = eval_cell_metrics(cell, width, row_cap);
-                *slot = lines;
-                sum_lines = sum_lines.saturating_add(lines);
-                sum_trunc = sum_trunc.saturating_add(trunc);
-                sum_slope = sum_slope.saturating_add(slope);
-                if let Some(candidate) = next.filter(|&cand| cand <= upper) {
+                let CellMetrics {
+                    wrap,
+                    capped: cell_capped,
+                    folds,
+                } = eval_cell_metrics(cell, width, row_cap);
+                *slot = wrap.lines;
+                sum_capped = sum_capped.saturating_add(cell_capped);
+                sum_folded = sum_folded.saturating_add(folds);
+                sum_lines = sum_lines.saturating_add(wrap.lines);
+                sum_trunc = sum_trunc.saturating_add(wrap.truncated_cells);
+                sum_slope = sum_slope.saturating_add(wrap.truncated_lines);
+                if let Some(candidate) = wrap.next_width.filter(|&cand| cand <= upper) {
                     next_width = Some(next_width.map_or(candidate, |best| best.min(candidate)));
                 }
             }
 
             let changed = widths.is_empty()
+                || capped.last().copied() != Some(sum_capped)
+                || folded.last().copied() != Some(sum_folded)
                 || total_lines.last().copied() != Some(sum_lines)
                 || truncated.last().copied() != Some(sum_trunc)
                 || ellipsis_slope.last().copied() != Some(sum_slope)
@@ -234,6 +265,8 @@ impl ColumnCurve {
             if changed {
                 widths.push(width);
                 row_heights.extend_from_slice(&scratch);
+                capped.push(sum_capped);
+                folded.push(sum_folded);
                 total_lines.push(sum_lines);
                 truncated.push(sum_trunc);
                 ellipsis_slope.push(sum_slope);
@@ -259,14 +292,17 @@ impl ColumnCurve {
             row_count,
             widths,
             row_heights,
+            capped,
+            folded,
             total_lines,
             truncated,
             ellipsis_slope,
         }
     }
 
-    /// Evaluates the exact heights, total cell lines, and truncated cells at
-    /// `width` in `O(log P)` time with zero allocations.
+    /// Evaluates the exact heights, capped cell count, folded break count,
+    /// total cell lines, and truncated cells at `width` in `O(log P)` time
+    /// with zero allocations.
     pub(crate) fn at(&self, width: u16) -> CurveEval<'_> {
         let index = self
             .widths
@@ -277,11 +313,15 @@ impl ColumnCurve {
         let start = index.saturating_mul(self.row_count);
         let end = start.saturating_add(self.row_count);
         let heights = self.row_heights.get(start..end).unwrap_or(&[]);
+        let capped = self.capped.get(index).copied().unwrap_or(0);
+        let folded = self.folded.get(index).copied().unwrap_or(0);
         let lines = self.total_lines.get(index).copied().unwrap_or(0);
         let base_trunc = self.truncated.get(index).copied().unwrap_or(0);
         let slope = self.ellipsis_slope.get(index).copied().unwrap_or(0);
         CurveEval {
             heights,
+            capped,
+            folded,
             total_lines: lines,
             truncated: base_trunc.saturating_sub(slope.saturating_mul(delta)),
         }

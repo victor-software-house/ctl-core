@@ -6,3 +6,4 @@ mod properties;
 mod protocol;
 mod styled_text;
 mod unicode_version;
+mod wrap_profile;

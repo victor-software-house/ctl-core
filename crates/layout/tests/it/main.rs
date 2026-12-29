@@ -2,6 +2,7 @@
 //! frames, reviewed snapshots at four widths, and the width properties.
 
 mod common;
+mod compact;
 mod frames;
 mod properties;
 mod rail;

@@ -27,6 +27,15 @@ pub(crate) fn widest(lines: &[String]) -> usize {
         .unwrap_or(0)
 }
 
+/// The content width of each column of a grid, read from its top rule.
+pub(crate) fn grid_columns(rendered: &[String]) -> Vec<usize> {
+    rendered[0]
+        .trim_matches(['┌', '┐'])
+        .split('┬')
+        .map(|segment| segment.chars().count() - 2)
+        .collect()
+}
+
 /// An id, a title, and a numeric age: the queue a ctl CLI lists.
 pub(crate) fn queue(frame: Frame, separation: RowSeparation) -> Table {
     Table::new([
