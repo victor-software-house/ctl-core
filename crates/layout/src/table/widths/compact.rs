@@ -100,6 +100,7 @@ pub(crate) fn bounds(extents: &[Extent], available: u16, framing: Framing) -> Co
 /// Lexicographic optimization score (smaller is strictly better).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 struct Score {
+    total_capped: u64,
     total_folded: u64,
     total_height: u64,
     total_cell_lines: u64,
@@ -169,6 +170,7 @@ fn eval_pair(
         width_a,
         width_b,
         score: Score {
+            total_capped: u64::from(eval_a.capped).saturating_add(u64::from(eval_b.capped)),
             total_folded: u64::from(eval_a.folded).saturating_add(u64::from(eval_b.folded)),
             total_height,
             total_cell_lines: u64::from(eval_a.total_lines)
@@ -262,6 +264,7 @@ struct MarginalStep {
     col: usize,
     target_width: u16,
     delta_width: u64,
+    capped_saved: u64,
     folded_saved: u64,
     height_saved: u64,
     ties_broken: u64,
@@ -272,16 +275,18 @@ struct MarginalStep {
 impl MarginalStep {
     fn tier(self) -> u8 {
         match (
+            self.capped_saved > 0,
             self.folded_saved > 0,
             self.height_saved > 0,
             self.ties_broken > 0,
             self.lines_saved > 0,
         ) {
-            (true, _, _, _) => 4,
-            (false, true, _, _) => 3,
-            (false, false, true, _) => 2,
-            (false, false, false, true) => 1,
-            (false, false, false, false) => 0,
+            (true, _, _, _, _) => 5,
+            (false, true, _, _, _) => 4,
+            (false, false, true, _, _) => 3,
+            (false, false, false, true, _) => 2,
+            (false, false, false, false, true) => 1,
+            (false, false, false, false, false) => 0,
         }
     }
 
@@ -293,6 +298,7 @@ impl MarginalStep {
         };
         self.tier()
             .cmp(&other.tier())
+            .then_with(|| compare_ratio(self.capped_saved, other.capped_saved))
             .then_with(|| compare_ratio(self.folded_saved, other.folded_saved))
             .then_with(|| compare_ratio(self.height_saved, other.height_saved))
             .then_with(|| compare_ratio(self.ties_broken, other.ties_broken))
@@ -403,17 +409,19 @@ fn best_marginal_step(
                 break;
             }
             let next = curve.at(target_width);
+            let capped_saved = u64::from(current.capped.saturating_sub(next.capped));
             let folded_saved = u64::from(current.folded.saturating_sub(next.folded));
             let (height_saved, ties_broken) = row_gain(current.heights, next.heights, extremes);
             let lines_saved = u64::from(current.total_lines.saturating_sub(next.total_lines));
             let trunc_saved = u64::from(current.truncated.saturating_sub(next.truncated));
             if (
+                capped_saved,
                 folded_saved,
                 height_saved,
                 ties_broken,
                 lines_saved,
                 trunc_saved,
-            ) == (0, 0, 0, 0, 0)
+            ) == (0, 0, 0, 0, 0, 0)
             {
                 continue;
             }
@@ -421,6 +429,7 @@ fn best_marginal_step(
                 col,
                 target_width,
                 delta_width,
+                capped_saved,
                 folded_saved,
                 height_saved,
                 ties_broken,

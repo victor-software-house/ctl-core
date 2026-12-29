@@ -352,24 +352,53 @@ fn compact_balance_pass_two_counts_double_width_cjk_cluster_folds() {
 }
 
 #[test]
-fn compact_balance_pass_two_ignores_hidden_folds_beyond_max_cell_lines() {
-    let hidden_tail = ["ok", &"a".repeat(20)].join("\n");
+fn compact_balance_pass_two_ignores_hidden_folds_on_inevitably_capped_cells() {
+    let inevitably_capped = ["ok", &"a".repeat(50)].join("\n");
     let visible_wide = "b".repeat(20);
     let cap = NonZeroU16::new(2).expect("2 is non-zero");
     let table = Table::new([Column::untitled(), Column::untitled()])
         .column_floor(4)
         .max_cell_lines(Some(cap))
-        .row(cells([hidden_tail.as_str(), visible_wide.as_str()]))
-        .row(cells([hidden_tail.as_str(), "short"]));
+        .row(cells([inevitably_capped.as_str(), visible_wide.as_str()]))
+        .row(cells([inevitably_capped.as_str(), "short"]));
 
     // 7 border/padding cells + 39 content cells = 46 total width.
-    // Under max_cell_lines=2, the left column clips its 20-char second hard
-    // line at line 2 with an ellipsis and never displays a continuation fold
-    // (0 visible folds), while narrowing the right column below 20 introduces
-    // a visible fold on line 2. Keeping right unbroken at 20 wins.
+    // Under max_cell_lines=2, the left column remains capped at every feasible
+    // width (50 > 39), so its hidden folds do not compete with the unclipped
+    // right column. Keeping right unbroken at 20 wins.
     let rendered = lines(&table, 46);
     assert!(widest(&rendered) <= 46, "{rendered:?}");
     assert_eq!(grid_columns(&rendered), [19, 20], "{rendered:?}");
+}
+
+#[test]
+fn compact_balance_pass_two_never_clips_a_cell_to_dodge_folds() {
+    let left = format!("aaaa bbbb {}", "c".repeat(20));
+    let right = format!("{} tail", "b".repeat(20));
+    let cap = NonZeroU16::new(3).expect("3 is non-zero");
+    let table = Table::new([Column::untitled(), Column::untitled()])
+        .column_floor(4)
+        .max_cell_lines(Some(cap))
+        .row(cells([left.as_str(), right.as_str()]));
+
+    // 7 border/padding cells + 29 content cells = 36 total width.
+    // Narrowing left to 4 pushes its folds past max_cell_lines=3 and clips 16
+    // characters; ranking unclipping (total_capped) ahead of total_folded
+    // chooses [15, 14] (0 clipped, 2 folds, 5 cell lines) so every character
+    // stays visible.
+    let rendered = lines(&table, 36);
+    assert!(widest(&rendered) <= 36, "{rendered:?}");
+    assert_eq!(grid_columns(&rendered), [15, 14], "{rendered:?}");
+    assert_eq!(
+        rendered,
+        [
+            "┌─────────────────┬────────────────┐",
+            "│ aaaa bbbb       ┆ bbbbbbbbbbbbbb │",
+            "│ ccccccccccccccc ┆ bbbbbb tail    │",
+            "│ ccccc           ┆                │",
+            "└─────────────────┴────────────────┘",
+        ]
+    );
 }
 
 #[test]
