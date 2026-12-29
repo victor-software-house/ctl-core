@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.28](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.27...v0.9.0-rc.28) - 2026-12-29
+
+- Keep shorter columns unbroken in `WidthBalance::Compact` Pass 2 when a framed table must fold only its widest overflowing column(s) ([#514](https://github.com/victor-software-house/ctl-core/pull/514)).
+
 ## ctl-core [0.9.0-rc.27](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.26...v0.9.0-rc.27) - 2026-12-29
 
 - Add height-minimizing `WidthBalance::Compact` as the default table width balancer (exact global optimum for two flexible columns and Hurst-Marriott-Moulder steepest marginal-gain allocation with pairwise 2-opt refinement for three or more), expose allocation-free `WrapProfile` / `WrapMetrics` on `ctl_text::Text`, and allow clean UAX #14 break-after line wrapping immediately after `|` in choice lists without invisible characters ([#511](https://github.com/victor-software-house/ctl-core/pull/511)).
