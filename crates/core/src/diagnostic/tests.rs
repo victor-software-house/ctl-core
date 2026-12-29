@@ -17,7 +17,7 @@ use super::{
 use crate::app::CommandError;
 use crate::{
     color::ColorMode,
-    document::{Text, text},
+    document::{MarkdownOptions, Text, text},
 };
 
 fn sample_diagnostic() -> Diagnostic {
@@ -760,4 +760,36 @@ fn markdown_diagnostic_bounds_source_excerpt_to_annotated_window() {
             - `large.toml:50:1`: conflicting definition
         "}
     );
+}
+
+#[test]
+fn markdown_diagnostic_renders_orphan_spans_causes_and_custom_options() {
+    let diag = Diagnostic::builder()
+        .code("ctl.io.read")
+        .title("failed to read config")
+        .span(
+            LabeledSpan::builder()
+                .source("config.toml")
+                .line(12)
+                .column(4)
+                .label("referenced here")
+                .build(),
+        )
+        .cause("permission denied")
+        .build();
+    assert_eq!(
+        diag.to_markdown_with(MarkdownOptions::new().aligned_tables()),
+        indoc! {r"
+            **error**[`ctl.io.read`]: failed to read config
+
+            - `config.toml:12:4`: referenced here
+
+            - **caused by**: permission denied
+        "}
+    );
+
+    let matcher = SecretFieldMatcher::default().with_fields(["custom_a", "custom_b"]);
+    assert!(matcher.is_secret("nested.custom_a"));
+    assert!(matcher.is_secret("custom_b"));
+    assert!(!matcher.is_secret("public_name"));
 }

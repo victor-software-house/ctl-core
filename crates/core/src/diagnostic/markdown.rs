@@ -15,9 +15,6 @@ use crate::document::{CodeBlock, Document, Link, List, Role, Text};
 /// in Markdown source excerpts.
 const MARKDOWN_SNIPPET_CONTEXT_LINES: usize = 2;
 
-/// Maximum number of lines emitted when a source has no byte-range spans.
-const MARKDOWN_MAX_UNANNOTATED_LINES: usize = 24;
-
 /// Project `diagnostic` into a semantic [`Document`].
 pub(super) fn diagnostic_to_document(diagnostic: &Diagnostic) -> Document {
     let mut doc = Document::new().paragraph(header_paragraph(diagnostic));
@@ -152,10 +149,11 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
     let last_line = lines.len().saturating_sub(1);
     let mut windows: Vec<(usize, usize)> = Vec::new();
     for (span_idx, _) in &prepared.spans {
-        let Some(span) = diagnostic.spans().get(*span_idx) else {
-            continue;
-        };
-        if let Some(raw_range) = span.range().cloned() {
+        if let Some(raw_range) = diagnostic
+            .spans()
+            .get(*span_idx)
+            .and_then(|span| span.range().cloned())
+        {
             let remapped = prepared.sanitized.remap_span(raw_range);
             let start_byte = remapped.start.min(text.len());
             let end_byte = remapped
@@ -171,52 +169,31 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
                     .saturating_add(MARKDOWN_SNIPPET_CONTEXT_LINES)
                     .min(last_line),
             ));
-        } else if let Some(rel_line) = diagnostic
-            .resolve_span_coords(span)
-            .0
-            .and_then(|line| line.checked_sub(prepared.line_start))
-            .filter(|line| *line <= last_line)
-        {
-            windows.push((
-                rel_line.saturating_sub(MARKDOWN_SNIPPET_CONTEXT_LINES),
-                rel_line
-                    .saturating_add(MARKDOWN_SNIPPET_CONTEXT_LINES)
-                    .min(last_line),
-            ));
         }
     }
 
-    if windows.is_empty() {
-        let cap = lines.len().min(MARKDOWN_MAX_UNANNOTATED_LINES);
-        let mut selected: Vec<&str> = lines.get(..cap).unwrap_or_default().to_vec();
-        if cap < lines.len() {
+    windows.sort_unstable();
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(windows.len());
+    for (start, end) in windows {
+        if let Some(prev) = merged.last_mut()
+            && start <= prev.1.saturating_add(1)
+        {
+            prev.1 = prev.1.max(end);
+        } else {
+            merged.push((start, end));
+        }
+    }
+
+    let mut selected: Vec<&str> = Vec::new();
+    for (idx, (start, end)) in merged.into_iter().enumerate() {
+        if idx > 0 {
             selected.push("...");
         }
-        selected.join("\n")
-    } else {
-        windows.sort_unstable();
-        let mut merged: Vec<(usize, usize)> = Vec::with_capacity(windows.len());
-        for (start, end) in windows {
-            if let Some(prev) = merged.last_mut()
-                && start <= prev.1.saturating_add(1)
-            {
-                prev.1 = prev.1.max(end);
-            } else {
-                merged.push((start, end));
-            }
+        if let Some(slice) = lines.get(start..=end) {
+            selected.extend_from_slice(slice);
         }
-
-        let mut selected: Vec<&str> = Vec::new();
-        for (idx, (start, end)) in merged.into_iter().enumerate() {
-            if idx > 0 {
-                selected.push("...");
-            }
-            if let Some(slice) = lines.get(start..=end) {
-                selected.extend_from_slice(slice);
-            }
-        }
-        selected.join("\n")
     }
+    selected.join("\n")
 }
 
 fn line_index_for_byte(line_starts: &[usize], byte: usize) -> usize {
