@@ -219,7 +219,7 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
         }
     }
     let excerpt = selected.join("\n");
-    (!excerpt.is_empty()).then_some(excerpt)
+    (!excerpt.trim().is_empty()).then_some(excerpt)
 }
 
 fn line_index_for_byte(line_starts: &[usize], byte: usize) -> usize {

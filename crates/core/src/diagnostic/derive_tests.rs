@@ -4,6 +4,7 @@ use std::{
     num::NonZeroU8,
 };
 
+use indoc::indoc;
 use insta::assert_snapshot;
 use rstest::rstest;
 use thiserror::Error;
@@ -210,6 +211,15 @@ struct Key {
     id: u8,
 }
 
+#[derive(Clone, Copy)]
+enum KeyEntry {
+    Active {
+        id: u8,
+    },
+    #[expect(dead_code, reason = "keeps Active refutable in if-let test")]
+    Inactive,
+}
+
 #[rstest]
 fn derive_diagnostic_covers_polymorphic_adapters_and_boxed_error_accessors() {
     assert_eq!(assert_non_zero_exit(3).get(), 3);
@@ -265,7 +275,15 @@ fn markdown_excerpt_omits_blank_only_source_and_at_match_keeps_struct_literal_pa
     let blank = Diagnostic::builder()
         .code("demo.blank")
         .title("blank source")
-        .source(SourceText::builder().name("empty.toml").text("\n").build())
+        .source(
+            SourceText::builder()
+                .name("empty.toml")
+                .text(indoc! {"
+
+
+                "})
+                .build(),
+        )
         .span(
             LabeledSpan::builder()
                 .source("empty.toml")
@@ -291,4 +309,12 @@ fn markdown_excerpt_omits_blank_only_source_and_at_match_keeps_struct_literal_pa
         }
     };
     assert_eq!(matched.to_markdown(), "**one**");
+
+    let entry = KeyEntry::Active { id: 7 };
+    let let_pat = text! {
+        @if (let KeyEntry::Active { id } = entry) {
+            code { #(id) }
+        }
+    };
+    assert_eq!(let_pat.to_markdown(), "`7`");
 }

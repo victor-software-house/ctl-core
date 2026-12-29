@@ -388,7 +388,7 @@ pub(crate) fn parse_control_header(
         Some(inner)
             if !inner.is_empty()
                 && !has_top_level_comma(&inner)
-                && !has_top_level_brace(&inner) =>
+                && (!has_top_level_brace(&inner) || has_top_level_let(&inner)) =>
         {
             inner
         }
@@ -464,6 +464,13 @@ fn has_top_level_brace(stream: &TokenStream) -> bool {
         .clone()
         .into_iter()
         .any(|tt| matches!(tt, TokenTree::Group(group) if group.delimiter() == Delimiter::Brace))
+}
+
+fn has_top_level_let(stream: &TokenStream) -> bool {
+    stream
+        .clone()
+        .into_iter()
+        .any(|tt| matches!(tt, TokenTree::Ident(ident) if ident == "let"))
 }
 
 /// Resolve a DSL role identifier to its `::ctl_core::document::Role` path.
