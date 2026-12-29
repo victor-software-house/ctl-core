@@ -240,7 +240,7 @@ impl Input {
                     .tree(self.format, &self.text, &limits, Reading::Listing)
             })
             .and_then(|read| {
-                read.as_ref().ok().map(|tree| {
+                read.as_ref().as_ref().ok().map(|tree| {
                     paths
                         .iter()
                         .map(|path| {
