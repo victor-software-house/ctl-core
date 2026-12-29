@@ -32,7 +32,9 @@ pub(crate) enum CompactBounds {
 pub(crate) fn bounds(extents: &[Extent], available: u16, framing: Framing) -> CompactBounds {
     let naturals: Vec<u16> = extents.iter().map(|extent| extent.natural).collect();
     let fits_naturally = excess(&naturals, available) == 0;
-    let custom_shares = extents.iter().any(|extent| extent.share.get() != 1);
+    let custom_shares = extents
+        .windows(2)
+        .any(|pair| matches!(pair, [left, right] if left.share != right.share));
     match (fits_naturally, custom_shares) {
         (true, _) => return CompactBounds::Resolved(naturals),
         (false, true) => {
@@ -294,18 +296,19 @@ impl MarginalStep {
     }
 }
 
-struct RowExtremes {
+struct RowExtremes<'a> {
+    base: &'a [u32],
     max1: Vec<u32>,
     max2: Vec<u32>,
     max_count: Vec<u32>,
 }
 
-impl RowExtremes {
-    fn compute(base_row_heights: &[u32], curves: &[ColumnCurve], widths: &[u16]) -> Self {
+impl<'a> RowExtremes<'a> {
+    fn compute(base_row_heights: &'a [u32], curves: &[ColumnCurve], widths: &[u16]) -> Self {
         let row_count = base_row_heights.len();
         let mut max1 = base_row_heights.to_vec();
-        let mut max2 = vec![1_u32; row_count];
-        let mut max_count = vec![1_u32; row_count];
+        let mut max2 = base_row_heights.to_vec();
+        let mut max_count = vec![0_u32; row_count];
 
         for (curve, &width) in curves.iter().zip(widths) {
             let eval = curve.at(width);
@@ -332,6 +335,7 @@ impl RowExtremes {
             }
         }
         Self {
+            base: base_row_heights,
             max1,
             max2,
             max_count,
@@ -361,7 +365,7 @@ fn solve_many(curves: &[ColumnCurve], base_row_heights: &[u32], mut slack: u64) 
 fn best_marginal_step(
     curves: &[ColumnCurve],
     widths: &[u16],
-    extremes: &RowExtremes,
+    extremes: &RowExtremes<'_>,
     slack: u64,
 ) -> Option<MarginalStep> {
     let mut best: Option<MarginalStep> = None;
@@ -399,25 +403,24 @@ fn best_marginal_step(
     best
 }
 
-fn row_gain(old_heights: &[u32], new_heights: &[u32], extremes: &RowExtremes) -> (u64, u64) {
+fn row_gain(old_heights: &[u32], new_heights: &[u32], extremes: &RowExtremes<'_>) -> (u64, u64) {
     let mut height_saved: u64 = 0;
     let mut ties_broken: u64 = 0;
     for (row_index, (&old_h, &new_h)) in old_heights.iter().zip(new_heights).enumerate() {
-        if new_h >= old_h {
-            continue;
-        }
-        let Some(&m1) = extremes.max1.get(row_index) else {
-            continue;
-        };
-        if old_h != m1 {
-            continue;
-        }
-        let m2 = extremes.max2.get(row_index).copied().unwrap_or(1);
-        let count = extremes.max_count.get(row_index).copied().unwrap_or(1);
-        if count == 1 {
-            height_saved = height_saved.saturating_add(u64::from(m1.saturating_sub(new_h.max(m2))));
-        } else {
-            ties_broken = ties_broken.saturating_add(1);
+        if let (Some(&m1), Some(&base_h)) =
+            (extremes.max1.get(row_index), extremes.base.get(row_index))
+            && new_h < old_h
+            && old_h == m1
+            && m1 > base_h
+        {
+            let m2 = extremes.max2.get(row_index).copied().unwrap_or(1);
+            let count = extremes.max_count.get(row_index).copied().unwrap_or(1);
+            if count == 1 {
+                height_saved =
+                    height_saved.saturating_add(u64::from(m1.saturating_sub(new_h.max(m2))));
+            } else {
+                ties_broken = ties_broken.saturating_add(1);
+            }
         }
     }
     (height_saved, ties_broken)

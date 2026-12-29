@@ -166,6 +166,10 @@ pub(crate) fn total_width(pieces: &[Piece<'_>]) -> u16 {
         .fold(0, |total, piece| total.saturating_add(piece.width))
 }
 
+fn first_segment_width(word: &[Piece<'_>]) -> u16 {
+    split_word_segments(word).next().map_or(0, total_width)
+}
+
 /// The line being built and the lines already done.
 ///
 /// A segment is placed after the spaces that came before it. Leading spaces
@@ -195,8 +199,9 @@ impl<'a> Wrapper<'a> {
         let space_width = total_width(space);
         let word_width = total_width(word);
         if self.current.is_empty() {
+            let first_width = first_segment_width(word);
             let indented =
-                self.lines.is_empty() && space_width.saturating_add(word_width) <= self.width;
+                self.lines.is_empty() && space_width.saturating_add(first_width) <= self.width;
             if indented {
                 self.extend(space);
             }
@@ -216,10 +221,11 @@ impl<'a> Wrapper<'a> {
     }
 
     /// Adds a word to the empty or fitting current line. When the whole word is
-    /// wider than a line, breaks after [`BreakRole::After`] separators first,
-    /// then folds oversized segments between clusters when `overflow` allows.
+    /// wider than the remaining line width, breaks after [`BreakRole::After`]
+    /// separators first, then folds oversized segments between clusters when
+    /// `overflow` allows.
     fn put_word(&mut self, word: &[Piece<'a>], word_width: u16) {
-        if word_width <= self.width {
+        if self.current_width.saturating_add(word_width) <= self.width {
             self.extend(word);
             return;
         }

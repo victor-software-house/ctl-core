@@ -595,3 +595,65 @@ fn compact_balance_distributes_two_ellipsis_columns_evenly() {
         "40 content cells split evenly 20 + 2 gap + 20: {rendered:?}"
     );
 }
+
+#[test]
+fn compact_balance_treats_equal_non_unit_shares_as_compact() {
+    use std::num::NonZeroU16;
+
+    let two = NonZeroU16::new(2).expect("2 is non-zero");
+    let build = |share| {
+        Table::new([
+            Column::new("flag").share(share),
+            Column::new("choices").share(share),
+            Column::new("description").share(share),
+        ])
+        .column_floor(6)
+        .row(cells([
+            "--format",
+            "[json|terminal|markdown|github|ai|sarif]",
+            "Output representation for the command",
+        ]))
+        .row(cells([
+            "--color",
+            "[auto|always|never]",
+            "Pretty-output colour policy. JSON never contains ANSI",
+        ]))
+    };
+
+    let unit = lines(&build(NonZeroU16::new(1).expect("1 is non-zero")), 66);
+    let uniform = lines(&build(two), 66);
+    assert_eq!(uniform, unit);
+}
+
+#[test]
+fn compact_balance_ignores_ties_pinned_by_fixed_multiline_column() {
+    let four_lines = ["line"; 4].join("\n");
+    let table = Table::new([
+        Column::new("fixed"),
+        Column::new("a"),
+        Column::new("b"),
+        Column::new("c"),
+    ])
+    .frame(Frame::Plain)
+    .column_floor(5)
+    .row(cells([
+        four_lines.as_str(),
+        "aaaa bbbb cccc dddd",
+        "x",
+        "x",
+    ]))
+    .row(cells([
+        "ok",
+        "x",
+        "one two three four five six",
+        "one two three four five six",
+    ]));
+
+    let rendered = lines(&table, 42);
+    assert!(widest(&rendered) <= 42, "{rendered:?}");
+    assert_eq!(
+        rendered.len(),
+        7,
+        "header + 4-line fixed row + 2-line second row: {rendered:?}"
+    );
+}

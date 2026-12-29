@@ -170,7 +170,9 @@ fn shrink(
     }
     match balance {
         WidthBalance::Compact | WidthBalance::WidestFirst
-            if shares.iter().all(|share| share.get() == 1) =>
+            if !shares
+                .windows(2)
+                .any(|pair| matches!(pair, [left, right] if left != right)) =>
         {
             shrink_unweighted(widths, limits, available);
         }

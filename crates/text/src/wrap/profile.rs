@@ -253,7 +253,11 @@ impl LineEvalState<'_> {
     fn place(&mut self, word: WordMetrics) {
         if self.current_empty {
             if self.lines == 1 && word.space > 0 {
-                let needed = u32::from(word.space) + u32::from(word.width);
+                let first_width = self
+                    .segments
+                    .get(word.segment_start)
+                    .map_or(word.width, |segment| segment.width);
+                let needed = u32::from(word.space) + u32::from(first_width);
                 if needed <= u32::from(self.width) {
                     self.current_width = word.space;
                     self.current_empty = false;
@@ -281,12 +285,13 @@ impl LineEvalState<'_> {
     }
 
     fn put_word(&mut self, word: WordMetrics) {
-        if word.width <= self.width {
+        let needed = u32::from(self.current_width) + u32::from(word.width);
+        if needed <= u32::from(self.width) {
             self.current_width = self.current_width.saturating_add(word.width);
             self.current_empty = false;
             return;
         }
-        record_next(&mut self.next_width, u32::from(word.width), self.width);
+        record_next(&mut self.next_width, needed, self.width);
         let end = word.segment_start.saturating_add(word.segment_len);
         let slice = self.segments.get(word.segment_start..end).unwrap_or(&[]);
         for &segment in slice {

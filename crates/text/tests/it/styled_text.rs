@@ -428,8 +428,19 @@ fn hyphenated_flags_and_urls_stay_unbroken_beside_pipe_choices() {
     );
 }
 
+#[test]
+fn indented_pipe_choice_list_keeps_indentation_when_first_segment_fits() {
+    let text = Text::plain("  [json|terminal|markdown]");
+    assert_eq!(render(&text, 18), ["  [json|terminal|", "markdown]"]);
+    assert_eq!(render(&text, 7), ["[json|", "terminal|", "markdown]"]);
+    let exact = Text::plain("  [json|terminal|ai]");
+    assert_eq!(render(&exact, 18), ["  [json|terminal|", "ai]"]);
+    assert_eq!(render(&exact, 20), ["  [json|terminal|ai]"]);
+}
+
 #[rstest]
 #[case::pipe_choices("[json|terminal|markdown|github|ai|sarif]")]
+#[case::indented_pipe_choices("  [json|terminal|markdown]")]
 #[case::prose(
     "Pretty-output colour policy. JSON never contains ANSI [default: auto] [env: APP_COLOR]"
 )]
