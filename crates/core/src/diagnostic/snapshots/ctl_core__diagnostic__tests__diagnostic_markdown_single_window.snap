@@ -1,0 +1,17 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: diag.to_markdown()
+---
+**error**[`ctl.config.invalid`]: invalid setting
+
+`large.toml:30:1`
+
+```
+line_28 = 28
+line_29 = 29
+line_30 = 30
+line_31 = 31
+line_32 = 32
+```
+
+- `large.toml:30:1`: bad value

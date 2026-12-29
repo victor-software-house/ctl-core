@@ -1,0 +1,64 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&doc_expanded)
+---
+fn __expanded() {
+    {
+        let mut __ctl_doc = ::ctl_core::document::Document::new();
+        match state {
+            State::Empty => {
+                let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                    if let ::ctl_core::__dsl::completions::DocBlocks::p {} = __v {}
+                };
+                __ctl_doc = __ctl_doc
+                    .paragraph({
+                        let mut __ctl_text = ::ctl_core::document::Text::new();
+                        let _: fn() = || {
+                            let _ = ::ctl_core::__dsl::inline::muted;
+                        };
+                        __ctl_text = __ctl_text
+                            .append_spans(::ctl_core::document::Role::Muted, "none");
+                        __ctl_text
+                    });
+            }
+            State::Items(items) => {
+                let _: fn(::ctl_core::__dsl::completions::DocBlocks) = |__v| {
+                    if let ::ctl_core::__dsl::completions::DocBlocks::ul {} = __v {}
+                };
+                __ctl_doc = __ctl_doc
+                    .list({
+                        let mut __ctl_list = ::ctl_core::document::List::bullets();
+                        for item in items {
+                            {
+                                let mut __ctl_li_text = ::ctl_core::document::Text::new();
+                                let _: fn() = || {
+                                    let _ = ::ctl_core::__dsl::inline::code;
+                                };
+                                __ctl_li_text = __ctl_li_text
+                                    .append_role(
+                                        ::ctl_core::document::Role::Code,
+                                        {
+                                            let mut __ctl_inner = ::ctl_core::document::Text::new();
+                                            __ctl_inner = __ctl_inner.append_display(&(item.path));
+                                            __ctl_inner = __ctl_inner.text(":");
+                                            __ctl_inner = __ctl_inner.append_display(&(item.line));
+                                            __ctl_inner
+                                        },
+                                    );
+                                let mut __ctl_li_body = ::ctl_core::document::Document::new();
+                                let mut __ctl_li = ::ctl_core::document::ListEntry::new(
+                                    __ctl_li_text,
+                                );
+                                if !__ctl_li_body.is_empty() {
+                                    __ctl_li = __ctl_li.nested(__ctl_li_body);
+                                }
+                                __ctl_list = __ctl_list.entry(__ctl_li);
+                            }
+                        }
+                        __ctl_list
+                    });
+            }
+        }
+        __ctl_doc
+    }
+}

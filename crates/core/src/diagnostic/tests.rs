@@ -672,7 +672,7 @@ fn secret_matcher_redacts_truncated_mid_line_and_mid_document_excerpts() {
     );
 }
 
-#[test]
+#[rstest]
 fn markdown_diagnostic_bounds_source_excerpt_to_annotated_window() {
     let raw: String = (1..=60).fold(String::new(), |mut acc, n| {
         use std::fmt::Write as _;
@@ -693,24 +693,7 @@ fn markdown_diagnostic_bounds_source_excerpt_to_annotated_window() {
                 .build(),
         )
         .build();
-    assert_eq!(
-        diag.to_markdown(),
-        indoc! {r"
-            **error**[`ctl.config.invalid`]: invalid setting
-
-            `large.toml:30:1`
-
-            ```
-            line_28 = 28
-            line_29 = 29
-            line_30 = 30
-            line_31 = 31
-            line_32 = 32
-            ```
-
-            - `large.toml:30:1`: bad value
-        "}
-    );
+    assert_snapshot!("diagnostic_markdown_single_window", diag.to_markdown());
 
     let first_target = "line_05 = 5";
     let second_target = "line_50 = 50";
@@ -735,34 +718,10 @@ fn markdown_diagnostic_bounds_source_excerpt_to_annotated_window() {
                 .build(),
         )
         .build();
-    assert_eq!(
-        multi.to_markdown(),
-        indoc! {r"
-            **error**[`ctl.config.conflict`]: conflicting keys
-
-            `large.toml:5:1`
-
-            ```
-            line_03 = 3
-            line_04 = 4
-            line_05 = 5
-            line_06 = 6
-            line_07 = 7
-            ...
-            line_48 = 48
-            line_49 = 49
-            line_50 = 50
-            line_51 = 51
-            line_52 = 52
-            ```
-
-            - `large.toml:5:1`: first definition
-            - `large.toml:50:1`: conflicting definition
-        "}
-    );
+    assert_snapshot!("diagnostic_markdown_multi_window", multi.to_markdown());
 }
 
-#[test]
+#[rstest]
 fn markdown_diagnostic_renders_orphan_spans_causes_and_custom_options() {
     let diag = Diagnostic::builder()
         .code("ctl.io.read")
@@ -777,15 +736,15 @@ fn markdown_diagnostic_renders_orphan_spans_causes_and_custom_options() {
         )
         .cause("permission denied")
         .build();
-    assert_eq!(
+    assert_snapshot!(
         diag.to_markdown_with(MarkdownOptions::new().aligned_tables()),
-        indoc! {r"
-            **error**[`ctl.io.read`]: failed to read config
+        @"
+        **error**[`ctl.io.read`]: failed to read config
 
-            - `config.toml:12:4`: referenced here
+        - `config.toml:12:4`: referenced here
 
-            - **caused by**: permission denied
-        "}
+        - **caused by**: permission denied
+        "
     );
 
     let matcher = SecretFieldMatcher::default().with_fields(["custom_a", "custom_b"]);

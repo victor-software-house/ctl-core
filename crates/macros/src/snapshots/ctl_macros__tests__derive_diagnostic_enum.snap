@@ -1,0 +1,56 @@
+---
+source: crates/macros/src/tests.rs
+expression: unparse(&enum_file)
+---
+impl ::ctl_core::diagnostic::IntoDiagnostic for ConfigError {
+    fn into_diagnostic(self) -> ::ctl_core::diagnostic::Diagnostic {
+        let __ctl_fallback_title = ::std::string::ToString::to_string(&self);
+        match self {
+            Self::Missing { key } => {
+                let (
+                    __ctl_title,
+                    __ctl_notes,
+                    __ctl_helps,
+                    __ctl_causes,
+                    __ctl_span_labels,
+                ) = {
+                    let key = &key;
+                    let _ = &key;
+                    (
+                        ::ctl_core::document::Text::plain(__ctl_fallback_title),
+                        ::std::vec::Vec::<::ctl_core::document::Text>::new(),
+                        ::std::vec::Vec::<::ctl_core::document::Text>::new(),
+                        ::std::vec::Vec::<::ctl_core::document::Text>::new(),
+                        ::std::vec::Vec::<
+                            ::core::option::Option<::ctl_core::document::Text>,
+                        >::new(),
+                    )
+                };
+                let _ = &key;
+                let _ = &__ctl_span_labels;
+                ::ctl_core::__dsl::diagnostic::DiagnosticDraft::new(
+                        "demo.missing",
+                        __ctl_title,
+                    )
+                    .severity(::ctl_core::diagnostic::Severity::Warning)
+                    .notes(__ctl_notes)
+                    .helps(__ctl_helps)
+                    .causes(__ctl_causes)
+                    .finish()
+            }
+            Self::Other(__ctl_inner) => {
+                ::ctl_core::diagnostic::IntoDiagnostic::into_diagnostic(__ctl_inner)
+            }
+        }
+    }
+}
+impl ::core::convert::From<ConfigError> for ::ctl_core::diagnostic::Diagnostic {
+    fn from(value: ConfigError) -> Self {
+        ::ctl_core::diagnostic::IntoDiagnostic::into_diagnostic(value)
+    }
+}
+impl ::core::convert::From<ConfigError> for ::ctl_core::diagnostic::DiagnosticError {
+    fn from(value: ConfigError) -> Self {
+        ::ctl_core::diagnostic::DiagnosticError::from_diagnostic(value)
+    }
+}

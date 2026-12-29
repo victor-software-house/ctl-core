@@ -78,6 +78,21 @@ pub(crate) fn parse_inline_stmts(
             });
             continue;
         }
+        if cursor.peek_punct('#')
+            && matches!(
+                cursor.peek_n(1),
+                Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::Parenthesis
+            )
+        {
+            let _ = cursor.eat_punct('#');
+            if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
+                let expr = group.stream();
+                stmts.extend(quote! {
+                    #out_ident = #out_ident.append_display(&(#expr));
+                });
+                continue;
+            }
+        }
         if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
             let expr = group.stream();
             stmts.extend(quote! {
@@ -238,8 +253,8 @@ fn lower_link_expr(url_expr: &TokenStream) -> TokenStream {
     url_expr.clone()
 }
 
-/// Shared `@if` / `@for` directive parser used across inline, document, list,
-/// table, fields, and examples contexts.
+/// Shared `@if` / `@for` / `@match` directive parser used across inline,
+/// document, list, table, fields, and examples contexts.
 pub(crate) fn parse_control<F>(
     cursor: &mut Cursor,
     diag: &mut Diagnostics,
@@ -252,7 +267,7 @@ pub(crate) fn parse_control<F>(
         .eat_punct('@')
         .map_or_else(Span::call_site, |p| p.span());
     let Some(kw) = cursor.eat_ident() else {
-        diag.error(at_span, "expected `@if` or `@for`");
+        diag.error(at_span, "expected `@if`, `@for`, or `@match`");
         return;
     };
     match kw.to_string().as_str() {
@@ -290,11 +305,58 @@ pub(crate) fn parse_control<F>(
                 for #pat in #iter { #body }
             });
         }
+        "match" => {
+            let scrutinee = parse_control_header(cursor, kw.span(), diag);
+            match parse_match_arms(cursor, kw.span(), diag, parse_body) {
+                Ok(arms) => stmts.extend(quote! { match #scrutinee { #arms } }),
+                Err((span, msg)) => diag.error(span, msg),
+            }
+        }
         other => diag.error(
             kw.span(),
-            format!("unknown directive `@{other}`; expected `@if` or `@for`"),
+            format!("unknown directive `@{other}`; expected `@if`, `@for`, or `@match`"),
         ),
     }
+}
+
+fn parse_match_arms<F>(
+    cursor: &mut Cursor,
+    kw_span: Span,
+    diag: &mut Diagnostics,
+    mut parse_body: F,
+) -> Result<TokenStream, (Span, &'static str)>
+where
+    F: FnMut(&mut Cursor, &mut Diagnostics) -> TokenStream,
+{
+    let arms_group = cursor.eat_group(Delimiter::Brace).ok_or((
+        kw_span,
+        "expected `{ pat => { ... }, ... }` body after `@match`",
+    ))?;
+    let mut arms_cursor = Cursor::new(arms_group.stream());
+    let mut arms = TokenStream::new();
+    while !arms_cursor.is_empty() {
+        let (pat, body_group) = parse_match_arm(&mut arms_cursor)?;
+        let mut body_cursor = Cursor::new(body_group.stream());
+        let body = parse_body(&mut body_cursor, diag);
+        arms.extend(quote! { #pat => { #body } });
+    }
+    Ok(arms)
+}
+
+fn parse_match_arm(cursor: &mut Cursor) -> Result<(TokenStream, Group), (Span, &'static str)> {
+    let pat_span = cursor.current_span();
+    let pat = cursor
+        .collect_until_fat_arrow()
+        .filter(|tokens| !tokens.is_empty())
+        .ok_or((pat_span, "expected `pattern => { ... }` arm in `@match`"))?;
+    let body = cursor.eat_group(Delimiter::Brace).ok_or_else(|| {
+        (
+            cursor.current_span(),
+            "expected `{ ... }` arm body after `=>` in `@match`",
+        )
+    })?;
+    let _ = cursor.eat_punct(',');
+    Ok((pat, body))
 }
 
 /// Consume an optional `else { ... }` branch after `@if`.
@@ -313,30 +375,42 @@ pub(crate) fn eat_optional_else(cursor: &mut Cursor, diag: &mut Diagnostics) -> 
     Some(else_group)
 }
 
-/// Parse either `(cond)` or unparenthesized `cond` before `{`.
+/// Parse either `(cond)` or unparenthesized `cond` before `{`, keeping tuple
+/// expressions like `(a, b)` intact.
 pub(crate) fn parse_control_header(
     cursor: &mut Cursor,
     kw_span: Span,
     diag: &mut Diagnostics,
 ) -> TokenStream {
-    let out = cursor
-        .eat_group(Delimiter::Parenthesis)
-        .map_or_else(|| cursor.eat_until_brace(), |group| group.stream());
+    let raw = cursor.eat_until_brace();
+    let out = match single_paren_stream(&raw) {
+        Some(inner) if !inner.is_empty() && !has_top_level_comma(&inner) => inner,
+        _ => raw,
+    };
     if out.is_empty() {
         diag.error(kw_span, "expected condition before `{ ... }`");
     }
     out
 }
 
-/// Parse either `(pat in iter)` or `pat in iter` before `{`.
+/// Parse either `(pat in iter)` or `pat in iter` before `{`, including tuple
+/// destructuring patterns such as `@for (a, b) in pairs`.
 pub(crate) fn parse_for_header(
     cursor: &mut Cursor,
     kw_span: Span,
     diag: &mut Diagnostics,
 ) -> Option<(TokenStream, TokenStream)> {
-    let header = cursor
-        .eat_group(Delimiter::Parenthesis)
-        .map_or_else(|| cursor.eat_until_brace(), |group| group.stream());
+    let starts_tuple_pat = matches!(
+        (cursor.peek(), cursor.peek_n(1)),
+        (Some(TokenTree::Group(group)), Some(TokenTree::Ident(ident)))
+            if group.delimiter() == Delimiter::Parenthesis && ident == "in"
+    );
+    let header = if !starts_tuple_pat && let Some(group) = cursor.eat_group(Delimiter::Parenthesis)
+    {
+        group.stream()
+    } else {
+        cursor.eat_until_brace()
+    };
     let mut pat = TokenStream::new();
     let mut iter = TokenStream::new();
     let mut found_in = false;
@@ -359,6 +433,23 @@ pub(crate) fn parse_for_header(
         return None;
     }
     Some((pat, iter))
+}
+
+fn single_paren_stream(stream: &TokenStream) -> Option<TokenStream> {
+    let mut iter = stream.clone().into_iter();
+    match (iter.next(), iter.next()) {
+        (Some(TokenTree::Group(group)), None) if group.delimiter() == Delimiter::Parenthesis => {
+            Some(group.stream())
+        }
+        _ => None,
+    }
+}
+
+fn has_top_level_comma(stream: &TokenStream) -> bool {
+    stream
+        .clone()
+        .into_iter()
+        .any(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == ','))
 }
 
 /// Resolve a DSL role identifier to its `::ctl_core::document::Role` path.

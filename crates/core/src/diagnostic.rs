@@ -2,14 +2,17 @@
 //! labels, notes, help footers, declarative error catalogs, and pluggable
 //! formatters.
 //!
-//! Enable the opt-in `diagnostics` Cargo feature to construct [`Diagnostic`]
-//! values with [`bok::Builder`], render them through `annotate-snippets` using
+//! Enable the opt-in `diagnostics` Cargo feature to construct
+//! [`struct@Diagnostic`] values with [`bok::Builder`] or derive them directly
+//! with [`derive@Diagnostic`], render them through `annotate-snippets` using
 //! ctl-core's active [`Theme`](crate::Theme), terminal width, and color
 //! policy, and serialize them into [`ErrorBody`](crate::model::ErrorBody)
 //! without breaking existing JSON envelopes.
 
 mod bridge;
 mod catalog;
+#[doc(hidden)]
+pub mod dsl;
 mod format;
 mod markdown;
 mod model;
@@ -18,8 +21,9 @@ mod sanitize;
 
 use std::num::NonZeroU8;
 
-pub use bridge::DiagnosticError;
+pub use bridge::{DiagnosticError, DiagnosticResultExt};
 pub use catalog::BuiltinError;
+pub use ctl_macros::Diagnostic;
 pub use format::{
     DefaultDiagnosticFormatter, DiagnosticDecor, DiagnosticFormatter, DiagnosticRenderConfig,
     DiagnosticStyle, HyperlinkSetting, SecretFieldMatcher,
@@ -31,10 +35,10 @@ pub(crate) use render::{ColorDecision, render_diagnostic_with_style};
 pub use sanitize::{sanitize_rich_text, sanitize_text};
 use thiserror::Error;
 
-/// Convert a domain error into a structured [`Diagnostic`].
+/// Convert a domain error into a structured [`struct@Diagnostic`].
 pub trait IntoDiagnostic {
-    /// Convert this value into a [`Diagnostic`] ready for terminal rendering
-    /// or JSON envelope serialization.
+    /// Convert this value into a [`struct@Diagnostic`] ready for terminal
+    /// rendering or JSON envelope serialization.
     fn into_diagnostic(self) -> Diagnostic;
 }
 
@@ -68,5 +72,7 @@ impl DiagnosticConfigError {
     }
 }
 
+#[cfg(test)]
+mod derive_tests;
 #[cfg(test)]
 mod tests;

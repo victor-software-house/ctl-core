@@ -35,6 +35,12 @@ impl IntoSpans for &str {
     }
 }
 
+impl IntoSpans for &&str {
+    fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
+        target.spans.push(Span::new(role, *self));
+    }
+}
+
 impl IntoSpans for String {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
         target.spans.push(Span::new(role, self));
@@ -265,18 +271,52 @@ impl Text {
 
     /// Append every span of `part` in order.
     #[must_use]
-    pub fn append(mut self, part: impl Into<Self>) -> Self {
-        self.spans.extend(part.into().spans);
+    pub fn append(self, part: impl Into<Self>) -> Self {
+        self.append_inner(part.into())
+    }
+
+    fn append_inner(mut self, part: Self) -> Self {
+        self.spans.extend(part.spans);
+        self
+    }
+
+    /// Format `value` through [`fmt::Display`] and append it as a
+    /// [`Role::Plain`] span (skipped when the formatted output is empty).
+    #[must_use]
+    pub fn append_display(self, value: &(impl fmt::Display + ?Sized)) -> Self {
+        self.append_display_inner(&value)
+    }
+
+    fn append_display_inner(mut self, value: &dyn fmt::Display) -> Self {
+        let formatted = value.to_string();
+        if !formatted.is_empty() {
+            self.spans.push(Span::plain(formatted));
+        }
         self
     }
 
     /// Append every span of `part`, upgrading [`Role::Plain`] spans to `role`
-    /// while preserving explicit inner roles.
+    /// while preserving explicit inner roles and coalescing consecutive spans
+    /// inside `part` that share the same `(role, link)`.
     #[must_use]
-    pub fn append_role(mut self, role: Role, part: impl Into<Self>) -> Self {
-        for mut span in part.into().spans {
+    pub fn append_role(self, role: Role, part: impl Into<Self>) -> Self {
+        self.append_role_inner(role, part.into())
+    }
+
+    fn append_role_inner(mut self, role: Role, part: Self) -> Self {
+        let start = self.spans.len();
+        for mut span in part.spans {
             if span.role == Role::Plain {
                 span.role = role;
+            }
+            if self.spans.len() > start
+                && span.role != Role::LineBreak
+                && let Some(prev) = self.spans.last_mut()
+                && prev.role == span.role
+                && prev.link == span.link
+            {
+                prev.text.push_str(&span.text);
+                continue;
             }
             self.spans.push(span);
         }
@@ -286,9 +326,12 @@ impl Text {
     /// Append every span of `part`, attaching `link` to each span that does not
     /// already carry its own link.
     #[must_use]
-    pub fn append_link(mut self, link: impl Borrow<Link>, part: impl Into<Self>) -> Self {
-        let target = link.borrow();
-        for mut span in part.into().spans {
+    pub fn append_link(self, link: impl Borrow<Link>, part: impl Into<Self>) -> Self {
+        self.append_link_inner(link.borrow(), part.into())
+    }
+
+    fn append_link_inner(mut self, target: &Link, part: Self) -> Self {
+        for mut span in part.spans {
             if span.link.is_none() {
                 span.link = Some(target.clone());
             }

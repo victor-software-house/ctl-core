@@ -8,12 +8,13 @@
     feature = "input-toml"
 ))]
 use std::num::NonZeroU8;
+use std::ops::Deref;
 
 use thiserror::Error;
 
-use super::model::Diagnostic;
 #[cfg(feature = "app")]
 use super::model::Severity;
+use super::{IntoDiagnostic, model::Diagnostic};
 #[cfg(any(
     feature = "input-yaml",
     feature = "input-json",
@@ -35,25 +36,87 @@ use crate::app::CommandError;
     feature = "input-toml"
 ))]
 use crate::{
-    document::Text,
+    document::{Text, text},
     input::{InputError, LeadingContext, Problem},
 };
 
 /// Typed wrapper returning a [`Diagnostic`] through `Result<_,
 /// DiagnosticError>` without losing its structured payload.
+///
+/// The inner [`Diagnostic`] is boxed so `Result<T, DiagnosticError>` stays
+/// pointer-sized on the happy path.
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 #[error("{0}")]
-pub struct DiagnosticError(pub Diagnostic);
+pub struct DiagnosticError(Box<Diagnostic>);
+
+impl DiagnosticError {
+    /// Wrap any [`IntoDiagnostic`] value as a [`DiagnosticError`].
+    #[must_use]
+    pub fn from_diagnostic(value: impl IntoDiagnostic) -> Self {
+        Self(Box::new(value.into_diagnostic()))
+    }
+
+    /// Borrow the underlying [`Diagnostic`].
+    #[must_use]
+    pub fn diagnostic(&self) -> &Diagnostic {
+        &self.0
+    }
+
+    /// Unwrap the underlying [`Diagnostic`].
+    #[must_use]
+    pub fn into_diagnostic(self) -> Diagnostic {
+        *self.0
+    }
+}
+
+impl AsRef<Diagnostic> for DiagnosticError {
+    fn as_ref(&self) -> &Diagnostic {
+        &self.0
+    }
+}
+
+impl Deref for DiagnosticError {
+    type Target = Diagnostic;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 impl From<Diagnostic> for DiagnosticError {
     fn from(diagnostic: Diagnostic) -> Self {
-        Self(diagnostic)
+        Self(Box::new(diagnostic))
     }
 }
 
 impl From<DiagnosticError> for Diagnostic {
     fn from(error: DiagnosticError) -> Self {
-        error.0
+        *error.0
+    }
+}
+
+impl IntoDiagnostic for DiagnosticError {
+    fn into_diagnostic(self) -> Diagnostic {
+        *self.0
+    }
+}
+
+/// Extension methods lifting `Result<T, E>` where `E: IntoDiagnostic` into
+/// `Result<T, DiagnosticError>` so handlers can propagate structured
+/// diagnostics through `?` into `anyhow::Result<T>` and [`App::run`](crate::App::run).
+pub trait DiagnosticResultExt<T> {
+    /// Convert the `Err` branch into a [`DiagnosticError`] preserving code,
+    /// severity, exit code, source spans, notes, helps, and causes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DiagnosticError`] converted from the underlying `Err` value.
+    fn into_diagnostic_err(self) -> Result<T, DiagnosticError>;
+}
+
+impl<T, E: IntoDiagnostic> DiagnosticResultExt<T> for Result<T, E> {
+    fn into_diagnostic_err(self) -> Result<T, DiagnosticError> {
+        self.map_err(DiagnosticError::from_diagnostic)
     }
 }
 
@@ -199,16 +262,11 @@ fn input_catalog_entry(error: &InputError) -> BuiltinError {
 fn input_title(error: &InputError) -> Text {
     match error.problems.as_slice() {
         [single] if single.field.is_empty() => Text::plain(single.message.as_str()),
-        [single] => Text::new()
-            .code(single.field.as_str())
-            .text(": ")
-            .text(single.message.as_str()),
+        [single] => text! { code(single.field.as_str()) ": " (single.message.as_str()) },
         many => {
             let count = many.len();
             let noun = if count == 1 { "problem" } else { "problems" };
-            Text::new()
-                .code(error.name.as_str())
-                .text(format!(" has {count} {noun}"))
+            text! { code(error.name.as_str()) " has " #(count) " " (noun) }
         }
     }
 }
@@ -232,10 +290,7 @@ fn problem_to_span(
     let label = if problem.field.is_empty() {
         Text::plain(problem.message.as_str())
     } else {
-        Text::new()
-            .code(problem.field.as_str())
-            .text(": ")
-            .text(problem.message.as_str())
+        text! { code(problem.field.as_str()) ": " (problem.message.as_str()) }
     };
     let visibility = if secrets.is_secret(&problem.field) {
         SpanVisibility::Redacted

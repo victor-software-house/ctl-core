@@ -5,6 +5,9 @@
 //! onto real documented Rust symbols for live autocomplete, hover docs,
 //! semantic highlighting, and go-to-definition.
 
+#[cfg(feature = "diagnostics")]
+pub use crate::diagnostic::dsl as diagnostic;
+
 /// Completion items surfaced by `rust-analyzer` inside `doc!`, `skill!`, and
 /// `topic!` invocations.
 pub mod completions {

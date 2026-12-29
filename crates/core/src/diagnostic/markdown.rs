@@ -1,140 +1,162 @@
 //! Semantic [`Document`] projection for [`Diagnostic`], preserving inline
-//! [`Role`]s, links, redacted/sanitized source excerpts, span locations, and
-//! footer breadcrumbs.
+//! [`Role`](crate::document::Role)s, links, redacted/sanitized source excerpts,
+//! span locations, and footer breadcrumbs.
 
-use std::fmt::Write as _;
+use std::fmt;
 
 use super::{
     model::Diagnostic,
     render::{PreparedSource, prepare_sources},
     sanitize::{sanitize_rich_text, sanitize_text},
 };
-use crate::document::{CodeBlock, Document, Link, List, Role, Text};
+use crate::document::{Document, Link, Text, doc, text};
 
 /// Number of surrounding context lines shown above and below an annotated span
 /// in Markdown source excerpts.
 const MARKDOWN_SNIPPET_CONTEXT_LINES: usize = 2;
 
+/// Displayable `path[:line[:column]]` coordinate pair.
+#[derive(Clone, Copy)]
+struct SourceOrigin<'a> {
+    path: &'a str,
+    coords: (Option<usize>, Option<usize>),
+}
+
+impl fmt::Display for SourceOrigin<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.path)?;
+        match self.coords {
+            (Some(line), Some(column)) => write!(f, ":{line}:{column}"),
+            (Some(line), None) => write!(f, ":{line}"),
+            (None, Some(_) | None) => Ok(()),
+        }
+    }
+}
+
 /// Project `diagnostic` into a semantic [`Document`].
 pub(super) fn diagnostic_to_document(diagnostic: &Diagnostic) -> Document {
-    let mut doc = Document::new().paragraph(header_paragraph(diagnostic));
     let (prepared_sources, orphan_origins) = prepare_sources(diagnostic);
+    let has_footers = !diagnostic.causes().is_empty()
+        || !diagnostic.notes().is_empty()
+        || !diagnostic.helps().is_empty();
 
-    for prepared in &prepared_sources {
-        let first_loc = prepared.spans.first().and_then(|(idx, _)| {
-            diagnostic
-                .spans()
-                .get(*idx)
-                .map(|span| format_origin(&prepared.name, diagnostic.resolve_span_coords(span)))
-        });
-        doc = doc.paragraph(Text::new().code(first_loc.unwrap_or_else(|| prepared.name.clone())));
-        let excerpt = extract_markdown_excerpt(diagnostic, prepared);
-        if !excerpt.is_empty() {
-            doc = doc.code(CodeBlock::new("", excerpt));
-        }
-        let mut entries = List::bullets();
-        let mut has_entries = false;
-        for (idx, _) in &prepared.spans {
-            if let Some(span) = diagnostic.spans().get(*idx) {
-                let loc = format_origin(&prepared.name, diagnostic.resolve_span_coords(span));
-                entries = entries.entry(span_bullet(loc, span.label()));
-                has_entries = true;
+    doc! {
+        p { (header_paragraph(diagnostic)) }
+
+        @for prepared in &prepared_sources {
+            p { code { #(first_origin(diagnostic, prepared)) } }
+            @if let Some(excerpt) = extract_markdown_excerpt(diagnostic, prepared) {
+                code_block(verbatim "") { excerpt }
+            }
+            @if !prepared.spans.is_empty() {
+                ul {
+                    @for (span_idx, _) in &prepared.spans {
+                        @if let Some(span) = diagnostic.spans().get(*span_idx) {
+                            li {
+                                (span_bullet(
+                                    SourceOrigin {
+                                        path: &prepared.name,
+                                        coords: diagnostic.resolve_span_coords(span),
+                                    },
+                                    span.label(),
+                                ))
+                            }
+                        }
+                    }
+                }
             }
         }
-        if has_entries {
-            doc = doc.list(entries);
+
+        @if !orphan_origins.is_empty() {
+            ul {
+                @for orphan in &orphan_origins {
+                    li {
+                        (span_bullet(
+                            SourceOrigin {
+                                path: &orphan.path,
+                                coords: (orphan.line, orphan.column),
+                            },
+                            diagnostic
+                                .spans()
+                                .get(orphan.span_idx)
+                                .and_then(|span| span.label()),
+                        ))
+                    }
+                }
+            }
+        }
+
+        @if has_footers {
+            ul {
+                @for cause in diagnostic.causes() {
+                    li { strong("caused by") ": " (sanitize_rich_text(cause)) }
+                }
+                @for note in diagnostic.notes() {
+                    li { strong("note") ": " (sanitize_rich_text(note)) }
+                }
+                @for help in diagnostic.helps() {
+                    li { strong("help") ": " (sanitize_rich_text(help)) }
+                }
+            }
         }
     }
+}
 
-    if !orphan_origins.is_empty() {
-        let mut entries = List::bullets();
-        for orphan in &orphan_origins {
-            let loc = format_origin(&orphan.path, (orphan.line, orphan.column));
-            let label = diagnostic
-                .spans()
-                .get(orphan.span_idx)
-                .and_then(|span| span.label());
-            entries = entries.entry(span_bullet(loc, label));
-        }
-        doc = doc.list(entries);
-    }
-
-    if let Some(footers) = footer_list(diagnostic) {
-        doc = doc.list(footers);
-    }
-    doc
+fn first_origin<'a>(diagnostic: &Diagnostic, prepared: &'a PreparedSource) -> SourceOrigin<'a> {
+    prepared
+        .spans
+        .first()
+        .and_then(|(idx, _)| diagnostic.spans().get(*idx))
+        .map_or(
+            SourceOrigin {
+                path: &prepared.name,
+                coords: (None, None),
+            },
+            |span| SourceOrigin {
+                path: &prepared.name,
+                coords: diagnostic.resolve_span_coords(span),
+            },
+        )
 }
 
 fn header_paragraph(diagnostic: &Diagnostic) -> Text {
     let sev = diagnostic.severity().as_str();
     let code = sanitize_text(diagnostic.code());
-    let mut header = Text::new().strong(sev);
-    if !code.is_empty() {
-        header = header.text("[");
-        if let Some(link) = diagnostic
-            .url()
-            .map(sanitize_text)
-            .and_then(|raw| Link::new(raw).ok())
-        {
-            header = header.link(Role::Code, code, link);
-        } else {
-            header = header.code(code);
+    let link = diagnostic
+        .url()
+        .map(sanitize_text)
+        .and_then(|raw| Link::new(raw).ok());
+    let title = sanitize_rich_text(diagnostic.title());
+
+    text! {
+        strong(sev)
+        @if !code.is_empty() {
+            "["
+            @match link {
+                Some(url) => { link(url) { code(code.as_str()) } }
+                None => { code(code.as_str()) }
+            }
+            "]"
         }
-        header = header.text("]");
+        ": "
+        (title)
     }
-    header
-        .text(": ")
-        .append(sanitize_rich_text(diagnostic.title()))
 }
 
-fn span_bullet(location: String, label: Option<&Text>) -> Text {
-    let mut line = Text::new().code(location);
-    if let Some(text) = label
-        && !text.is_empty()
-    {
-        line = line.text(": ").append(sanitize_rich_text(text));
+fn span_bullet(origin: SourceOrigin<'_>, label: Option<&Text>) -> Text {
+    text! {
+        code { #(origin) }
+        @if let Some(text) = label.filter(|value| !value.is_empty()) {
+            ": " (sanitize_rich_text(text))
+        }
     }
-    line
 }
 
-fn footer_list(diagnostic: &Diagnostic) -> Option<List> {
-    let mut footers = List::bullets();
-    let mut has_footers = false;
-    for cause in diagnostic.causes() {
-        footers = footers.entry(
-            Text::new()
-                .strong("caused by")
-                .text(": ")
-                .append(sanitize_rich_text(cause)),
-        );
-        has_footers = true;
-    }
-    for note in diagnostic.notes() {
-        footers = footers.entry(
-            Text::new()
-                .strong("note")
-                .text(": ")
-                .append(sanitize_rich_text(note)),
-        );
-        has_footers = true;
-    }
-    for help in diagnostic.helps() {
-        footers = footers.entry(
-            Text::new()
-                .strong("help")
-                .text(": ")
-                .append(sanitize_rich_text(help)),
-        );
-        has_footers = true;
-    }
-    has_footers.then_some(footers)
-}
-
-fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) -> String {
+fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) -> Option<String> {
     let text = prepared.sanitized.text.as_str();
     let lines: Vec<&str> = text.lines().collect();
     if lines.is_empty() {
-        return String::new();
+        return None;
     }
     let mut line_starts = Vec::with_capacity(lines.len());
     let mut offset = 0usize;
@@ -147,13 +169,16 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
     }
 
     let last_line = lines.len().saturating_sub(1);
-    let mut windows: Vec<(usize, usize)> = Vec::new();
-    for (span_idx, _) in &prepared.spans {
-        if let Some(raw_range) = diagnostic
-            .spans()
-            .get(*span_idx)
-            .and_then(|span| span.range().cloned())
-        {
+    let mut windows: Vec<(usize, usize)> = prepared
+        .spans
+        .iter()
+        .filter_map(|(span_idx, _)| {
+            diagnostic
+                .spans()
+                .get(*span_idx)
+                .and_then(|span| span.range().cloned())
+        })
+        .map(|raw_range| {
             let remapped = prepared.sanitized.remap_span(raw_range);
             let start_byte = remapped.start.min(text.len());
             let end_byte = remapped
@@ -163,14 +188,14 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
                 .min(text.len());
             let start_line = line_index_for_byte(&line_starts, start_byte).min(last_line);
             let end_line = line_index_for_byte(&line_starts, end_byte).min(last_line);
-            windows.push((
+            (
                 start_line.saturating_sub(MARKDOWN_SNIPPET_CONTEXT_LINES),
                 end_line
                     .saturating_add(MARKDOWN_SNIPPET_CONTEXT_LINES)
                     .min(last_line),
-            ));
-        }
-    }
+            )
+        })
+        .collect();
 
     windows.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::with_capacity(windows.len());
@@ -193,7 +218,7 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
             selected.extend_from_slice(slice);
         }
     }
-    selected.join("\n")
+    (!selected.is_empty()).then(|| selected.join("\n"))
 }
 
 fn line_index_for_byte(line_starts: &[usize], byte: usize) -> usize {
@@ -201,15 +226,4 @@ fn line_index_for_byte(line_starts: &[usize], byte: usize) -> usize {
         Ok(idx) => idx,
         Err(next) => next.saturating_sub(1),
     }
-}
-
-fn format_origin(path: &str, coords: (Option<usize>, Option<usize>)) -> String {
-    let mut out = path.to_owned();
-    if let Some(line) = coords.0 {
-        let _ = write!(out, ":{line}");
-        if let Some(column) = coords.1 {
-            let _ = write!(out, ":{column}");
-        }
-    }
-    out
 }

@@ -442,7 +442,7 @@ where
                 error
                     .chain()
                     .find_map(|cause| cause.downcast_ref::<DiagnosticError>())
-                    .map(|wrapped| wrapped.0.clone())
+                    .map(|wrapped| wrapped.diagnostic().clone())
             })
             .map(|diagnostic| match CommandError::find(error) {
                 Some(failure) => diagnostic.with_exit_code(failure.exit_status()),

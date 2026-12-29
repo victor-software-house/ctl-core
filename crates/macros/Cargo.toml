@@ -24,6 +24,7 @@ workspace = true
 litrs.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true
+syn = { workspace = true, features = ["derive", "printing"] }
 unindent.workspace = true
 
 [dev-dependencies]
@@ -31,4 +32,3 @@ indoc.workspace = true
 insta.workspace = true
 prettyplease.workspace = true
 rstest.workspace = true
-syn.workspace = true

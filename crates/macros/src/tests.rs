@@ -13,6 +13,7 @@ use syn::{File, parse2};
 
 use crate::{
     cursor::Diagnostics,
+    diagnostic::expand as expand_diagnostic,
     parse_doc::expand_doc,
     parse_inline::expand_text,
     parse_skill::expand_skill,
@@ -387,4 +388,98 @@ fn code_block_and_verbatim_diagnostics_recover_into_valid_rust(
         expected,
         "macro should emit exact compile_error diagnostics for malformed code_block/verbatim bodies"
     );
+}
+
+#[rstest]
+fn text_and_doc_macros_expand_at_match_and_display_splice() {
+    let text_expanded = expand_text(quote! {
+        code { #(path) ":" #(line) ":" #(col) }
+        @match mode {
+            Mode::Error => { error("error") }
+            Mode::Warning => { warning("warning") }
+        }
+    });
+    assert_snapshot!(
+        "text_at_match_and_display_splice",
+        format_tokens(&text_expanded)
+    );
+
+    let doc_expanded = expand_doc(quote! {
+        @match state {
+            State::Empty => { p { muted("none") } }
+            State::Items(items) => {
+                ul {
+                    @for item in items {
+                        li { code { #(item.path) ":" #(item.line) } }
+                    }
+                }
+            }
+        }
+    });
+    assert_snapshot!(
+        "doc_at_match_and_display_splice",
+        format_tokens(&doc_expanded)
+    );
+}
+
+#[rstest]
+fn derive_diagnostic_expands_struct_and_enum_cleanly() {
+    let struct_expanded = expand_diagnostic(quote! {
+        #[diagnostic(
+            code = "demo.port",
+            severity = error,
+            exit_code = 2,
+            url = "https://example.test/docs/port",
+            title { "bad port " code { #(host) ":" #(port) } },
+            help { "use a non-zero port" },
+        )]
+        struct BadPort<'a> {
+            host: &'a str,
+            port: u16,
+            #[diagnostic(source_text)]
+            source: SourceText,
+            #[diagnostic(primary_span, label { "port " code { #(port) } })]
+            span: LabeledSpan,
+        }
+    });
+    let file: File = parse2(struct_expanded).expect("struct derive emits valid Rust");
+    assert_snapshot!("derive_diagnostic_struct", unparse(&file));
+
+    let enum_expanded = expand_diagnostic(quote! {
+        enum ConfigError {
+            #[diagnostic(code = "demo.missing", severity = warning)]
+            Missing { key: String },
+            #[diagnostic(transparent)]
+            Other(DiagnosticError),
+        }
+    });
+    let enum_file: File = parse2(enum_expanded).expect("enum derive emits valid Rust");
+    assert_snapshot!("derive_diagnostic_enum", unparse(&enum_file));
+}
+
+#[rstest]
+#[case::missing_code(
+    quote! { struct MissingCode { value: u32 } },
+    r#"missing `#[diagnostic(code = "...")]` or `#[diagnostic(code)]` field"#
+)]
+#[case::bad_transparent_arity(
+    quote! { #[diagnostic(transparent)] struct TwoFields(u32, u32); },
+    "`#[diagnostic(transparent)]` requires a struct or variant with exactly one field"
+)]
+#[case::label_without_span(
+    quote! {
+        #[diagnostic(code = "demo.x")]
+        struct BadLabel {
+            #[diagnostic(label { "oops" })]
+            x: u32,
+        }
+    },
+    "`label { ... }` must accompany `span`, `primary_span`, or `secondary_span`"
+)]
+fn derive_diagnostic_rejects_invalid_attributes(
+    #[case] input: TokenStream,
+    #[case] expected: &str,
+) {
+    let expanded = expand_diagnostic(input);
+    assert_eq!(compile_errors(&expanded), vec![expected]);
 }

@@ -1,0 +1,42 @@
+---
+source: crates/macros/src/tests.rs
+expression: format_tokens(&text_expanded)
+---
+fn __expanded() {
+    {
+        let mut __ctl_text = ::ctl_core::document::Text::new();
+        let _: fn() = || {
+            let _ = ::ctl_core::__dsl::inline::code;
+        };
+        __ctl_text = __ctl_text
+            .append_role(
+                ::ctl_core::document::Role::Code,
+                {
+                    let mut __ctl_inner = ::ctl_core::document::Text::new();
+                    __ctl_inner = __ctl_inner.append_display(&(path));
+                    __ctl_inner = __ctl_inner.text(":");
+                    __ctl_inner = __ctl_inner.append_display(&(line));
+                    __ctl_inner = __ctl_inner.text(":");
+                    __ctl_inner = __ctl_inner.append_display(&(col));
+                    __ctl_inner
+                },
+            );
+        match mode {
+            Mode::Error => {
+                let _: fn() = || {
+                    let _ = ::ctl_core::__dsl::inline::error;
+                };
+                __ctl_text = __ctl_text
+                    .append_spans(::ctl_core::document::Role::Error, "error");
+            }
+            Mode::Warning => {
+                let _: fn() = || {
+                    let _ = ::ctl_core::__dsl::inline::warning;
+                };
+                __ctl_text = __ctl_text
+                    .append_spans(::ctl_core::document::Role::Warning, "warning");
+            }
+        }
+        __ctl_text
+    }
+}

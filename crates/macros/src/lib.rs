@@ -10,6 +10,7 @@
 //! Re-exported by `ctl-core` under its `document` and `skill` features.
 
 mod cursor;
+mod diagnostic;
 mod parse_doc;
 mod parse_doc_structured;
 mod parse_inline;
@@ -21,6 +22,14 @@ mod validate;
 mod tests;
 
 use proc_macro::TokenStream;
+
+/// Derive `ctl_core::diagnostic::IntoDiagnostic`, `From<Self> for Diagnostic`,
+/// and `From<Self> for DiagnosticError` on a struct or enum using the shared
+/// `text!` inline semantic DSL.
+#[proc_macro_derive(Diagnostic, attributes(diagnostic))]
+pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
+    diagnostic::expand(input.into()).into()
+}
 
 /// Build a semantic `ctl_core::document::Text` inline sequence in natural
 /// left-to-right reading order.

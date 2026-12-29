@@ -288,7 +288,7 @@ fn parse_list_entries(
             } else {
                 diag.error(
                     ident.span(),
-                    format!("expected `li`, `@if`, or `@for`, found `{ident}`"),
+                    format!("expected `li`, `@if`, `@for`, or `@match`, found `{ident}`"),
                 );
             }
             continue;

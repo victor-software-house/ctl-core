@@ -1,25 +1,28 @@
+use insta::assert_snapshot;
+use rstest::rstest;
+
 use super::*;
 
-#[test]
-fn service_mechanism_labels_and_default_platform_match_target_os() {
-    assert_eq!(
-        ServiceMechanism::BundledSmAppService.as_str(),
-        "sm_app_service"
-    );
-    assert_eq!(ServiceMechanism::LaunchAgent.as_str(), "launchd");
-    assert_eq!(ServiceMechanism::SystemdUser.as_str(), "systemd-user");
-    assert_eq!(
-        serde_json::to_string(&ServiceMechanism::BundledSmAppService).unwrap(),
-        r#""sm_app_service""#
-    );
-    assert_eq!(
-        serde_json::to_string(&ServiceMechanism::LaunchAgent).unwrap(),
-        r#""launchd""#
-    );
-    assert_eq!(
-        serde_json::to_string(&ServiceMechanism::SystemdUser).unwrap(),
-        r#""systemd-user""#
-    );
+#[rstest]
+#[case::bundled_sm_app_service(
+    ServiceMechanism::BundledSmAppService,
+    "sm_app_service",
+    r#""sm_app_service""#
+)]
+#[case::launch_agent(ServiceMechanism::LaunchAgent, "launchd", r#""launchd""#)]
+#[case::systemd_user(ServiceMechanism::SystemdUser, "systemd-user", r#""systemd-user""#)]
+fn service_mechanism_labels_and_json_match_canonical_wire_names(
+    #[case] mechanism: ServiceMechanism,
+    #[case] expected_label: &str,
+    #[case] expected_json: &str,
+) {
+    assert_eq!(mechanism.as_str(), expected_label);
+    let json = serde_json::to_string(&mechanism).expect("serialize ServiceMechanism");
+    assert_eq!(json, expected_json);
+}
+
+#[rstest]
+fn default_platform_mechanism_matches_target_os() {
     let expected = if cfg!(target_os = "macos") {
         ServiceMechanism::LaunchAgent
     } else {
@@ -28,7 +31,7 @@ fn service_mechanism_labels_and_default_platform_match_target_os() {
     assert_eq!(default_platform_mechanism(), expected);
 }
 
-#[test]
+#[rstest]
 fn install_and_uninstall_reports_present_expected_fields() {
     let installed = McpServiceInstall {
         label: "toy-mcp-v1".to_owned(),
@@ -37,16 +40,17 @@ fn install_and_uninstall_reports_present_expected_fields() {
         mechanism: ServiceMechanism::SystemdUser,
         status: "installed".to_owned(),
     };
-    assert_eq!(
-        installed.present(),
-        Document::new().fields(
-            Fields::new()
-                .row("label", "toy-mcp-v1")
-                .row("mechanism", "systemd-user")
-                .row("status", "installed")
-                .row("socket_name", "mcp")
-                .row("socket_path", "/tmp/toy/toy-mcp.sock"),
-        )
+    assert_snapshot!(
+        installed.present().to_markdown(),
+        @"
+        | field | value |
+        | --- | --- |
+        | label | toy-mcp-v1 |
+        | mechanism | systemd-user |
+        | status | installed |
+        | socket_name | mcp |
+        | socket_path | /tmp/toy/toy-mcp.sock |
+        "
     );
 
     let removed = McpServiceUninstall {
@@ -54,18 +58,19 @@ fn install_and_uninstall_reports_present_expected_fields() {
         socket_path: PathBuf::from("/tmp/toy/toy-mcp.sock"),
         mechanism: ServiceMechanism::LaunchAgent,
     };
-    assert_eq!(
-        removed.present(),
-        Document::new().fields(
-            Fields::new()
-                .row("label", "toy-mcp-v1")
-                .row("mechanism", "launchd")
-                .row("socket_path", "/tmp/toy/toy-mcp.sock"),
-        )
+    assert_snapshot!(
+        removed.present().to_markdown(),
+        @"
+        | field | value |
+        | --- | --- |
+        | label | toy-mcp-v1 |
+        | mechanism | launchd |
+        | socket_path | /tmp/toy/toy-mcp.sock |
+        "
     );
 }
 
-#[test]
+#[rstest]
 fn map_install_error_distinguishes_approval_required_from_service_errors() {
     let approval = map_install_error(InstallError::ApprovalRequired {
         label: "com.example.mcp".to_owned(),
@@ -85,7 +90,7 @@ fn map_install_error_distinguishes_approval_required_from_service_errors() {
     );
 }
 
-#[test]
+#[rstest]
 fn install_service_rejects_invalid_service_label_before_touching_host() {
     let config = McpDaemonConfig::builder()
         .runtime_dir("/tmp/ctl-core-unit")

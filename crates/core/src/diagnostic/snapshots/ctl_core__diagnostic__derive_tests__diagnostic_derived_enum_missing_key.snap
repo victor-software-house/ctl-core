@@ -1,0 +1,7 @@
+---
+source: crates/core/src/diagnostic/derive_tests.rs
+expression: diag.to_markdown()
+---
+**warning**[`demo.config.missing`]: missing key `token` in `app.toml`
+
+- **help**: add `token` to `app.toml`
