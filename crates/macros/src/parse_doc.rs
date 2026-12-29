@@ -42,16 +42,16 @@ pub(crate) fn try_parse_doc_prefix(
         parse_control(cursor, diag, stmts, |inner, inner_diag| {
             parse_doc_blocks(inner, doc_ident, inner_diag)
         });
-        return true;
-    }
-    if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
+        true
+    } else if let Some(group) = cursor.eat_group(Delimiter::Parenthesis) {
         let expr = group.stream();
         stmts.extend(quote! {
             #doc_ident = #doc_ident.extend(#expr);
         });
-        return true;
+        true
+    } else {
+        false
     }
-    false
 }
 
 /// Parse zero or more document blocks and emit statements updating `doc_ident`.

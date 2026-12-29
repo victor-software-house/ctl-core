@@ -2,19 +2,18 @@
 
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
+use syn::{Generics, Ident};
 
 use super::parse::{
-    ContainerSpec, DiagnosticBody, DiagnosticModel, ExitCodeExpr, FieldBinding, FieldRole,
-    FieldShape, RecordSpec, SeverityExpr, SpanRoleOverride, StaticSeverity, StructuredSpec,
-    UrlExpr, VariantSpec,
+    ContainerSpec, DiagnosticBody, ExitCodeExpr, FieldBinding, FieldRole, FieldShape, RecordSpec,
+    SeverityExpr, SpanRoleOverride, StaticSeverity, StructuredSpec, UrlExpr, VariantSpec,
 };
 
 /// Emit `IntoDiagnostic`, `From<Self> for Diagnostic`, and `From<Self> for
-/// DiagnosticError` for `model`.
-pub(crate) fn emit(model: &DiagnosticModel) -> TokenStream {
-    let ident = &model.ident;
-    let (impl_generics, ty_generics, where_clause) = model.generics.split_for_impl();
-    let into_body = match &model.body {
+/// DiagnosticError` for a derived item.
+pub(crate) fn emit(ident: &Ident, generics: &Generics, body: &DiagnosticBody) -> TokenStream {
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+    let into_body = match body {
         DiagnosticBody::Struct(record) => emit_struct_body(record),
         DiagnosticBody::Enum(variants) => emit_enum_body(variants),
     };
@@ -158,7 +157,7 @@ fn emit_ref_rebind(bindings: &[FieldBinding]) -> TokenStream {
 fn emit_transparent_pattern(
     path: TokenStream,
     shape: FieldShape,
-    member: Option<&syn::Ident>,
+    member: Option<&Ident>,
 ) -> TokenStream {
     match shape {
         FieldShape::Tuple => quote!(#path(__ctl_inner)),

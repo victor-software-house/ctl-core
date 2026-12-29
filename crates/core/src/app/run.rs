@@ -592,16 +592,15 @@ where
                 {
                     let skill_active = self.skill_enabled.is_enabled()
                         && command.find_subcommand("skill").is_none();
-                    if !skill_active {
-                        return None;
-                    }
-                    #[cfg(feature = "describe")]
-                    if self.describe_enabled.is_enabled()
-                        && command.find_subcommand("describe").is_none()
-                    {
-                        return Some(AgentHelp::for_bin_with_describe(&self.bin));
-                    }
-                    Some(AgentHelp::for_bin(&self.bin))
+                    skill_active.then(|| {
+                        #[cfg(feature = "describe")]
+                        if self.describe_enabled.is_enabled()
+                            && command.find_subcommand("describe").is_none()
+                        {
+                            return AgentHelp::for_bin_with_describe(&self.bin);
+                        }
+                        AgentHelp::for_bin(&self.bin)
+                    })
                 }
                 #[cfg(not(feature = "skill"))]
                 {
