@@ -3,20 +3,13 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{
-    Attribute, Data, DeriveInput, Error, Expr, Fields, Generics, Ident, LitInt, LitStr, Result,
-    Token, braced, parenthesized,
+    Attribute, Data, Error, Expr, Fields, Ident, LitInt, LitStr, Result, Token, braced,
+    parenthesized,
     parse::{Parse, ParseStream},
     spanned::Spanned as _,
 };
 
 use crate::{cursor::Diagnostics, parse_inline::parse_inline_block};
-
-/// Parsed and validated model ready for pure token emission.
-pub(crate) struct DiagnosticModel {
-    pub(crate) ident: Ident,
-    pub(crate) generics: Generics,
-    pub(crate) body: DiagnosticBody,
-}
 
 /// Struct or enum body of a derived `Diagnostic`.
 pub(crate) enum DiagnosticBody {
@@ -165,18 +158,18 @@ impl<T> AttrSlot<T> {
     }
 }
 
-/// Parse `DeriveInput` into a validated [`DiagnosticModel`].
-pub(crate) fn parse_input(input: DeriveInput) -> Result<DiagnosticModel> {
-    let body = match input.data {
-        Data::Struct(data) => DiagnosticBody::Struct(parse_record(
-            &input.attrs,
+/// Parse derive attributes and body into a validated [`DiagnosticBody`].
+pub(crate) fn parse_body(attrs: &[Attribute], ident: &Ident, data: Data) -> Result<DiagnosticBody> {
+    match data {
+        Data::Struct(data) => Ok(DiagnosticBody::Struct(parse_record(
+            attrs,
             &data.fields,
-            input.ident.span(),
-        )?),
+            ident.span(),
+        )?)),
         Data::Enum(data) => {
-            if has_diagnostic_attrs(&input.attrs) {
+            if has_diagnostic_attrs(attrs) {
                 return Err(Error::new(
-                    input.ident.span(),
+                    ident.span(),
                     "`#[diagnostic(...)]` attributes belong on each enum variant, not the enum itself",
                 ));
             }
@@ -192,21 +185,13 @@ pub(crate) fn parse_input(input: DeriveInput) -> Result<DiagnosticModel> {
                     })
                 })
                 .collect::<Result<Vec<_>>>()?;
-            DiagnosticBody::Enum(variants)
+            Ok(DiagnosticBody::Enum(variants))
         }
-        Data::Union(data) => {
-            return Err(Error::new_spanned(
-                data.union_token,
-                "`#[derive(Diagnostic)]` does not support unions",
-            ));
-        }
-    };
-
-    Ok(DiagnosticModel {
-        ident: input.ident,
-        generics: input.generics,
-        body,
-    })
+        Data::Union(data) => Err(Error::new_spanned(
+            data.union_token,
+            "`#[derive(Diagnostic)]` does not support unions",
+        )),
+    }
 }
 
 fn has_diagnostic_attrs(attrs: &[Attribute]) -> bool {

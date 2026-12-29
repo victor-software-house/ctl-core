@@ -10,10 +10,7 @@ use crate::{
         emit_const_static_setter, probe_glob, probe_symbol,
     },
     parse_doc::{is_ident, parse_known_block},
-    parse_inline::{
-        eat_optional_else, parse_control, parse_control_header, parse_for_header,
-        parse_inline_block,
-    },
+    parse_inline::{ControlDirective, parse_control, parse_control_directive, parse_inline_block},
     parse_topic::{expect_colon, parse_string_map, parse_topic_body},
     validate::{validate_non_empty, validate_unique_topic_names},
 };
@@ -398,19 +395,19 @@ fn parse_external_topics(
         state.topics_stmts.extend(quote! {
             #topics_ident.extend([#(#items),*]);
         });
-        return;
+    } else {
+        let expr = cursor.collect_until_sep();
+        if expr.is_empty() {
+            diag.error(
+                span,
+                "expected `topics [topic_a(), topic_b()]` or `topics: iter`",
+            );
+        } else {
+            state.topics_stmts.extend(quote! {
+                #topics_ident.extend(#expr);
+            });
+        }
     }
-    let expr = cursor.collect_until_sep();
-    if expr.is_empty() {
-        diag.error(
-            span,
-            "expected `topics [topic_a(), topic_b()]` or `topics: iter`",
-        );
-        return;
-    }
-    state.topics_stmts.extend(quote! {
-        #topics_ident.extend(#expr);
-    });
 }
 
 fn parse_examples_block(
@@ -535,45 +532,42 @@ fn parse_example_invocation(cursor: &mut Cursor, diag: &mut Diagnostics) -> Toke
 }
 
 fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut Diagnostics) {
-    let at_span = cursor
-        .eat_punct('@')
-        .map_or_else(Span::call_site, |p| p.span());
-    let Some(kw) = cursor.eat_ident() else {
-        diag.error(at_span, "expected `@if` or `@for`");
+    let Some(directive) = parse_control_directive(cursor, diag) else {
         return;
     };
-    match kw.to_string().as_str() {
-        "if" => {
-            let cond = parse_control_header(cursor, kw.span(), diag);
-            let Some(then_group) = cursor.eat_group(Delimiter::Brace) else {
-                diag.error(kw.span(), "expected `{ ... }` after `@if`");
-                return;
-            };
+    match directive {
+        ControlDirective::If {
+            cond,
+            then_group,
+            else_group,
+        } => {
             let mut then_state = SkillState::default();
-            let mut then_c = Cursor::new(then_group.stream());
-            parse_skill_entries(&mut then_c, &mut then_state, diag);
-            if let Some(else_group) = eat_optional_else(cursor, diag) {
-                let mut else_state = SkillState::default();
-                let mut else_c = Cursor::new(else_group.stream());
-                parse_skill_entries(&mut else_c, &mut else_state, diag);
-                state.merge_if_else(&cond, then_state, else_state, diag);
-            } else {
-                state.merge_wrapped(then_state, diag, |stmts| quote!(if #cond { #stmts }));
+            parse_skill_entries(&mut Cursor::new(then_group.stream()), &mut then_state, diag);
+            match else_group {
+                Some(group) => {
+                    let mut else_state = SkillState::default();
+                    parse_skill_entries(&mut Cursor::new(group.stream()), &mut else_state, diag);
+                    state.merge_if_else(&cond, then_state, else_state, diag);
+                }
+                None => state.merge_wrapped(then_state, diag, |stmts| quote!(if #cond { #stmts })),
             }
         }
-        "for" => {
-            let Some((pat, iter)) = parse_for_header(cursor, kw.span(), diag) else {
-                return;
-            };
-            let Some(body_group) = cursor.eat_group(Delimiter::Brace) else {
-                diag.error(kw.span(), "expected `{ ... }` after `@for`");
-                return;
-            };
+        ControlDirective::For {
+            pat,
+            iter,
+            body_group,
+        } => {
             let mut inner = SkillState::default();
-            let mut body_c = Cursor::new(body_group.stream());
-            parse_skill_entries(&mut body_c, &mut inner, diag);
+            parse_skill_entries(&mut Cursor::new(body_group.stream()), &mut inner, diag);
             state.merge_wrapped(inner, diag, |stmts| quote!(for #pat in #iter { #stmts }));
         }
-        other => diag.error(kw.span(), format!("unknown directive `@{other}`")),
+        ControlDirective::Match {
+            kw_span,
+            scrutinee: _,
+            arms: _,
+        } => diag.error(
+            kw_span,
+            "`@match` is not supported at the top level of `skill!`; use `@if` or `@for`",
+        ),
     }
 }
