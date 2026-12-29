@@ -104,7 +104,7 @@ pub const DEFAULT_TABLE_FIT_ENV: &str = "CTL_CORE_TABLE_FIT";
 pub const DEFAULT_TABLE_FIT_ENVS: &[&str] = &[DEFAULT_TABLE_FIT_ENV];
 /// The environment variable that sets the table width balance when the CLI has
 /// not: `CTL_CORE_TABLE_BALANCE`. Its values are the [`WidthBalance`] names
-/// `widest-first` and `proportional`.
+/// `compact`, `widest-first`, and `proportional`.
 pub const DEFAULT_TABLE_BALANCE_ENV: &str = "CTL_CORE_TABLE_BALANCE";
 /// The ordered list of variables read for the table width balance, holding only
 /// [`DEFAULT_TABLE_BALANCE_ENV`].
@@ -357,7 +357,7 @@ impl RenderOptions {
     }
 
     /// Table width balance: the CLI's choice, then the environment, then
-    /// [`WidthBalance::WidestFirst`]. It reads the process environment.
+    /// [`WidthBalance::Compact`]. It reads the process environment.
     #[must_use]
     pub fn resolved_table_balance(self) -> WidthBalance {
         self.table_balance_with(process_env)

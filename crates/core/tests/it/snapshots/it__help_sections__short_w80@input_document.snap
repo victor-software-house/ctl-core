@@ -25,22 +25,18 @@ Commands
 └───────┴───────────────────────────────────────────────────────────┘
 
 Output
-┌────┬────────────┬────────────────────────────────┬─────────────────────────┐
-│ -f ┆ --format   ┆ [pretty|json|tsv|csv|markdown] ┆ Output representation   │
-│ -c ┆ --color    ┆ [auto|always|never]            ┆ Pretty-output colour    │
-│    ┆            ┆                                ┆ policy. JSON never      │
-│    ┆            ┆                                ┆ contains ANSI [default: │
-│    ┆            ┆                                ┆ auto]                   │
-│    ┆ --no-color ┆                                ┆ Force colourless pretty │
-│    ┆            ┆                                ┆ output. Wins over       │
-│    ┆            ┆                                ┆ `--color`               │
-│ -q ┆ --quiet    ┆                                ┆ Suppress successful     │
-│    ┆            ┆                                ┆ pretty output           │
-│    ┆ --stream   ┆                                ┆ Write each record when  │
-│    ┆            ┆                                ┆ the command produces it │
-│    ┆ --json     ┆                                ┆ Shorthand for `--format │
-│    ┆            ┆                                ┆ json`                   │
-└────┴────────────┴────────────────────────────────┴─────────────────────────┘
+┌────┬────────────┬─────────────────────┬─────────────────────────────────────┐
+│ -f ┆ --format   ┆ [pretty|json|tsv|   ┆ Output representation               │
+│    ┆            ┆ csv|markdown]       ┆                                     │
+│ -c ┆ --color    ┆ [auto|always|never] ┆ Pretty-output colour policy. JSON   │
+│    ┆            ┆                     ┆ never contains ANSI [default: auto] │
+│    ┆ --no-color ┆                     ┆ Force colourless pretty output.     │
+│    ┆            ┆                     ┆ Wins over `--color`                 │
+│ -q ┆ --quiet    ┆                     ┆ Suppress successful pretty output   │
+│    ┆ --stream   ┆                     ┆ Write each record when the command  │
+│    ┆            ┆                     ┆ produces it                         │
+│    ┆ --json     ┆                     ┆ Shorthand for `--format json`       │
+└────┴────────────┴─────────────────────┴─────────────────────────────────────┘
 
 Options
 ┌────┬───────────┬──────┬───────────────────────┐
@@ -49,14 +45,12 @@ Options
 └────┴───────────┴──────┴───────────────────────┘
 
 Input
-┌──┬────────────────┬────────────────────────┬─────────────────────────────────┐
-│  ┆ --input        ┆ FILE                   ┆ Fill this command's arguments   │
-│  ┆                ┆                        ┆ from a document; `-` reads      │
-│  ┆                ┆                        ┆ stdin                           │
-│  ┆ --input-format ┆ [toml|yaml|jsonc|json] ┆ The document's format, which    │
-│  ┆                ┆                        ┆ stdin needs; a file's extension │
-│  ┆                ┆                        ┆ names it otherwise              │
-└──┴────────────────┴────────────────────────┴─────────────────────────────────┘
+┌──┬────────────────┬─────────────┬───────────────────────────────────────────┐
+│  ┆ --input        ┆ FILE        ┆ Fill this command's arguments from a      │
+│  ┆                ┆             ┆ document; `-` reads stdin                 │
+│  ┆ --input-format ┆ [toml|yaml| ┆ The document's format, which stdin needs; │
+│  ┆                ┆ jsonc|json] ┆ a file's extension names it otherwise     │
+└──┴────────────────┴─────────────┴───────────────────────────────────────────┘
 
 Help
 ┌────┬────────┬──┬─────────────────────────────────────┐

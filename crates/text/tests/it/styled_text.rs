@@ -385,3 +385,90 @@ fn render_as_matches_a_clone_with_that_overflow(
         cloned.measure(&context)
     );
 }
+
+#[rstest]
+#[case::fits_single_line(40, &["[json|terminal|markdown|github|ai|sarif]"])]
+#[case::two_lines(24, &["[json|terminal|markdown|", "github|ai|sarif]"])]
+#[case::three_lines(19, &["[json|terminal|", "markdown|github|ai|", "sarif]"])]
+#[case::minimum_width(9, &["[json|", "terminal|", "markdown|", "github|", "ai|sarif]"])]
+fn vertical_bar_breaks_after_without_invisible_bytes(
+    #[case] width: u16,
+    #[case] expected: &[&str],
+) {
+    let text = Text::plain("[json|terminal|markdown|github|ai|sarif]");
+    let rendered = render(&text, width);
+    assert_eq!(rendered, expected);
+    assert!(
+        rendered.iter().all(|line| !line.contains('\u{200b}')),
+        "must not emit invisible break bytes: {rendered:?}"
+    );
+    assert_eq!(text.measure(&Context::new(80)).minimum(), 9);
+}
+
+#[test]
+fn pipe_choice_list_stays_intact_on_next_line_before_splitting_at_bars() {
+    let label = Text::plain("-f --format [pretty|json|tsv|csv|markdown]");
+    assert_eq!(
+        render(&label, 38),
+        ["-f --format", "[pretty|json|tsv|csv|markdown]"]
+    );
+    let narrow = Text::plain("-c --color [auto|always|never]");
+    assert_eq!(
+        render(&narrow, 18),
+        ["-c --color", "[auto|always|", "never]"]
+    );
+}
+
+#[test]
+fn hyphenated_flags_and_urls_stay_unbroken_beside_pipe_choices() {
+    let flags = Text::plain("--no-color QCTL-014 https://example.test/a/b");
+    assert_eq!(
+        render(&flags, 10),
+        ["--no-color", "QCTL-014", "https://example.test/a/b"]
+    );
+}
+
+#[rstest]
+#[case::pipe_choices("[json|terminal|markdown|github|ai|sarif]")]
+#[case::prose(
+    "Pretty-output colour policy. JSON never contains ANSI [default: auto] [env: APP_COLOR]"
+)]
+#[case::indented_multiline(indoc! {"
+      indented first line
+    second\tline with 日本語 and 👨‍👩‍👧‍👦"})]
+#[case::empty("")]
+fn wrap_profile_matches_render_as_and_next_width_invariance(
+    #[case] input: &str,
+    #[values(Overflow::KeepWords, Overflow::Fold, Overflow::Ellipsis)] overflow: Overflow,
+) {
+    let text = Text::plain(input);
+    let base = Context::new(80);
+    let profile = text.wrap_profile(&base, overflow);
+    let heights: Vec<u32> = (0_u16..=80)
+        .map(|width| {
+            let expected =
+                u32::try_from(text.render_as(&base.at_width(width), overflow).len()).unwrap();
+            let metrics = profile.metrics(width);
+            assert_eq!(
+                metrics.lines, expected,
+                "height mismatch at width {width} for {overflow:?} on {input:?}"
+            );
+            metrics.lines
+        })
+        .collect();
+
+    for width in 1_u16..=80 {
+        let metrics = profile.metrics(width);
+        let limit = metrics
+            .next_width
+            .map_or(80, |next| next.saturating_sub(1).min(80));
+        for probe in width..=limit {
+            assert_eq!(
+                heights[usize::from(probe)],
+                metrics.lines,
+                "height changed inside [{width}, {limit}] at {probe} (next_width={:?}) for {overflow:?}",
+                metrics.next_width
+            );
+        }
+    }
+}

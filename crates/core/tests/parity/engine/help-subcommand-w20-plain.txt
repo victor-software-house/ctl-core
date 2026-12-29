@@ -7,7 +7,8 @@ Arguments
 
 Options
   --section
-  [scope|outcome|notes]
+  [scope|outcome|
+  notes]
     Limit the output
     to one section
     [env:
@@ -24,13 +25,15 @@ Options
 
 Output
   -f --format
-  [pretty|json|tsv|csv|markdown]
+  [pretty|json|tsv|
+  csv|markdown]
     Output
     representation
     [env:
     LEDGERCTL_FORMAT]
   -c --color
-  [auto|always|never]
+  [auto|always|
+  never]
     Pretty-output
     colour policy.
     JSON never

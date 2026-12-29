@@ -16,27 +16,21 @@
 └────┴───────────┴──────┴──────────────────────────────────────────────────┘
 
 [1m[36mOutput[0m
-┌────┬────────────┬────────────────────────────────┬─────────────────────────┐
-│ [1m[32m-f[0m ┆ [1m[32m--format[0m   ┆ [1m[33m[pretty|json|tsv|csv|markdown][0m ┆ Output representation   │
-│    ┆            ┆                                ┆ [90m[env: LEDGERCTL_FORMAT][0m │
-│ [1m[32m-c[0m ┆ [1m[32m--color[0m    ┆ [1m[33m[auto|always|never][0m            ┆ Pretty-output colour    │
-│    ┆            ┆                                ┆ policy. JSON never      │
-│    ┆            ┆                                ┆ contains ANSI [90m[default:[0m │
-│    ┆            ┆                                ┆ [90mauto][0m [90m[env:[0m             │
-│    ┆            ┆                                ┆ [90mLEDGERCTL_COLOR][0m        │
-│    ┆ [1m[32m--no-color[0m ┆                                ┆ Force colourless pretty │
-│    ┆            ┆                                ┆ output. Wins over       │
-│    ┆            ┆                                ┆ `--color`               │
-│ [1m[32m-q[0m ┆ [1m[32m--quiet[0m    ┆                                ┆ Suppress successful     │
-│    ┆            ┆                                ┆ pretty output [90m[env:[0m     │
-│    ┆            ┆                                ┆ [90mLEDGERCTL_QUIET][0m        │
-│    ┆ [1m[32m--stream[0m   ┆                                ┆ Write each record when  │
-│    ┆            ┆                                ┆ the command produces it │
-│    ┆            ┆                                ┆ [90m[env: LEDGERCTL_STREAM][0m │
-│    ┆ [1m[32m--json[0m     ┆                                ┆ Shorthand for `--format │
-│    ┆            ┆                                ┆ json` [90m[env:[0m             │
-│    ┆            ┆                                ┆ [90mLEDGERCTL_JSON][0m         │
-└────┴────────────┴────────────────────────────────┴─────────────────────────┘
+┌────┬────────────┬─────────────────────┬─────────────────────────────────────┐
+│ [1m[32m-f[0m ┆ [1m[32m--format[0m   ┆ [1m[33m[pretty|json|tsv|[0m   ┆ Output representation [90m[env:[0m         │
+│    ┆            ┆ [1m[33mcsv|markdown][0m       ┆ [90mLEDGERCTL_FORMAT][0m                   │
+│ [1m[32m-c[0m ┆ [1m[32m--color[0m    ┆ [1m[33m[auto|always|never][0m ┆ Pretty-output colour policy. JSON   │
+│    ┆            ┆                     ┆ never contains ANSI [90m[default: auto][0m │
+│    ┆            ┆                     ┆ [90m[env: LEDGERCTL_COLOR][0m              │
+│    ┆ [1m[32m--no-color[0m ┆                     ┆ Force colourless pretty output.     │
+│    ┆            ┆                     ┆ Wins over `--color`                 │
+│ [1m[32m-q[0m ┆ [1m[32m--quiet[0m    ┆                     ┆ Suppress successful pretty output   │
+│    ┆            ┆                     ┆ [90m[env: LEDGERCTL_QUIET][0m              │
+│    ┆ [1m[32m--stream[0m   ┆                     ┆ Write each record when the command  │
+│    ┆            ┆                     ┆ produces it [90m[env: LEDGERCTL_STREAM][0m │
+│    ┆ [1m[32m--json[0m     ┆                     ┆ Shorthand for `--format json` [90m[env:[0m │
+│    ┆            ┆                     ┆ [90mLEDGERCTL_JSON][0m                     │
+└────┴────────────┴─────────────────────┴─────────────────────────────────────┘
 
 [1m[36mHelp[0m
 ┌────┬────────┬──┬─────────────────────────────────────┐

@@ -84,11 +84,12 @@ fn a_grid_folds_a_path_before_an_ellipsis_column_goes_below_its_floor() {
     let has_full_path = rendered
         .iter()
         .any(|line| line.contains("crates/ctl-core/src/renders.rs"));
-    let has_ellipsis = rendered.iter().any(|line| line.contains("Let a l…"));
+    let has_ellipsis = rendered.iter().any(|line| line.contains('…'));
+    let title_width = grid_columns(&rendered)[1];
     assert_eq!(
-        (has_full_path, has_ellipsis),
-        (false, true),
-        "path should fold while title keeps its 8 cells: {rendered:?}"
+        (has_full_path, has_ellipsis, title_width >= 8),
+        (false, true, true),
+        "path should fold while title keeps at least 8 cells: {rendered:?}"
     );
 }
 
@@ -427,4 +428,170 @@ fn max_cell_lines_truncates_exact_width_final_line_and_preserves_short_cells() {
         .expect("truncated row has last span");
     assert_eq!(ellipsis_span.link(), Some(&link));
     assert_eq!(ellipsis_span.style(), Style::new().bold());
+}
+
+#[test]
+fn compact_balance_minimizes_help_table_height_with_pipe_choices() {
+    use ctl_layout::WidthBalance;
+
+    let build = |balance| {
+        Table::new([
+            Column::untitled(),
+            Column::untitled(),
+            Column::untitled(),
+            Column::untitled(),
+        ])
+        .column_floor(0)
+        .width_balance(balance)
+        .row(cells([
+            "-f",
+            "--format",
+            "[json|terminal|markdown|github|ai|sarif]",
+            "Output representation [env: APP_FORMAT]",
+        ]))
+        .row(cells([
+            "-c",
+            "--color",
+            "[auto|always|never]",
+            "Pretty-output colour policy. JSON never contains ANSI [default: auto] [env: APP_COLOR]",
+        ]))
+        .row(cells([
+            "",
+            "--no-color",
+            "",
+            "Force colourless pretty output. Wins over `--color`",
+        ]))
+        .row(cells([
+            "-q",
+            "--quiet",
+            "",
+            "Suppress successful pretty output [env: APP_QUIET]",
+        ]))
+        .row(cells([
+            "",
+            "--stream",
+            "",
+            "Write each record when the command produces it [env: APP_STREAM]",
+        ]))
+        .row(cells([
+            "",
+            "--json",
+            "",
+            "Shorthand for `--format json` [env: APP_JSON]",
+        ]))
+    };
+
+    let compact = lines(&build(WidthBalance::Compact), 80);
+    let widest_first = lines(&build(WidthBalance::WidestFirst), 80);
+
+    assert!(widest(&compact) <= 80, "{compact:?}");
+    assert!(
+        compact.len() < widest_first.len(),
+        "compact ({}) must be shorter than widest-first ({}): {compact:?}",
+        compact.len(),
+        widest_first.len(),
+    );
+    assert_eq!(
+        compact.len(),
+        16,
+        "14 content lines + 2 borders: {compact:?}"
+    );
+    assert_eq!(grid_columns(&compact), [2, 10, 19, 34], "{compact:?}");
+    assert!(
+        compact.iter().all(|line| !line.contains('\u{200b}')),
+        "no invisible break chars: {compact:?}"
+    );
+}
+
+#[test]
+fn compact_balance_matches_global_optimum_on_three_flexible_columns() {
+    use ctl_layout::WidthBalance;
+
+    let build = |balance| {
+        Table::new([
+            Column::new("flag"),
+            Column::new("choices"),
+            Column::new("description"),
+        ])
+        .column_floor(6)
+        .width_balance(balance)
+        .row(cells([
+            "--output-format",
+            "[json|terminal|markdown|github|sarif]",
+            "Select the structured or human output format for the command",
+        ]))
+        .row(cells([
+            "--color-policy",
+            "[auto|always|never]",
+            "Control ANSI styling on pretty output; machine formats stay plain",
+        ]))
+        .row(cells([
+            "--stream-mode",
+            "[buffered|line]",
+            "Emit each record immediately as the command produces it",
+        ]))
+    };
+
+    let compact = lines(&build(WidthBalance::Compact), 72);
+    let widest_first = lines(&build(WidthBalance::WidestFirst), 72);
+    let proportional = lines(&build(WidthBalance::Proportional), 72);
+    assert!(widest(&compact) <= 72, "{compact:?}");
+    assert!(
+        compact.len() <= widest_first.len() && compact.len() <= proportional.len(),
+        "compact ({}) should be at least as short as widest-first ({}) and proportional ({})",
+        compact.len(),
+        widest_first.len(),
+        proportional.len()
+    );
+}
+
+#[test]
+fn compact_balance_pass_two_shares_space_between_folded_url_and_prose() {
+    use ctl_layout::WidthBalance;
+
+    let url = format!("https://example.test/releases/{}", "a".repeat(30));
+    let build = |balance| {
+        Table::new([Column::new("id"), Column::new("url"), Column::new("notes")])
+            .width_balance(balance)
+            .row([
+                Text::plain("JOB-1"),
+                Text::plain(url.clone()),
+                Text::plain("Deploy artifact to production cluster after integration checks pass"),
+            ])
+            .row([
+                Text::plain("JOB-2"),
+                Text::plain("https://example.test/short"),
+                Text::plain("Verify checksums and publish release notes to the registry index"),
+            ])
+    };
+
+    let compact = lines(&build(WidthBalance::Compact), 64);
+    let widest_first = lines(&build(WidthBalance::WidestFirst), 64);
+    assert!(widest(&compact) <= 64, "{compact:?}");
+    assert!(
+        compact.len() < widest_first.len(),
+        "compact Pass 2 ({}) should avoid starving prose beside folded URL ({}): {compact:?}",
+        compact.len(),
+        widest_first.len(),
+    );
+}
+
+#[test]
+fn compact_balance_distributes_two_ellipsis_columns_evenly() {
+    let table = Table::new([
+        Column::new("left").overflow(Overflow::Ellipsis),
+        Column::new("right").overflow(Overflow::Ellipsis),
+    ])
+    .frame(Frame::Plain)
+    .column_floor(6)
+    .row(cells([
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ]));
+    let rendered = lines(&table, 42);
+    let right_col = rendered[0].find("right").expect("right header");
+    assert_eq!(
+        right_col, 22,
+        "40 content cells split evenly 20 + 2 gap + 20: {rendered:?}"
+    );
 }

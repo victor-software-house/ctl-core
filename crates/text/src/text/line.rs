@@ -6,7 +6,7 @@ use anstyle::Style;
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete, UnicodeSegmentation};
 
 use super::{link::Link, span::Span};
-use crate::cells::{cluster_width, is_space};
+use crate::cells::{BreakRole, break_role, cluster_width, is_space};
 
 /// One grapheme cluster with the style and link of its span.
 #[derive(Clone, Copy, Debug)]
@@ -15,7 +15,7 @@ pub(crate) struct Piece<'a> {
     pub(crate) style: Style,
     pub(crate) link: Option<&'a Link>,
     pub(crate) width: u16,
-    pub(crate) space: bool,
+    pub(crate) role: BreakRole,
 }
 
 /// A list of spans that sit on one terminal line.
@@ -152,7 +152,7 @@ impl Line {
                     style: span.style,
                     link: span.link.as_ref(),
                     width: cluster_width(cluster),
-                    space: is_space(cluster),
+                    role: break_role(cluster),
                 })
             })
             .collect()

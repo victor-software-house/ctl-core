@@ -7,7 +7,8 @@
 
 [1m[36mOptions[0m
   [1m[32m--section[0m
-  [1m[33m[scope|outcome|notes][0m
+  [1m[33m[scope|outcome|[0m
+  [1m[33mnotes][0m
     Limit the output
     to one section
     [90m[env:[0m
@@ -24,13 +25,15 @@
 
 [1m[36mOutput[0m
   [1m[32m-f[0m [1m[32m--format[0m
-  [1m[33m[pretty|json|tsv|csv|markdown][0m
+  [1m[33m[pretty|json|tsv|[0m
+  [1m[33mcsv|markdown][0m
     Output
     representation
     [90m[env:[0m
     [90mLEDGERCTL_FORMAT][0m
   [1m[32m-c[0m [1m[32m--color[0m
-  [1m[33m[auto|always|never][0m
+  [1m[33m[auto|always|[0m
+  [1m[33mnever][0m
     Pretty-output
     colour policy.
     JSON never

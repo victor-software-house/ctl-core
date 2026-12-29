@@ -16,7 +16,12 @@ use self::{
     frame::{Frame, RowSeparation},
     glyphs::Glyphs,
     lines::{literal, push_cell, rule_line},
-    widths::{Extent, Framing, WidthBalance, column_floor, solve},
+    widths::{
+        Extent, Framing, WidthBalance, column_floor,
+        compact::{self, CompactBounds},
+        curve::{CurveSpec, HeaderPresence, build_curves},
+        solve,
+    },
 };
 
 /// Cells between two columns of an unframed table.
@@ -32,12 +37,16 @@ const DEFAULT_COLUMN_FLOOR: u16 = 8;
 ///
 /// 1. Each column starts at the widest cell it holds.
 /// 2. When those widths and the frame fit, the table is exactly that wide.
-/// 3. Otherwise the widest column that can still shrink narrows by 1 cell of
-///    width, again and again. No column goes below its column floor, set by
-///    [`column_floor`](Self::column_floor). Above that, a keep-words column
-///    never goes below its widest word, and a fold column never goes below its
-///    widest cluster. An ellipsis column can shrink to its column floor, or to
-///    1 cell when the floor is 0.
+/// 3. Otherwise shrinkable columns share the available width according to
+///    [`width_balance`](Self::width_balance): by default
+///    [`WidthBalance::Compact`] chooses column widths that minimize total
+///    wrapped table height (then wrapped cell lines and ellipsis truncation),
+///    while [`WidthBalance::WidestFirst`] narrows the widest columns first and
+///    [`WidthBalance::Proportional`] shares slack by flexible range. No column
+///    goes below its column floor, set by [`column_floor`](Self::column_floor).
+///    Above that, a keep-words column never goes below its widest segment, and
+///    a fold column never goes below its widest cluster. An ellipsis column can
+///    shrink to its column floor, or to 1 cell when the floor is 0.
 /// 4. When the narrowest widths still do not fit, an unframed table lets its
 ///    columns run past the width at those limits. A [`Frame::Grid`] table folds
 ///    its keep-words columns instead, so its frame stays aligned, down to its
@@ -146,7 +155,7 @@ impl Table {
 
     /// Sets how shrinkable columns share available width when natural widths
     /// exceed the available width, replacing the default
-    /// [`WidthBalance::WidestFirst`].
+    /// [`WidthBalance::Compact`].
     #[must_use]
     pub const fn width_balance(mut self, balance: WidthBalance) -> Self {
         self.balance = balance;
@@ -200,8 +209,46 @@ impl Table {
     /// The widths that `extents` solve to at `context`'s width.
     fn layout(&self, extents: Vec<Extent>, context: &Context) -> Layout {
         let available = context.width().saturating_sub(self.frame_width());
-        let widths = solve(&extents, available, self.frame.framing(), self.balance);
+        let widths = match self.balance {
+            WidthBalance::Compact => self.solve_compact(&extents, available, context),
+            WidthBalance::WidestFirst | WidthBalance::Proportional => {
+                solve(&extents, available, self.frame.framing(), self.balance)
+            }
+        };
         Layout { extents, widths }
+    }
+
+    fn solve_compact(&self, extents: &[Extent], available: u16, context: &Context) -> Vec<u16> {
+        match compact::bounds(extents, available, self.frame.framing()) {
+            CompactBounds::Resolved(widths) => widths,
+            CompactBounds::Optimize { lower, upper } => {
+                let all_rows: Vec<&[Text]> = self.grid().collect();
+                let overflows: Vec<Overflow> = self
+                    .columns
+                    .iter()
+                    .map(|column| self.cell_overflow(column))
+                    .collect();
+                let header = if self.header.is_some() {
+                    HeaderPresence::Present
+                } else {
+                    HeaderPresence::Absent
+                };
+                let spec = CurveSpec {
+                    all_rows: &all_rows,
+                    overflows: &overflows,
+                    header,
+                    max_cell_lines: self.max_cell_lines,
+                    context,
+                };
+                let problem = build_curves(&spec, &lower, &upper, available);
+                compact::optimize(
+                    &lower,
+                    available,
+                    &problem.base_row_heights,
+                    &problem.curves,
+                )
+            }
+        }
     }
 
     /// The table drawn from `layout`.

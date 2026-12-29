@@ -252,7 +252,7 @@ A table whose floors and frame do not fit the width stacks each row as a record.
 `Table::stacking(TableFit::Wrap)`, `RenderOptions::table_fit(TableFit::Wrap)`, or `CTL_CORE_TABLE_FIT=wrap` keeps the grid at its floors instead.
 A table with `stacked_below` has no floor and keeps its own form.
 
-When a table narrows, `WidthBalance::WidestFirst` (`widest-first`, the default) shrinks the widest columns first weighted by column share, while `WidthBalance::Proportional` (`proportional`) shares slack above column limits in proportion to `(natural - limit) * share`.
+When a table narrows, `WidthBalance::Compact` (`compact`, the default) chooses column widths that minimize total wrapped table height (then wrapped cell lines and ellipsis truncation), while `WidthBalance::WidestFirst` (`widest-first`) shrinks the widest columns first weighted by column share, and `WidthBalance::Proportional` (`proportional`) shares slack above column limits in proportion to `(natural - limit) * share`.
 Per-column shares default to `1` and can be set via `Column::share`, `RenderOptions::column_shares`, or `CTL_CORE_COLUMN_SHARES` (comma-separated positive integers).
 Wrapped body cells never cut by default; `Table::max_cell_lines`, `RenderOptions::max_cell_lines`, or `CTL_CORE_MAX_CELL_LINES` (`0` disables the cap) caps wrapped body lines and ends the final kept line with `…`.
 

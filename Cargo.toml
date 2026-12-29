@@ -306,39 +306,39 @@ tolerance-percent = 2
 
 [workspace.metadata.size.tiers]
 # Flags and parser without rendering.
-cli = { features = "cli", text = 346880 }
+cli = { features = "cli", text = 346800 }
 # cli plus ctl-core help renderer and declared help subcommand.
-help = { features = "help", text = 469820 }
+help = { features = "help", text = 498684 }
 # cli plus render engine, lists, code blocks, hyperlinks, open format interface, and streaming.
-view = { features = "cli,view", text = 479487 }
-# Full App chassis with structured error envelopes, typo suggestions, ctl-agents detection, and GitHub Actions annotations (measured on rustc 1.100.1).
-app = { features = "app", text = 610465 }
+view = { features = "cli,view", text = 509163 }
+# Full App chassis with structured error envelopes, typo suggestions, ctl-agents detection, and GitHub Actions annotations (measured on rustc 1.101.0).
+app = { features = "app", text = 641675 }
 # app plus opt-in structured source-span diagnostics (`annotate-snippets` + `BuiltinError` catalog; measured on rustc 1.101.0).
-diagnostics = { features = "app,diagnostics", text = 747861 }
+diagnostics = { features = "app,diagnostics", text = 782795 }
 # app plus Usage KDL spec writer.
-usage = { features = "app,usage", text = 664689 }
-# app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation (measured on rustc 1.100.1).
-input = { features = "app,input", text = 1081942 }
+usage = { features = "app,usage", text = 695963 }
+# app plus aggregate input (TOML, YAML, JSONC, JSON) and garde validation (measured on rustc 1.101.0).
+input = { features = "app,input", text = 1101654 }
 # app plus input-toml without YAML or garde.
-input-toml = { features = "app,input-toml", text = 745942 }
+input-toml = { features = "app,input-toml", text = 780310 }
 # app plus zero-dependency strict JSON reader without YAML or garde.
-input-json = { features = "app,input-json", text = 687734 }
-# app plus zero-dependency JSONC reader (measured on rustc 1.100.1; +288 bytes over input-json).
-input-jsonc = { features = "app,input-jsonc", text = 688022 }
-# app plus aggregate input, --input/--input-format flags, and clap error-context (measured on rustc 1.100.1).
-input-document = { features = "app,input,input-document", text = 1224310 }
-# app plus built-in `describe` command over CommandCatalog (measured on rustc 1.100.1).
-describe = { features = "app,describe", text = 766113 }
-# app plus built-in Document-backed progressive `skill` command over CommandCatalog (measured on rustc 1.100.1).
-skill = { features = "app,skill", text = 822443 }
-# app plus transport-agnostic in-process MCP server (pulls input-document + input-json; measured on rustc 1.100.1).
-mcp = { features = "app,mcp", text = 886214 }
-# mcp plus single-daemon unixd transport, stdio bridge, and service installer (measured on rustc 1.100.1).
-mcp-unixd = { features = "app,mcp-unixd", text = 1126198 }
-# app plus pure-Rust gix and Smart HTTP v1 push (`ctl-git/push`; measured on rustc 1.100.1).
-git-push = { features = "app,git-push", text = 620164 }
-# app plus GitHub REST domains (`ctl-forge/github`, fat-LTO stripped to called endpoints; measured on rustc 1.100.1).
-forge-github = { features = "app,forge-github", text = 2028334 }
+input-json = { features = "app,input-json", text = 720694 }
+# app plus zero-dependency JSONC reader (measured on rustc 1.101.0; +304 bytes over input-json).
+input-jsonc = { features = "app,input-jsonc", text = 720998 }
+# app plus aggregate input, --input/--input-format flags, and clap error-context (measured on rustc 1.101.0).
+input-document = { features = "app,input,input-document", text = 1244182 }
+# app plus built-in `describe` command over CommandCatalog (measured on rustc 1.101.0).
+describe = { features = "app,describe", text = 799627 }
+# app plus built-in Document-backed progressive `skill` command over CommandCatalog (measured on rustc 1.101.0).
+skill = { features = "app,skill", text = 848351 }
+# app plus transport-agnostic in-process MCP server (pulls input-document + input-json; measured on rustc 1.101.0).
+mcp = { features = "app,mcp", text = 919590 }
+# mcp plus single-daemon unixd transport, stdio bridge, and service installer (measured on rustc 1.101.0).
+mcp-unixd = { features = "app,mcp-unixd", text = 1160118 }
+# app plus pure-Rust gix and Smart HTTP v1 push (`ctl-git/push`; measured on rustc 1.101.0).
+git-push = { features = "app,git-push", text = 649782 }
+# app plus GitHub REST domains (`ctl-forge/github`, fat-LTO stripped to called endpoints; measured on rustc 1.101.0).
+forge-github = { features = "app,forge-github", text = 2060014 }
 
 # Line tables keep backtraces readable at a fraction of full debug info.
 [profile.dev]

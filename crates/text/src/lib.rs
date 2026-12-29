@@ -175,7 +175,10 @@ pub use text::span::Span;
 pub use text::style::overlay;
 pub use url::{normalize_host, redact_userinfo};
 #[cfg(feature = "styled")]
-pub use wrap::{ELLIPSIS, Overflow};
+pub use wrap::{
+    ELLIPSIS, Overflow,
+    profile::{WrapMetrics, WrapProfile},
+};
 
 /// The README's examples, compiled and run as doctests.
 #[doc = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))]
