@@ -1,0 +1,127 @@
+---
+source: crates/layout/tests/it/snapshots.rs
+---
+┌────────┬────────────────┬─────────┬───────────┬───────────┬─────┬─────┬───────────┬──────────────┬────────────────┐
+│ id     ┆ service        ┆ env     ┆ region    ┆ formats   ┆ cpu ┆ mem ┆ state     ┆ endpoint     ┆ summary        │
+╞════════╪════════════════╪═════════╪═══════════╪═══════════╪═════╪═════╪═══════════╪══════════════╪════════════════╡
+│ SVC-01 ┆ worker-pool-01 ┆ prod    ┆ us-east-1 ┆ [json|    ┆ 2v  ┆ 4G  ┆ healthy   ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 00.example.t ┆ shard #0 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-02 ┆ worker-pool-02 ┆ staging ┆ eu-west-1 ┆ [json|    ┆ 4v  ┆ 8G  ┆ draining  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 01.example.t ┆ shard #1 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-03 ┆ worker-pool-03 ┆ canary  ┆ us-east-1 ┆ [json|    ┆ 6v  ┆ 12G ┆ deploying ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 02.example.t ┆ shard #2 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-04 ┆ worker-pool-04 ┆ prod    ┆ eu-west-1 ┆ [json|    ┆ 8v  ┆ 16G ┆ degraded  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 03.example.t ┆ shard #3 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-05 ┆ worker-pool-05 ┆ staging ┆ us-east-1 ┆ [json|    ┆ 2v  ┆ 4G  ┆ healthy   ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 04.example.t ┆ shard #4 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-06 ┆ worker-pool-06 ┆ canary  ┆ eu-west-1 ┆ [json|    ┆ 4v  ┆ 8G  ┆ draining  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 05.example.t ┆ shard #5 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-07 ┆ worker-pool-01 ┆ prod    ┆ us-east-1 ┆ [json|    ┆ 6v  ┆ 12G ┆ deploying ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 06.example.t ┆ shard #6 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-08 ┆ worker-pool-02 ┆ staging ┆ eu-west-1 ┆ [json|    ┆ 8v  ┆ 16G ┆ degraded  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 07.example.t ┆ shard #7 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-09 ┆ worker-pool-03 ┆ canary  ┆ us-east-1 ┆ [json|    ┆ 2v  ┆ 4G  ┆ healthy   ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 08.example.t ┆ shard #8 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-10 ┆ worker-pool-04 ┆ prod    ┆ eu-west-1 ┆ [json|    ┆ 4v  ┆ 8G  ┆ draining  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 09.example.t ┆ shard #9 with  │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-11 ┆ worker-pool-05 ┆ staging ┆ us-east-1 ┆ [json|    ┆ 6v  ┆ 12G ┆ deploying ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 10.example.t ┆ shard #10 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-12 ┆ worker-pool-06 ┆ canary  ┆ eu-west-1 ┆ [json|    ┆ 8v  ┆ 16G ┆ degraded  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 11.example.t ┆ shard #11 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-13 ┆ worker-pool-01 ┆ prod    ┆ us-east-1 ┆ [json|    ┆ 2v  ┆ 4G  ┆ healthy   ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 12.example.t ┆ shard #12 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-14 ┆ worker-pool-02 ┆ staging ┆ eu-west-1 ┆ [json|    ┆ 4v  ┆ 8G  ┆ draining  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 13.example.t ┆ shard #13 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-15 ┆ worker-pool-03 ┆ canary  ┆ us-east-1 ┆ [json|    ┆ 6v  ┆ 12G ┆ deploying ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 14.example.t ┆ shard #14 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-16 ┆ worker-pool-04 ┆ prod    ┆ eu-west-1 ┆ [json|    ┆ 8v  ┆ 16G ┆ degraded  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 15.example.t ┆ shard #15 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-17 ┆ worker-pool-05 ┆ staging ┆ us-east-1 ┆ [json|    ┆ 2v  ┆ 4G  ┆ healthy   ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 16.example.t ┆ shard #16 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-18 ┆ worker-pool-06 ┆ canary  ┆ eu-west-1 ┆ [json|    ┆ 4v  ┆ 8G  ┆ draining  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 17.example.t ┆ shard #17 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-19 ┆ worker-pool-01 ┆ prod    ┆ us-east-1 ┆ [json|    ┆ 6v  ┆ 12G ┆ deploying ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 18.example.t ┆ shard #18 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+│ SVC-20 ┆ worker-pool-02 ┆ staging ┆ eu-west-1 ┆ [json|    ┆ 8v  ┆ 16G ┆ degraded  ┆ https://svc- ┆ Handles batch  │
+│        ┆                ┆         ┆           ┆ terminal| ┆     ┆     ┆           ┆ 19.example.t ┆ shard #19 with │
+│        ┆                ┆         ┆           ┆ markdown] ┆     ┆     ┆           ┆ est/healthz  ┆ bounded retry  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ backoff and    │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ zero-downtime  │
+│        ┆                ┆         ┆           ┆           ┆     ┆     ┆           ┆              ┆ rollover.      │
+└────────┴────────────────┴─────────┴───────────┴───────────┴─────┴─────┴───────────┴──────────────┴────────────────┘

@@ -1,0 +1,274 @@
+---
+source: crates/layout/tests/it/snapshots.rs
+---
+┌─────────┬───────────┬──────────┬───────────┬──────────┬──────────┬───────────┐
+│ id      ┆ crate     ┆ version  ┆ choices   ┆ flag     ┆ state    ┆ notes     │
+╞═════════╪═══════════╪══════════╪═══════════╪══════════╪══════════╪═══════════╡
+│ JOB-001 ┆ acme-core ┆ 0.9.0-rc ┆ [json|    ┆ --allow- ┆ publishe ┆ Compact   │
+│         ┆           ┆ .30      ┆ terminal| ┆ workflow ┆ d        ┆ width     │
+│         ┆           ┆          ┆ markdown| ┆ -change  ┆          ┆ balancing │
+│         ┆           ┆          ┆ github|   ┆          ┆          ┆ minimizes │
+│         ┆           ┆          ┆ ai|sarif] ┆          ┆          ┆ mid-word  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ folds and │
+│         ┆           ┆          ┆           ┆          ┆          ┆ wrapped   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ height    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ across    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ columns.  │
+│ JOB-002 ┆ acme-layo ┆ 0.9.0-rc ┆ [compact| ┆ --column ┆ verified ┆ Event-hea │
+│         ┆ ut        ┆ .30      ┆ widest-fi ┆ -floor   ┆          ┆ p curves  │
+│         ┆           ┆          ┆ rst|      ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆ proportio ┆          ┆          ┆ branch-an │
+│         ┆           ┆          ┆ nal]      ┆          ┆          ┆ d-bound   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pruning   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ keep wide │
+│         ┆           ┆          ┆           ┆          ┆          ┆ tables    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ single-di │
+│         ┆           ┆          ┆           ┆          ┆          ┆ git ms.   │
+│ JOB-003 ┆ acme-text ┆ 0.9.0-rc ┆ [keep-wor ┆ --max-ce ┆ verified ┆ 日本語テ  │
+│         ┆           ┆ .30      ┆ ds|fold|  ┆ ll-lines ┆          ┆ スト and  │
+│         ┆           ┆          ┆ ellipsis] ┆          ┆          ┆ emoji ✔   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ stay      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ exact     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ under UAX │
+│         ┆           ┆          ┆           ┆          ┆          ┆ #14       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ breaks    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ double-wi │
+│         ┆           ┆          ┆           ┆          ┆          ┆ dth       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ folds.    │
+│ JOB-004 ┆ acme-rele ┆ 0.10.0-r ┆ [patch|   ┆ --allow- ┆ released ┆ Publishes │
+│         ┆ ase       ┆ c.24     ┆ minor|    ┆ static-r ┆          ┆ workspace │
+│         ┆           ┆          ┆ major|    ┆ egistry- ┆          ┆ crates    │
+│         ┆           ┆          ┆ patch!]   ┆ token    ┆          ┆ through   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ OIDC      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ trusted   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ publishin │
+│         ┆           ┆          ┆           ┆          ┆          ┆ g and     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ https://e │
+│         ┆           ┆          ┆           ┆          ┆          ┆ xample.te │
+│         ┆           ┆          ┆           ┆          ┆          ┆ st/releas │
+│         ┆           ┆          ┆           ┆          ┆          ┆ es/v0.10. │
+│         ┆           ┆          ┆           ┆          ┆          ┆ 0-rc.24.  │
+│ JOB-005 ┆ acme-lint ┆ 0.3.0-rc ┆ [error|   ┆ --format ┆ passing  ┆ Checks    │
+│         ┆           ┆ .12      ┆ warning|  ┆          ┆          ┆ repositor │
+│         ┆           ┆          ┆ info|     ┆          ┆          ┆ y layout, │
+│         ┆           ┆          ┆ hint]     ┆          ┆          ┆ prose     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ rules,    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ syntax    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ patterns  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ in        │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pre-commi │
+│         ┆           ┆          ┆           ┆          ┆          ┆ t.        │
+│ JOB-006 ┆ acme-pros ┆ 0.4.0-rc ┆ [auto|    ┆ --color  ┆ passing  ┆ Enforces  │
+│         ┆ e         ┆ .9       ┆ always|   ┆          ┆          ┆ concise,  │
+│         ┆           ┆          ┆ never]    ┆          ┆          ┆ active,   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ scannable │
+│         ┆           ┆          ┆           ┆          ┆          ┆ prose     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ across    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ markdown  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ docs and  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ PR        │
+│         ┆           ┆          ┆           ┆          ┆          ┆ bodies.   │
+│ JOB-007 ┆ acme-sync ┆ 0.2.0-rc ┆ [mirror|  ┆ --dry-ru ┆ queued   ┆ Tracks    │
+│         ┆           ┆ .15      ┆ rebase|   ┆ n        ┆          ┆ upstream  │
+│         ┆           ┆          ┆ cherry-pi ┆          ┆          ┆ commits   │
+│         ┆           ┆          ┆ ck]       ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ preserves │
+│         ┆           ┆          ┆           ┆          ┆          ┆ clean     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ patch     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ queues    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ without   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ force     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pushes.   │
+│ JOB-008 ┆ acme-runn ┆ 0.5.0-rc ┆ [2x4|4x8| ┆ --epheme ┆ running  ┆ Schedules │
+│         ┆ er        ┆ .18      ┆ 8x16|     ┆ ral      ┆          ┆ ephemeral │
+│         ┆           ┆          ┆ 16x32]    ┆          ┆          ┆ Linux     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ microVMs  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ on a      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ build     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ host      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ within    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ the       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ shared    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ vCPU      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ budget.   │
+│ JOB-009 ┆ acme-core ┆ 0.9.0-rc ┆ [json|    ┆ --allow- ┆ publishe ┆ Compact   │
+│         ┆           ┆ .30      ┆ terminal| ┆ workflow ┆ d        ┆ width     │
+│         ┆           ┆          ┆ markdown| ┆ -change  ┆          ┆ balancing │
+│         ┆           ┆          ┆ github|   ┆          ┆          ┆ minimizes │
+│         ┆           ┆          ┆ ai|sarif] ┆          ┆          ┆ mid-word  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ folds and │
+│         ┆           ┆          ┆           ┆          ┆          ┆ wrapped   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ height    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ across    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ columns.  │
+│ JOB-010 ┆ acme-layo ┆ 0.9.0-rc ┆ [compact| ┆ --column ┆ verified ┆ Event-hea │
+│         ┆ ut        ┆ .30      ┆ widest-fi ┆ -floor   ┆          ┆ p curves  │
+│         ┆           ┆          ┆ rst|      ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆ proportio ┆          ┆          ┆ branch-an │
+│         ┆           ┆          ┆ nal]      ┆          ┆          ┆ d-bound   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pruning   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ keep wide │
+│         ┆           ┆          ┆           ┆          ┆          ┆ tables    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ single-di │
+│         ┆           ┆          ┆           ┆          ┆          ┆ git ms.   │
+│ JOB-011 ┆ acme-text ┆ 0.9.0-rc ┆ [keep-wor ┆ --max-ce ┆ verified ┆ 日本語テ  │
+│         ┆           ┆ .30      ┆ ds|fold|  ┆ ll-lines ┆          ┆ スト and  │
+│         ┆           ┆          ┆ ellipsis] ┆          ┆          ┆ emoji ✔   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ stay      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ exact     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ under UAX │
+│         ┆           ┆          ┆           ┆          ┆          ┆ #14       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ breaks    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ double-wi │
+│         ┆           ┆          ┆           ┆          ┆          ┆ dth       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ folds.    │
+│ JOB-012 ┆ acme-rele ┆ 0.10.0-r ┆ [patch|   ┆ --allow- ┆ released ┆ Publishes │
+│         ┆ ase       ┆ c.24     ┆ minor|    ┆ static-r ┆          ┆ workspace │
+│         ┆           ┆          ┆ major|    ┆ egistry- ┆          ┆ crates    │
+│         ┆           ┆          ┆ patch!]   ┆ token    ┆          ┆ through   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ OIDC      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ trusted   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ publishin │
+│         ┆           ┆          ┆           ┆          ┆          ┆ g and     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ https://e │
+│         ┆           ┆          ┆           ┆          ┆          ┆ xample.te │
+│         ┆           ┆          ┆           ┆          ┆          ┆ st/releas │
+│         ┆           ┆          ┆           ┆          ┆          ┆ es/v0.10. │
+│         ┆           ┆          ┆           ┆          ┆          ┆ 0-rc.24.  │
+│ JOB-013 ┆ acme-lint ┆ 0.3.0-rc ┆ [error|   ┆ --format ┆ passing  ┆ Checks    │
+│         ┆           ┆ .12      ┆ warning|  ┆          ┆          ┆ repositor │
+│         ┆           ┆          ┆ info|     ┆          ┆          ┆ y layout, │
+│         ┆           ┆          ┆ hint]     ┆          ┆          ┆ prose     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ rules,    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ syntax    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ patterns  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ in        │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pre-commi │
+│         ┆           ┆          ┆           ┆          ┆          ┆ t.        │
+│ JOB-014 ┆ acme-pros ┆ 0.4.0-rc ┆ [auto|    ┆ --color  ┆ passing  ┆ Enforces  │
+│         ┆ e         ┆ .9       ┆ always|   ┆          ┆          ┆ concise,  │
+│         ┆           ┆          ┆ never]    ┆          ┆          ┆ active,   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ scannable │
+│         ┆           ┆          ┆           ┆          ┆          ┆ prose     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ across    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ markdown  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ docs and  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ PR        │
+│         ┆           ┆          ┆           ┆          ┆          ┆ bodies.   │
+│ JOB-015 ┆ acme-sync ┆ 0.2.0-rc ┆ [mirror|  ┆ --dry-ru ┆ queued   ┆ Tracks    │
+│         ┆           ┆ .15      ┆ rebase|   ┆ n        ┆          ┆ upstream  │
+│         ┆           ┆          ┆ cherry-pi ┆          ┆          ┆ commits   │
+│         ┆           ┆          ┆ ck]       ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ preserves │
+│         ┆           ┆          ┆           ┆          ┆          ┆ clean     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ patch     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ queues    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ without   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ force     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pushes.   │
+│ JOB-016 ┆ acme-runn ┆ 0.5.0-rc ┆ [2x4|4x8| ┆ --epheme ┆ running  ┆ Schedules │
+│         ┆ er        ┆ .18      ┆ 8x16|     ┆ ral      ┆          ┆ ephemeral │
+│         ┆           ┆          ┆ 16x32]    ┆          ┆          ┆ Linux     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ microVMs  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ on a      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ build     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ host      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ within    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ the       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ shared    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ vCPU      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ budget.   │
+│ JOB-017 ┆ acme-core ┆ 0.9.0-rc ┆ [json|    ┆ --allow- ┆ publishe ┆ Compact   │
+│         ┆           ┆ .30      ┆ terminal| ┆ workflow ┆ d        ┆ width     │
+│         ┆           ┆          ┆ markdown| ┆ -change  ┆          ┆ balancing │
+│         ┆           ┆          ┆ github|   ┆          ┆          ┆ minimizes │
+│         ┆           ┆          ┆ ai|sarif] ┆          ┆          ┆ mid-word  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ folds and │
+│         ┆           ┆          ┆           ┆          ┆          ┆ wrapped   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ height    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ across    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ columns.  │
+│ JOB-018 ┆ acme-layo ┆ 0.9.0-rc ┆ [compact| ┆ --column ┆ verified ┆ Event-hea │
+│         ┆ ut        ┆ .30      ┆ widest-fi ┆ -floor   ┆          ┆ p curves  │
+│         ┆           ┆          ┆ rst|      ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆ proportio ┆          ┆          ┆ branch-an │
+│         ┆           ┆          ┆ nal]      ┆          ┆          ┆ d-bound   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pruning   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ keep wide │
+│         ┆           ┆          ┆           ┆          ┆          ┆ tables    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ single-di │
+│         ┆           ┆          ┆           ┆          ┆          ┆ git ms.   │
+│ JOB-019 ┆ acme-text ┆ 0.9.0-rc ┆ [keep-wor ┆ --max-ce ┆ verified ┆ 日本語テ  │
+│         ┆           ┆ .30      ┆ ds|fold|  ┆ ll-lines ┆          ┆ スト and  │
+│         ┆           ┆          ┆ ellipsis] ┆          ┆          ┆ emoji ✔   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ stay      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ exact     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ under UAX │
+│         ┆           ┆          ┆           ┆          ┆          ┆ #14       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ breaks    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ double-wi │
+│         ┆           ┆          ┆           ┆          ┆          ┆ dth       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ folds.    │
+│ JOB-020 ┆ acme-rele ┆ 0.10.0-r ┆ [patch|   ┆ --allow- ┆ released ┆ Publishes │
+│         ┆ ase       ┆ c.24     ┆ minor|    ┆ static-r ┆          ┆ workspace │
+│         ┆           ┆          ┆ major|    ┆ egistry- ┆          ┆ crates    │
+│         ┆           ┆          ┆ patch!]   ┆ token    ┆          ┆ through   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ OIDC      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ trusted   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ publishin │
+│         ┆           ┆          ┆           ┆          ┆          ┆ g and     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ https://e │
+│         ┆           ┆          ┆           ┆          ┆          ┆ xample.te │
+│         ┆           ┆          ┆           ┆          ┆          ┆ st/releas │
+│         ┆           ┆          ┆           ┆          ┆          ┆ es/v0.10. │
+│         ┆           ┆          ┆           ┆          ┆          ┆ 0-rc.24.  │
+│ JOB-021 ┆ acme-lint ┆ 0.3.0-rc ┆ [error|   ┆ --format ┆ passing  ┆ Checks    │
+│         ┆           ┆ .12      ┆ warning|  ┆          ┆          ┆ repositor │
+│         ┆           ┆          ┆ info|     ┆          ┆          ┆ y layout, │
+│         ┆           ┆          ┆ hint]     ┆          ┆          ┆ prose     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ rules,    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ syntax    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ patterns  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ in        │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pre-commi │
+│         ┆           ┆          ┆           ┆          ┆          ┆ t.        │
+│ JOB-022 ┆ acme-pros ┆ 0.4.0-rc ┆ [auto|    ┆ --color  ┆ passing  ┆ Enforces  │
+│         ┆ e         ┆ .9       ┆ always|   ┆          ┆          ┆ concise,  │
+│         ┆           ┆          ┆ never]    ┆          ┆          ┆ active,   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ scannable │
+│         ┆           ┆          ┆           ┆          ┆          ┆ prose     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ across    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ markdown  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ docs and  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ PR        │
+│         ┆           ┆          ┆           ┆          ┆          ┆ bodies.   │
+│ JOB-023 ┆ acme-sync ┆ 0.2.0-rc ┆ [mirror|  ┆ --dry-ru ┆ queued   ┆ Tracks    │
+│         ┆           ┆ .15      ┆ rebase|   ┆ n        ┆          ┆ upstream  │
+│         ┆           ┆          ┆ cherry-pi ┆          ┆          ┆ commits   │
+│         ┆           ┆          ┆ ck]       ┆          ┆          ┆ and       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ preserves │
+│         ┆           ┆          ┆           ┆          ┆          ┆ clean     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ patch     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ queues    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ without   │
+│         ┆           ┆          ┆           ┆          ┆          ┆ force     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ pushes.   │
+│ JOB-024 ┆ acme-runn ┆ 0.5.0-rc ┆ [2x4|4x8| ┆ --epheme ┆ running  ┆ Schedules │
+│         ┆ er        ┆ .18      ┆ 8x16|     ┆ ral      ┆          ┆ ephemeral │
+│         ┆           ┆          ┆ 16x32]    ┆          ┆          ┆ Linux     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ microVMs  │
+│         ┆           ┆          ┆           ┆          ┆          ┆ on a      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ build     │
+│         ┆           ┆          ┆           ┆          ┆          ┆ host      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ within    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ the       │
+│         ┆           ┆          ┆           ┆          ┆          ┆ shared    │
+│         ┆           ┆          ┆           ┆          ┆          ┆ vCPU      │
+│         ┆           ┆          ┆           ┆          ┆          ┆ budget.   │
+└─────────┴───────────┴──────────┴───────────┴──────────┴──────────┴───────────┘

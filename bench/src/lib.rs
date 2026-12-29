@@ -1,10 +1,10 @@
 //! Shared deterministic fixtures for `ctl-core-bench`.
 
-use std::fmt;
-use std::hint::black_box;
+use std::{fmt, hint::black_box};
 
 use ctl_core::prelude::{ColorMode, Document, Fields, RenderOptions, Section, Table};
 use ctl_input::{Format, Input, JSON, JSONC, TOML, YAML};
+use ctl_layout::{Column as LayoutColumn, Table as LayoutTable, WidthBalance};
 use ctl_text::{Context, Renderable, Text, text_width};
 use indoc::indoc;
 use serde::Deserialize;
@@ -197,4 +197,118 @@ pub fn layout_unicode_text(text: &Text, width: u16) -> usize {
         .map(|line| usize::from(text_width(&line.to_string())))
         .sum();
     black_box(cells)
+}
+
+/// Builds a realistic CLI help table with pipe-separated choices for
+/// `WidthBalance::Compact` benchmarks.
+#[must_use]
+pub fn setup_compact_help_table() -> LayoutTable {
+    LayoutTable::new([
+        LayoutColumn::untitled(),
+        LayoutColumn::untitled(),
+        LayoutColumn::untitled(),
+        LayoutColumn::untitled(),
+    ])
+    .column_floor(0)
+    .width_balance(WidthBalance::Compact)
+    .row([
+        "-f",
+        "--format",
+        "[json|terminal|markdown|github|ai|sarif]",
+        "Output representation [env: APP_FORMAT]",
+    ])
+    .row([
+        "-c",
+        "--color",
+        "[auto|always|never]",
+        "Pretty-output colour policy. JSON never contains ANSI [default: auto] [env: APP_COLOR]",
+    ])
+    .row([
+        "",
+        "--no-color",
+        "",
+        "Force colourless pretty output. Wins over `--color`",
+    ])
+    .row([
+        "-q",
+        "--quiet",
+        "",
+        "Suppress successful pretty output [env: APP_QUIET]",
+    ])
+    .row([
+        "",
+        "--stream",
+        "",
+        "Write each record when the command produces it [env: APP_STREAM]",
+    ])
+    .row([
+        "",
+        "--json",
+        "",
+        "Shorthand for `--format json` [env: APP_JSON]",
+    ])
+}
+
+/// Builds a wide multi-column table with mixed URLs, pipe choices, flags, CJK,
+/// and wrapping prose for `WidthBalance::Compact` benchmarks.
+#[must_use]
+pub fn setup_compact_mixed_table(rows: usize, cols: usize) -> LayoutTable {
+    const PATTERNS: [&str; 8] = [
+        "[json|terminal|markdown|github|ai|sarif]",
+        "Pretty-output colour policy. JSON never contains ANSI [default: auto]",
+        "https://example.test/releases/0.9.0-rc.30/assets/sha256-9af3f74055616afb",
+        "日本語テスト mixed ASCII + emoji ✔ width balancing across columns",
+        "--allow-static-registry-token",
+        "Compute the release status since the last tagged commit across packages",
+        "crates/layout/src/table/widths/compact.rs:142",
+        "Write staged status for `$GITHUB_OUTPUT` when set [env: APP_OUTPUT]",
+    ];
+    let headers: Vec<LayoutColumn> = (0..cols)
+        .map(|c| LayoutColumn::new(format!("c{c}")))
+        .collect();
+    let mut table = LayoutTable::new(headers).width_balance(WidthBalance::Compact);
+    for row_index in 0..rows {
+        let cells: Vec<Text> = (0..cols)
+            .map(|col_index| {
+                let pattern = PATTERNS
+                    .get((row_index + col_index * 3) % PATTERNS.len())
+                    .copied()
+                    .unwrap_or("");
+                Text::plain(format!("r{row_index:04} {pattern}"))
+            })
+            .collect();
+        table = table.row(cells);
+    }
+    table
+}
+
+/// Builds a dense-breakpoint prose table stressing all flexible columns
+/// simultaneously for `WidthBalance::Compact` benchmarks.
+#[must_use]
+pub fn setup_compact_adversarial_table(rows: usize, cols: usize) -> LayoutTable {
+    let headers: Vec<LayoutColumn> = (0..cols)
+        .map(|c| LayoutColumn::new(format!("col-{c}")))
+        .collect();
+    let mut table = LayoutTable::new(headers).width_balance(WidthBalance::Compact);
+    for row_index in 0..rows {
+        let cells: Vec<Text> = (0..cols)
+            .map(|col_index| {
+                let w1 = "a".repeat(3 + ((row_index * 7 + col_index * 3) % 11));
+                let w2 = "b".repeat(4 + ((row_index * 5 + col_index * 11) % 13));
+                let w3 = "c".repeat(5 + ((row_index * 13 + col_index * 7) % 15));
+                let w4 = "d".repeat(3 + ((row_index * 3 + col_index * 17) % 9));
+                let w5 = "e".repeat(4 + ((row_index * 11 + col_index * 5) % 12));
+                Text::plain(format!("{w1} {w2} {w3} {w4} {w5} {w2} {w1} {w4}"))
+            })
+            .collect();
+        table = table.row(cells);
+    }
+    table
+}
+
+/// Renders `table` at `width` terminal cells and returns its line count.
+#[must_use]
+pub fn render_layout_table(table: &LayoutTable, width: u16) -> usize {
+    let lines = table.render(&Context::new(width));
+    black_box(lines.len())
 }
