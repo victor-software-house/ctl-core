@@ -532,7 +532,7 @@ fn parse_example_invocation(cursor: &mut Cursor, diag: &mut Diagnostics) -> Toke
 }
 
 fn parse_skill_control(cursor: &mut Cursor, state: &mut SkillState, diag: &mut Diagnostics) {
-    let Some(directive) = parse_control_directive(cursor, diag) else {
+    let Some(directive) = parse_control_directive(cursor, diag, "`@if` or `@for`") else {
         return;
     };
     match directive {

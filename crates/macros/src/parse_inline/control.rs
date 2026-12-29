@@ -36,7 +36,8 @@ pub(crate) fn parse_control<F>(
 ) where
     F: FnMut(&mut Cursor, &mut Diagnostics) -> TokenStream,
 {
-    let Some(directive) = parse_control_directive(cursor, diag) else {
+    let Some(directive) = parse_control_directive(cursor, diag, "`@if`, `@for`, or `@match`")
+    else {
         return;
     };
     let emitted = match directive {
@@ -82,8 +83,9 @@ pub(crate) fn parse_control<F>(
 pub(crate) fn parse_control_directive(
     cursor: &mut Cursor,
     diag: &mut Diagnostics,
+    expected: &str,
 ) -> Option<ControlDirective> {
-    match try_parse_control_directive(cursor, diag) {
+    match try_parse_control_directive(cursor, diag, expected) {
         Ok(directive) => Some(directive),
         Err((span, msg)) => {
             diag.error(span, msg);
@@ -95,13 +97,14 @@ pub(crate) fn parse_control_directive(
 fn try_parse_control_directive(
     cursor: &mut Cursor,
     diag: &mut Diagnostics,
+    expected: &str,
 ) -> Result<ControlDirective, (Span, String)> {
     let at_span = cursor
         .eat_punct('@')
         .map_or_else(Span::call_site, |p| p.span());
     let kw = cursor
         .eat_ident()
-        .ok_or_else(|| (at_span, "expected `@if`, `@for`, or `@match`".to_owned()))?;
+        .ok_or_else(|| (at_span, format!("expected {expected}")))?;
     let kw_span = kw.span();
     match kw.to_string().as_str() {
         "if" => {
@@ -138,7 +141,7 @@ fn try_parse_control_directive(
         }
         other => Err((
             kw_span,
-            format!("unknown directive `@{other}`; expected `@if`, `@for`, or `@match`"),
+            format!("unknown directive `@{other}`; expected {expected}"),
         )),
     }
 }
