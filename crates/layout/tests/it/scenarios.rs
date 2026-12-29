@@ -600,14 +600,18 @@ fn compact_balance_distributes_two_ellipsis_columns_evenly() {
 fn compact_balance_treats_equal_non_unit_shares_as_compact() {
     use std::num::NonZeroU16;
 
+    use ctl_layout::WidthBalance;
+
+    let one = NonZeroU16::new(1).expect("1 is non-zero");
     let two = NonZeroU16::new(2).expect("2 is non-zero");
-    let build = |share| {
+    let build = |share, balance| {
         Table::new([
             Column::new("flag").share(share),
             Column::new("choices").share(share),
             Column::new("description").share(share),
         ])
         .column_floor(6)
+        .width_balance(balance)
         .row(cells([
             "--format",
             "[json|terminal|markdown|github|ai|sarif]",
@@ -618,11 +622,23 @@ fn compact_balance_treats_equal_non_unit_shares_as_compact() {
             "[auto|always|never]",
             "Pretty-output colour policy. JSON never contains ANSI",
         ]))
+        .row(cells([
+            "--no-color",
+            "",
+            "Force colourless pretty output. Wins over --color",
+        ]))
     };
 
-    let unit = lines(&build(NonZeroU16::new(1).expect("1 is non-zero")), 66);
-    let uniform = lines(&build(two), 66);
+    let unit = lines(&build(one, WidthBalance::Compact), 66);
+    let uniform = lines(&build(two, WidthBalance::Compact), 66);
+    let widest_first = lines(&build(one, WidthBalance::WidestFirst), 66);
     assert_eq!(uniform, unit);
+    assert!(
+        unit.len() < widest_first.len(),
+        "compact ({}) should beat widest-first ({}) so uniform-share parity is exercised",
+        unit.len(),
+        widest_first.len(),
+    );
 }
 
 #[test]

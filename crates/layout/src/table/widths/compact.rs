@@ -296,18 +296,33 @@ impl MarginalStep {
     }
 }
 
-struct RowExtremes<'a> {
-    row_floors: &'a [u32],
+struct RowExtremes {
+    row_floors: Vec<u32>,
     max1: Vec<u32>,
     max2: Vec<u32>,
     max_count: Vec<u32>,
 }
 
-impl<'a> RowExtremes<'a> {
-    fn compute(row_floors: &'a [u32], curves: &[ColumnCurve], widths: &[u16]) -> Self {
-        let row_count = row_floors.len();
-        let mut max1 = row_floors.to_vec();
-        let mut max2 = row_floors.to_vec();
+impl RowExtremes {
+    fn compute(
+        base_row_heights: &[u32],
+        curves: &[ColumnCurve],
+        widths: &[u16],
+        slack: u64,
+    ) -> Self {
+        let row_count = base_row_heights.len();
+        let mut row_floors = base_row_heights.to_vec();
+        for (curve, &width) in curves.iter().zip(widths) {
+            let reachable = u64::from(width)
+                .saturating_add(slack)
+                .min(u64::from(curve.upper));
+            let at_reachable = curve.at(u16::try_from(reachable).unwrap_or(curve.upper));
+            for (floor, &height) in row_floors.iter_mut().zip(at_reachable.heights) {
+                *floor = (*floor).max(height);
+            }
+        }
+        let mut max1 = row_floors.clone();
+        let mut max2 = row_floors.clone();
         let mut max_count = vec![0_u32; row_count];
 
         for (curve, &width) in curves.iter().zip(widths) {
@@ -345,16 +360,9 @@ impl<'a> RowExtremes<'a> {
 
 fn solve_many(curves: &[ColumnCurve], base_row_heights: &[u32], mut slack: u64) -> Vec<u16> {
     let mut widths: Vec<u16> = curves.iter().map(|curve| curve.lower).collect();
-    let mut row_floors = base_row_heights.to_vec();
-    for curve in curves {
-        let at_upper = curve.at(curve.upper);
-        for (floor, &height) in row_floors.iter_mut().zip(at_upper.heights) {
-            *floor = (*floor).max(height);
-        }
-    }
 
     while slack > 0 {
-        let extremes = RowExtremes::compute(&row_floors, curves, &widths);
+        let extremes = RowExtremes::compute(base_row_heights, curves, &widths, slack);
         let Some(step) = best_marginal_step(curves, &widths, &extremes, slack) else {
             water_fill_slack(&mut widths, curves, slack);
             break;
@@ -372,7 +380,7 @@ fn solve_many(curves: &[ColumnCurve], base_row_heights: &[u32], mut slack: u64) 
 fn best_marginal_step(
     curves: &[ColumnCurve],
     widths: &[u16],
-    extremes: &RowExtremes<'_>,
+    extremes: &RowExtremes,
     slack: u64,
 ) -> Option<MarginalStep> {
     let mut best: Option<MarginalStep> = None;
@@ -410,7 +418,7 @@ fn best_marginal_step(
     best
 }
 
-fn row_gain(old_heights: &[u32], new_heights: &[u32], extremes: &RowExtremes<'_>) -> (u64, u64) {
+fn row_gain(old_heights: &[u32], new_heights: &[u32], extremes: &RowExtremes) -> (u64, u64) {
     let mut height_saved: u64 = 0;
     let mut ties_broken: u64 = 0;
     for (row_index, (&old_h, &new_h)) in old_heights.iter().zip(new_heights).enumerate() {
