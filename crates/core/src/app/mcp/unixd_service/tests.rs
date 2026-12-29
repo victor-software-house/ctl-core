@@ -8,6 +8,18 @@ fn service_mechanism_labels_and_default_platform_match_target_os() {
     );
     assert_eq!(ServiceMechanism::LaunchAgent.as_str(), "launchd");
     assert_eq!(ServiceMechanism::SystemdUser.as_str(), "systemd-user");
+    assert_eq!(
+        serde_json::to_string(&ServiceMechanism::BundledSmAppService).unwrap(),
+        r#""sm_app_service""#
+    );
+    assert_eq!(
+        serde_json::to_string(&ServiceMechanism::LaunchAgent).unwrap(),
+        r#""launchd""#
+    );
+    assert_eq!(
+        serde_json::to_string(&ServiceMechanism::SystemdUser).unwrap(),
+        r#""systemd-user""#
+    );
     let expected = if cfg!(target_os = "macos") {
         ServiceMechanism::LaunchAgent
     } else {

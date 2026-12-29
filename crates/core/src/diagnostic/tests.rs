@@ -671,3 +671,93 @@ fn secret_matcher_redacts_truncated_mid_line_and_mid_document_excerpts() {
         Vec::<Range<usize>>::new()
     );
 }
+
+#[test]
+fn markdown_diagnostic_bounds_source_excerpt_to_annotated_window() {
+    let raw: String = (1..=60).fold(String::new(), |mut acc, n| {
+        use std::fmt::Write as _;
+        let _ = writeln!(acc, "line_{n:02} = {n}");
+        acc
+    });
+    let target = "line_30 = 30";
+    let start = raw.find(target).unwrap();
+    let diag = Diagnostic::builder()
+        .code("ctl.config.invalid")
+        .title("invalid setting")
+        .source(SourceText::builder().name("large.toml").text(&raw).build())
+        .span(
+            LabeledSpan::builder()
+                .source("large.toml")
+                .range(start..(start + target.len()))
+                .label("bad value")
+                .build(),
+        )
+        .build();
+    assert_eq!(
+        diag.to_markdown(),
+        indoc! {r"
+            **error**[`ctl.config.invalid`]: invalid setting
+
+            `large.toml:30:1`
+
+            ```
+            line_28 = 28
+            line_29 = 29
+            line_30 = 30
+            line_31 = 31
+            line_32 = 32
+            ```
+
+            - `large.toml:30:1`: bad value
+        "}
+    );
+
+    let first_target = "line_05 = 5";
+    let second_target = "line_50 = 50";
+    let first_start = raw.find(first_target).unwrap();
+    let second_start = raw.find(second_target).unwrap();
+    let multi = Diagnostic::builder()
+        .code("ctl.config.conflict")
+        .title("conflicting keys")
+        .source(SourceText::builder().name("large.toml").text(&raw).build())
+        .span(
+            LabeledSpan::builder()
+                .source("large.toml")
+                .range(first_start..(first_start + first_target.len()))
+                .label("first definition")
+                .build(),
+        )
+        .span(
+            LabeledSpan::builder()
+                .source("large.toml")
+                .range(second_start..(second_start + second_target.len()))
+                .label("conflicting definition")
+                .build(),
+        )
+        .build();
+    assert_eq!(
+        multi.to_markdown(),
+        indoc! {r"
+            **error**[`ctl.config.conflict`]: conflicting keys
+
+            `large.toml:5:1`
+
+            ```
+            line_03 = 3
+            line_04 = 4
+            line_05 = 5
+            line_06 = 6
+            line_07 = 7
+            ...
+            line_48 = 48
+            line_49 = 49
+            line_50 = 50
+            line_51 = 51
+            line_52 = 52
+            ```
+
+            - `large.toml:5:1`: first definition
+            - `large.toml:50:1`: conflicting definition
+        "}
+    );
+}

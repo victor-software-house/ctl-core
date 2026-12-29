@@ -6,10 +6,17 @@ use std::fmt::Write as _;
 
 use super::{
     model::Diagnostic,
-    render::prepare_sources,
+    render::{PreparedSource, prepare_sources},
     sanitize::{sanitize_rich_text, sanitize_text},
 };
 use crate::document::{CodeBlock, Document, Link, List, Role, Text};
+
+/// Number of surrounding context lines shown above and below an annotated span
+/// in Markdown source excerpts.
+const MARKDOWN_SNIPPET_CONTEXT_LINES: usize = 2;
+
+/// Maximum number of lines emitted when a source has no byte-range spans.
+const MARKDOWN_MAX_UNANNOTATED_LINES: usize = 24;
 
 /// Project `diagnostic` into a semantic [`Document`].
 pub(super) fn diagnostic_to_document(diagnostic: &Diagnostic) -> Document {
@@ -24,8 +31,9 @@ pub(super) fn diagnostic_to_document(diagnostic: &Diagnostic) -> Document {
                 .map(|span| format_origin(&prepared.name, diagnostic.resolve_span_coords(span)))
         });
         doc = doc.paragraph(Text::new().code(first_loc.unwrap_or_else(|| prepared.name.clone())));
-        if !prepared.sanitized.text.is_empty() {
-            doc = doc.code(CodeBlock::new("", prepared.sanitized.text.as_str()));
+        let excerpt = extract_markdown_excerpt(diagnostic, prepared);
+        if !excerpt.is_empty() {
+            doc = doc.code(CodeBlock::new("", excerpt));
         }
         let mut entries = List::bullets();
         let mut has_entries = false;
@@ -123,6 +131,82 @@ fn footer_list(diagnostic: &Diagnostic) -> Option<List> {
         has_footers = true;
     }
     has_footers.then_some(footers)
+}
+
+fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) -> String {
+    let text = prepared.sanitized.text.as_str();
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.is_empty() {
+        return String::new();
+    }
+    let mut line_starts = Vec::with_capacity(lines.len());
+    let mut offset = 0usize;
+    for segment in text.split_inclusive('\n') {
+        line_starts.push(offset);
+        offset += segment.len();
+    }
+    if line_starts.len() < lines.len() {
+        line_starts.push(offset);
+    }
+
+    let last_line = lines.len().saturating_sub(1);
+    let mut windows: Vec<(usize, usize)> = Vec::new();
+    for (span_idx, _) in &prepared.spans {
+        if let Some(raw_range) = diagnostic
+            .spans()
+            .get(*span_idx)
+            .and_then(|span| span.range().cloned())
+        {
+            let remapped = prepared.sanitized.remap_span(raw_range);
+            let start_byte = remapped.start.min(text.len());
+            let end_byte = remapped
+                .end
+                .saturating_sub(1)
+                .max(remapped.start)
+                .min(text.len());
+            let start_line = line_index_for_byte(&line_starts, start_byte).min(last_line);
+            let end_line = line_index_for_byte(&line_starts, end_byte).min(last_line);
+            windows.push((
+                start_line.saturating_sub(MARKDOWN_SNIPPET_CONTEXT_LINES),
+                end_line
+                    .saturating_add(MARKDOWN_SNIPPET_CONTEXT_LINES)
+                    .min(last_line),
+            ));
+        }
+    }
+
+    if windows.is_empty() {
+        let cap = lines.len().min(MARKDOWN_MAX_UNANNOTATED_LINES);
+        lines[..cap].join("\n")
+    } else {
+        windows.sort_unstable();
+        let mut merged: Vec<(usize, usize)> = Vec::with_capacity(windows.len());
+        for (start, end) in windows {
+            if let Some(prev) = merged.last_mut()
+                && start <= prev.1.saturating_add(1)
+            {
+                prev.1 = prev.1.max(end);
+            } else {
+                merged.push((start, end));
+            }
+        }
+
+        let mut selected: Vec<&str> = Vec::new();
+        for (idx, (start, end)) in merged.into_iter().enumerate() {
+            if idx > 0 {
+                selected.push("...");
+            }
+            selected.extend_from_slice(&lines[start..=end]);
+        }
+        selected.join("\n")
+    }
+}
+
+fn line_index_for_byte(line_starts: &[usize], byte: usize) -> usize {
+    match line_starts.binary_search(&byte) {
+        Ok(idx) => idx,
+        Err(next) => next.saturating_sub(1),
+    }
 }
 
 fn format_origin(path: &str, coords: (Option<usize>, Option<usize>)) -> String {
