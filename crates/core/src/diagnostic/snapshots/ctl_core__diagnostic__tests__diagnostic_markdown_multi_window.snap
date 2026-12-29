@@ -1,0 +1,24 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: multi.to_markdown()
+---
+**error**[`ctl.config.conflict`]: conflicting keys
+
+`large.toml:5:1`
+
+```
+line_03 = 3
+line_04 = 4
+line_05 = 5
+line_06 = 6
+line_07 = 7
+...
+line_48 = 48
+line_49 = 49
+line_50 = 50
+line_51 = 51
+line_52 = 52
+```
+
+- `large.toml:5:1`: first definition
+- `large.toml:50:1`: conflicting definition

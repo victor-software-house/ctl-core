@@ -1,0 +1,13 @@
+---
+source: crates/core/src/diagnostic/derive_tests.rs
+expression: "render_diagnostic(&diag,\nDiagnosticRenderConfig::new().with_color(ColorMode::Never).with_width(80),)"
+---
+error[demo.config.port]: invalid port 127.0.0.1:0
+  ╭▸ app.toml:1:8
+  │
+1 │ port = 0
+  │        ━ port 0 must be non-zero
+  │
+  ├ note: caused by: zero port rejected
+  ├ note: allowed range is 1..=65535
+  ╰ help: update server.port in app.toml

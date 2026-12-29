@@ -1,0 +1,17 @@
+---
+source: crates/core/src/diagnostic/derive_tests.rs
+expression: diag.to_markdown()
+---
+**error**[[`demo.config.port`](https://example.test/docs/port)]: invalid port `127.0.0.1:0`
+
+`app.toml:1:8`
+
+```
+port = 0
+```
+
+- `app.toml:1:8`: port `0` must be non-zero
+
+- **caused by**: zero port rejected
+- **note**: allowed range is `1..=65535`
+- **help**: update `server.port` in `app.toml`

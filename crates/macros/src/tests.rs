@@ -13,6 +13,7 @@ use syn::{File, parse2};
 
 use crate::{
     cursor::Diagnostics,
+    diagnostic::expand as expand_diagnostic,
     parse_doc::expand_doc,
     parse_inline::expand_text,
     parse_skill::expand_skill,
@@ -387,4 +388,218 @@ fn code_block_and_verbatim_diagnostics_recover_into_valid_rust(
         expected,
         "macro should emit exact compile_error diagnostics for malformed code_block/verbatim bodies"
     );
+}
+
+#[rstest]
+fn text_and_doc_macros_expand_at_match_and_display_splice() {
+    let text_expanded = expand_text(quote! {
+        code { #(path) ":" #(line) ":" #(col) }
+        @match mode {
+            Mode::Error => { error("error") }
+            Mode::Warning => { warning("warning") }
+        }
+    });
+    assert_snapshot!(
+        "text_at_match_and_display_splice",
+        format_tokens(&text_expanded)
+    );
+
+    let doc_expanded = expand_doc(quote! {
+        @match state {
+            State::Empty => { p { muted("none") } }
+            State::Items(items) => {
+                ul {
+                    @for item in items {
+                        li { code { #(item.path) ":" #(item.line) } }
+                    }
+                }
+            }
+        }
+    });
+    assert_snapshot!(
+        "doc_at_match_and_display_splice",
+        format_tokens(&doc_expanded)
+    );
+
+    let struct_scrutinee = expand_text(quote! {
+        @match (Key { id: 1 }) {
+            Key { id: 1 } => { "one" }
+            Key { id: _ } => { "other" }
+        }
+    });
+    assert_eq!(compile_errors(&struct_scrutinee), Vec::<String>::new());
+    let _parsed: File = parse2(quote! { fn __f() { #struct_scrutinee } })
+        .expect("parenthesized struct literal scrutinee emits valid Rust");
+
+    let missing_body = expand_text(quote! { @match x "missing-body" });
+    assert_eq!(
+        compile_errors(&missing_body),
+        vec!["expected `{ pat => { ... }, ... }` body after `@match`"]
+    );
+    let missing_arrow = expand_text(quote! { @match x { bad_arm } });
+    assert_eq!(
+        compile_errors(&missing_arrow),
+        vec!["expected `pattern => { ... }` arm in `@match`"]
+    );
+    let missing_arm_brace = expand_text(quote! { @match x { a => "missing-brace" } });
+    assert_eq!(
+        compile_errors(&missing_arm_brace),
+        vec!["expected `{ ... }` arm body after `=>` in `@match`"]
+    );
+}
+
+#[rstest]
+fn derive_diagnostic_expands_struct_and_enum_cleanly() {
+    let struct_expanded = expand_diagnostic(quote! {
+        #[diagnostic(
+            code = "demo.port",
+            severity = error,
+            exit_code = 2,
+            url = "https://example.test/docs/port",
+            title { "bad port " code { #(host) ":" #(port) } },
+            help { "use a non-zero port" },
+        )]
+        struct BadPort<'a> {
+            host: &'a str,
+            port: u16,
+            #[diagnostic(source_text)]
+            source: SourceText,
+            #[diagnostic(primary_span, label { "port " code { #(port) } })]
+            span: LabeledSpan,
+        }
+    });
+    let file: File = parse2(struct_expanded).expect("struct derive emits valid Rust");
+    assert_snapshot!("derive_diagnostic_struct", unparse(&file));
+
+    let enum_expanded = expand_diagnostic(quote! {
+        enum ConfigError {
+            #[diagnostic(code = "demo.missing", severity = warning)]
+            Missing { key: String },
+            #[diagnostic(transparent)]
+            Other(DiagnosticError),
+        }
+    });
+    let enum_file: File = parse2(enum_expanded).expect("enum derive emits valid Rust");
+    assert_snapshot!("derive_diagnostic_enum", unparse(&enum_file));
+}
+
+#[rstest]
+#[case::unit_struct(quote! {
+    #[diagnostic(code = "demo.unit", severity = note, title { "unit" })]
+    struct UnitDiag;
+})]
+#[case::tuple_struct_all_dynamic(quote! {
+    #[diagnostic(
+        code(dynamic_code()),
+        severity(dynamic_severity()),
+        exit_code(dynamic_exit()),
+        url(dynamic_url()),
+        note { "note " #(f0) },
+        cause { "cause " #(f0) },
+    )]
+    struct TupleDiag(
+        String,
+        #[diagnostic(span)] LabeledSpan,
+        #[diagnostic(secondary_span)] LabeledSpan,
+        #[diagnostic(note)] String,
+        #[diagnostic(help)] String,
+        #[diagnostic(cause)] String,
+        #[diagnostic(error_source)] IoError,
+        #[diagnostic(url)] String,
+        #[diagnostic(code)] String,
+        #[diagnostic(severity)] Severity,
+        #[diagnostic(exit_code)] NonZeroU8,
+    );
+})]
+#[case::transparent_struct_named(quote! {
+    #[diagnostic(transparent)]
+    struct NamedWrap { inner: DiagnosticError }
+})]
+#[case::transparent_struct_tuple(quote! {
+    #[diagnostic(transparent)]
+    struct TupleWrap(DiagnosticError);
+})]
+#[case::enum_unit_and_named_transparent(quote! {
+    enum RichEnum {
+        #[diagnostic(code = "demo.help", severity = help, title { "help" })]
+        UnitHelp,
+        #[diagnostic(transparent)]
+        Named { inner: DiagnosticError },
+    }
+})]
+fn derive_diagnostic_expands_all_shapes_and_roles(#[case] input: TokenStream) {
+    let expanded = expand_diagnostic(input);
+    assert_eq!(compile_errors(&expanded), Vec::<String>::new());
+    let _parsed: File = parse2(expanded).expect("derive emits valid Rust");
+}
+
+#[rstest]
+#[case::missing_code(
+    quote! { struct MissingCode { value: u32 } },
+    r#"missing `#[diagnostic(code = "...")]` or `#[diagnostic(code)]` field"#
+)]
+#[case::bad_transparent_arity(
+    quote! { #[diagnostic(transparent)] struct TwoFields(u32, u32); },
+    "`#[diagnostic(transparent)]` requires a struct or variant with exactly one field"
+)]
+#[case::transparent_with_extra_attr(
+    quote! { #[diagnostic(transparent, code = "demo.x")] struct Conflict(DiagnosticError); },
+    "`#[diagnostic(transparent)]` cannot be combined with other `#[diagnostic(...)]` attributes"
+)]
+#[case::label_without_span(
+    quote! {
+        #[diagnostic(code = "demo.x")]
+        struct BadLabel {
+            #[diagnostic(label { "oops" })]
+            x: u32,
+        }
+    },
+    "`label { ... }` must accompany `span`, `primary_span`, or `secondary_span`"
+)]
+#[case::label_on_non_span(
+    quote! {
+        #[diagnostic(code = "demo.x")]
+        struct BadLabelRole {
+            #[diagnostic(note, label { "oops" })]
+            x: String,
+        }
+    },
+    "`label { ... }` is only valid on `span`, `primary_span`, or `secondary_span` fields (not `note`)"
+)]
+#[case::union_unsupported(
+    quote! { union BadUnion { a: u32 } },
+    "`#[derive(Diagnostic)]` does not support unions"
+)]
+#[case::enum_container_attr_rejected(
+    quote! { #[diagnostic(code = "demo.x")] enum BadEnum { A } },
+    "`#[diagnostic(...)]` attributes belong on each enum variant, not the enum itself"
+)]
+#[case::unknown_container_clause(
+    quote! { #[diagnostic(bogus = 1)] struct BadClause; },
+    "unknown `#[diagnostic(bogus)]` clause; expected `code`, `severity`, `exit_code`, `url`, `title`, `note`, `help`, `cause`, or `transparent`"
+)]
+#[case::unknown_severity(
+    quote! { #[diagnostic(code = "demo.x", severity = fatal)] struct BadSev; },
+    "unknown severity `fatal`; expected `error`, `warning`, `note`, or `help` (or use `severity(expr)`)"
+)]
+#[case::duplicate_code(
+    quote! { #[diagnostic(code = "a", code = "b")] struct DupCode; },
+    "duplicate `#[diagnostic(code)]` attribute"
+)]
+#[case::unknown_field_attr(
+    quote! {
+        #[diagnostic(code = "demo.x")]
+        struct BadField {
+            #[diagnostic(mystery)]
+            x: u32,
+        }
+    },
+    "unknown field attribute `#[diagnostic(mystery)]`"
+)]
+fn derive_diagnostic_rejects_invalid_attributes(
+    #[case] input: TokenStream,
+    #[case] expected: &str,
+) {
+    let expanded = expand_diagnostic(input);
+    assert_eq!(compile_errors(&expanded), vec![expected]);
 }

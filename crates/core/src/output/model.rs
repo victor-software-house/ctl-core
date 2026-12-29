@@ -429,8 +429,8 @@ impl ErrorBody {
         }
     }
 
-    /// Attach a structured [`Diagnostic`] and render configuration for human
-    /// terminal snippet output.
+    /// Attach a structured [`struct@Diagnostic`] and render configuration for
+    /// human terminal snippet output.
     #[cfg(feature = "diagnostics")]
     #[must_use]
     pub fn with_diagnostic(

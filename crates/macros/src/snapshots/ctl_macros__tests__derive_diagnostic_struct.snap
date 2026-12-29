@@ -1,0 +1,89 @@
+---
+source: crates/macros/src/tests.rs
+expression: unparse(&file)
+---
+impl<'a> ::ctl_core::diagnostic::IntoDiagnostic for BadPort<'a> {
+    fn into_diagnostic(self) -> ::ctl_core::diagnostic::Diagnostic {
+        let (__ctl_title, __ctl_notes, __ctl_helps, __ctl_causes, __ctl_span_labels) = {
+            let Self { host, port, source, span } = &self;
+            let _ = &host;
+            let _ = &port;
+            let _ = &source;
+            let _ = &span;
+            (
+                {
+                    {
+                        let mut __ctl_diag_text = ::ctl_core::document::Text::new();
+                        __ctl_diag_text = __ctl_diag_text.text("bad port ");
+                        let _: fn() = || {
+                            let _ = ::ctl_core::__dsl::inline::code;
+                        };
+                        __ctl_diag_text = __ctl_diag_text
+                            .append_role(
+                                ::ctl_core::document::Role::Code,
+                                {
+                                    let mut __ctl_inner = ::ctl_core::document::Text::new();
+                                    __ctl_inner = __ctl_inner.append_display(&(host));
+                                    __ctl_inner = __ctl_inner.text(":");
+                                    __ctl_inner = __ctl_inner.append_display(&(port));
+                                    __ctl_inner
+                                },
+                            );
+                        __ctl_diag_text
+                    }
+                },
+                ::std::vec::Vec::<::ctl_core::document::Text>::new(),
+                ::std::vec![
+                    { { let mut __ctl_diag_text = ::ctl_core::document::Text::new();
+                    __ctl_diag_text = __ctl_diag_text.text("use a non-zero port");
+                    __ctl_diag_text } }
+                ],
+                ::std::vec::Vec::<::ctl_core::document::Text>::new(),
+                ::std::vec![
+                    ::core::option::Option::Some({ { let mut __ctl_diag_text =
+                    ::ctl_core::document::Text::new(); __ctl_diag_text = __ctl_diag_text
+                    .text("port "); let _ : fn () = || { let _ =
+                    ::ctl_core::__dsl::inline::code; }; __ctl_diag_text = __ctl_diag_text
+                    .append_role(::ctl_core::document::Role::Code, { let mut __ctl_inner
+                    = ::ctl_core::document::Text::new(); __ctl_inner = __ctl_inner
+                    .append_display(& (port)); __ctl_inner }); __ctl_diag_text } })
+                ],
+            )
+        };
+        let Self { host, port, source, span } = self;
+        let _ = &host;
+        let _ = &port;
+        let _ = &__ctl_span_labels;
+        ::ctl_core::__dsl::diagnostic::DiagnosticDraft::new("demo.port", __ctl_title)
+            .severity(::ctl_core::diagnostic::Severity::Error)
+            .exit_code(const { ::ctl_core::__dsl::diagnostic::assert_non_zero_exit(2) })
+            .url({
+                const {
+                    ::ctl_core::document::Link::assert_valid_url(
+                        "https://example.test/docs/port",
+                    );
+                }
+                "https://example.test/docs/port"
+            })
+            .notes(__ctl_notes)
+            .helps(__ctl_helps)
+            .causes(__ctl_causes)
+            .sources(source)
+            .spans(
+                span,
+                ::core::option::Option::Some(::ctl_core::diagnostic::SpanRole::Primary),
+                __ctl_span_labels.get(0usize).and_then(::core::option::Option::as_ref),
+            )
+            .finish()
+    }
+}
+impl<'a> ::core::convert::From<BadPort<'a>> for ::ctl_core::diagnostic::Diagnostic {
+    fn from(value: BadPort<'a>) -> Self {
+        ::ctl_core::diagnostic::IntoDiagnostic::into_diagnostic(value)
+    }
+}
+impl<'a> ::core::convert::From<BadPort<'a>> for ::ctl_core::diagnostic::DiagnosticError {
+    fn from(value: BadPort<'a>) -> Self {
+        ::ctl_core::diagnostic::DiagnosticError::from_diagnostic(value)
+    }
+}

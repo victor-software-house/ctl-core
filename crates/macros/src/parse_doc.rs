@@ -274,21 +274,26 @@ fn parse_list_entries(
                 let inline_stmts =
                     parse_inline_stmts(&mut li_cursor, &text_ident, InlineStop::BlockKeyword, diag);
                 let nested_stmts = parse_doc_blocks(&mut li_cursor, &body_ident, diag);
+                let nested_chain = (!nested_stmts.is_empty()).then(|| {
+                    quote! {
+                        .nested({
+                            let mut #body_ident = ::ctl_core::document::Document::new();
+                            #nested_stmts
+                            #body_ident
+                        })
+                    }
+                });
                 stmts.extend(quote! {{
                     let mut #text_ident = ::ctl_core::document::Text::new();
                     #inline_stmts
-                    let mut #body_ident = ::ctl_core::document::Document::new();
-                    #nested_stmts
-                    let mut __ctl_li = ::ctl_core::document::ListEntry::new(#text_ident);
-                    if !#body_ident.is_empty() {
-                        __ctl_li = __ctl_li.nested(#body_ident);
-                    }
-                    #list_ident = #list_ident.entry(__ctl_li);
+                    #list_ident = #list_ident.entry(
+                        ::ctl_core::document::ListEntry::new(#text_ident)#nested_chain
+                    );
                 }});
             } else {
                 diag.error(
                     ident.span(),
-                    format!("expected `li`, `@if`, or `@for`, found `{ident}`"),
+                    format!("expected `li`, `@if`, `@for`, or `@match`, found `{ident}`"),
                 );
             }
             continue;
