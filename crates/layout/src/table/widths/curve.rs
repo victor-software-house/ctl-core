@@ -2,7 +2,7 @@
 
 use std::num::{NonZeroU16, NonZeroU32};
 
-use ctl_text::{Context, Overflow, Text, WrapProfile};
+use ctl_text::{Context, Overflow, Text, WrapMetrics, WrapProfile};
 
 /// Maximum rows profiled deterministically so very large tables stay instant.
 const MAX_PROFILED_ROWS: usize = 512;
@@ -59,40 +59,30 @@ pub(crate) struct CompactCurves {
     pub(crate) curves: Vec<ColumnCurve>,
 }
 
-/// One cell's effective height, fold count, truncation penalty, ellipsis slope,
-/// and next breakpoint width at a queried column width.
+/// One cell's capped [`WrapMetrics`] alongside its mid-segment fold break
+/// count at a queried column width.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CellMetrics {
-    pub(crate) lines: u32,
+    pub(crate) wrap: WrapMetrics,
     pub(crate) folds: u32,
-    pub(crate) truncated: u32,
-    pub(crate) ellipsis_slope: u32,
-    pub(crate) next_width: Option<u16>,
 }
 
-/// Evaluates one cell's effective height, mid-segment fold breaks, truncation
-/// penalty, ellipsis slope, and next breakpoint width at `width`.
+/// Evaluates one cell's capped [`WrapMetrics`] and mid-segment fold breaks at
+/// `width`.
 pub(crate) fn eval_cell_metrics(
     profile: &WrapProfile,
     width: u16,
     cap: Option<NonZeroU16>,
 ) -> CellMetrics {
-    let (metrics, folds) = profile.metrics_with_folds(width);
-    let (lines, hidden_lines) = cap.map_or((metrics.lines, 0), |limit| {
+    let (mut wrap, folds) = profile.metrics_with_folds(width);
+    if let Some(limit) = cap {
         let max_lines = NonZeroU32::from(limit).get();
-        if metrics.lines > max_lines {
-            (max_lines, metrics.lines - max_lines)
-        } else {
-            (metrics.lines, 0)
+        if wrap.lines > max_lines {
+            wrap.truncated_cells = wrap.truncated_cells.saturating_add(wrap.lines - max_lines);
+            wrap.lines = max_lines;
         }
-    });
-    CellMetrics {
-        lines,
-        folds,
-        truncated: metrics.truncated_cells.saturating_add(hidden_lines),
-        ellipsis_slope: metrics.truncated_lines,
-        next_width: metrics.next_width,
     }
+    CellMetrics { wrap, folds }
 }
 
 /// Builds fixed-column row floors and flexible [`ColumnCurve`]s from `spec`
@@ -174,7 +164,7 @@ fn accumulate_fixed_heights(
         };
         let metrics = eval_cell_metrics(&cell.wrap_profile(spec.context, overflow), width, row_cap);
         if let Some(slot) = base_row_heights.get_mut(sample_idx) {
-            *slot = (*slot).max(metrics.lines);
+            *slot = (*slot).max(metrics.wrap.lines);
         }
     }
 }
@@ -226,13 +216,13 @@ impl ColumnCurve {
                     (HeaderPresence::Present, 0) => None,
                     (HeaderPresence::Present | HeaderPresence::Absent, _) => max_cell_lines,
                 };
-                let metrics = eval_cell_metrics(cell, width, row_cap);
-                *slot = metrics.lines;
-                sum_folded = sum_folded.saturating_add(metrics.folds);
-                sum_lines = sum_lines.saturating_add(metrics.lines);
-                sum_trunc = sum_trunc.saturating_add(metrics.truncated);
-                sum_slope = sum_slope.saturating_add(metrics.ellipsis_slope);
-                if let Some(candidate) = metrics.next_width.filter(|&cand| cand <= upper) {
+                let CellMetrics { wrap, folds } = eval_cell_metrics(cell, width, row_cap);
+                *slot = wrap.lines;
+                sum_folded = sum_folded.saturating_add(folds);
+                sum_lines = sum_lines.saturating_add(wrap.lines);
+                sum_trunc = sum_trunc.saturating_add(wrap.truncated_cells);
+                sum_slope = sum_slope.saturating_add(wrap.truncated_lines);
+                if let Some(candidate) = wrap.next_width.filter(|&cand| cand <= upper) {
                     next_width = Some(next_width.map_or(candidate, |best| best.min(candidate)));
                 }
             }
