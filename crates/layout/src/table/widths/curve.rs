@@ -289,6 +289,21 @@ impl CurveAccumulator {
         self.sum_slope = self.sum_slope.saturating_add(metrics.wrap.truncated_lines);
     }
 
+    fn advance_width(&mut self, elapsed: u32) {
+        self.sum_trunc = self
+            .sum_trunc
+            .saturating_sub(self.sum_slope.saturating_mul(elapsed));
+    }
+
+    fn reset_totals(&mut self) {
+        self.sum_capped = 0;
+        self.sum_folded = 0;
+        self.sum_lines = 0;
+        self.sum_trunc = 0;
+        self.sum_slope = 0;
+        self.row_changed = false;
+    }
+
     fn replace_cell(&mut self, row_index: usize, old: CellMetrics, next: CellMetrics) {
         self.sum_capped = self.sum_capped.saturating_sub(old.capped);
         self.sum_folded = self.sum_folded.saturating_sub(old.folds);
@@ -348,7 +363,7 @@ impl ColumnCurve {
         max_cell_lines: Option<NonZeroU16>,
     ) -> Self {
         let mut acc = CurveAccumulator::new(col_index, lower, upper, cells.len());
-        let mut states = Vec::with_capacity(cells.len());
+        let mut states: Vec<(u16, CellMetrics)> = Vec::with_capacity(cells.len());
         let mut pending: BinaryHeap<Reverse<(u16, usize)>> = BinaryHeap::with_capacity(cells.len());
 
         for (row_index, cell) in cells.iter().enumerate() {
@@ -360,16 +375,32 @@ impl ColumnCurve {
             {
                 pending.push(Reverse((cand.max(lower.saturating_add(1)), row_index)));
             }
-            states.push(metrics);
+            states.push((lower, metrics));
         }
         acc.record_if_changed(lower);
 
+        let mut swept_width = lower;
         while let Some(&Reverse((next_w, _))) = pending.peek() {
-            let capped_out = acc.curve.widths.len() >= MAX_CURVE_POINTS;
-            let width = if capped_out { upper } else { next_w };
+            if acc.curve.widths.len() >= MAX_CURVE_POINTS {
+                acc.reset_totals();
+                for (row_index, (cell, (_, prev))) in cells.iter().zip(&states).enumerate() {
+                    let next = eval_cell_metrics(
+                        cell,
+                        upper,
+                        row_cap_for(header, row_index, max_cell_lines),
+                    );
+                    acc.row_changed |= next.wrap.lines != prev.wrap.lines;
+                    acc.add_cell(row_index, next);
+                }
+                acc.record_if_changed(upper);
+                break;
+            }
+            let width = next_w;
+            acc.advance_width(u32::from(width.saturating_sub(swept_width)));
+            swept_width = width;
 
             while let Some(&Reverse((event_w, row_index))) = pending.peek() {
-                if !capped_out && event_w != width {
+                if event_w != width {
                     break;
                 }
                 pending.pop();
@@ -378,13 +409,17 @@ impl ColumnCurve {
                 else {
                     continue;
                 };
-                let old = *state_slot;
+                let (old_width, mut old) = *state_slot;
+                let cell_elapsed = u32::from(width.saturating_sub(old_width));
+                old.wrap.truncated_cells = old
+                    .wrap
+                    .truncated_cells
+                    .saturating_sub(old.wrap.truncated_lines.saturating_mul(cell_elapsed));
                 let next =
                     eval_cell_metrics(cell, width, row_cap_for(header, row_index, max_cell_lines));
-                *state_slot = next;
+                *state_slot = (width, next);
                 acc.replace_cell(row_index, old, next);
-                if !capped_out
-                    && width < upper
+                if width < upper
                     && let Some(cand) = next.wrap.next_width.filter(|&w| w <= upper)
                 {
                     pending.push(Reverse((cand.max(width.saturating_add(1)), row_index)));
@@ -392,7 +427,7 @@ impl ColumnCurve {
             }
 
             acc.record_if_changed(width);
-            if capped_out || width >= upper {
+            if width >= upper {
                 break;
             }
         }
