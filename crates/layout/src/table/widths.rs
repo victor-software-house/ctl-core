@@ -148,6 +148,36 @@ fn folding_limits(widths: &[u16], floors: &[u16], available: u16) -> Vec<u16> {
     }
 }
 
+/// Fold limits for [`WidthBalance::Compact`]: shrinks a copy of `minimums`
+/// widest-first down to `floors` and relaxes only the widest overflowing
+/// columns (including any column tied at the final water level) to their
+/// `floor`. Shorter columns keep their unbroken word `minimum`.
+pub(crate) fn compact_folding_limits(minimums: &[u16], floors: &[u16], available: u16) -> Vec<u16> {
+    let mut target = minimums.to_vec();
+    shrink_unweighted(&mut target, floors, available);
+    let water_level = minimums
+        .iter()
+        .zip(&target)
+        .filter(|&(&min_w, &after)| after < min_w)
+        .map(|(_, &after)| after)
+        .min();
+    water_level.map_or_else(
+        || minimums.to_vec(),
+        |level| {
+            minimums
+                .iter()
+                .zip(&target)
+                .zip(floors)
+                .map(
+                    |((&min_w, &after), &floor)| {
+                        if after < min_w || min_w > level { floor } else { min_w }
+                    },
+                )
+                .collect()
+        },
+    )
+}
+
 /// How many cells `widths` take beyond `available`.
 fn excess(widths: &[u16], available: u16) -> u64 {
     widths

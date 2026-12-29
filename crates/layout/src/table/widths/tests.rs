@@ -2,7 +2,7 @@ use std::num::NonZeroU16;
 
 use ctl_text::Context;
 
-use super::{Extent, Framing, WidthBalance, column_floor, solve};
+use super::{Extent, Framing, WidthBalance, column_floor, compact_folding_limits, solve};
 use crate::{Column, Frame, Table};
 
 fn nz(value: u16) -> NonZeroU16 {
@@ -324,4 +324,27 @@ fn a_table_fits_when_its_limits_and_frame_fit_the_width() {
 fn a_blank_table_fits_any_width() {
     let table = Table::new([Column::untitled(), Column::untitled()]);
     assert!(table.fits(&Context::new(0)));
+}
+
+#[test]
+fn compact_folding_limits_relaxes_only_widest_overflowing_columns() {
+    assert_eq!(
+        compact_folding_limits(&[2, 15, 13, 39], &[1, 1, 1, 1], 67),
+        [2, 15, 13, 1]
+    );
+    assert_eq!(
+        compact_folding_limits(&[20, 20, 10], &[4, 4, 4], 49),
+        [4, 4, 10],
+        "columns tied at the final water level relax symmetrically"
+    );
+    assert_eq!(
+        compact_folding_limits(&[30, 30, 30], &[8, 8, 8], 20),
+        [8, 8, 8],
+        "full overflow relaxes every shrinkable column to its floor"
+    );
+    assert_eq!(
+        compact_folding_limits(&[20, 15, 10], &[20, 5, 5], 40),
+        [20, 5, 10],
+        "a column already at its floor stays fixed while the next widest folds"
+    );
 }

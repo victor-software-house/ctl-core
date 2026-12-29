@@ -14,7 +14,9 @@
 
 use std::cmp::Ordering;
 
-use super::{Extent, Framing, WidthBalance, curve::ColumnCurve, excess, folding_limits, solve};
+use super::{
+    Extent, Framing, WidthBalance, compact_folding_limits, curve::ColumnCurve, excess, solve,
+};
 
 /// Maximum pairwise 2-opt refinement sweeps for three or more flexible columns.
 const MAX_REFINEMENT_SWEEPS: usize = 16;
@@ -61,7 +63,7 @@ pub(crate) fn bounds(extents: &[Extent], available: u16, framing: Framing) -> Co
                     .iter()
                     .map(|extent| extent.limit(Framing::Framed))
                     .collect();
-                let limits = folding_limits(&minimums, &floors, available);
+                let limits = compact_folding_limits(&minimums, &floors, available);
                 if excess(&limits, available) > 0 {
                     return CompactBounds::Resolved(limits);
                 }

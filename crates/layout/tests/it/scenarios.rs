@@ -673,3 +673,76 @@ fn compact_balance_ignores_ties_pinned_by_fixed_multiline_column() {
         "header + 4-line fixed row + 2-line second row: {rendered:?}"
     );
 }
+
+#[test]
+fn compact_balance_pass_two_folds_only_widest_outlier_keeping_flags_intact() {
+    let table = Table::new([
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+    ])
+    .column_floor(0)
+    .row(cells([
+        "-c",
+        "--config",
+        "CONFIG",
+        "Path to the configuration file (default: .config/ver.{toml,yaml,yml,jsonc,json})",
+    ]))
+    .row(cells([
+        "",
+        "--github-output",
+        "GITHUB_OUTPUT",
+        "Write release outputs to a GitHub Actions output file",
+    ]))
+    .row(cells([
+        "",
+        "--from",
+        "REF",
+        "Compute the status since this git reference",
+    ]));
+
+    let rendered = lines(&table, 80);
+    assert!(widest(&rendered) <= 80, "{rendered:?}");
+    assert_eq!(grid_columns(&rendered), [2, 15, 13, 37], "{rendered:?}");
+    assert_eq!(
+        rendered,
+        [
+            "┌────┬─────────────────┬───────────────┬───────────────────────────────────────┐",
+            "│ -c ┆ --config        ┆ CONFIG        ┆ Path to the configuration file        │",
+            "│    ┆                 ┆               ┆ (default:                             │",
+            "│    ┆                 ┆               ┆ .config/ver.{toml,yaml,yml,jsonc,json │",
+            "│    ┆                 ┆               ┆ })                                    │",
+            "│    ┆ --github-output ┆ GITHUB_OUTPUT ┆ Write release outputs to a GitHub     │",
+            "│    ┆                 ┆               ┆ Actions output file                   │",
+            "│    ┆ --from          ┆ REF           ┆ Compute the status since this git     │",
+            "│    ┆                 ┆               ┆ reference                             │",
+            "└────┴─────────────────┴───────────────┴───────────────────────────────────────┘",
+        ]
+    );
+}
+
+#[test]
+fn compact_balance_pass_two_relaxes_tied_widest_columns_symmetrically() {
+    let wide_a = "a".repeat(20);
+    let wide_b = "b".repeat(20);
+    let table = Table::new([Column::new("left"), Column::new("right")])
+        .column_floor(4)
+        .row(cells([wide_a.as_str(), wide_b.as_str()]))
+        .row(cells(["short", wide_b.as_str()]))
+        .row(cells(["short", wide_b.as_str()]))
+        .row(cells(["short", wide_b.as_str()]));
+
+    // 7 border/padding cells + 39 content cells = 46 total width.
+    // Both columns share minimum=20; folding the 1-row left column to 19
+    // keeps the 4-row right column unbroken and saves 3 lines over folding
+    // right.
+    let rendered = lines(&table, 46);
+    assert!(widest(&rendered) <= 46, "{rendered:?}");
+    assert_eq!(grid_columns(&rendered), [19, 20], "{rendered:?}");
+    assert_eq!(
+        rendered.len(),
+        9,
+        "top + header + rule + 2 + 1 + 1 + 1 + bottom: {rendered:?}"
+    );
+}
