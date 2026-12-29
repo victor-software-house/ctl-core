@@ -376,7 +376,8 @@ pub(crate) fn eat_optional_else(cursor: &mut Cursor, diag: &mut Diagnostics) -> 
 }
 
 /// Parse either `(cond)` or unparenthesized `cond` before `{`, keeping tuple
-/// expressions like `(a, b)` intact.
+/// expressions like `(a, b)` and parenthesized struct literals like
+/// `(Key { id: 1 })` intact.
 pub(crate) fn parse_control_header(
     cursor: &mut Cursor,
     kw_span: Span,
@@ -384,7 +385,13 @@ pub(crate) fn parse_control_header(
 ) -> TokenStream {
     let raw = cursor.eat_until_brace();
     let out = match single_paren_stream(&raw) {
-        Some(inner) if !inner.is_empty() && !has_top_level_comma(&inner) => inner,
+        Some(inner)
+            if !inner.is_empty()
+                && !has_top_level_comma(&inner)
+                && !has_top_level_brace(&inner) =>
+        {
+            inner
+        }
         _ => raw,
     };
     if out.is_empty() {
@@ -450,6 +457,13 @@ fn has_top_level_comma(stream: &TokenStream) -> bool {
         .clone()
         .into_iter()
         .any(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == ','))
+}
+
+fn has_top_level_brace(stream: &TokenStream) -> bool {
+    stream
+        .clone()
+        .into_iter()
+        .any(|tt| matches!(tt, TokenTree::Group(group) if group.delimiter() == Delimiter::Brace))
 }
 
 /// Resolve a DSL role identifier to its `::ctl_core::document::Role` path.

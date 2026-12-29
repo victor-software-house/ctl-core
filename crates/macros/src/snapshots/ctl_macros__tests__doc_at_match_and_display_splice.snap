@@ -45,14 +45,8 @@ fn __expanded() {
                                             __ctl_inner
                                         },
                                     );
-                                let mut __ctl_li_body = ::ctl_core::document::Document::new();
-                                let mut __ctl_li = ::ctl_core::document::ListEntry::new(
-                                    __ctl_li_text,
-                                );
-                                if !__ctl_li_body.is_empty() {
-                                    __ctl_li = __ctl_li.nested(__ctl_li_body);
-                                }
-                                __ctl_list = __ctl_list.entry(__ctl_li);
+                                __ctl_list = __ctl_list
+                                    .entry(::ctl_core::document::ListEntry::new(__ctl_li_text));
                             }
                         }
                         __ctl_list

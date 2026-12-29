@@ -114,29 +114,29 @@ fn push_sanitized_char(out: &mut String, ch: char) {
 }
 
 fn apply_redactions(source: &str, raw_spans: &[Range<usize>]) -> (String, Vec<usize>) {
-    let mut ranges: Vec<Range<usize>> = raw_spans
+    let mut ranges: Vec<(usize, usize)> = raw_spans
         .iter()
         .filter_map(|span| {
             let start = source.floor_char_boundary(span.start.min(source.len()));
             let end = source.ceil_char_boundary(span.end.min(source.len()));
-            (end > start).then_some(start..end)
+            (end > start).then_some((start, end))
         })
         .collect();
     if ranges.is_empty() {
         let identity = (0..=source.len()).collect();
         return (source.to_owned(), identity);
     }
-    ranges.sort_by_key(|range| (range.start, range.end));
+    ranges.sort_unstable();
     let merged = merge_overlapping(ranges);
 
     let mut out = String::with_capacity(source.len());
     let mut map = vec![0usize; source.len() + 1];
     let mut cursor = 0usize;
 
-    for range in merged {
-        if cursor < range.start {
-            let prefix = source.get(cursor..range.start).unwrap_or_default();
-            for offset in cursor..range.start {
+    for (start, end) in merged {
+        if cursor < start {
+            let prefix = source.get(cursor..start).unwrap_or_default();
+            for offset in cursor..start {
                 if let Some(slot) = map.get_mut(offset) {
                     *slot = out.len() + (offset - cursor);
                 }
@@ -146,15 +146,15 @@ fn apply_redactions(source: &str, raw_spans: &[Range<usize>]) -> (String, Vec<us
         let redaction_start = out.len();
         out.push_str(REDACTED_MASK);
         let redaction_end = out.len();
-        if let Some(slot) = map.get_mut(range.start) {
+        if let Some(slot) = map.get_mut(start) {
             *slot = redaction_start;
         }
-        for offset in (range.start + 1)..range.end {
+        for offset in (start + 1)..end {
             if let Some(slot) = map.get_mut(offset) {
                 *slot = redaction_end;
             }
         }
-        cursor = range.end;
+        cursor = end;
     }
 
     if cursor < source.len() {
@@ -172,14 +172,14 @@ fn apply_redactions(source: &str, raw_spans: &[Range<usize>]) -> (String, Vec<us
     (out, map)
 }
 
-fn merge_overlapping(sorted: Vec<Range<usize>>) -> Vec<Range<usize>> {
-    let mut merged: Vec<Range<usize>> = Vec::with_capacity(sorted.len());
-    for range in sorted {
+fn merge_overlapping(sorted: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(sorted.len());
+    for (start, end) in sorted {
         match merged.last_mut() {
-            Some(prev) if range.start <= prev.end => {
-                prev.end = prev.end.max(range.end);
+            Some((_, prev_end)) if start <= *prev_end => {
+                *prev_end = (*prev_end).max(end);
             }
-            _ => merged.push(range),
+            _ => merged.push((start, end)),
         }
     }
     merged

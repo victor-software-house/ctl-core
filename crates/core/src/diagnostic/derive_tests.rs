@@ -1,4 +1,8 @@
-use std::io::{Error as IoError, ErrorKind as IoErrorKind};
+use std::{
+    borrow::Cow,
+    io::{Error as IoError, ErrorKind as IoErrorKind},
+    num::NonZeroU8,
+};
 
 use insta::assert_snapshot;
 use rstest::rstest;
@@ -6,11 +10,11 @@ use thiserror::Error;
 
 use super::{
     Diagnostic, DiagnosticError, DiagnosticRenderConfig, DiagnosticResultExt as _, LabeledSpan,
-    SourceText, render_diagnostic,
+    Severity, SourceText, dsl::assert_non_zero_exit, render_diagnostic,
 };
 use crate::{
     color::ColorMode,
-    document::{Role, doc, text},
+    document::{Link, Role, Text, doc, text},
 };
 
 #[derive(Debug, Error, super::Diagnostic)]
@@ -147,4 +151,144 @@ fn inline_display_splice_coalesces_role_span_and_supports_at_match(
         }
     };
     assert_eq!(document.blocks().len(), 1);
+}
+
+#[derive(Debug, Error)]
+#[error("outer failure")]
+struct ChainedIoError {
+    #[source]
+    inner: IoError,
+}
+
+#[derive(Debug, super::Diagnostic)]
+#[diagnostic(
+    title { "polymorphic diagnostic" },
+    note { "static note" },
+    help { "static help" },
+    cause { "static cause" },
+)]
+struct PolymorphicDiagnostic<'a> {
+    #[diagnostic(code)]
+    code: String,
+    #[diagnostic(severity)]
+    severity: Severity,
+    #[diagnostic(exit_code)]
+    exit_code: NonZeroU8,
+    #[diagnostic(url)]
+    url: Option<Link>,
+    #[diagnostic(source_text)]
+    maybe_source: Option<SourceText>,
+    #[diagnostic(source_text)]
+    extra_sources: Vec<SourceText>,
+    #[diagnostic(span)]
+    opt_span: Option<LabeledSpan>,
+    #[diagnostic(secondary_span, label { "secondary note" })]
+    more_spans: Vec<LabeledSpan>,
+    #[diagnostic(note)]
+    owned_notes: Vec<String>,
+    #[diagnostic(help)]
+    cow_help: Option<Cow<'a, str>>,
+    #[diagnostic(cause)]
+    borrowed_cause: &'a str,
+    #[diagnostic(error_source)]
+    source_err: ChainedIoError,
+}
+
+#[derive(Debug, super::Diagnostic)]
+#[diagnostic(code = "demo.url.str", title { "string url" })]
+struct StringUrlDiagnostic<'a> {
+    #[diagnostic(url)]
+    raw_url: String,
+    #[diagnostic(url)]
+    borrowed_url: &'a str,
+    #[diagnostic(note)]
+    text_note: Text,
+}
+
+#[derive(Clone, Copy)]
+struct Key {
+    id: u8,
+}
+
+#[rstest]
+fn derive_diagnostic_covers_polymorphic_adapters_and_boxed_error_accessors() {
+    assert_eq!(assert_non_zero_exit(3).get(), 3);
+
+    let diag_input = PolymorphicDiagnostic {
+        code: "demo.poly".to_owned(),
+        severity: Severity::Note,
+        exit_code: NonZeroU8::new(4).expect("non-zero"),
+        url: Some(Link::new("https://example.test/poly").expect("valid link")),
+        maybe_source: Some(SourceText::builder().name("a.toml").text("a = 1\n").build()),
+        extra_sources: vec![SourceText::builder().name("b.toml").text("b = 2\n").build()],
+        opt_span: Some(LabeledSpan::builder().source("a.toml").range(0..1).build()),
+        more_spans: vec![LabeledSpan::builder().source("b.toml").range(0..1).build()],
+        owned_notes: vec!["owned note".to_owned()],
+        cow_help: Some(Cow::Borrowed("borrowed help")),
+        borrowed_cause: "borrowed cause",
+        source_err: ChainedIoError {
+            inner: IoError::new(IoErrorKind::BrokenPipe, "root io cause"),
+        },
+    };
+    let wrapped = DiagnosticError::from_diagnostic(diag_input);
+    assert_eq!(wrapped.code(), "demo.poly");
+    assert_eq!(wrapped.diagnostic().severity(), Severity::Note);
+    assert_eq!(wrapped.as_ref().exit_code().get(), 4);
+    assert_eq!(wrapped.sources().len(), 2);
+    assert_eq!(wrapped.spans().len(), 2);
+    assert_eq!(wrapped.notes().len(), 2);
+    assert_eq!(wrapped.helps().len(), 2);
+    assert_eq!(wrapped.causes().len(), 4);
+    assert_eq!(wrapped.url(), Some("https://example.test/poly"));
+    let owned = wrapped.into_diagnostic();
+    assert_eq!(owned.code(), "demo.poly");
+
+    let empty_url = Diagnostic::from(StringUrlDiagnostic {
+        raw_url: String::new(),
+        borrowed_url: "https://example.test/str",
+        text_note: Text::plain("direct text"),
+    });
+    assert_eq!(empty_url.url(), Some("https://example.test/str"));
+    let owned_url = Diagnostic::from(StringUrlDiagnostic {
+        raw_url: "https://example.test/owned".to_owned(),
+        borrowed_url: "",
+        text_note: Text::plain("direct text"),
+    });
+    assert_eq!(owned_url.url(), Some("https://example.test/owned"));
+
+    let empty_splice = text! { code { #("") "ok" } };
+    assert_eq!(empty_splice.plain_text(), "ok");
+}
+
+#[rstest]
+fn markdown_excerpt_omits_blank_only_source_and_at_match_keeps_struct_literal_parens() {
+    let blank = Diagnostic::builder()
+        .code("demo.blank")
+        .title("blank source")
+        .source(SourceText::builder().name("empty.toml").text("\n").build())
+        .span(
+            LabeledSpan::builder()
+                .source("empty.toml")
+                .range(0..1)
+                .build(),
+        )
+        .build();
+    assert_snapshot!(
+        blank.to_markdown(),
+        @"
+        **error**[`demo.blank`]: blank source
+
+        `empty.toml:1:1`
+
+        - `empty.toml:1:1`
+        "
+    );
+
+    let matched = text! {
+        @match (Key { id: 1 }) {
+            Key { id: 1 } => { strong("one") }
+            Key { id: _ } => { muted("other") }
+        }
+    };
+    assert_eq!(matched.to_markdown(), "**one**");
 }

@@ -31,37 +31,37 @@ pub trait IntoSpans {
 
 impl IntoSpans for &str {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
-        target.spans.push(Span::new(role, self));
+        target.push_str_span(role, self);
     }
 }
 
 impl IntoSpans for &&str {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
-        target.spans.push(Span::new(role, *self));
+        target.push_str_span(role, self);
     }
 }
 
 impl IntoSpans for String {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
-        target.spans.push(Span::new(role, self));
+        target.push_owned_span(role, self);
     }
 }
 
 impl IntoSpans for &String {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
-        target.spans.push(Span::new(role, self.as_str()));
+        target.push_str_span(role, self.as_str());
     }
 }
 
 impl IntoSpans for Cow<'_, str> {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
-        target.spans.push(Span::new(role, self.into_owned()));
+        target.push_owned_span(role, self.into_owned());
     }
 }
 
 impl IntoSpans for &Cow<'_, str> {
     fn push_spans(self, target: &mut Text, role: Role, _separator: &str) {
-        target.spans.push(Span::new(role, self.as_ref()));
+        target.push_str_span(role, self.as_ref());
     }
 }
 
@@ -144,12 +144,20 @@ impl Text {
     /// Append a span holding `value` in `role`.
     #[must_use]
     pub fn span(mut self, role: Role, value: impl Into<String>) -> Self {
+        self.push_owned_span(role, value.into());
+        self
+    }
+
+    fn push_owned_span(&mut self, role: Role, text: String) {
         self.spans.push(Span {
             role,
-            text: value.into(),
+            text,
             link: None,
         });
-        self
+    }
+
+    fn push_str_span(&mut self, role: Role, text: &str) {
+        self.push_owned_span(role, text.to_owned());
     }
 
     /// Append a span holding `value` in `role` that points to `link`.
@@ -158,10 +166,14 @@ impl Text {
     /// enabled, `markdown` writes `[value](link)`, and tabular formats write
     /// `value` alone.
     #[must_use]
-    pub fn link(mut self, role: Role, value: impl Into<String>, link: Link) -> Self {
+    pub fn link(self, role: Role, value: impl Into<String>, link: Link) -> Self {
+        self.link_inner(role, value.into(), link)
+    }
+
+    fn link_inner(mut self, role: Role, text: String, link: Link) -> Self {
         self.spans.push(Span {
             role,
-            text: value.into(),
+            text,
             link: Some(link),
         });
         self
