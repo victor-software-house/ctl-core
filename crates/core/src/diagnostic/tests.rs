@@ -591,20 +591,7 @@ fn secret_matcher_redacts_quoted_key_non_json_plain_scalars_and_keeps_json_flow(
     "#};
     let ranges = matcher.redact_value_ranges(raw);
     let sanitized = SanitizedSource::from_raw(raw, &ranges).text;
-    assert_eq!(
-        sanitized,
-        indoc! {r#"
-            "password": <redacted>
-            "token": <redacted>
-            "secret": <redacted>
-            "password": <redacted>
-            "host": 8080, "api_key": <redacted>, "port": "bad"
-            "id": 1}, "token": <redacted>
-            "id": 1}, {"password": <redacted>}
-            "id": 1], "token": <redacted>
-            "password": <redacted>,
-        "#}
-    );
+    assert_snapshot!("diagnostic_secret_quoted_key_and_json_flow", sanitized);
 }
 
 #[test]

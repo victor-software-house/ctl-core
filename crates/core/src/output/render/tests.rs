@@ -8,7 +8,7 @@ use crate::{
     color::ColorMode,
     document::{
         CodeBlock, Column, Document, Fields, List, ListEntry, Notice, NoticeLevel, Role, Section,
-        Table, Text,
+        Table, Text, doc,
     },
     theme::Theme,
 };
@@ -290,10 +290,11 @@ fn headings_wrap_to_the_width() {
 #[test]
 fn long_words_run_past_the_width_instead_of_splitting() {
     let url = "https://example.test/releases/tag/pkg@1.2.3";
-    let rendered = Document::new()
-        .fields(Fields::new().row("release", Text::plain(url)))
-        .paragraph(Text::plain(format!("see {url}")))
-        .render(RenderOptions::new(ColorMode::Always).width(30));
+    let rendered = doc! {
+        fields { "release" => url }
+        p { "see " #(url) }
+    }
+    .render(RenderOptions::new(ColorMode::Always).width(30));
     assert_eq!(rendered.matches(url).count(), 2, "{rendered}");
 }
 

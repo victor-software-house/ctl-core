@@ -234,22 +234,23 @@ impl Input {
     /// The place of each path, with the frontmatter lines added.
     fn places(&self, paths: &[FieldPath], at: At) -> Vec<Option<Place>> {
         let limits = limits::effective(&self.limits);
-        if self.text.len() > limits.bounds().input_bytes {
-            return vec![None; paths.len()];
-        }
-        let read = self
-            .kept
-            .tree(self.format, &self.text, &limits, Reading::Listing);
-        let Ok(tree) = read.as_ref() else {
-            return vec![None; paths.len()];
-        };
-        paths
-            .iter()
-            .map(|path| {
-                let span = tree.nearest(path.steps(), at);
-                let (line, column) = tree::position(&self.text, span.start);
-                Some(Place::new(line + self.lines_before, column, span))
+        (self.text.len() <= limits.bounds().input_bytes)
+            .then(|| {
+                self.kept
+                    .tree(self.format, &self.text, &limits, Reading::Listing)
             })
-            .collect()
+            .and_then(|read| {
+                read.as_ref().as_ref().ok().map(|tree| {
+                    paths
+                        .iter()
+                        .map(|path| {
+                            let span = tree.nearest(path.steps(), at);
+                            let (line, column) = tree::position(&self.text, span.start);
+                            Some(Place::new(line + self.lines_before, column, span))
+                        })
+                        .collect()
+                })
+            })
+            .unwrap_or_else(|| vec![None; paths.len()])
     }
 }

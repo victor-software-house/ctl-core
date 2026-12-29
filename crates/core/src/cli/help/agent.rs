@@ -4,7 +4,7 @@ use bok::With;
 use ctl_text::StrExt;
 
 use super::Detail;
-use crate::document::{Document, Section};
+use crate::document::{Section, doc};
 
 /// Which help verbosity levels include an [`AgentHelp`] footer.
 ///
@@ -100,18 +100,23 @@ impl AgentHelp {
     }
 
     pub(super) fn to_section(&self) -> Option<Section> {
-        let mut body = Document::new();
-        let mut wrote = false;
-        if !self.opening.is_blank() {
-            body = body.paragraph(self.opening.clone());
-            wrote = true;
-        }
-        for line in &self.lines {
-            if !line.is_blank() {
-                body = body.paragraph(line.clone());
-                wrote = true;
-            }
-        }
-        wrote.then(|| Section::new(self.heading.clone(), body))
+        let has_opening = !self.opening.is_blank();
+        let lines: Vec<&str> = self
+            .lines
+            .iter()
+            .map(String::as_str)
+            .filter(|line| !line.is_blank())
+            .collect();
+        (has_opening || !lines.is_empty()).then(|| {
+            let body = doc! {
+                @if (has_opening) {
+                    p { (self.opening.as_str()) }
+                }
+                @for line in lines {
+                    p { (line) }
+                }
+            };
+            Section::new(self.heading.clone(), body)
+        })
     }
 }
