@@ -297,17 +297,17 @@ impl MarginalStep {
 }
 
 struct RowExtremes<'a> {
-    base: &'a [u32],
+    row_floors: &'a [u32],
     max1: Vec<u32>,
     max2: Vec<u32>,
     max_count: Vec<u32>,
 }
 
 impl<'a> RowExtremes<'a> {
-    fn compute(base_row_heights: &'a [u32], curves: &[ColumnCurve], widths: &[u16]) -> Self {
-        let row_count = base_row_heights.len();
-        let mut max1 = base_row_heights.to_vec();
-        let mut max2 = base_row_heights.to_vec();
+    fn compute(row_floors: &'a [u32], curves: &[ColumnCurve], widths: &[u16]) -> Self {
+        let row_count = row_floors.len();
+        let mut max1 = row_floors.to_vec();
+        let mut max2 = row_floors.to_vec();
         let mut max_count = vec![0_u32; row_count];
 
         for (curve, &width) in curves.iter().zip(widths) {
@@ -335,7 +335,7 @@ impl<'a> RowExtremes<'a> {
             }
         }
         Self {
-            base: base_row_heights,
+            row_floors,
             max1,
             max2,
             max_count,
@@ -345,9 +345,16 @@ impl<'a> RowExtremes<'a> {
 
 fn solve_many(curves: &[ColumnCurve], base_row_heights: &[u32], mut slack: u64) -> Vec<u16> {
     let mut widths: Vec<u16> = curves.iter().map(|curve| curve.lower).collect();
+    let mut row_floors = base_row_heights.to_vec();
+    for curve in curves {
+        let at_upper = curve.at(curve.upper);
+        for (floor, &height) in row_floors.iter_mut().zip(at_upper.heights) {
+            *floor = (*floor).max(height);
+        }
+    }
 
     while slack > 0 {
-        let extremes = RowExtremes::compute(base_row_heights, curves, &widths);
+        let extremes = RowExtremes::compute(&row_floors, curves, &widths);
         let Some(step) = best_marginal_step(curves, &widths, &extremes, slack) else {
             water_fill_slack(&mut widths, curves, slack);
             break;
@@ -407,11 +414,12 @@ fn row_gain(old_heights: &[u32], new_heights: &[u32], extremes: &RowExtremes<'_>
     let mut height_saved: u64 = 0;
     let mut ties_broken: u64 = 0;
     for (row_index, (&old_h, &new_h)) in old_heights.iter().zip(new_heights).enumerate() {
-        if let (Some(&m1), Some(&base_h)) =
-            (extremes.max1.get(row_index), extremes.base.get(row_index))
-            && new_h < old_h
+        if let (Some(&m1), Some(&floor_h)) = (
+            extremes.max1.get(row_index),
+            extremes.row_floors.get(row_index),
+        ) && new_h < old_h
             && old_h == m1
-            && m1 > base_h
+            && m1 > floor_h
         {
             let m2 = extremes.max2.get(row_index).copied().unwrap_or(1);
             let count = extremes.max_count.get(row_index).copied().unwrap_or(1);
