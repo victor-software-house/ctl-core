@@ -152,11 +152,10 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
     let last_line = lines.len().saturating_sub(1);
     let mut windows: Vec<(usize, usize)> = Vec::new();
     for (span_idx, _) in &prepared.spans {
-        if let Some(raw_range) = diagnostic
-            .spans()
-            .get(*span_idx)
-            .and_then(|span| span.range().cloned())
-        {
+        let Some(span) = diagnostic.spans().get(*span_idx) else {
+            continue;
+        };
+        if let Some(raw_range) = span.range().cloned() {
             let remapped = prepared.sanitized.remap_span(raw_range);
             let start_byte = remapped.start.min(text.len());
             let end_byte = remapped
@@ -172,12 +171,28 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
                     .saturating_add(MARKDOWN_SNIPPET_CONTEXT_LINES)
                     .min(last_line),
             ));
+        } else if let Some(rel_line) = diagnostic
+            .resolve_span_coords(span)
+            .0
+            .and_then(|line| line.checked_sub(prepared.line_start))
+            .filter(|line| *line <= last_line)
+        {
+            windows.push((
+                rel_line.saturating_sub(MARKDOWN_SNIPPET_CONTEXT_LINES),
+                rel_line
+                    .saturating_add(MARKDOWN_SNIPPET_CONTEXT_LINES)
+                    .min(last_line),
+            ));
         }
     }
 
     if windows.is_empty() {
         let cap = lines.len().min(MARKDOWN_MAX_UNANNOTATED_LINES);
-        lines[..cap].join("\n")
+        let mut selected: Vec<&str> = lines.get(..cap).unwrap_or_default().to_vec();
+        if cap < lines.len() {
+            selected.push("...");
+        }
+        selected.join("\n")
     } else {
         windows.sort_unstable();
         let mut merged: Vec<(usize, usize)> = Vec::with_capacity(windows.len());
@@ -196,7 +211,9 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
             if idx > 0 {
                 selected.push("...");
             }
-            selected.extend_from_slice(&lines[start..=end]);
+            if let Some(slice) = lines.get(start..=end) {
+                selected.extend_from_slice(slice);
+            }
         }
         selected.join("\n")
     }
