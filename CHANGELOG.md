@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.30](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.29...v0.9.0-rc.30) - 2026-12-29
+
+- Speed up `WidthBalance::Compact` on wide, tall tables via event-heap breakpoint curve construction, zero-allocation scratch reuse, exact branch-and-bound pruning, and cell-budgeted deterministic sampling, and add Gungraun benchmarks, zero-allocation checks, and huge-table snapshots ([#518](https://github.com/victor-software-house/ctl-core/pull/518)).
+
 ## ctl-core [0.9.0-rc.29](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.28...v0.9.0-rc.29) - 2026-12-29
 
 - Minimize mid-word folded cells before total wrapped height in `WidthBalance::Compact` Pass 2 so short and medium flags stay unbroken when multiple columns overflow ([#516](https://github.com/victor-software-house/ctl-core/pull/516)).
