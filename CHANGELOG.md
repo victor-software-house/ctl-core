@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.29](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.28...v0.9.0-rc.29) - 2026-12-29
+
+- Minimize mid-word folded cells before total wrapped height in `WidthBalance::Compact` Pass 2 so short and medium flags stay unbroken when multiple columns overflow ([#516](https://github.com/victor-software-house/ctl-core/pull/516)).
+
 ## ctl-core [0.9.0-rc.28](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.27...v0.9.0-rc.28) - 2026-12-29
 
 - Keep shorter columns unbroken in `WidthBalance::Compact` Pass 2 when a framed table must fold only its widest overflowing column(s) ([#514](https://github.com/victor-software-house/ctl-core/pull/514)).
