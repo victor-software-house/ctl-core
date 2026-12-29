@@ -3,6 +3,7 @@
 
 mod common;
 mod compact;
+mod compact_scale;
 mod frames;
 mod properties;
 mod rail;

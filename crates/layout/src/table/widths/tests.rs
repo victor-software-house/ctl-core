@@ -1,8 +1,13 @@
 use std::num::NonZeroU16;
 
-use ctl_text::Context;
+use ctl_text::{Context, Overflow, Text};
+use rstest::rstest;
 
-use super::{Extent, Framing, WidthBalance, column_floor, compact_folding_limits, solve};
+use super::{
+    Extent, Framing, WidthBalance, column_floor, compact_folding_limits,
+    curve::{ColumnCurve, HeaderPresence, eval_cell_metrics},
+    solve,
+};
 use crate::{Column, Frame, Table};
 
 fn nz(value: u16) -> NonZeroU16 {
@@ -347,4 +352,68 @@ fn compact_folding_limits_relaxes_only_widest_overflowing_columns() {
         [20, 5, 10],
         "a column already at its floor stays fixed while the next widest folds"
     );
+}
+
+#[rstest]
+#[case::ellipsis_two_rows(Overflow::Ellipsis, None, 5, 25)]
+#[case::ellipsis_capped(Overflow::Ellipsis, Some(2), 5, 25)]
+#[case::fold_uncapped(Overflow::Fold, None, 4, 30)]
+#[case::fold_capped(Overflow::Fold, Some(2), 4, 30)]
+#[case::keep_words_capped(Overflow::KeepWords, Some(2), 4, 30)]
+fn column_curve_event_sweep_matches_brute_force_at_every_width(
+    #[case] overflow: Overflow,
+    #[case] cap: Option<u16>,
+    #[case] lower: u16,
+    #[case] upper: u16,
+) {
+    let ctx = Context::new(80);
+    let max_lines = cap.and_then(NonZeroU16::new);
+    let wide_10 = "a".repeat(10);
+    let wide_20 = "b".repeat(20);
+    let wide_25 = "c".repeat(25);
+    let multi_line = [String::from("short"), wide_10.clone(), wide_25].join("\n");
+    let profiles: Vec<_> = [
+        wide_10.as_str(),
+        wide_20.as_str(),
+        multi_line.as_str(),
+        "aaaa bbbb cccc dddd eeee ffff",
+        "日本語テスト mixed emoji ✔ words",
+    ]
+    .into_iter()
+    .map(|raw| Text::plain(raw).wrap_profile(&ctx, overflow))
+    .collect();
+
+    let curve = ColumnCurve::build(
+        0,
+        lower,
+        upper,
+        &profiles,
+        HeaderPresence::Absent,
+        max_lines,
+    );
+
+    for width in lower..=upper {
+        let eval = curve.at(width);
+        let mut expected_heights = Vec::with_capacity(profiles.len());
+        let mut expected_capped = 0_u32;
+        let mut expected_folded = 0_u32;
+        let mut expected_lines = 0_u32;
+        let mut expected_truncated = 0_u32;
+        for profile in &profiles {
+            let m = eval_cell_metrics(profile, width, max_lines);
+            expected_heights.push(m.wrap.lines);
+            expected_capped += m.capped;
+            expected_folded += m.folds;
+            expected_lines += m.wrap.lines;
+            expected_truncated += m.wrap.truncated_cells;
+        }
+        assert_eq!(eval.heights, expected_heights.as_slice(), "width={width}");
+        assert_eq!(eval.capped, expected_capped, "capped at width={width}");
+        assert_eq!(eval.folded, expected_folded, "folded at width={width}");
+        assert_eq!(eval.total_lines, expected_lines, "lines at width={width}");
+        assert_eq!(
+            eval.truncated, expected_truncated,
+            "truncated at width={width}"
+        );
+    }
 }

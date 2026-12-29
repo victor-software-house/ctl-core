@@ -19,7 +19,7 @@ use std::{
     process::ExitCode,
 };
 
-use ctl_text::{prefix_len, text_width};
+use ctl_text::{Context, Overflow, Text, prefix_len, text_width};
 
 struct CountingAllocator;
 
@@ -82,15 +82,59 @@ fn check_text_width_allocates_nothing() -> Result<(), String> {
             .map(|&s| usize::from(black_box(text_width(s))) + black_box(prefix_len(s, 12)))
             .sum::<usize>()
     });
-    if total == 0 {
-        return Err("expected non-zero width sum".to_owned());
+    match (total, allocs) {
+        (0, _) => Err("expected non-zero width sum".to_owned()),
+        (_, 0) => Ok(()),
+        (_, count) => Err(format!(
+            "ctl-text width/prefix_len allocated {count} times (expected 0)"
+        )),
     }
-    if allocs != 0 {
-        return Err(format!(
-            "ctl-text width/prefix_len allocated {allocs} times (expected 0)"
-        ));
+}
+
+fn check_wrap_profile_allocates_nothing() -> Result<(), String> {
+    let ctx = Context::new(80);
+    let profiles: Vec<_> = [
+        ("[json|terminal|markdown|github|ai|sarif]", Overflow::Fold),
+        (
+            "Pretty-output colour policy. JSON never contains ANSI [default: auto]",
+            Overflow::Fold,
+        ),
+        (
+            "https://example.test/releases/0.9.0-rc.30/assets/sha256-9af3f74055616afb",
+            Overflow::Fold,
+        ),
+        (
+            "日本語テスト mixed ASCII + emoji ✔ width balancing",
+            Overflow::Fold,
+        ),
+        (
+            "crates/layout/src/table/widths/compact.rs",
+            Overflow::Ellipsis,
+        ),
+    ]
+    .into_iter()
+    .map(|(text, overflow)| Text::plain(text).wrap_profile(&ctx, overflow))
+    .collect();
+
+    let (allocs, total) = count_allocs(|| {
+        let mut sum: u64 = 0;
+        for width in 4_u16..=80 {
+            for profile in &profiles {
+                let (metrics, folds) = black_box(profile.metrics_with_folds(black_box(width)));
+                sum = sum
+                    .saturating_add(u64::from(metrics.lines))
+                    .saturating_add(u64::from(folds));
+            }
+        }
+        sum
+    });
+    match (total, allocs) {
+        (0, _) => Err("expected non-zero wrap profile metric sum".to_owned()),
+        (_, 0) => Ok(()),
+        (_, count) => Err(format!(
+            "WrapProfile::metrics_with_folds allocated {count} times (expected 0)"
+        )),
     }
-    Ok(())
 }
 
 type AllocCheck = (&'static str, fn() -> Result<(), String>);
@@ -124,36 +168,42 @@ fn run_harness(checks: &[AllocCheck]) -> ExitCode {
                 .iter()
                 .any(|f| if exact { name == *f } else { name.contains(f) })
     };
-    if list {
-        if !ignored {
+    match (list, ignored) {
+        (true, false) => {
             for (name, _) in checks {
                 if selected(name) {
                     println!("{name}: test");
                 }
             }
+            ExitCode::SUCCESS
         }
-        return ExitCode::SUCCESS;
-    }
-    if ignored {
-        return ExitCode::SUCCESS;
-    }
-    let mut failed = false;
-    for &(name, check) in checks {
-        if !selected(name) {
-            continue;
-        }
-        match check() {
-            Ok(()) => println!("ok {name}"),
-            Err(msg) => {
-                eprintln!("FAIL {name}: {msg}");
-                failed = true;
+        (true | false, true) => ExitCode::SUCCESS,
+        (false, false) => {
+            let mut failed = false;
+            for &(name, check) in checks {
+                if !selected(name) {
+                    continue;
+                }
+                match check() {
+                    Ok(()) => println!("ok {name}"),
+                    Err(msg) => {
+                        eprintln!("FAIL {name}: {msg}");
+                        failed = true;
+                    }
+                }
             }
+            if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
         }
     }
-    if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
 
 fn main() -> ExitCode {
-    let checks: [AllocCheck; 1] = [("text_width_zero_alloc", check_text_width_allocates_nothing)];
+    let checks: [AllocCheck; 2] = [
+        ("text_width_zero_alloc", check_text_width_allocates_nothing),
+        (
+            "wrap_profile_metrics_zero_alloc",
+            check_wrap_profile_allocates_nothing,
+        ),
+    ];
     run_harness(&checks)
 }
