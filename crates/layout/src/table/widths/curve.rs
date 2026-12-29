@@ -59,14 +59,25 @@ pub(crate) struct CompactCurves {
     pub(crate) curves: Vec<ColumnCurve>,
 }
 
-/// Evaluates one cell's effective height, truncation penalty, ellipsis slope,
-/// and next breakpoint width at `width`.
+/// One cell's effective height, fold count, truncation penalty, ellipsis slope,
+/// and next breakpoint width at a queried column width.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CellMetrics {
+    pub(crate) lines: u32,
+    pub(crate) folds: u32,
+    pub(crate) truncated: u32,
+    pub(crate) ellipsis_slope: u32,
+    pub(crate) next_width: Option<u16>,
+}
+
+/// Evaluates one cell's effective height, mid-segment fold breaks, truncation
+/// penalty, ellipsis slope, and next breakpoint width at `width`.
 pub(crate) fn eval_cell_metrics(
     profile: &WrapProfile,
     width: u16,
     cap: Option<NonZeroU16>,
-) -> (u32, u32, u32, Option<u16>) {
-    let metrics = profile.metrics(width);
+) -> CellMetrics {
+    let (metrics, folds) = profile.metrics_with_folds(width);
     let (lines, hidden_lines) = cap.map_or((metrics.lines, 0), |limit| {
         let max_lines = NonZeroU32::from(limit).get();
         if metrics.lines > max_lines {
@@ -75,12 +86,13 @@ pub(crate) fn eval_cell_metrics(
             (metrics.lines, 0)
         }
     });
-    (
+    CellMetrics {
         lines,
-        metrics.truncated_cells.saturating_add(hidden_lines),
-        metrics.truncated_lines,
-        metrics.next_width,
-    )
+        folds,
+        truncated: metrics.truncated_cells.saturating_add(hidden_lines),
+        ellipsis_slope: metrics.truncated_lines,
+        next_width: metrics.next_width,
+    }
 }
 
 /// Builds fixed-column row floors and flexible [`ColumnCurve`]s from `spec`
@@ -113,7 +125,7 @@ pub(crate) fn build_curves(
             );
             continue;
         }
-        let cells: Vec<(WrapProfile, u16)> = row_indices
+        let cells: Vec<WrapProfile> = row_indices
             .iter()
             .map(|&row_idx| {
                 let cell = spec
@@ -121,12 +133,7 @@ pub(crate) fn build_curves(
                     .get(row_idx)
                     .and_then(|row| row.get(col_index))
                     .unwrap_or(&empty);
-                let word_min = if overflow == Overflow::Fold {
-                    cell.measure_as(spec.context, Overflow::KeepWords).minimum()
-                } else {
-                    0
-                };
-                (cell.wrap_profile(spec.context, overflow), word_min)
+                cell.wrap_profile(spec.context, overflow)
             })
             .collect();
         let effective_upper = hi.min(lo.saturating_add(slack));
@@ -165,10 +172,9 @@ fn accumulate_fixed_heights(
             (HeaderPresence::Present, 0) => None,
             (HeaderPresence::Present | HeaderPresence::Absent, _) => spec.max_cell_lines,
         };
-        let (lines, _, _, _) =
-            eval_cell_metrics(&cell.wrap_profile(spec.context, overflow), width, row_cap);
+        let metrics = eval_cell_metrics(&cell.wrap_profile(spec.context, overflow), width, row_cap);
         if let Some(slot) = base_row_heights.get_mut(sample_idx) {
-            *slot = (*slot).max(lines);
+            *slot = (*slot).max(metrics.lines);
         }
     }
 }
@@ -194,7 +200,7 @@ impl ColumnCurve {
         col_index: usize,
         lower: u16,
         upper: u16,
-        cells: &[(WrapProfile, u16)],
+        cells: &[WrapProfile],
         header: HeaderPresence,
         max_cell_lines: Option<NonZeroU16>,
     ) -> Self {
@@ -215,28 +221,18 @@ impl ColumnCurve {
             let mut sum_slope: u32 = 0;
             let mut next_width: Option<u16> = None;
 
-            for (row_index, ((cell, word_min), slot)) in cells.iter().zip(&mut scratch).enumerate()
-            {
+            for (row_index, (cell, slot)) in cells.iter().zip(&mut scratch).enumerate() {
                 let row_cap = match (header, row_index) {
                     (HeaderPresence::Present, 0) => None,
                     (HeaderPresence::Present | HeaderPresence::Absent, _) => max_cell_lines,
                 };
-                let (lines, trunc, slope, next) = eval_cell_metrics(cell, width, row_cap);
-                *slot = lines;
-                if *word_min > width && width > 0 {
-                    let cell_chops = u32::from(word_min.saturating_sub(1)) / u32::from(width);
-                    sum_folded = sum_folded.saturating_add(cell_chops);
-                    let next_drop =
-                        u16::try_from(u32::from(word_min.saturating_sub(1)) / cell_chops + 1)
-                            .unwrap_or(u16::MAX);
-                    if next_drop <= upper {
-                        next_width = Some(next_width.map_or(next_drop, |best| best.min(next_drop)));
-                    }
-                }
-                sum_lines = sum_lines.saturating_add(lines);
-                sum_trunc = sum_trunc.saturating_add(trunc);
-                sum_slope = sum_slope.saturating_add(slope);
-                if let Some(candidate) = next.filter(|&cand| cand <= upper) {
+                let metrics = eval_cell_metrics(cell, width, row_cap);
+                *slot = metrics.lines;
+                sum_folded = sum_folded.saturating_add(metrics.folds);
+                sum_lines = sum_lines.saturating_add(metrics.lines);
+                sum_trunc = sum_trunc.saturating_add(metrics.truncated);
+                sum_slope = sum_slope.saturating_add(metrics.ellipsis_slope);
+                if let Some(candidate) = metrics.next_width.filter(|&cand| cand <= upper) {
                     next_width = Some(next_width.map_or(candidate, |best| best.min(candidate)));
                 }
             }
