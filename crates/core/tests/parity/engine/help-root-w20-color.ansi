@@ -30,13 +30,15 @@
 
 [1m[36mOutput[0m
   [1m[32m-f[0m [1m[32m--format[0m
-  [1m[33m[pretty|json|tsv|csv|markdown][0m
+  [1m[33m[pretty|json|tsv|[0m
+  [1m[33mcsv|markdown][0m
     Output
     representation
     [90m[env:[0m
     [90mLEDGERCTL_FORMAT][0m
   [1m[32m-c[0m [1m[32m--color[0m
-  [1m[33m[auto|always|never][0m
+  [1m[33m[auto|always|[0m
+  [1m[33mnever][0m
     Pretty-output
     colour policy.
     JSON never

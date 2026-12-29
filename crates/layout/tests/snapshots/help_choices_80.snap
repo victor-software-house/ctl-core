@@ -1,0 +1,19 @@
+---
+source: crates/layout/tests/it/snapshots.rs
+---
+┌────┬────────────┬─────────────────────┬────────────────────────────────────┐
+│ -f ┆ --format   ┆ [json|terminal|     ┆ Output representation [env:        │
+│    ┆            ┆ markdown|github|ai| ┆ APP_FORMAT]                        │
+│    ┆            ┆ sarif]              ┆                                    │
+│ -c ┆ --color    ┆ [auto|always|never] ┆ Pretty-output colour policy. JSON  │
+│    ┆            ┆                     ┆ never contains ANSI [default:      │
+│    ┆            ┆                     ┆ auto] [env: APP_COLOR]             │
+│    ┆ --no-color ┆                     ┆ Force colourless pretty output.    │
+│    ┆            ┆                     ┆ Wins over `--color`                │
+│ -q ┆ --quiet    ┆                     ┆ Suppress successful pretty output  │
+│    ┆            ┆                     ┆ [env: APP_QUIET]                   │
+│    ┆ --stream   ┆                     ┆ Write each record when the command │
+│    ┆            ┆                     ┆ produces it [env: APP_STREAM]      │
+│    ┆ --json     ┆                     ┆ Shorthand for `--format json`      │
+│    ┆            ┆                     ┆ [env: APP_JSON]                    │
+└────┴────────────┴─────────────────────┴────────────────────────────────────┘

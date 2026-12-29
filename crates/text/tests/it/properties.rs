@@ -39,6 +39,8 @@ const FRAGMENTS: &[&str] = &[
     "\u{c}",
     "\u{85}",
     "\u{200b}",
+    "|",
+    "[json|terminal|markdown]",
 ];
 
 const STYLES: [Style; 3] = [
@@ -193,11 +195,36 @@ proptest! {
     fn keep_words_lines_fit_or_hold_one_word(parts in any_parts(), width in any_width()) {
         for line in render(&parts, width, Overflow::KeepWords) {
             let text = line.to_string();
+            let clusters: Vec<&str> = text.graphemes(true).collect();
+            let interior = clusters.split_last().map_or(&[][..], |(_, head)| head);
             prop_assert!(
-                line.width() <= width || !text.graphemes(true).any(is_space_cluster),
+                line.width() <= width
+                    || (!clusters.iter().any(|c| is_space_cluster(c))
+                        && !interior.contains(&"|")),
                 "{text:?} is {} cells at width {width}",
                 line.width(),
             );
+        }
+    }
+
+    #[test]
+    fn wrap_profile_matches_render_as_for_random_text(
+        parts in any_parts(),
+        width in any_width(),
+        overflow in any_overflow(),
+    ) {
+        let value = text(&parts, overflow);
+        let context = Context::new(width);
+        let profile = value.wrap_profile(&context, overflow);
+        let metrics = profile.metrics(width);
+        let rendered = value.render_as(&context, overflow);
+        prop_assert_eq!(metrics.lines, u32::try_from(rendered.len()).unwrap());
+        if let Some(next) = metrics.next_width {
+            prop_assert!(next > width);
+            if next > width + 1 {
+                let before_next = value.render_as(&context.at_width(next - 1), overflow);
+                prop_assert_eq!(metrics.lines, u32::try_from(before_next.len()).unwrap());
+            }
         }
     }
 

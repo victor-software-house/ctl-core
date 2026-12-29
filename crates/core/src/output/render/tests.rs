@@ -442,7 +442,7 @@ fn the_environment_picks_balance_shares_and_max_cell_lines() {
 
     let open = RenderOptions::new(ColorMode::Never);
     let prop = variable("CTL_CORE_TABLE_BALANCE", "proportional");
-    assert_eq!(open.table_balance_with(|_| None), WidthBalance::WidestFirst);
+    assert_eq!(open.table_balance_with(|_| None), WidthBalance::Compact);
     assert_eq!(open.table_balance_with(&prop), WidthBalance::Proportional);
     assert_eq!(
         open.table_balance(WidthBalance::WidestFirst)
@@ -451,7 +451,7 @@ fn the_environment_picks_balance_shares_and_max_cell_lines() {
     );
     assert_eq!(
         open.table_balance_envs(&[]).table_balance_with(&prop),
-        WidthBalance::WidestFirst
+        WidthBalance::Compact
     );
 
     let shares = variable("CTL_CORE_COLUMN_SHARES", "1, 3");
@@ -494,13 +494,13 @@ fn unaccepted_table_layout_variables_warn_and_are_ignored() {
         _ => None,
     };
     let options = RenderOptions::new(ColorMode::Never);
-    assert_eq!(options.table_balance_with(bad), WidthBalance::WidestFirst);
+    assert_eq!(options.table_balance_with(bad), WidthBalance::Compact);
     assert_eq!(options.column_shares_with(bad), Vec::<NonZeroU16>::new());
     assert_eq!(options.max_cell_lines_with(bad), None);
     assert_eq!(
         options.style_env_warnings(bad),
         [
-            "CTL_CORE_TABLE_BALANCE=equal is ignored; use one of widest-first, proportional",
+            "CTL_CORE_TABLE_BALANCE=equal is ignored; use one of compact, widest-first, proportional",
             "CTL_CORE_COLUMN_SHARES=1,0 is ignored; use comma-separated positive integers",
             "CTL_CORE_MAX_CELL_LINES=-2 is ignored; use a whole number of lines",
         ]

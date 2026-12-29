@@ -1,11 +1,11 @@
 ---
 source: crates/layout/tests/it/snapshots.rs
 ---
-┌───────────────────────────┬──────────┐
-│ path                      ┆ title    │
-╞═══════════════════════════╪══════════╡
-│ crates/ctl-core/src/rende ┆ Let a l… │
-│ rs.rs                     ┆          │
-│ crates/ctl-text/src/wrap. ┆ ok       │
-│ rs                        ┆          │
-└───────────────────────────┴──────────┘
+┌─────────────────┬────────────────────┐
+│ path            ┆ title              │
+╞═════════════════╪════════════════════╡
+│ crates/ctl-core ┆ Let a ledger decl… │
+│ /src/renders.rs ┆                    │
+│ crates/ctl-text ┆ ok                 │
+│ /src/wrap.rs    ┆                    │
+└─────────────────┴────────────────────┘

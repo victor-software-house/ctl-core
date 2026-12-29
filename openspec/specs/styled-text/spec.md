@@ -132,8 +132,9 @@ segmentation data.
 ### Requirement: A word is kept whole unless the caller allows a fold
 
 When wrapping with the keep-words policy, the engine SHALL break lines only at
-whitespace or at a zero width space.
-It SHALL let a word wider than the width run past it.
+whitespace, at a zero width space, or immediately after an ASCII vertical bar
+(`|`, UAX #14 Break Opportunity After, keeping `|` attached to the preceding segment).
+It SHALL let a segment wider than the width run past it.
 
 #### Scenario: A long URL
 
@@ -146,6 +147,12 @@ It SHALL let a word wider than the width run past it.
 - **WHEN** a paragraph holds `ab` and `cd` with a zero width space between
   them, at width 2
 - **THEN** the output is the two lines `ab` and `cd`
+
+#### Scenario: A pipe-separated choice list
+
+- **WHEN** a cell holds `[json|terminal|markdown|github|ai|sarif]` at width 19
+- **THEN** it wraps after `|` into `[json|terminal|`, `markdown|github|ai|`, and `sarif]` with no invisible characters
+- **AND** at width 40 it stays intact on one line
 
 ### Requirement: A fold never splits a grapheme cluster
 

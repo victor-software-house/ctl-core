@@ -1,13 +1,13 @@
-┌─────────────┬──────────┬─────────────┐
-│ target      ┆ runs-on  ┆ asset       │
-╞═════════════╪══════════╪═════════════╡
-│ linux-x64   ┆ linux,   ┆ demo-cli-li │
-│             ┆ x64,     ┆ nux-x64.tar │
-│             ┆ large    ┆ .gz         │
-│ macos-arm64 ┆ macos,   ┆ demo-cli-ma │
-│             ┆ arm64    ┆ cos-arm64.t │
-│             ┆          ┆ ar.gz       │
-└─────────────┴──────────┴─────────────┘
+┌─────────────┬────────────┬───────────┐
+│ target      ┆ runs-on    ┆ asset     │
+╞═════════════╪════════════╪═══════════╡
+│ linux-x64   ┆ linux,     ┆ demo-cli- │
+│             ┆ x64, large ┆ linux-x64 │
+│             ┆            ┆ .tar.gz   │
+│ macos-arm64 ┆ macos,     ┆ demo-cli- │
+│             ┆ arm64      ┆ macos-arm │
+│             ┆            ┆ 64.tar.gz │
+└─────────────┴────────────┴───────────┘
 
     tag  demo-cli@1.8.1
 tarball  dist/demo-cli-1.8.1.tar.gz

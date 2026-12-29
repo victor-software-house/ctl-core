@@ -13,7 +13,7 @@ use self::{line::Line, link::Link, span::Span};
 use crate::{
     protocol::{Context, Measurement, Renderable},
     sanitize::{Breaks, clean, expand_tabs},
-    wrap::Overflow,
+    wrap::{Overflow, profile::WrapProfile},
 };
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -200,6 +200,13 @@ impl Text {
             .iter()
             .flat_map(|line| line.fit(context.width(), overflow))
             .collect()
+    }
+
+    /// Builds an allocation-free [`WrapProfile`] for repeated width queries
+    /// under `context`'s tab width and `overflow`.
+    #[must_use]
+    pub fn wrap_profile(&self, context: &Context, overflow: Overflow) -> WrapProfile {
+        WrapProfile::from_lines(&self.trimmed_lines(context), overflow)
     }
 }
 

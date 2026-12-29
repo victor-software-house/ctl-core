@@ -1,5 +1,8 @@
 //! Choosing the width of each column of a table.
 
+pub(crate) mod compact;
+pub(crate) mod curve;
+
 use std::{
     cmp::Ordering,
     num::{NonZeroU16, NonZeroU64},
@@ -13,12 +16,19 @@ use bok::EnumStr;
 #[bok(trim)]
 #[non_exhaustive]
 pub enum WidthBalance {
+    /// Minimize total wrapped table height within the available width, then
+    /// total wrapped cell lines and ellipsis truncation, keeping short columns
+    /// intact and balancing ties evenly.
+    ///
+    /// When columns carry unequal [`Column::share`](crate::Column::share)
+    /// weights, explicit shares take precedence via weighted water-filling.
+    #[default]
+    Compact,
     /// Narrow the widest columns first so short columns stay intact.
     ///
     /// When columns carry different [`Column::share`](crate::Column::share)
     /// weights, widths are balanced in proportion to each column's share via
     /// water-filling between each column's limit and natural width.
-    #[default]
     WidestFirst,
     /// Distribute available width above column limits in proportion to each
     /// column's weighted shrinkable range `(natural - limit) * share`.
@@ -159,10 +169,14 @@ fn shrink(
         return;
     }
     match balance {
-        WidthBalance::WidestFirst if shares.iter().all(|share| share.get() == 1) => {
+        WidthBalance::Compact | WidthBalance::WidestFirst
+            if !shares
+                .windows(2)
+                .any(|pair| matches!(pair, [left, right] if left != right)) =>
+        {
             shrink_unweighted(widths, limits, available);
         }
-        WidthBalance::WidestFirst => {
+        WidthBalance::Compact | WidthBalance::WidestFirst => {
             shrink_weighted_water_fill(widths, limits, shares, available);
         }
         WidthBalance::Proportional => {

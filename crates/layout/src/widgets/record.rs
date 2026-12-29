@@ -7,6 +7,7 @@ use crate::table::{
     align::Align,
     column::Column,
     frame::{Frame, RecordStyle},
+    widths::WidthBalance,
 };
 
 /// Labelled values, one pair to a row.
@@ -65,6 +66,7 @@ impl Record {
         Table::new([Column::untitled().align(keys), Column::untitled()])
             .frame(frame)
             .column_floor(0)
+            .width_balance(WidthBalance::WidestFirst)
     }
 }
 

@@ -1,0 +1,52 @@
+---
+source: crates/core/tests/it/input_document.rs
+expression: out.stdout
+---
+Usage: toy add [OPTIONS]
+
+Options
+┌────┬────────────┬──────────┬────────────────────────────────────┐
+│    ┆ --title    ┆ TITLE    ┆ [env: DOCTOY_TITLE]                │
+│    ┆ --priority ┆ PRIORITY ┆ [env: DOCTOY_PRIORITY]             │
+│    ┆ --pr       ┆          ┆ [env: DOCTOY_PR]                   │
+│    ┆ --no-pr    ┆          ┆ [env: DOCTOY_NO_PR]                │
+│    ┆ --label    ┆ LABEL    ┆ [env: DOCTOY_LABEL]                │
+│    ┆ --tag      ┆ TAG      ┆ [env: DOCTOY_TAG]                  │
+│ -v ┆ --verbose  ┆ VERBOSE  ┆ [default: 0] [env: DOCTOY_VERBOSE] │
+│    ┆ --after    ┆ AFTER    ┆ [env: DOCTOY_AFTER]                │
+│    ┆ --before   ┆ BEFORE   ┆ [env: DOCTOY_BEFORE]               │
+│    ┆ --pair     ┆ PAIR     ┆ [env: DOCTOY_PAIR]                 │
+│    ┆ --force    ┆          ┆ [env: DOCTOY_FORCE]                │
+└────┴────────────┴──────────┴────────────────────────────────────┘
+
+Output
+┌────┬────────────┬───────────────────────┬────────────────────────────────────┐
+│ -f ┆ --format   ┆ [pretty|json|tsv|csv| ┆ Output representation [env:        │
+│    ┆            ┆ markdown]             ┆ DOCTOY_FORMAT]                     │
+│ -c ┆ --color    ┆ [auto|always|never]   ┆ Pretty-output colour policy. JSON  │
+│    ┆            ┆                       ┆ never contains ANSI [default:      │
+│    ┆            ┆                       ┆ auto] [env: DOCTOY_COLOR]          │
+│    ┆ --no-color ┆                       ┆ Force colourless pretty output.    │
+│    ┆            ┆                       ┆ Wins over `--color`                │
+│ -q ┆ --quiet    ┆                       ┆ Suppress successful pretty output  │
+│    ┆            ┆                       ┆ [env: DOCTOY_QUIET]                │
+│    ┆ --stream   ┆                       ┆ Write each record when the command │
+│    ┆            ┆                       ┆ produces it [env: DOCTOY_STREAM]   │
+│    ┆ --json     ┆                       ┆ Shorthand for `--format json`      │
+│    ┆            ┆                       ┆ [env: DOCTOY_JSON]                 │
+└────┴────────────┴───────────────────────┴────────────────────────────────────┘
+
+Input
+┌──┬────────────────┬───────────────────┬──────────────────────────────────────┐
+│  ┆ --input        ┆ FILE              ┆ Fill this command's arguments from a │
+│  ┆                ┆                   ┆ document; `-` reads stdin [env:      │
+│  ┆                ┆                   ┆ DOCTOY_INPUT]                        │
+│  ┆ --input-format ┆ [toml|yaml|jsonc| ┆ The document's format, which stdin   │
+│  ┆                ┆ json]             ┆ needs; a file's extension names it   │
+│  ┆                ┆                   ┆ otherwise [env: DOCTOY_INPUT_FORMAT] │
+└──┴────────────────┴───────────────────┴──────────────────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘

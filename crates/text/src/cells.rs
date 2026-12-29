@@ -107,6 +107,18 @@ pub fn prefix_len(text: &str, width: u16) -> usize {
     text.len()
 }
 
+/// How a grapheme cluster participates in word-boundary line wrapping.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum BreakRole {
+    /// Ordinary cluster that stays attached to neighbouring clusters.
+    Inline,
+    /// Breakable whitespace (or zero-width space) dropped at line breaks.
+    Space,
+    /// Non-space separator (UAX #14 Break Opportunity After) that stays
+    /// attached to the preceding segment and allows a break after it.
+    After,
+}
+
 /// Whether `character` may end a word. That is whitespace other than a
 /// no-break space (U+00A0, U+2007, U+202F), or the zero width space (U+200B).
 /// The zero width space marks a place to break and shows nothing.
@@ -118,6 +130,22 @@ pub(crate) fn is_break_space(character: char) -> bool {
 /// Whether every character of `cluster` may end a word.
 pub(crate) fn is_space(cluster: &str) -> bool {
     cluster.chars().all(is_break_space)
+}
+
+/// Classifies `cluster` for word-boundary line wrapping.
+///
+/// Matches ASCII vertical bar `|` as [`BreakRole::After`] so CLI choice lists
+/// such as `[json|terminal|markdown|github|ai|sarif]` wrap cleanly between
+/// choices without invisible characters, while URLs, flags (`--no-color`), and
+/// hyphenated identifiers stay unbroken.
+pub(crate) fn break_role(cluster: &str) -> BreakRole {
+    if is_space(cluster) {
+        BreakRole::Space
+    } else if cluster == "|" {
+        BreakRole::After
+    } else {
+        BreakRole::Inline
+    }
 }
 
 #[cfg(test)]

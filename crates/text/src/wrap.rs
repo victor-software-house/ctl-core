@@ -1,9 +1,11 @@
 //! Fitting a line to a width: wrapping and truncation.
 
+pub(crate) mod profile;
+
 use anstyle::Style;
 
 use crate::{
-    cells::{prefix_len, text_width},
+    cells::{BreakRole, prefix_len, text_width},
     text::{
         line::{Line, Piece},
         link::Link,
@@ -20,12 +22,13 @@ pub const ELLIPSIS: &str = "…";
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Overflow {
-    /// Break lines at spaces only. A word wider than the width keeps a line
-    /// of its own and runs past the width.
+    /// Break lines at spaces and break-after separators (`|`). A segment wider
+    /// than the width keeps a line of its own and runs past the width.
     #[default]
     KeepWords,
-    /// Break lines at spaces, and break a word wider than the width between
-    /// clusters. A cluster wider than the width keeps a line of its own.
+    /// Break lines at spaces and break-after separators (`|`), and break a
+    /// segment wider than the width between clusters. A cluster wider than the
+    /// width keeps a line of its own.
     Fold,
     /// Keep one line and cut it with an [`ELLIPSIS`] when it is too wide.
     Ellipsis,
@@ -38,13 +41,14 @@ impl Line {
         let pieces = self.pieces();
         match overflow {
             Overflow::KeepWords => pieces
-                .split(|piece| piece.space)
+                .split(|piece| piece.role == BreakRole::Space)
+                .flat_map(split_word_segments)
                 .map(total_width)
                 .max()
                 .unwrap_or(0),
             Overflow::Fold => pieces
                 .iter()
-                .filter(|piece| !piece.space)
+                .filter(|piece| piece.role != BreakRole::Space)
                 .map(|piece| piece.width)
                 .max()
                 .unwrap_or(0),
@@ -112,40 +116,66 @@ impl Line {
     }
 
     /// The line broken into lines no wider than `width`, except where
-    /// `overflow` lets a word or a cluster run past it.
+    /// `overflow` lets a segment or a cluster run past it.
     fn wrap(&self, width: u16, overflow: Overflow) -> Vec<Self> {
         let pieces = self.pieces();
         let mut wrapper = Wrapper::new(width.max(1), overflow);
-        let mut rest = pieces.as_slice();
-        while !rest.is_empty() {
-            let space_len = rest.iter().take_while(|piece| piece.space).count();
-            let (space, tail) = rest.split_at(space_len);
-            let word_len = tail.iter().take_while(|piece| !piece.space).count();
-            let (word, next) = tail.split_at(word_len);
-            if word.is_empty() {
-                break;
-            }
-            wrapper.place(space, word);
-            rest = next;
-        }
+        for_each_word(&pieces, |space, word| wrapper.place(space, word));
         wrapper.finish()
     }
 }
 
 const ELLIPSIS_WIDTH: u16 = 1;
 
-fn total_width(pieces: &[Piece<'_>]) -> u16 {
+/// Splits a non-space word into atomic break segments, cutting immediately
+/// after each [`BreakRole::After`] cluster so the separator stays attached to
+/// the preceding segment.
+pub(crate) fn split_word_segments<'a, 'b>(
+    word: &'b [Piece<'a>],
+) -> impl Iterator<Item = &'b [Piece<'a>]> {
+    word.split_inclusive(|piece| piece.role == BreakRole::After)
+}
+
+/// Visits every `(preceding_space, word)` pair of `pieces` in order.
+pub(crate) fn for_each_word<'a>(
+    mut rest: &'a [Piece<'a>],
+    mut visit: impl FnMut(&'a [Piece<'a>], &'a [Piece<'a>]),
+) {
+    while !rest.is_empty() {
+        let space_len = rest
+            .iter()
+            .take_while(|piece| piece.role == BreakRole::Space)
+            .count();
+        let (space, tail) = rest.split_at(space_len);
+        let word_len = tail
+            .iter()
+            .take_while(|piece| piece.role != BreakRole::Space)
+            .count();
+        let (word, next) = tail.split_at(word_len);
+        if word.is_empty() {
+            break;
+        }
+        visit(space, word);
+        rest = next;
+    }
+}
+
+pub(crate) fn total_width(pieces: &[Piece<'_>]) -> u16 {
     pieces
         .iter()
         .fold(0, |total, piece| total.saturating_add(piece.width))
 }
 
+fn first_segment_width(word: &[Piece<'_>]) -> u16 {
+    split_word_segments(word).next().map_or(0, total_width)
+}
+
 /// The line being built and the lines already done.
 ///
-/// A word is placed after the spaces that came before it. Leading spaces
-/// stay only on the first line, as indentation, and only when the word still
-/// fits behind them. Every other space at a break is dropped, so no line
-/// ends or starts with the spaces of a break.
+/// A segment is placed after the spaces that came before it. Leading spaces
+/// stay only on the first line, as indentation, and only when the first
+/// segment still fits behind them. Every other space at a break is dropped, so
+/// no line ends or starts with the spaces of a break.
 struct Wrapper<'a> {
     width: u16,
     overflow: Overflow,
@@ -169,8 +199,9 @@ impl<'a> Wrapper<'a> {
         let space_width = total_width(space);
         let word_width = total_width(word);
         if self.current.is_empty() {
+            let first_width = first_segment_width(word);
             let indented =
-                self.lines.is_empty() && space_width.saturating_add(word_width) <= self.width;
+                self.lines.is_empty() && space_width.saturating_add(first_width) <= self.width;
             if indented {
                 self.extend(space);
             }
@@ -189,11 +220,29 @@ impl<'a> Wrapper<'a> {
         }
     }
 
-    /// Adds a word to the empty or fitting current line, folding it between
-    /// clusters when the policy allows and it is wider than a line.
+    /// Adds a word to the empty or fitting current line. When the whole word is
+    /// wider than the remaining line width, breaks after [`BreakRole::After`]
+    /// separators first, then folds oversized segments between clusters when
+    /// `overflow` allows.
     fn put_word(&mut self, word: &[Piece<'a>], word_width: u16) {
-        if self.overflow == Overflow::Fold && word_width > self.width {
-            for piece in word {
+        if self.current_width.saturating_add(word_width) <= self.width {
+            self.extend(word);
+            return;
+        }
+        for segment in split_word_segments(word) {
+            let segment_width = total_width(segment);
+            if !self.current.is_empty()
+                && self.current_width.saturating_add(segment_width) > self.width
+            {
+                self.break_line();
+            }
+            self.put_segment(segment, segment_width);
+        }
+    }
+
+    fn put_segment(&mut self, segment: &[Piece<'a>], segment_width: u16) {
+        if self.overflow == Overflow::Fold && segment_width > self.width {
+            for piece in segment {
                 let overflows = self.current_width.saturating_add(piece.width) > self.width;
                 if overflows && !self.current.is_empty() {
                     self.break_line();
@@ -201,7 +250,7 @@ impl<'a> Wrapper<'a> {
                 self.push(*piece);
             }
         } else {
-            self.extend(word);
+            self.extend(segment);
         }
     }
 

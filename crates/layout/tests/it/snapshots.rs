@@ -154,3 +154,65 @@ fn indented_table() {
         &Indent::new(4, queue(Frame::Plain, RowSeparation::None)),
     );
 }
+
+#[test]
+fn help_choices_table() {
+    use ctl_layout::{Column, Table};
+
+    let table = Table::new([
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+        Column::untitled(),
+    ])
+    .column_floor(0)
+    .row([
+        "-f",
+        "--format",
+        "[json|terminal|markdown|github|ai|sarif]",
+        "Output representation [env: APP_FORMAT]",
+    ])
+    .row([
+        "-c",
+        "--color",
+        "[auto|always|never]",
+        "Pretty-output colour policy. JSON never contains ANSI [default: auto] [env: APP_COLOR]",
+    ])
+    .row([
+        "",
+        "--no-color",
+        "",
+        "Force colourless pretty output. Wins over `--color`",
+    ])
+    .row([
+        "-q",
+        "--quiet",
+        "",
+        "Suppress successful pretty output [env: APP_QUIET]",
+    ])
+    .row([
+        "",
+        "--stream",
+        "",
+        "Write each record when the command produces it [env: APP_STREAM]",
+    ])
+    .row([
+        "",
+        "--json",
+        "",
+        "Shorthand for `--format json` [env: APP_JSON]",
+    ]);
+
+    let context = Context::new(80).using_box_chars(BoxChars::Unicode);
+    let lines: Vec<String> = table
+        .render(&context)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    let rendered = format!("{}\n", lines.join("\n"));
+    let mut settings = Settings::clone_current();
+    settings.set_snapshot_path("../snapshots");
+    settings.set_prepend_module_to_snapshot(false);
+    settings.set_omit_expression(true);
+    settings.bind(|| insta::assert_snapshot!("help_choices_80", rendered));
+}

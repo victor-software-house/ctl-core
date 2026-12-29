@@ -169,10 +169,17 @@ A table with no rows SHALL draw its grid, header only, and SHALL NOT stack.
 
 ### Requirement: A table supports configurable width balance and per-column shares
 
-`Table::width_balance` SHALL choose between `WidthBalance::WidestFirst` (the
-default) and `WidthBalance::Proportional`, and `Column::share` SHALL set a
-column's relative positive integer weight (default `1`) when columns narrow to
-fit available width.
+`Table::width_balance` SHALL choose between `WidthBalance::Compact` (the
+default, which minimizes total wrapped table height within the available width,
+then wrapped cell lines and ellipsis truncation), `WidthBalance::WidestFirst`,
+and `WidthBalance::Proportional`, and `Column::share` SHALL set a column's
+relative positive integer weight (default `1`) when columns narrow to fit
+available width.
+
+#### Scenario: Compact width balance minimizes wrapped table height
+
+- **WHEN** a narrow table has one pipe-separated choice column beside a multi-row description column at width 80 under `WidthBalance::Compact`
+- **THEN** the choice column wraps cleanly after `|` instead of monopolizing width, minimizing total table height and preserving readable description width
 
 #### Scenario: Weighted column shares
 
