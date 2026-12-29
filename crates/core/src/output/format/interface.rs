@@ -80,13 +80,18 @@ pub trait Format: Sync {
             let text = sink.render_diagnostic(diagnostic, config);
             return sink.write_all(text.as_bytes());
         }
-        let document = Document::new().paragraph(
-            Text::new()
-                .error(error.bin.as_str())
-                .text(": ")
-                .text(error.text().unwrap_or(error.message.as_str())),
-        );
-        let text = sink.render_error(&document);
-        sink.write_all(text.as_bytes())
+        write_default_error(error, sink)
     }
+}
+
+/// Write a non-diagnostic [`ErrorBody`] as `{bin}: {text}`.
+pub(crate) fn write_default_error(error: &ErrorBody, sink: &mut Sink<'_>) -> io::Result<()> {
+    let document = Document::new().paragraph(
+        Text::new()
+            .error(error.bin.as_str())
+            .text(": ")
+            .text(error.text().unwrap_or(error.message.as_str())),
+    );
+    let text = sink.render_error(&document);
+    sink.write_all(text.as_bytes())
 }

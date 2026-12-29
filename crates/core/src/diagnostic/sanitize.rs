@@ -16,6 +16,8 @@ pub(crate) use secrets::scan_secret_value_ranges;
 ))]
 pub(crate) use secrets::{LeadingTruncation, scan_secret_value_ranges_with_truncation};
 
+use crate::document::{Role, Span, Text};
+
 /// Visible mask replacing secret-tagged source spans prior to rendering.
 pub(crate) const REDACTED_MASK: &str = "<redacted>";
 
@@ -78,6 +80,25 @@ pub fn sanitize_text(text: &str) -> String {
         push_sanitized_char(&mut out, ch);
     }
     out
+}
+
+/// Sanitize every span's text inside `text` while preserving semantic
+/// [`Role`]s, hard line breaks, and [`Link`](crate::document::Link)s.
+#[must_use]
+pub fn sanitize_rich_text(text: &Text) -> Text {
+    text.spans()
+        .iter()
+        .map(|span| {
+            if span.role() == Role::LineBreak {
+                return Span::hard_break();
+            }
+            let clean = sanitize_text(span.text());
+            match span.link() {
+                Some(link) => Span::linked(span.role(), clean, link.clone()),
+                None => Span::new(span.role(), clean),
+            }
+        })
+        .collect()
 }
 
 fn push_sanitized_char(out: &mut String, ch: char) {

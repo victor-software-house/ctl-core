@@ -53,7 +53,7 @@ mod pretty;
 mod registry;
 #[cfg(feature = "view")]
 mod stream;
-#[cfg(feature = "view")]
+#[cfg(feature = "document")]
 mod tabular;
 
 #[cfg(feature = "view")]
@@ -81,9 +81,9 @@ pub use tabular::csv::{CSV, Csv};
 #[cfg(feature = "view")]
 pub(crate) use tabular::markdown::COMPACT_MARKDOWN;
 #[cfg(feature = "view")]
-pub use tabular::markdown::{
-    MARKDOWN, MARKDOWN_ALIGNED, Markdown, MarkdownOptions, MarkdownTableStyle,
-};
+pub use tabular::markdown::{MARKDOWN, MARKDOWN_ALIGNED, Markdown};
+#[cfg(feature = "document")]
+pub use tabular::markdown::{MarkdownOptions, MarkdownTableStyle};
 #[cfg(feature = "view")]
 pub use tabular::tsv::{TSV, Tsv};
 

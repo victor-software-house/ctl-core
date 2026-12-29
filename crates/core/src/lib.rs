@@ -403,7 +403,10 @@ pub use flags::{
 pub use format::FormatName;
 #[cfg(feature = "view")]
 #[doc(hidden)]
-pub use format::{Format, Formats, MarkdownOptions, MarkdownTableStyle};
+pub use format::{Format, Formats};
+#[cfg(feature = "document")]
+#[doc(hidden)]
+pub use format::{MarkdownOptions, MarkdownTableStyle};
 #[doc(hidden)]
 pub use indoc::{concatdoc, eprintdoc, formatdoc, indoc, printdoc, writedoc};
 pub use integrations::github_actions;

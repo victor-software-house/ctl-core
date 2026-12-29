@@ -34,7 +34,10 @@ use crate::app::CommandError;
     feature = "input-jsonc",
     feature = "input-toml"
 ))]
-use crate::input::{InputError, LeadingContext, Problem};
+use crate::{
+    document::Text,
+    input::{InputError, LeadingContext, Problem},
+};
 
 /// Typed wrapper returning a [`Diagnostic`] through `Result<_,
 /// DiagnosticError>` without losing its structured payload.
@@ -108,10 +111,10 @@ impl Diagnostic {
             .collect();
 
         let exit_code = NonZeroU8::new(catalog.exit_code()).unwrap_or(NonZeroU8::MIN);
-        let helps = if catalog.help().is_empty() {
+        let helps: Vec<Text> = if catalog.help().is_empty() {
             Vec::new()
         } else {
-            vec![catalog.help().to_owned()]
+            vec![Text::plain(catalog.help())]
         };
         let url = (!catalog.docs_url().is_empty()).then(|| catalog.docs_url().to_owned());
         Self::builder()
@@ -193,14 +196,19 @@ fn input_catalog_entry(error: &InputError) -> BuiltinError {
     feature = "input-jsonc",
     feature = "input-toml"
 ))]
-fn input_title(error: &InputError) -> String {
+fn input_title(error: &InputError) -> Text {
     match error.problems.as_slice() {
-        [single] if single.field.is_empty() => single.message.clone(),
-        [single] => format!("{}: {}", single.field, single.message),
+        [single] if single.field.is_empty() => Text::plain(single.message.as_str()),
+        [single] => Text::new()
+            .code(single.field.as_str())
+            .text(": ")
+            .text(single.message.as_str()),
         many => {
             let count = many.len();
             let noun = if count == 1 { "problem" } else { "problems" };
-            format!("{} has {count} {noun}", error.name)
+            Text::new()
+                .code(error.name.as_str())
+                .text(format!(" has {count} {noun}"))
         }
     }
 }
@@ -222,9 +230,12 @@ fn problem_to_span(
         .zip(problem.span.clone())
         .and_then(|(excerpt, span)| excerpt.rebase_span(span));
     let label = if problem.field.is_empty() {
-        problem.message.clone()
+        Text::plain(problem.message.as_str())
     } else {
-        format!("{}: {}", problem.field, problem.message)
+        Text::new()
+            .code(problem.field.as_str())
+            .text(": ")
+            .text(problem.message.as_str())
     };
     let visibility = if secrets.is_secret(&problem.field) {
         SpanVisibility::Redacted

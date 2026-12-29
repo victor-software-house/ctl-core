@@ -2,22 +2,23 @@
 //! writes into one `String`, through the [`Dialect`] each format implements,
 //! and the one writer of their stream form.
 
-use std::{
-    io::{self, Write as _},
-    mem, str,
-};
+#[cfg(feature = "view")]
+use std::io::{self, Write as _};
+use std::{mem, str};
 
-use crate::{
-    document::{
-        Block, CodeBlock, Document, Fields, List, Notice, NoticeLevel, Role, Span, Table, Text,
-    },
-    format::{Output, RecordWriter, Sink},
-    unsafe_chars::is_unsafe,
-};
+use ctl_text::unsafe_chars::is_unsafe;
 
+use crate::document::{
+    Block, CodeBlock, Document, Fields, List, Notice, NoticeLevel, Role, Span, Table, Text,
+};
+#[cfg(feature = "view")]
+use crate::format::{Output, RecordWriter, Sink};
+
+#[cfg(feature = "view")]
 pub(super) mod csv;
 pub(super) mod markdown;
 mod markdown_align;
+#[cfg(feature = "view")]
 pub(super) mod tsv;
 
 /// The deepest heading level Markdown has.
@@ -32,7 +33,20 @@ pub(super) struct Place {
     /// The cell's position in the record, from 0.
     pub(super) index: usize,
     /// The number of cells in the record.
+    #[cfg(feature = "view")]
     pub(super) count: usize,
+}
+
+impl Place {
+    #[cfg(feature = "view")]
+    pub(super) const fn new(index: usize, count: usize) -> Self {
+        Self { index, count }
+    }
+
+    #[cfg(not(feature = "view"))]
+    pub(super) const fn new(index: usize, _count: usize) -> Self {
+        Self { index }
+    }
 }
 
 /// A format's rules for what the walk writes. The walk is the same for every
@@ -103,6 +117,7 @@ pub(super) trait Dialect {
 }
 
 /// The header row and width of the table last written.
+#[cfg(feature = "view")]
 struct Header {
     cells: Vec<Text>,
     width: usize,
@@ -110,6 +125,7 @@ struct Header {
 
 /// What a stream keeps from one record to the next: the header of the table
 /// it last wrote, or none, and whether it wrote anything.
+#[cfg(feature = "view")]
 #[derive(Default)]
 struct Run {
     last: Option<Header>,
@@ -125,7 +141,9 @@ pub(super) struct Buffer {
     owed: bool,
     /// Whether a table can continue the last one written. Only a stream's
     /// buffer sets it; the whole output writes every table's header.
+    #[cfg(feature = "view")]
     stream: bool,
+    #[cfg(feature = "view")]
     run: Run,
 }
 
@@ -135,7 +153,9 @@ impl Buffer {
             text: String::new(),
             blank,
             owed: false,
+            #[cfg(feature = "view")]
             stream: false,
+            #[cfg(feature = "view")]
             run: Run::default(),
         }
     }
@@ -146,6 +166,7 @@ impl Buffer {
 
     /// A buffer for one record of a stream, which carries `run` over from the
     /// records before it.
+    #[cfg(feature = "view")]
     fn resume(blank: &'static str, run: Run) -> Self {
         Self {
             stream: true,
@@ -157,11 +178,19 @@ impl Buffer {
     /// Starts a block: it owes a blank line when something was written, here
     /// or in an earlier record of the stream.
     fn block(&mut self) {
-        self.owed = self.run.written || !self.text.is_empty();
+        #[cfg(feature = "view")]
+        {
+            self.owed = self.run.written || !self.text.is_empty();
+        }
+        #[cfg(not(feature = "view"))]
+        {
+            self.owed = !self.text.is_empty();
+        }
     }
 
     /// Ends the current table when the block that began at byte `start` wrote
     /// something.
+    #[cfg(feature = "view")]
     fn end_table_if_written(&mut self, start: usize) {
         if self.text.len() > start {
             self.run.last = None;
@@ -171,6 +200,7 @@ impl Buffer {
     /// Whether `table`, `width` cells wide, continues the table last written:
     /// only when this record has written nothing yet, so inside one record
     /// every table is written as the whole output writes it.
+    #[cfg(feature = "view")]
     fn continues(&self, table: &Table, width: usize) -> bool {
         self.stream
             && self.text.is_empty()
@@ -237,6 +267,7 @@ impl<'a> Source<'a> {
         }
     }
 
+    #[cfg(feature = "view")]
     pub(super) fn is_empty(self) -> bool {
         self.chars().next().is_none()
     }
@@ -327,6 +358,7 @@ pub(super) fn inline(text: Source<'_>) -> Option<impl Iterator<Item = char> + '_
 /// Writes `output`'s document through `dialect` directly into `sink`: every
 /// block in order, a section's body in place, one blank line between blocks
 /// that wrote something.
+#[cfg(feature = "view")]
 pub(super) fn write_to(
     output: &Output<'_>,
     dialect: &dyn Dialect,
@@ -340,6 +372,7 @@ pub(super) fn write_to(
 /// The stream form of `tsv`, `csv`, and `markdown`: the writer that
 /// [`Format::stream`](crate::format::Format::stream) returns for each, over
 /// the format's [`Dialect`].
+#[cfg(feature = "view")]
 pub(super) fn stream<'s>(dialect: &'s dyn Dialect, sink: Sink<'s>) -> Box<dyn RecordWriter + 's> {
     Box::new(Stream {
         dialect,
@@ -351,12 +384,14 @@ pub(super) fn stream<'s>(dialect: &'s dyn Dialect, sink: Sink<'s>) -> Box<dyn Re
 /// Writes each record's document as the whole output writes it, and keeps the
 /// header of the last table across records, so a table that goes on is only
 /// its rows.
+#[cfg(feature = "view")]
 struct Stream<'s> {
     dialect: &'s dyn Dialect,
     sink: Sink<'s>,
     run: Run,
 }
 
+#[cfg(feature = "view")]
 impl RecordWriter for Stream<'_> {
     fn record(&mut self, output: &Output<'_>) -> io::Result<()> {
         let mut out = Buffer::resume(self.dialect.eol(), mem::take(&mut self.run));
@@ -375,6 +410,7 @@ pub(super) fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, o
     let heading = level.min(DEEPEST_HEADING);
     for block in document.blocks() {
         out.block();
+        #[cfg(feature = "view")]
         let start = out.text.len();
         match block {
             Block::Heading(text) => dialect.heading(out, heading, Source::Text(text)),
@@ -386,12 +422,14 @@ pub(super) fn blocks(document: &Document, level: usize, dialect: &dyn Dialect, o
             Block::Table(table) => write_table(table, dialect, out),
             Block::Section(section) => {
                 dialect.heading(out, heading, Source::Text(section.title()));
+                #[cfg(feature = "view")]
                 out.end_table_if_written(start);
                 blocks(section.body(), level + 1, dialect, out);
             }
             Block::Notice(notice) => dialect.notice(out, notice),
             Block::Rule(rule) => dialect.rule(out, rule.title().map(Source::Text)),
         }
+        #[cfg(feature = "view")]
         if !matches!(block, Block::Table(_) | Block::Section(_)) {
             out.end_table_if_written(start);
         }
@@ -408,38 +446,27 @@ fn record(
 ) {
     for (index, cell) in cells.iter().enumerate() {
         let role = table_roles.and_then(|table| table.cell_role_for(index));
-        dialect.cell_with_role(
-            out,
-            Place {
-                index,
-                count: width,
-            },
-            Source::Text(cell),
-            role,
-        );
+        dialect.cell_with_role(out, Place::new(index, width), Source::Text(cell), role);
     }
     for index in cells.len()..width {
-        dialect.cell(
-            out,
-            Place {
-                index,
-                count: width,
-            },
-            Source::Str(""),
-        );
+        dialect.cell(out, Place::new(index, width), Source::Str(""));
     }
     dialect.end_record(out);
 }
 
 /// One record of two cells.
 fn pair(dialect: &dyn Dialect, out: &mut Buffer, left: Source<'_>, right: Source<'_>) {
-    dialect.cell(out, Place { index: 0, count: 2 }, left);
-    dialect.cell(out, Place { index: 1, count: 2 }, right);
+    dialect.cell(out, Place::new(0, 2), left);
+    dialect.cell(out, Place::new(1, 2), right);
     dialect.end_record(out);
 }
 
 fn write_fields(fields: &Fields, dialect: &dyn Dialect, out: &mut Buffer) {
-    if !out.stream && dialect.write_fields(fields, out) {
+    #[cfg(feature = "view")]
+    let streaming = out.stream;
+    #[cfg(not(feature = "view"))]
+    let streaming = false;
+    if !streaming && dialect.write_fields(fields, out) {
         return;
     }
     if dialect.fields_header() {
@@ -461,16 +488,25 @@ fn write_table(table: &Table, dialect: &dyn Dialect, out: &mut Buffer) {
     if width == 0 {
         return;
     }
-    if !out.stream && dialect.write_table(table, out) {
+    #[cfg(feature = "view")]
+    let streaming = out.stream;
+    #[cfg(not(feature = "view"))]
+    let streaming = false;
+    if !streaming && dialect.write_table(table, out) {
         return;
     }
-    if out.continues(table, width) {
+    #[cfg(feature = "view")]
+    let continues = out.continues(table, width);
+    #[cfg(not(feature = "view"))]
+    let continues = false;
+    if continues {
         out.owed = false;
     } else {
         if !table.headers().is_empty() || dialect.blank_header() {
             record(dialect, out, table.headers(), width, None);
             dialect.after_header(out, width);
         }
+        #[cfg(feature = "view")]
         if out.stream {
             out.run.last = Some(Header {
                 cells: table.headers().to_vec(),

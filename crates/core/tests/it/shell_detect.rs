@@ -54,35 +54,35 @@ fn from_path_rejects_unknown_and_non_shell_names() {
 
 #[test]
 fn shell_metadata_matches_supported_shells() {
-    assert_eq!(Shell::Bash.cli_name(), "bash");
+    assert_eq!(Shell::Bash.as_str(), "bash");
     assert_eq!(Shell::Bash.startup_file(), "~/.bashrc");
     assert_eq!(
         Shell::Bash.completion_line("toy"),
         "source <(toy completion bash)"
     );
 
-    assert_eq!(Shell::Zsh.cli_name(), "zsh");
+    assert_eq!(Shell::Zsh.as_str(), "zsh");
     assert_eq!(Shell::Zsh.startup_file(), "~/.zshrc");
     assert_eq!(
         Shell::Zsh.completion_line("toy"),
         "source <(toy completion zsh)"
     );
 
-    assert_eq!(Shell::Fish.cli_name(), "fish");
+    assert_eq!(Shell::Fish.as_str(), "fish");
     assert_eq!(Shell::Fish.startup_file(), "~/.config/fish/config.fish");
     assert_eq!(
         Shell::Fish.completion_line("toy"),
         "toy completion fish | source"
     );
 
-    assert_eq!(Shell::PowerShell.cli_name(), "powershell");
+    assert_eq!(Shell::PowerShell.as_str(), "powershell");
     assert_eq!(Shell::PowerShell.startup_file(), "$PROFILE");
     assert_eq!(
         Shell::PowerShell.completion_line("toy"),
         "toy completion powershell | Out-String | Invoke-Expression"
     );
 
-    assert_eq!(Shell::Elvish.cli_name(), "elvish");
+    assert_eq!(Shell::Elvish.as_str(), "elvish");
     assert_eq!(Shell::Elvish.startup_file(), "~/.config/elvish/rc.elv");
     assert_eq!(
         Shell::Elvish.completion_line("toy"),

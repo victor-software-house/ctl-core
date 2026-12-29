@@ -95,7 +95,7 @@ impl DiagnosticFormatter for CustomFormatter {
         match diagnostic.code() {
             "ctl.input.unknown_key" => diagnostic
                 .with_title("custom localized unknown key title")
-                .with_helps(vec!["custom localized recovery step".to_owned()]),
+                .with_helps(["custom localized recovery step"]),
             _ => diagnostic,
         }
     }
@@ -345,4 +345,21 @@ fn app_emits_structured_json_envelope_for_diagnostics(
     let json: Value = serde_json::from_str(&stderr).expect("valid JSON envelope");
     let pretty = serde_json::to_string_pretty(&json).expect("pretty JSON envelope");
     assert_snapshot!(format!("app_diag_{name}"), pretty);
+}
+
+#[rstest]
+#[case::direct_markdown("direct_markdown", &["direct", "--format", "markdown"], 2)]
+#[case::bad_toml_markdown("bad_toml_markdown", &["bad-toml", "--format", "markdown"], 2)]
+fn app_emits_semantic_markdown_for_diagnostics(
+    #[case] name: &str,
+    #[case] args: &[&str],
+    #[case] expected_code: u8,
+) {
+    let Some(output) = spawn_case(args, &[("CLICOLOR_FORCE", "1")], expected_code) else {
+        return;
+    };
+    assert_eq!(child::case_stdout(&output), "");
+    assert_no_ansi_bytes("stderr", &output.stderr);
+    let stderr = String::from_utf8(output.stderr).expect("utf8 stderr");
+    assert_snapshot!(format!("app_diag_{name}"), stderr);
 }

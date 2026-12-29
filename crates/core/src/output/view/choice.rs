@@ -14,7 +14,7 @@ use crate::{
 /// The layout changes only whitespace, so every layout parses to the same
 /// value.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, EnumStr)]
-#[bok(copy, trim)]
+#[bok(trim)]
 #[non_exhaustive]
 pub enum JsonLayout {
     /// One value per line, indented by two spaces.

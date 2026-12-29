@@ -289,7 +289,7 @@ fn completion_shell_suggestions(ctx: &MissingArgContext<'_>) -> Vec<Suggestion> 
     let build = |shell: Shell, label: &str| {
         let line = shell.completion_line(bin);
         let startup = shell.startup_file();
-        ctx.suggestion(shell.cli_name())
+        ctx.suggestion(shell.as_str())
             .label(label)
             .note(format!("add `{line}` to {startup}"))
     };

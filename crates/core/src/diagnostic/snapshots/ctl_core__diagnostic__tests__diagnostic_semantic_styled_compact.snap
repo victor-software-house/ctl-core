@@ -1,0 +1,7 @@
+---
+source: crates/core/src/diagnostic/tests.rs
+expression: rendered
+---
+[1m[31merror[]8;;https://example.test/rules/no-duplicate-serde-bok\rust.no_duplicate_serde_bok]8;;\][0m: replace duplicate [1m[32m#[serde(...)][0m with [1msingle-source[0m [1m[32m#[bok(serde)][0m (src/mode.rs:2:1)
+  [1m[36mnote[0m: see ]8;;https://example.test/docs/enum-str\EnumStr docs]8;;\ for options
+  [1m[32mhelp[0m: derive [1m[32mbok::EnumStr[0m with [1m[32m#[bok(serde)][0m instead of [3mduplicating[0m serde attributes

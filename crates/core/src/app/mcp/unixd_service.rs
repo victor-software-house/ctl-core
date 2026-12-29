@@ -23,9 +23,8 @@ use crate::{
 
 /// Platform service mechanism used by [`install_service`] and
 /// [`uninstall_service`].
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, EnumStr)]
-#[serde(rename_all = "snake_case")]
-#[bok(copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, EnumStr)]
+#[bok(serialize)]
 pub enum ServiceMechanism {
     /// macOS `SMAppService.agent(plistName:)` bundled inside a signed `.app`.
     #[bok(rename = "sm_app_service")]

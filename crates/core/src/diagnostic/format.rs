@@ -18,7 +18,7 @@ use crate::{color::ColorMode, render::DEFAULT_FALLBACK_WIDTH, theme::Theme};
 
 /// Layout verbosity for terminal diagnostic rendering.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(rename_all = "snake_case", copy)]
+#[bok(rename_all = "snake_case")]
 pub enum DiagnosticStyle {
     /// Full `annotate-snippets` report with source excerpts and underlines.
     #[default]
@@ -31,7 +31,7 @@ pub enum DiagnosticStyle {
 
 /// Line-drawing character set for `annotate-snippets` frames.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(rename_all = "snake_case", copy)]
+#[bok(rename_all = "snake_case")]
 pub enum DiagnosticDecor {
     /// Rounded Unicode box-drawing glyphs (`╭▸`, `│`, `━`, `╰`).
     #[default]
@@ -42,7 +42,7 @@ pub enum DiagnosticDecor {
 
 /// Whether OSC 8 hyperlinks are emitted on diagnostic code IDs when styled.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, EnumStr)]
-#[bok(rename_all = "snake_case", copy)]
+#[bok(rename_all = "snake_case")]
 pub enum HyperlinkSetting {
     /// Emit OSC 8 links only when color is enabled and a URL is attached.
     #[default]
@@ -53,26 +53,20 @@ pub enum HyperlinkSetting {
 
 /// Configuration for rendering a [`Diagnostic`] to terminal output.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, With, Getter)]
-#[bok(const)]
+#[bok(const, getter(copy))]
 pub struct DiagnosticRenderConfig {
     /// Full snippet, compact summary, or no-graphics mode.
-    #[bok(getter(copy))]
     style: DiagnosticStyle,
     /// Unicode or ASCII snippet borders.
-    #[bok(getter(copy))]
     decor: DiagnosticDecor,
     /// Explicit terminal width in cells (`None` uses
     /// [`DEFAULT_FALLBACK_WIDTH`]).
-    #[bok(getter(copy))]
     width: Option<usize>,
     /// Color policy applied to the snippet renderer.
-    #[bok(getter(copy))]
     color: ColorMode,
     /// Semantic color palette mapped onto `annotate-snippets` styles.
-    #[bok(getter(copy))]
     theme: Theme,
     /// Whether OSC 8 hyperlinks are written on diagnostic IDs.
-    #[bok(getter(copy))]
     hyperlinks: HyperlinkSetting,
 }
 
@@ -139,13 +133,13 @@ impl DiagnosticFormatter for DefaultDiagnosticFormatter {
         };
         let mut out = diagnostic;
         if out.title().is_empty() {
-            out = out.with_title(entry.title().to_owned());
+            out = out.with_title(entry.title());
         }
         if out.helps().is_empty() && !entry.help().is_empty() {
-            out = out.with_helps(vec![entry.help().to_owned()]);
+            out = out.with_helps([entry.help()]);
         }
         if out.url().is_none() && !entry.docs_url().is_empty() {
-            out = out.with_url(entry.docs_url().to_owned());
+            out = out.with_url(entry.docs_url());
         }
         out
     }
@@ -200,6 +194,15 @@ impl SecretFieldMatcher {
     #[must_use]
     pub fn with_field(mut self, segment: impl Into<String>) -> Self {
         self.segments.push(segment.into().to_ascii_lowercase());
+        self
+    }
+
+    /// Add multiple ASCII case-insensitive field segment names or substring
+    /// patterns treated as secret.
+    #[must_use]
+    pub fn with_fields(mut self, segments: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.segments
+            .extend(segments.into_iter().map(|s| s.into().to_ascii_lowercase()));
         self
     }
 

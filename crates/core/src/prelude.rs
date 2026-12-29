@@ -93,7 +93,9 @@ pub use crate::flags::{
     emit_warnings, warn_opposites,
 };
 #[cfg(feature = "view")]
-pub use crate::format::{Format, Formats, MarkdownOptions, MarkdownTableStyle};
+pub use crate::format::{Format, Formats};
+#[cfg(feature = "document")]
+pub use crate::format::{MarkdownOptions, MarkdownTableStyle};
 #[cfg(feature = "help")]
 pub use crate::help::{AgentHelp, AgentHelpPlacement, HelpExamples};
 #[cfg(feature = "cli")]
