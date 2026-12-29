@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.26](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.25...v0.9.0-rc.26) - 2026-12-29
+
+### Breaking
+
+- Add `@match` control flow, `#(expr)` reading-order `Display` interpolation with coalesced role spans, and `#[derive(ctl_core::Diagnostic)]` (with `DiagnosticResultExt` and `thiserror::Error` integration) across `ctl-macros` and `ctl-core`; rewrite `diagnostic::markdown` and `diagnostic::bridge` with declarative `doc!` and `text!` DSLs; and box `DiagnosticError`'s inner `Diagnostic` behind `diagnostic()`, `into_diagnostic()`, `AsRef`, and `Deref` (replacing the public `.0` field) so `Result<T, DiagnosticError>` stays pointer-sized ([#507](https://github.com/victor-software-house/ctl-core/pull/507)).
+
 ## ctl-core [0.9.0-rc.25](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.24...v0.9.0-rc.25) - 2026-12-29
 
 ### Breaking
