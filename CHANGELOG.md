@@ -1,5 +1,11 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.25](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.24...v0.9.0-rc.25) - 2026-12-29
+
+### Breaking
+
+- Upgrade `ctl_core::diagnostic::{Diagnostic, LabeledSpan}` to carry semantic `ctl_core::document::Text` spans (sharing the `text!` / `doc!` / `skill!` inline syntax) across ANSI-styled terminals, plain terminals, GFM Markdown (`Diagnostic::to_document`, `Diagnostic::to_markdown`, `--format markdown`), and ANSI-free JSON `ErrorBody`; expose `Text::to_markdown` and `Document::to_markdown` under the lightweight `document` feature; adopt `bok 0.0.5` (`ColorMode` derives `EnumStr` dropping `ParseColorError`, `Shell` drops `cli_name` in favor of `as_str`, and `ServiceMechanism` serializes its canonical `as_str` names `"sm_app_service"`, `"launchd"`, and `"systemd-user"` instead of `"bundled_sm_app_service"`, `"launch_agent"`, and `"systemd_user"`); and update to template `v0.0.264` ([#505](https://github.com/victor-software-house/ctl-core/pull/505)).
+
 ## ctl-core [0.9.0-rc.24](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.23...v0.9.0-rc.24) - 2026-12-28
 
 - Render colorless `annotate-snippets` diagnostics on piped non-JSON formats (such as the default piped `tsv` format) instead of dropping source excerpts and file/line locations, descend through nested YAML mapping headers in `LeadingContext`, and redact full quoted-key non-JSON YAML plain scalars in secret scanning ([#502](https://github.com/victor-software-house/ctl-core/pull/502)).
