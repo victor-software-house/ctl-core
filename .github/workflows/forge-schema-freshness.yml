@@ -16,7 +16,7 @@ jobs:
   freshness:
     name: Check GitHub OpenAPI and GraphQL schemas
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     permissions:
       contents: write
       id-token: write
@@ -31,11 +31,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install tools
-        timeout-minutes: 5
-        uses: victor-software-house/actions/mise@dccfcba38ddad18ee005b183a036db4a214e5a26 # main, 2026-12-28
-        with:
-          mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
-          mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
+        timeout-minutes: 8
+        uses: victor-software-house/actions/mise@411da5b4f0ff9b04f3ae71e496ab112202f9c007 # main, 2026-12-30
       - name: Refresh schemas and verify bindings
         timeout-minutes: 10
         env:
