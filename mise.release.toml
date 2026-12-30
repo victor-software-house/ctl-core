@@ -2,6 +2,4 @@
 # Published verctl tarball only. No rust.
 
 [tools]
-"packslip:victor-software-house/verctl" = { version = "0.10.0-rc.24", lazy = true, lazy_bins = [
-  "ver",
-] }
+"packslip:victor-software-house/verctl" = "0.10.0-rc.25"
