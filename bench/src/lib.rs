@@ -268,13 +268,13 @@ pub fn setup_compact_mixed_table(rows: usize, cols: usize) -> LayoutTable {
         .collect();
     let mut table = LayoutTable::new(headers).width_balance(WidthBalance::Compact);
     for row_index in 0..rows {
-        let cells: Vec<Text> = (0..cols)
+        let cells: Vec<String> = (0..cols)
             .map(|col_index| {
                 let pattern = PATTERNS
                     .get((row_index + col_index * 3) % PATTERNS.len())
                     .copied()
                     .unwrap_or("");
-                Text::plain(format!("r{row_index:04} {pattern}"))
+                format!("r{row_index:04} {pattern}")
             })
             .collect();
         table = table.row(cells);
@@ -291,14 +291,14 @@ pub fn setup_compact_adversarial_table(rows: usize, cols: usize) -> LayoutTable 
         .collect();
     let mut table = LayoutTable::new(headers).width_balance(WidthBalance::Compact);
     for row_index in 0..rows {
-        let cells: Vec<Text> = (0..cols)
+        let cells: Vec<String> = (0..cols)
             .map(|col_index| {
                 let w1 = "a".repeat(3 + ((row_index * 7 + col_index * 3) % 11));
                 let w2 = "b".repeat(4 + ((row_index * 5 + col_index * 11) % 13));
                 let w3 = "c".repeat(5 + ((row_index * 13 + col_index * 7) % 15));
                 let w4 = "d".repeat(3 + ((row_index * 3 + col_index * 17) % 9));
                 let w5 = "e".repeat(4 + ((row_index * 11 + col_index * 5) % 12));
-                Text::plain(format!("{w1} {w2} {w3} {w4} {w5} {w2} {w1} {w4}"))
+                format!("{w1} {w2} {w3} {w4} {w5} {w2} {w1} {w4}")
             })
             .collect();
         table = table.row(cells);

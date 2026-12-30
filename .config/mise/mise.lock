@@ -7,6 +7,12 @@ version = "0.51.4"
 backend = "aqua:ast-grep/ast-grep"
 specifiers = ["0.51.4"]
 
+[tools."aqua:ast-grep/ast-grep"."platforms.linux-arm64"]
+checksum = "sha256:f69f77886e2facaf1ef953566f2dc50cbdc8a6ee0f491d77bbb213443fc7113b"
+checksum_source = "mise-versions"
+url = "https://github.com/ast-grep/ast-grep/releases/download/0.51.4/app-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/ast-grep/ast-grep/releases/assets/871882680"
+
 [tools."aqua:ast-grep/ast-grep"."platforms.linux-x64"]
 checksum = "sha256:d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1"
 checksum_source = "mise-versions"
@@ -41,6 +47,12 @@ version = "3.15.0"
 backend = "aqua:mvdan/sh"
 specifiers = ["3.15.0"]
 
+[tools."aqua:mvdan/sh"."platforms.linux-arm64"]
+checksum = "sha256:80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_arm64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817761931"
+
 [tools."aqua:mvdan/sh"."platforms.linux-x64"]
 checksum = "sha256:f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41"
 checksum_source = "mise-versions"
@@ -58,6 +70,11 @@ version = "3.1.0"
 backend = "packslip:github.com/jdx/arbitre"
 specifiers = ["3.1.0"]
 
+[tools.arbitre."platforms.linux-arm64"]
+checksum = "sha256:e0adaa491c40591e6220c27c305124bcf9dde8d0c8dfd9264965a92e7b893156"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
 [tools.arbitre."platforms.linux-x64"]
 checksum = "sha256:158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9"
 url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_amd64.tar.gz"
@@ -72,6 +89,12 @@ signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release
 version = "0.71.1"
 backend = "aqua:open-policy-agent/conftest"
 specifiers = ["0.71.1"]
+
+[tools.conftest."platforms.linux-arm64"]
+checksum = "sha256:218c682e110ae7e826dc14a746a6f9b43eb782643dbe730b771fd305634e3f47"
+url = "https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/open-policy-agent/conftest/releases/assets/614476733"
+provenance = "github-attestations"
 
 [tools.conftest."platforms.linux-x64"]
 checksum = "sha256:c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985"
@@ -90,6 +113,12 @@ version = "2.4.2"
 backend = "github:Fission-AI/OpenSpec"
 specifiers = ["2.4.2"]
 
+[tools."github:Fission-AI/OpenSpec"."platforms.linux-arm64"]
+checksum = "sha256:8d04d0023eff65b2b32990877161db9156c5767bd1ca12c0b616a87625c42ea1"
+checksum_source = "mise-versions"
+url = "https://github.com/Fission-AI/OpenSpec/releases/download/v2.4.2/openspec-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/Fission-AI/OpenSpec/releases/assets/917356749"
+
 [tools."github:Fission-AI/OpenSpec"."platforms.linux-x64"]
 checksum = "sha256:4443afb24a83aa30750f7ea4c3baff4c9bf0873babc6f4548560003cd776e875"
 checksum_source = "mise-versions"
@@ -106,6 +135,12 @@ url_api = "https://api.github.com/repos/Fission-AI/OpenSpec/releases/assets/9173
 version = "0.118.0"
 backend = "aqua:nushell/nushell"
 specifiers = ["0.118.0"]
+
+[tools.nushell."platforms.linux-arm64"]
+checksum = "sha256:0e79af5dd5d67b76015e6f28e87d2e7ae214ecfe084fdae77cf63352945d4956"
+checksum_source = "mise-versions"
+url = "https://github.com/nushell/nushell/releases/download/0.118.0/nu-0.118.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/nushell/nushell/releases/assets/907819840"
 
 [tools.nushell."platforms.linux-x64"]
 checksum = "sha256:914a5c3ba77a5c9395400247fd132de523b94026c16ff26921434a7ecd67c010"
@@ -124,6 +159,12 @@ version = "0.8.0-rc.9"
 backend = "packslip:victor-software-house/qctl"
 specifiers = ["0.8.0-rc.9"]
 
+[tools."packslip:victor-software-house/qctl"."platforms.linux-arm64"]
+checksum = "sha256:128502d47913539b76f285b177e226cfbb9fef571b27a543c8a8b765a3ad2ef9"
+url = "https://github.com/victor-software-house/qctl/releases/download/v0.8.0-rc.9/qctl_0.8.0-rc.9_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336353955" }
+
 [tools."packslip:victor-software-house/qctl"."platforms.linux-x64"]
 checksum = "sha256:93562aca81d66019ea1a5a05cf3b545e473aa767c6f704a52e09fdf40385c5c2"
 url = "https://github.com/victor-software-house/qctl/releases/download/v0.8.0-rc.9/qctl_0.8.0-rc.9_linux_x64.tar.gz"
@@ -140,6 +181,12 @@ repository_ids = { repository = "1336353955" }
 version = "0.10.0-rc.24"
 backend = "packslip:victor-software-house/verctl"
 specifiers = ["0.10.0-rc.24"]
+
+[tools."packslip:victor-software-house/verctl"."platforms.linux-arm64"]
+checksum = "sha256:db786638554cad2339893463a6b9e8075c00aca50cf32be142ea047b3c4019f5"
+url = "https://github.com/victor-software-house/verctl/releases/download/v0.10.0-rc.24/ver_0.10.0-rc.24_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/victor-software-house/verctl/.github/workflows/release.yml"
+repository_ids = { repository = "1336420517" }
 
 [tools."packslip:victor-software-house/verctl"."platforms.linux-x64"]
 checksum = "sha256:be712eedea4e25a71b67a3b411dcb03cb702a85c412997b67f9cf7623c233ce2"
@@ -158,6 +205,11 @@ version = "3.15.3"
 backend = "core:python"
 specifiers = ["3.15.3"]
 
+[tools.python."platforms.linux-arm64"]
+checksum = "sha256:f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.15.3+20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+provenance = "github-attestations"
+
 [tools.python."platforms.linux-x64"]
 checksum = "sha256:8b24d2ebd7326059c68fabc9101526523421fc54b3a56e89e77b113111677da5"
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.15.3+20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
@@ -172,6 +224,12 @@ provenance = "github-attestations"
 version = "0.4.3"
 backend = "aqua:rvben/rumdl"
 specifiers = ["0.4.3"]
+
+[tools.rumdl."platforms.linux-arm64"]
+checksum = "sha256:e36c7b60619cffade798fffa6deb19178f7e47ea635348edef90c5c1ffa38515"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.3/rumdl-v0.4.3-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/912591471"
+provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-x64"]
 checksum = "sha256:324f025216ca806d52e7e72cd82651f6794a4c083d1908cd93457f13fbb8e756"
@@ -190,6 +248,12 @@ version = "1.12.1"
 backend = "aqua:tombi-toml/tombi"
 specifiers = ["1.12.1"]
 
+[tools.tombi."platforms.linux-arm64"]
+checksum = "sha256:44cb07157f8638423b6c3f78f5f7c99286cbc2ff7c70d0de12f68039c4a63d61"
+url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.1/tombi-cli-1.12.1-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/tombi-toml/tombi/releases/assets/904645841"
+provenance = "github-attestations"
+
 [tools.tombi."platforms.linux-x64"]
 checksum = "sha256:d7b4d8e8934e28fce9675e6bab8208c0f640867c1fffc32f611da0203c6b3f3c"
 url = "https://github.com/tombi-toml/tombi/releases/download/v1.12.1/tombi-cli-1.12.1-x86_64-unknown-linux-musl.tar.gz"
@@ -206,6 +270,12 @@ provenance = "github-attestations"
 version = "1.53.0"
 backend = "aqua:crate-ci/typos"
 specifiers = ["1.53.0"]
+
+[tools.typos."platforms.linux-arm64"]
+checksum = "sha256:836dc050ba38f728ec8ed35ecb6d47d2959a8a6a9f22003c2dac0e08e605f7e6"
+checksum_source = "mise-versions"
+url = "https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/815613697"
 
 [tools.typos."platforms.linux-x64"]
 checksum = "sha256:e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681"
@@ -224,6 +294,12 @@ version = "0.14.0"
 backend = "aqua:astral-sh/uv"
 specifiers = ["0.14.0"]
 
+[tools.uv."platforms.linux-arm64"]
+checksum = "sha256:8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898257719"
+provenance = "github-attestations"
+
 [tools.uv."platforms.linux-x64"]
 checksum = "sha256:5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
 url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz"
@@ -240,6 +316,12 @@ provenance = "github-attestations"
 version = "4.55.1"
 backend = "aqua:mikefarah/yq"
 specifiers = ["4.55.1"]
+
+[tools.yq."platforms.linux-arm64"]
+checksum = "sha256:69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9"
+url = "https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_arm64"
+url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/872912767"
+provenance = "cosign"
 
 [tools.yq."platforms.linux-x64"]
 checksum = "sha256:6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9"

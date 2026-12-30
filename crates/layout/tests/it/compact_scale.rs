@@ -1,7 +1,6 @@
 //! Large and wide multi-column scale tests for `WidthBalance::Compact`.
 
 use ctl_layout::{Column, Table, WidthBalance};
-use ctl_text::Text;
 use rstest::rstest;
 
 use crate::common::{grid_columns, lines, widest};
@@ -20,10 +19,10 @@ fn synthetic_large_table(rows: usize, cols: usize, balance: WidthBalance) -> Tab
     let headers: Vec<Column> = (0..cols).map(|c| Column::new(format!("c{c}"))).collect();
     let mut table = Table::new(headers).width_balance(balance);
     for row_index in 0..rows {
-        let cells: Vec<Text> = (0..cols)
+        let cells: Vec<String> = (0..cols)
             .map(|col_index| {
                 let sample = PATTERNS[(row_index + col_index * 3) % PATTERNS.len()];
-                Text::plain(format!("r{row_index:04} {sample}"))
+                format!("r{row_index:04} {sample}")
             })
             .collect();
         table = table.row(cells);
@@ -35,14 +34,14 @@ fn adversarial_prose_table(rows: usize, cols: usize, balance: WidthBalance) -> T
     let headers: Vec<Column> = (0..cols).map(|c| Column::new(format!("col-{c}"))).collect();
     let mut table = Table::new(headers).width_balance(balance);
     for row_index in 0..rows {
-        let cells: Vec<Text> = (0..cols)
+        let cells: Vec<String> = (0..cols)
             .map(|col_index| {
                 let w1 = "a".repeat(3 + ((row_index * 7 + col_index * 3) % 11));
                 let w2 = "b".repeat(4 + ((row_index * 5 + col_index * 11) % 13));
                 let w3 = "c".repeat(5 + ((row_index * 13 + col_index * 7) % 15));
                 let w4 = "d".repeat(3 + ((row_index * 3 + col_index * 17) % 9));
                 let w5 = "e".repeat(4 + ((row_index * 11 + col_index * 5) % 12));
-                Text::plain(format!("{w1} {w2} {w3} {w4} {w5} {w2} {w1} {w4}"))
+                format!("{w1} {w2} {w3} {w4} {w5} {w2} {w1} {w4}")
             })
             .collect();
         table = table.row(cells);
