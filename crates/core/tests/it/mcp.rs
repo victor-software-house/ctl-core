@@ -561,7 +561,10 @@ fn stdio_framing_handles_requests_notifications_and_parse_errors() {
 #[cfg(feature = "skill")]
 #[test]
 fn skill_resource_excludes_hide_from_mcp_commands() {
-    use ctl_core::catalog::{Exposure, SkillDescription, SkillDoc};
+    use ctl_core::catalog::{
+        Exposure,
+        skill::{SkillDescription, SkillDoc},
+    };
 
     const DESCRIPTION: &str = "Operate demo resources through MCP.";
 
