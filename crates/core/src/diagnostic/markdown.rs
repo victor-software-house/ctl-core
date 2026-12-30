@@ -4,6 +4,8 @@
 
 use std::fmt;
 
+use ctl_text::StrExt as _;
+
 use super::{
     model::Diagnostic,
     render::{PreparedSource, prepare_sources},
@@ -219,7 +221,7 @@ fn extract_markdown_excerpt(diagnostic: &Diagnostic, prepared: &PreparedSource) 
         }
     }
     let excerpt = selected.join("\n");
-    (!excerpt.trim().is_empty()).then_some(excerpt)
+    (!excerpt.is_blank()).then_some(excerpt)
 }
 
 fn line_index_for_byte(line_starts: &[usize], byte: usize) -> usize {

@@ -1,6 +1,6 @@
 ---
 source: crates/core/tests/it/tabular.rs
-expression: "text.replace('\\r', \"<CR>\")"
+expression: text
 ---
 |  |  |
 | --- | --- |

@@ -208,7 +208,11 @@ fn every_format_on_every_case_is_a_reviewed_snapshot(
         .chars()
         .find(|c| is_unsafe(*c) && !matches!(c, '\t' | '\n' | '\r'));
     assert_eq!(unsafe_character, None, "{format} {name}: {text:?}");
-    insta::assert_snapshot!(format!("{format}_{name}"), text.replace('\r', "<CR>"));
+    insta::with_settings!({
+        filters => vec![("\r", "<CR>")],
+    }, {
+        insta::assert_snapshot!(format!("{format}_{name}"), text);
+    });
 }
 
 #[test]

@@ -282,7 +282,7 @@ ctl-text = { workspace = true, default-features = false }
 
 [dev-dependencies]
 ctl-fixture.workspace = true
-insta.workspace = true
+insta = { workspace = true, features = ["filters"] }
 garde = { workspace = true, features = ["derive"] }
 kdl.workspace = true
 pty-process.workspace = true

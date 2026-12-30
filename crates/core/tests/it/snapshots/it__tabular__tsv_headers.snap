@@ -1,6 +1,6 @@
 ---
 source: crates/core/tests/it/tabular.rs
-expression: "text.replace('\\r', \"<CR>\")"
+expression: text
 ---
 id	title	age
 A-1	Ship the release	3
