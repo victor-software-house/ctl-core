@@ -1,5 +1,9 @@
 # Changelog
 
+## ctl-core [0.9.0-rc.31](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.30...v0.9.0-rc.31) - 2026-12-30
+
+- Stop duplicating YAML frontmatter `description` verbatim into rendered Tier 1 `SKILL.md` stub and Tier 2 `<cli> skill` / `--full` guide bodies; render an intro paragraph in the Tier 1 stub only when `StubConfig::intro` / `stub_intro` is explicitly configured ([#520](https://github.com/victor-software-house/ctl-core/pull/520)).
+
 ## ctl-core [0.9.0-rc.30](https://github.com/victor-software-house/ctl-core/compare/v0.9.0-rc.29...v0.9.0-rc.30) - 2026-12-29
 
 - Speed up `WidthBalance::Compact` on wide, tall tables via event-heap breakpoint curve construction, zero-allocation scratch reuse, exact branch-and-bound pruning, and cell-budgeted deterministic sampling, and add Gungraun benchmarks, zero-allocation checks, and huge-table snapshots ([#518](https://github.com/victor-software-house/ctl-core/pull/518)).
