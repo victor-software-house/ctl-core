@@ -38,11 +38,11 @@ None. Existing `ctl-core` feature tiers stay byte-identical when `git*` and `for
 - Adds `git-push` and `forge-github` tiers to `[workspace.metadata.size.tiers]` and `check:features`; zero change to existing tiers.
 - Unblocks [forkctl][forkctl-repo] (`FRK-047`) to drop `gh` and local `git push`, and lets [verctl][verctl-repo] (`VER-201`) delete its duplicate `push.rs` and drop `octocrab`.
 
-[tasks]: ../../../tasks.yaml
+[tasks]: ../../../../tasks.yaml
 [research]: research.md
-[agents]: ../../../AGENTS.md
-[cargo-toml]: ../../../Cargo.toml
-[deny-toml]: ../../../deny.toml
+[agents]: ../../../../AGENTS.md
+[cargo-toml]: ../../../../Cargo.toml
+[deny-toml]: ../../../../deny.toml
 [verctl-repo]: https://github.com/victor-software-house/verctl/tree/3962f0d5
 [verctl-push]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/git/src/push.rs
 [verctl-repo-rs]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/core/src/runtime/repo.rs

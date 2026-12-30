@@ -131,38 +131,6 @@ queue:
       - Exposed through a configurable query path on skill/describe and covered by deterministic ranking tests and .text size budgets.
     notes:
       - Follow-up to native-skills-and-suggestions Damerau-Levenshtein typo matching; stays minimal and local with no embedded vector or KV database.
-
-  - id: CTC-096
-    title: Add ctl-git and ctl-forge leaf crates with generated GitHub APIs
-    scope: feature
-    outcome: >-
-      ctl CLIs share provider-agnostic Smart HTTP Git push (ctl-git) and
-      feature-gated generated forge REST and GraphQL clients (ctl-forge) without
-      shelling out to git or gh or hand-maintaining provider API structs.
-    blocked_by: []
-    acceptance:
-      - ctl-git and ctl-forge compile behind opt-in ctl-core features with zero impact on existing size tiers.
-      - Smart HTTP push in ctl-git enforces exact-lease CAS with generic HTTP credentials and redacts secrets in every error.
-      - ctl-forge generates GitHub 2026-03-10 REST domains via progeny in an excluded codegen workspace with per-tag Cargo features and validates GraphQL via cynic against schema.docs.graphql.
-      - Token resolution supports env vars, an optional command, host allowlisting, and a pre-filled token creation URL with no secret-manager coupling.
-    plan: openspec/changes/git-and-forge-crates/proposal.md
-    notes:
-      - '2026-12-23: research in openspec/changes/git-and-forge-crates/research.md chose progeny (0.3.0) over progenitor/ploidy/openapi-to-rust for REST, cynic (MPL-2.0) for GraphQL, and an excluded nishiki-style codegen/ workspace.'
-      - '2026-12-23: before planning or implementing GitLab or Gitea/Forgejo providers in ctl-forge, re-verify their current upstream OpenAPI URLs, versions, and generator support.'
-
-  - id: CTC-098
-    title: Adopt bok 0.0.2 and unixd 0.1.0-rc.2 across ctl-core
-    scope: workspace,ctl-core,ctl-forge,ctl-fixture,ctl-layout,ctl-input
-    outcome: >-
-      Workspace pins bok 0.0.2 and unixd 0.1.0-rc.2, drops all too_many_arguments
-      suppressions, adopts EnumStr/With/Getters/Defaults across eligible crates, stays
-      within all 16 binary-size budgets, and releases 0.9.0-rc.17.
-    blocked_by: []
-    acceptance:
-      - bok 0.0.2 and unixd 0.1.0-rc.2 pinned with scoped features and zero cargo-deny duplicates
-      - 'Zero #[expect(clippy::too_many_arguments)] suppressions remain in crates/'
-      - All 16 binary-size budgets and CI Verify pass; ctl-core 0.9.0-rc.17 published
-    plan: openspec/changes/adopt-bok-0-0-2-and-latest-rcs/proposal.md
 horizon:
   - id: CTC-027
     title: Design the decision and research document checker
@@ -288,6 +256,35 @@ horizon:
       - 2026-12-05, operator approved auditing bakelit for structured prod assets now and later exploring a dedicated standalone crate covering both prod assets and test fixtures.
 
 archive:
+  - id: CTC-098
+    title: Adopt bok 0.0.2 and unixd 0.1.0-rc.2 across ctl-core
+    scope: workspace,ctl-core,ctl-forge,ctl-fixture,ctl-layout,ctl-input
+    outcome: >-
+      Workspace pins bok 0.0.2 and unixd 0.1.0-rc.2, drops all too_many_arguments
+      suppressions, adopts EnumStr/With/Getters/Defaults across eligible crates, stays
+      within all 16 binary-size budgets, and releases 0.9.0-rc.17.
+    plan: openspec/changes/archive/2026-12-29-adopt-bok-0-0-2-and-latest-rcs/proposal.md
+    completed: 2026-12-29T23:11:33
+    evidence:
+      - openspec/changes/archive/2026-12-29-adopt-bok-0-0-2-and-latest-rcs/
+    disposition: completed
+
+  - id: CTC-096
+    title: Add ctl-git and ctl-forge leaf crates with generated GitHub APIs
+    scope: feature
+    outcome: >-
+      ctl CLIs share provider-agnostic Smart HTTP Git push (ctl-git) and
+      feature-gated generated forge REST and GraphQL clients (ctl-forge) without
+      shelling out to git or gh or hand-maintaining provider API structs.
+    plan: openspec/changes/archive/2026-12-29-git-and-forge-crates/proposal.md
+    notes:
+      - '2026-12-23: research in openspec/changes/git-and-forge-crates/research.md chose progeny (0.3.0) over progenitor/ploidy/openapi-to-rust for REST, cynic (MPL-2.0) for GraphQL, and an excluded nishiki-style codegen/ workspace.'
+      - '2026-12-23: before planning or implementing GitLab or Gitea/Forgejo providers in ctl-forge, re-verify their current upstream OpenAPI URLs, versions, and generator support.'
+    completed: 2026-12-29T23:11:33
+    evidence:
+      - openspec/changes/archive/2026-12-29-git-and-forge-crates/
+    disposition: completed
+
   - id: CTC-097
     title: Standardize structured Rust errors and annotate-snippets source diagnostics
     scope: 'ctl-core: diagnostic, ctl-input'

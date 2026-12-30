@@ -108,8 +108,8 @@ Follow the workspace Rust API rules established for `ctl-core`:
 - **Workspace layout and `cynic` transitive versions:** Build `crates/git` and `crates/forge` on the current `0.9.0-rc.10` workspace layout alongside `crates/macros` (`ctl-macros`). `cynic-codegen` (`3.14.0`) depends on `syn 2` (already skipped in [deny.toml][deny-toml] for `garde_derive`) and `thiserror 1.x` (while `ctl-core` uses `thiserror 2.x`); Task 1.2 records a scoped `thiserror@1` skip in `deny.toml` gated behind `forge-github-graphql`.
 
 [research]: research.md
-[agents]: ../../../AGENTS.md
-[deny-toml]: ../../../deny.toml
+[agents]: ../../../../AGENTS.md
+[deny-toml]: ../../../../deny.toml
 [verctl-push]: https://github.com/victor-software-house/verctl/blob/3962f0d5/crates/git/src/push.rs
 [gh-rest-spec]: https://github.com/github/rest-api-description
 [progeny-repo]: https://github.com/romnn/progeny

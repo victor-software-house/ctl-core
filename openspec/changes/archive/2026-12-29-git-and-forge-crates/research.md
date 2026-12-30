@@ -104,4 +104,4 @@ Extracting [verctl-git/src/push.rs][verctl-push] and [pack.rs][verctl-pack] into
 [nishiki-codegen]: https://github.com/victor-software-house/nishiki/blob/main/codegen/Cargo.toml
 [nishiki-research]: https://github.com/victor-software-house/nishiki/blob/main/openspec/research/2026-11-10-rust-codegen-practice.md
 [gix-status]: https://github.com/GitoxideLabs/gitoxide/blob/main/crate-status.md
-[deny-toml]: ../../../deny.toml
+[deny-toml]: ../../../../deny.toml
