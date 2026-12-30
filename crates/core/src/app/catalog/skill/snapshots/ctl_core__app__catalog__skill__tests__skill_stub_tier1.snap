@@ -11,8 +11,6 @@ allowed-tools: Bash(toy:*)
 
 # toy
 
-Manage toy tasks
-
 ## Live guide
 
 Run `toy skill` directly without piping to load the current CLI guide.

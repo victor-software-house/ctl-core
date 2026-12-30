@@ -457,7 +457,9 @@ where
             }
             #[cfg(feature = "skill")]
             "skill" => {
-                let text = self.skill_doc.render_guide(&self.catalog.for_mcp());
+                let text = self
+                    .skill_doc
+                    .render_guide_with_frontmatter(&self.catalog.for_mcp());
                 Ok(resource_contents(uri, "text/markdown", &text))
             }
             other => {

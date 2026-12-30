@@ -561,11 +561,17 @@ fn stdio_framing_handles_requests_notifications_and_parse_errors() {
 #[cfg(feature = "skill")]
 #[test]
 fn skill_resource_excludes_hide_from_mcp_commands() {
-    use ctl_core::catalog::Exposure;
+    use ctl_core::catalog::{
+        Exposure,
+        skill::{SkillDescription, SkillDoc},
+    };
+
+    const DESCRIPTION: &str = "Operate demo resources through MCP.";
 
     let server = App::<DemoCli>::new("demo")
         .view(|cli| cli.output.view())
         .command_meta(CommandMeta::new(["stream"]).expose(Exposure::all().hide_from_mcp()))
+        .skill(SkillDoc::new().description(SkillDescription::from_static(DESCRIPTION)))
         .mcp_server(handle);
     let skill_res = server
         .handle_message(&json!({
@@ -579,6 +585,15 @@ fn skill_resource_excludes_hide_from_mcp_commands() {
     let text = skill_res["result"]["contents"][0]["text"]
         .as_str()
         .expect("skill markdown text");
+    assert!(
+        text.starts_with("---\n"),
+        "MCP skill resource includes YAML frontmatter"
+    );
+    assert_eq!(
+        text.matches(DESCRIPTION).count(),
+        1,
+        "MCP skill resource includes authored description once in frontmatter"
+    );
     let listed_commands: Vec<&str> = text
         .lines()
         .filter_map(|line| line.strip_prefix("| `")?.split('`').next())

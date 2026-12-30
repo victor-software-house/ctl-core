@@ -9,8 +9,6 @@ description: Manage repository tasks deterministically.
 
 # toy
 
-Manage repository tasks deterministically.
-
 ## Live guide
 
 Run `toy skill` directly without piping to load the current CLI guide.

@@ -4,8 +4,6 @@ expression: auto_mixed.render_guide(&catalog)
 ---
 # toy
 
-Manage toy tasks.
-
 ## Examples
 
 ### Check `toy` status in fast mode
