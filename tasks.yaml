@@ -278,7 +278,7 @@ archive:
       shelling out to git or gh or hand-maintaining provider API structs.
     plan: openspec/changes/archive/2026-12-29-git-and-forge-crates/proposal.md
     notes:
-      - '2026-12-23: research in openspec/changes/git-and-forge-crates/research.md chose progeny (0.3.0) over progenitor/ploidy/openapi-to-rust for REST, cynic (MPL-2.0) for GraphQL, and an excluded nishiki-style codegen/ workspace.'
+      - '2026-12-23: research in openspec/changes/archive/2026-12-29-git-and-forge-crates/research.md chose progeny (0.3.0) over progenitor/ploidy/openapi-to-rust for REST, cynic (MPL-2.0) for GraphQL, and an excluded nishiki-style codegen/ workspace.'
       - '2026-12-23: before planning or implementing GitLab or Gitea/Forgejo providers in ctl-forge, re-verify their current upstream OpenAPI URLs, versions, and generator support.'
     completed: 2026-12-29T23:11:33
     evidence:

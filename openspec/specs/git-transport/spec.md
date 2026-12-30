@@ -24,7 +24,7 @@ Building `ctl-core` without `git` or `git-push` SHALL add neither `gix` nor `req
 ### Requirement: Remote URL parser normalizes Git forms and redacts userinfo
 
 `ctl_git::parse_remote` SHALL accept `https://`, `http://`, `ssh://`, and scp-style `[user@]host:owner/repo` URLs with optional `.git` suffix and port, returning `RemoteRepo { host, owner, name }` with port stripped.
-`ctl_git::redact_userinfo` SHALL strip credentials before `@` in `scheme://` URLs.
+`ctl_text::redact_userinfo` SHALL strip credentials before `@` in `scheme://` URLs.
 
 #### Scenario: SSH URL with port
 

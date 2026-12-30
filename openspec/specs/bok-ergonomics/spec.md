@@ -8,7 +8,7 @@ Define workspace-wide `bok` derive adoption across `ctl-core` crates: scoped per
 
 ### Requirement: Workspace pins latest own-crate releases with scoped `bok` features
 
-The workspace manifest SHALL declare `bok` at `0.0.2` with `default-features = false` and `unixd` at `0.1.0-rc.2`.
+The workspace manifest SHALL declare `bok` at `0.0.5` or newer with `default-features = false` and `unixd` at `0.1.0-rc.3` or newer.
 Each member crate SHALL enable only the `bok` derive features it uses, and zero-dep leaf crates (`ctl-agents`, `ctl-text`, `ctl-macros`) SHALL NOT depend on `bok`.
 
 #### Scenario: Member feature resolution stays minimal
@@ -28,7 +28,7 @@ Builders carrying secret fields such as `TokenResolver` SHALL NOT derive plain `
 
 #### Scenario: Const request builder compiles in const context
 
-- **WHEN** `RetryPolicy::builder().max_attempts(3).build()` or `CreatePullRequest::builder()` is evaluated in a `const` item
+- **WHEN** `RetryPolicy::builder().max_retries(3).build()` or `CreatePullRequest::builder()` is evaluated in a `const` item
 - **THEN** compilation succeeds and matches the runtime value
 
 #### Scenario: Secret token remains redacted in builder Debug output
@@ -61,9 +61,9 @@ Unit enums with canonical string forms in `ctl-layout` (`Frame`, `RowSeparation`
 
 ### Requirement: Binary-size budgets stay green across all feature tiers
 
-Adopting `bok` 0.0.2 derives across `ctl-core`, `ctl-layout`, and `ctl-input` SHALL keep every tier in `[workspace.metadata.size.tiers]` within its configured `tolerance-percent = 2` budget.
+Adopting `bok` derives across `ctl-core`, `ctl-layout`, and `ctl-input` SHALL keep every tier in `[workspace.metadata.size.tiers]` within its configured `tolerance-percent = 2` budget.
 
 #### Scenario: Release size check passes on all tiers
 
 - **WHEN** CI runs `mise run check:size` on the release build
-- **THEN** all 16 tiers including `cli`, `help`, and `view` pass within budget
+- **THEN** every tier in `[workspace.metadata.size.tiers]`, including `cli`, `help`, and `view`, passes within budget

@@ -90,9 +90,9 @@ When `forge-github-graphql` is enabled, `ctl-forge` SHALL provide `cynic`-checke
 
 ### Requirement: Offline codegen check catches drift between specs and generated Rust
 
-`mise run codegen --check` SHALL regenerate GitHub REST bindings from vendored `api.github.com.2026-03-10.json` using the excluded `codegen/` workspace and exit non-zero if any committed generated file differs.
+`mise run codegen:check` SHALL regenerate GitHub REST bindings from vendored `api.github.com.2026-03-10.json` using the excluded `codegen/` workspace and exit non-zero if any committed generated file differs.
 
 #### Scenario: Stale generated file fails codegen check
 
 - **WHEN** a generated file under `crates/forge/src/github/generated/` is edited without updating `crates/forge/openapi/`
-- **THEN** `mise run codegen --check` exits non-zero and names the stale path
+- **THEN** `mise run codegen:check` exits non-zero and names the stale path
