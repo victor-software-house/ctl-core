@@ -72,7 +72,7 @@ Upgrade all existing `bok` adopters and remove internal argument-count suppressi
 
 All compile, clippy, feature-matrix, `cargo-deny`, and 16-tier `check:size` gates run in GitHub Actions CI. Local checks run zero-compile tasks only (`mise run format`, `mise run lint:patterns`, `mise run deps`, `mise run specs`, `mise run specs:budget`, `mise run lint:md`, `mise run lint:prose`).
 
-[tasks]: ../../../tasks.yaml
+[tasks]: ../../../../tasks.yaml
 [proposal]: proposal.md
-[cargo-toml]: ../../../Cargo.toml
-[core-cargo]: ../../../crates/core/Cargo.toml
+[cargo-toml]: ../../../../Cargo.toml
+[core-cargo]: ../../../../crates/core/Cargo.toml

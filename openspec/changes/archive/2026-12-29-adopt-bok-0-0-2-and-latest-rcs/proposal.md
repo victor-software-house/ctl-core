@@ -38,12 +38,12 @@ None. Public method signatures, wire formats, and error messages stay compatible
 - Source modules across `ctl-forge`, `ctl-core`, `ctl-fixture`, `ctl-layout`, and `ctl-input`.
 - Releases as `ctl-core` `0.9.0-rc.17`, unblocking downstream `verctl` (`VER-203`) to adopt `bok` `0.0.2` with zero duplicate crate versions.
 
-[tasks]: ../../../tasks.yaml
-[cargo-toml]: ../../../Cargo.toml
-[core-cargo]: ../../../crates/core/Cargo.toml
-[forge-cargo]: ../../../crates/forge/Cargo.toml
-[fixture-cargo]: ../../../crates/fixture/Cargo.toml
-[layout-cargo]: ../../../crates/layout/Cargo.toml
-[input-cargo]: ../../../crates/input/Cargo.toml
+[tasks]: ../../../../tasks.yaml
+[cargo-toml]: ../../../../Cargo.toml
+[core-cargo]: ../../../../crates/core/Cargo.toml
+[forge-cargo]: ../../../../crates/forge/Cargo.toml
+[fixture-cargo]: ../../../../crates/fixture/Cargo.toml
+[layout-cargo]: ../../../../crates/layout/Cargo.toml
+[input-cargo]: ../../../../crates/input/Cargo.toml
 [spec-bok]: specs/bok-ergonomics/spec.md
 [bok-pr-30]: https://github.com/victor-software-house/bok/pull/30
