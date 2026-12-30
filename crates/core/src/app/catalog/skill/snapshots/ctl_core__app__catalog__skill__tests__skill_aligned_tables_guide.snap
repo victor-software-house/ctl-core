@@ -4,8 +4,6 @@ expression: aligned.render_guide(&catalog)
 ---
 # toy
 
-Manage toy tasks.
-
 ## Commands
 
 | Command      | Aliases | Summary        | Hints |

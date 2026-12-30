@@ -412,7 +412,8 @@ impl SkillDoc {
         self
     }
 
-    /// Override the introductory paragraph rendered in the Tier 1 stub.
+    /// Add an optional non-redundant introductory paragraph rendered in the
+    /// Tier 1 stub (omitted by default).
     pub fn stub_intro(mut self, intro: impl Into<Text>) -> Self {
         self.stub = self.stub.intro(intro);
         self

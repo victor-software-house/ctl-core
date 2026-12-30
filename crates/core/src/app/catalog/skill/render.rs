@@ -42,11 +42,6 @@ pub(crate) fn stub_document(catalog: &CommandCatalog, doc: &SkillDoc) -> Documen
         .frontmatter
         .resolve_for_render(&catalog.name, catalog.about.as_deref());
     let bin = &catalog.name;
-    let intro = doc
-        .stub
-        .intro
-        .clone()
-        .unwrap_or_else(|| Text::plain(frontmatter.description.clone()));
     let guidance = doc
         .stub
         .guidance
@@ -60,7 +55,9 @@ pub(crate) fn stub_document(catalog: &CommandCatalog, doc: &SkillDoc) -> Documen
 
     doc! {
         section(frontmatter.name) {
-            p { (intro) }
+            @if let Some(intro) = &doc.stub.intro {
+                p { (intro.clone()) }
+            }
             @if (!guidance.is_empty()) {
                 section(doc.stub.guidance_heading.clone()) {
                     (guidance)
@@ -274,7 +271,6 @@ fn build_guide_document(
 
     doc! {
         section(frontmatter.name) {
-            p { (frontmatter.description) }
             @for part in &doc.parts {
                 @if let Some(rendered) = render_part(part, catalog, doc, &commands, detail) {
                     (rendered)

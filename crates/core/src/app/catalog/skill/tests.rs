@@ -110,6 +110,40 @@ fn stub_is_invariant_across_binary_versions_and_supports_custom_metadata() {
 }
 
 #[test]
+fn stub_and_guide_omit_duplicate_frontmatter_description_by_default() {
+    const DESCRIPTION: &str = "Unique trigger description for toy tasks.";
+
+    let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
+    let doc = crate::skill! {
+        description: SkillDescription::from_static(DESCRIPTION),
+        section("Quick start") {
+            code_block("sh") { "toy status" }
+        }
+    };
+
+    assert_eq!(doc.render_stub(&catalog).matches(DESCRIPTION).count(), 1);
+    assert_eq!(doc.render_guide(&catalog).matches(DESCRIPTION).count(), 0);
+    assert_eq!(doc.render_full(&catalog).matches(DESCRIPTION).count(), 0);
+    assert_eq!(
+        doc.render_guide_with_frontmatter(&catalog)
+            .matches(DESCRIPTION)
+            .count(),
+        1
+    );
+    assert_eq!(
+        doc.render_full_with_frontmatter(&catalog)
+            .matches(DESCRIPTION)
+            .count(),
+        1
+    );
+
+    let custom_intro = "Explicit non-redundant stub note.";
+    let custom_stub = doc.stub_intro(custom_intro).render_stub(&catalog);
+    assert_eq!(custom_stub.matches(DESCRIPTION).count(), 1);
+    assert_eq!(custom_stub.matches(custom_intro).count(), 1);
+}
+
+#[test]
 fn stub_config_allows_overriding_and_clearing_defaults() {
     let catalog = CommandCatalog::for_cli::<ToyCli>("toy");
     let custom = SkillDoc::from_catalog().metadata("owner", "ops").stub(

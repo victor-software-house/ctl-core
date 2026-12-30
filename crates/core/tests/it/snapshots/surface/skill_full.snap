@@ -4,8 +4,6 @@ expression: __ctl_rendered
 ---
 # toy
 
-Manage repository tasks deterministically.
-
 ## Triggers
 
 - Use when managing repository tasks.

@@ -4,8 +4,6 @@ expression: script_layout.render_guide(&catalog)
 ---
 # toy
 
-Manage toy tasks.
-
 ## Examples
 
 ```sh

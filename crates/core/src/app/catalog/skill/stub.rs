@@ -50,8 +50,9 @@ impl StubConfig {
         }
     }
 
-    /// Replace the introductory paragraph rendered right below the `# <name>`
-    /// heading. Defaults to the resolved frontmatter `description`.
+    /// Add an optional non-redundant introductory paragraph right below the
+    /// `# <name>` heading. Omitted by default so the stub never repeats the
+    /// YAML frontmatter `description`.
     #[must_use]
     pub fn intro(mut self, intro: impl Into<Text>) -> Self {
         self.intro = Some(intro.into());
